@@ -22,6 +22,35 @@ export const EVIDENCE_CREDIT = {
   EXPLICIT_MISMATCH: 0,
 } as const;
 
+export const GEMINI_FALLBACK_MODELS = [
+  'gemini-3.1-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-3.5-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-flash-latest',
+] as const;
+
+/** Deduplicated model order starting with the configured primary model. */
+export function geminiModelCandidates(primaryModel: string): string[] {
+  return [primaryModel, ...GEMINI_FALLBACK_MODELS].filter(
+    (model, index, list) => Boolean(model) && list.indexOf(model) === index,
+  );
+}
+
+/** Returns true when a Gemini failure warrants switching to the next fallback model. */
+export function isTransientGeminiError(error: any): boolean {
+  const status = Number(error?.status ?? error?.response?.status);
+  const message = String(error?.message || '');
+  return (
+    [404, 408, 429, 500, 502, 503, 504].includes(status) ||
+    ['AbortError', 'TimeoutError'].includes(error?.name) ||
+    ['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN'].includes(error?.cause?.code) ||
+    /(timed out|429|500|503|504|RESOURCE_EXHAUSTED|UNAVAILABLE|high demand)/i.test(
+      message,
+    )
+  );
+}
+
 export type EvidenceFinding = keyof typeof EVIDENCE_CREDIT;
 export type Eligibility =
   | 'MEETS_REQUIREMENTS'

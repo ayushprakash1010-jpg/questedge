@@ -12,7 +12,12 @@ import { RankingResponse } from './interfaces/ranking-result.interface';
 import { Prisma } from '@prisma/client';
 import { EvidenceRankingService } from './evidence-ranking.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
-import { DEFAULT_DIMENSION_WEIGHTS } from './ranking-policy';
+import { inflateRawSync } from 'zlib';
+import {
+  DEFAULT_DIMENSION_WEIGHTS,
+  geminiModelCandidates,
+  isTransientGeminiError,
+} from './ranking-policy';
 import { RankingScorecardStore } from './ranking-scorecard.store';
 
 @Injectable()
@@ -1065,6 +1070,39 @@ export class ResumeRankingService {
     if (!isPdf && !isDocx) {
       throw new Error('A readable PDF, DOCX, or text file is required.');
     }
+
+    const parserUrl = this.config.get<string>('AI_SERVICE_URL')?.trim();
+    if (parserUrl) {
+      try {
+        const externalText = await this.extractViaAiService(
+          parserUrl,
+          buffer,
+          isPdf,
+        );
+        if (externalText.trim().length >= 20) return externalText;
+      } catch (err: any) {
+        this.logger.warn(
+          `External AI parser unavailable (${err?.message}); falling back to direct extraction.`,
+        );
+      }
+    }
+
+    if (isDocx) {
+      const docxText = this.extractDocxText(buffer);
+      if (docxText.trim().length >= 20) return docxText;
+    }
+
+    const contentType = isPdf
+      ? 'application/pdf'
+      : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    return this.extractDocumentWithGemini(buffer, contentType);
+  }
+
+  private async extractViaAiService(
+    parserUrl: string,
+    buffer: Buffer,
+    isPdf: boolean,
+  ): Promise<string> {
     const contentType = isPdf
       ? 'application/pdf'
       : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -1073,10 +1111,6 @@ export class ResumeRankingService {
       'file',
       new Blob([new Uint8Array(buffer)], { type: contentType }),
       isPdf ? 'resume.pdf' : 'resume.docx',
-    );
-    const parserUrl = this.config.get<string>(
-      'AI_SERVICE_URL',
-      'http://localhost:8000',
     );
     const response = await fetch(
       `${parserUrl.replace(/\/$/, '')}/ai/extract-resume-text`,
@@ -1098,6 +1132,149 @@ export class ResumeRankingService {
       throw new Error('A readable document with selectable text is required.');
     }
     return text;
+  }
+
+  private extractDocxText(buffer: Buffer): string {
+    const minEocd = Math.max(0, buffer.length - 65557);
+    let eocdOffset = -1;
+    for (let pos = buffer.length - 22; pos >= minEocd; pos--) {
+      if (buffer.readUInt32LE(pos) === 0x06054b50) {
+        eocdOffset = pos;
+        break;
+      }
+    }
+    if (eocdOffset < 0) return '';
+
+    const entryCount = buffer.readUInt16LE(eocdOffset + 10);
+    let cursor = buffer.readUInt32LE(eocdOffset + 16);
+    const xmlParts: string[] = [];
+
+    for (let i = 0; i < entryCount && cursor + 46 <= buffer.length; i++) {
+      if (buffer.readUInt32LE(cursor) !== 0x02014b50) break;
+      const method = buffer.readUInt16LE(cursor + 10);
+      const compressedSize = buffer.readUInt32LE(cursor + 20);
+      const nameLen = buffer.readUInt16LE(cursor + 28);
+      const extraLen = buffer.readUInt16LE(cursor + 30);
+      const commentLen = buffer.readUInt16LE(cursor + 32);
+      const localOffset = buffer.readUInt32LE(cursor + 42);
+      const name = buffer.toString('utf8', cursor + 46, cursor + 46 + nameLen);
+      cursor += 46 + nameLen + extraLen + commentLen;
+
+      if (
+        name !== 'word/document.xml' &&
+        !/^word\/(?:header|footer)\d*\.xml$/.test(name)
+      ) {
+        continue;
+      }
+      if (
+        localOffset + 30 > buffer.length ||
+        buffer.readUInt32LE(localOffset) !== 0x04034b50
+      ) {
+        continue;
+      }
+      const localNameLen = buffer.readUInt16LE(localOffset + 26);
+      const localExtraLen = buffer.readUInt16LE(localOffset + 28);
+      const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+      if (dataStart + compressedSize > buffer.length) continue;
+
+      const raw = buffer.subarray(dataStart, dataStart + compressedSize);
+      const inflated =
+        method === 0
+          ? raw
+          : method === 8
+            ? inflateRawSync(raw)
+            : null;
+      if (inflated) xmlParts.push(inflated.toString('utf8'));
+    }
+
+    if (!xmlParts.length) return '';
+    return xmlParts
+      .join('\n')
+      .replace(/<w:(?:br|cr)[^>]*\/?>/g, '\n')
+      .replace(/<w:tab[^>]*\/?>/g, '\t')
+      .replace(/<\/w:(?:p|tr)>/g, '\n')
+      .replace(/<\/w:tc>/g, ' ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) =>
+        String.fromCodePoint(parseInt(hex, 16)),
+      )
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  private async extractDocumentWithGemini(
+    buffer: Buffer,
+    contentType: string,
+  ): Promise<string> {
+    const rawKey = this.config.get<string>('GEMINI_API_KEY')?.trim();
+    if (!rawKey) {
+      throw new Error(
+        'GEMINI_API_KEY is required when AI_SERVICE_URL is not configured.',
+      );
+    }
+
+    const { GoogleGenAI } = require('@google/genai');
+    const ai = new GoogleGenAI({ apiKey: rawKey });
+    const base64Data = buffer.toString('base64');
+    const extractionPrompt = `Extract ALL text content from this resume document.
+Return ONLY the raw text content - no formatting, no commentary, no markdown.
+Include all sections: contact info, summary, experience, education, skills, projects, certifications, etc.
+Preserve the original structure with line breaks between sections.`;
+
+    const models = geminiModelCandidates(this.modelName);
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt < models.length; attempt++) {
+      const currentModel = models[attempt];
+      try {
+        const response: any = await ai.models.generateContent({
+          model: currentModel,
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { inlineData: { mimeType: contentType, data: base64Data } },
+                { text: extractionPrompt },
+              ],
+            },
+          ],
+          config: {
+            temperature: 0,
+            abortSignal: AbortSignal.timeout(30_000),
+          },
+        });
+        const text = (response?.text || '').trim();
+        if (text.length < 20) {
+          throw new Error(
+            'A readable document with selectable text is required.',
+          );
+        }
+        return text;
+      } catch (error) {
+        lastError = error;
+        if (
+          !isTransientGeminiError(error) ||
+          attempt >= models.length - 1
+        ) {
+          throw error;
+        }
+        this.logger.warn(
+          `Gemini extraction failed on ${currentModel}; falling back to ${models[attempt + 1]}.`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new Error('Document text extraction failed.');
   }
 
   private buildJdPayload(mandate: any): Record<string, any> {

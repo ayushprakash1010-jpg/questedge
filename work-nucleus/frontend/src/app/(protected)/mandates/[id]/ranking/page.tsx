@@ -290,7 +290,14 @@ export default function RankingPage() {
                 },
                 {
                   label: "Skill Coverage",
-                  value: `${Math.round((results.jdCoverage.avgMustHaveCoverage || 0) * 100)}%`,
+                  value: `${(() => {
+                    const raw = Number(
+                      results.jdCoverage.avgMustHaveCoverage || 0
+                    );
+                    return results.evaluation
+                      ? Math.round(raw)
+                      : Math.round(raw <= 1 ? raw * 100 : raw);
+                  })()}%`,
                   color: "bg-gray-50 text-gray-700 border-gray-200",
                 },
               ].map((stat) => (

@@ -341,13 +341,39 @@ describe('Gemini failure handling', () => {
     expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
-  it('retries transient failures once and reports provider unavailability', async () => {
+  it('falls back to the next Gemini model on transient 503 failure and succeeds', async () => {
+    generateContent
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Unavailable'), { status: 503 }),
+      )
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          requirements: [
+            {
+              text: 'Build React applications',
+              kind: 'SKILL',
+              dimension: 'skillsMatch',
+              priority: 'MANDATORY',
+              rule: 'mandatorySkills',
+              sourceIds: ['J1'],
+            },
+          ],
+        }),
+      });
+    const scorecard = await service.draftScorecard(input);
+    expect(scorecard).toHaveLength(1);
+    expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(generateContent.mock.calls[0][0].model).toBe('mock-model');
+    expect(generateContent.mock.calls[1][0].model).toBe('gemini-3.1-flash-lite');
+  });
+
+  it('exhausts fallback models on repeated 503 failures and reports provider unavailability', async () => {
     generateContent.mockRejectedValue(
       Object.assign(new Error('Unavailable'), { status: 503 }),
     );
     await expect(service.draftScorecard(input)).rejects.toMatchObject({
       status: 503,
     });
-    expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(generateContent).toHaveBeenCalledTimes(6);
   });
 });

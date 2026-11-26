@@ -164,20 +164,23 @@ function cleanCandidateName(fileName: string, extractedText: string): string {
     .filter((l) => l.length > 0);
 
   for (let i = 0; i < Math.min(lines.length, 5); i++) {
-    const line = lines[i];
+    const candidateSegment = lines[i].split(/[|•]/)[0].trim();
     if (
-      line.length >= 3 &&
-      line.length <= 35 &&
-      !line.includes("@") &&
-      !line.includes("http") &&
-      !line.includes("github") &&
-      !line.includes("linkedin") &&
-      !/\d/.test(line) &&
-      !/^(curriculum|resume|summary|profile|education|experience|contact)/i.test(
-        line
+      candidateSegment.length >= 3 &&
+      candidateSegment.length <= 40 &&
+      !candidateSegment.includes("@") &&
+      !candidateSegment.includes("http") &&
+      !candidateSegment.includes("github") &&
+      !candidateSegment.includes("linkedin") &&
+      !/\d/.test(candidateSegment) &&
+      !/^(curriculum|resume|summary|profile|education|experience|contact|skills?)\b/i.test(
+        candidateSegment
+      ) &&
+      !/\b(?:engineer|developer|architect|analyst|manager|consultant|designer)\b/i.test(
+        candidateSegment
       )
     ) {
-      return line;
+      return candidateSegment;
     }
   }
 
@@ -924,7 +927,16 @@ export default function ResumeRankerPage() {
         body: scorecardInputs,
       });
       const data = await res.json();
-      if (!res.ok) throw new Error([data.message || data.error || "Could not prepare the scorecard."].flat().join(" "));
+      if (!res.ok) {
+        const msg =
+          data?.error?.message ||
+          (Array.isArray(data?.message)
+            ? data.message.join(" ")
+            : data?.message) ||
+          (typeof data?.error === "string" ? data.error : null) ||
+          "Could not prepare the scorecard.";
+        throw new Error(String(msg));
+      }
       if (!data.scorecardId || !Array.isArray(data.scorecard) || !data.scorecard.length) {
         throw new Error("No job requirements were returned. Check the job description and try again.");
       }

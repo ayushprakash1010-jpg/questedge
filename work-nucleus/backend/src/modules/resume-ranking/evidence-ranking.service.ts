@@ -17,6 +17,8 @@ import {
   eligibilityFor,
   EvidenceFinding,
   EvidenceSection,
+  geminiModelCandidates,
+  isTransientGeminiError,
   RANKING_POLICY_VERSION,
   Requirement,
   RequirementFinding,
@@ -780,29 +782,29 @@ JD sources: ${JSON.stringify(jdSources)}`,
     const client = new GoogleGenAI({ apiKey: key });
     const stage =
       schema === scorecardSchema ? 'job scorecard' : 'candidate evaluation';
-    const generateContent = () =>
-      client.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseJsonSchema: schema,
-          temperature: 0,
-          abortSignal: AbortSignal.timeout(120_000),
-        },
-      });
+    const models = geminiModelCandidates(model);
 
     let response;
-    for (let attempt = 0; ; attempt++) {
+    for (let attempt = 0; attempt < models.length; attempt++) {
+      const currentModel = models[attempt];
       const started = Date.now();
       try {
-        response = await generateContent();
+        response = await client.models.generateContent({
+          model: currentModel,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            responseJsonSchema: schema,
+            temperature: 0,
+            abortSignal: AbortSignal.timeout(120_000),
+          },
+        });
         const usage = response.usageMetadata;
         this.logger.log({
           event: 'ranking_provider_request',
           runId,
           stage,
-          model,
+          model: currentModel,
           attempt: attempt + 1,
           elapsedMs: Date.now() - started,
           inputTokens: usage?.promptTokenCount,
@@ -816,30 +818,25 @@ JD sources: ${JSON.stringify(jdSources)}`,
           event: 'ranking_provider_error',
           runId,
           stage,
-          model,
+          model: currentModel,
           attempt: attempt + 1,
           elapsedMs: Date.now() - started,
           providerStatus: Number.isFinite(status) ? status : undefined,
         });
-        const transient =
-          [408, 429, 500, 502, 503, 504].includes(status) ||
-          ['AbortError', 'TimeoutError'].includes(error?.name) ||
-          ['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN'].includes(error?.cause?.code);
-        if (!transient) {
+        if (!isTransientGeminiError(error)) {
           throw new BadGatewayException(
             `Gemini could not process the ${stage}. Check the provider configuration.`,
           );
         }
-        const retrySeconds =
-          Number(error?.response?.headers?.get?.('retry-after')) || 1;
-        if (attempt > 0 || retrySeconds > 5) {
+        if (attempt >= models.length - 1) {
           throw new ServiceUnavailableException(
             `Gemini is temporarily unavailable for the ${stage}. Please retry later.`,
           );
         }
-        await new Promise((resolve) =>
-          setTimeout(resolve, Math.max(1, retrySeconds) * 1000),
-        );
+        const retrySeconds =
+          Number(error?.response?.headers?.get?.('retry-after')) || 1;
+        const delayMs = Math.min(1000, Math.max(250, retrySeconds * 500));
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
     }
     try {

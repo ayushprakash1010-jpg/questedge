@@ -149,7 +149,13 @@ describe('ResumeRankingService', () => {
       expect(text).toContain('Total Experience: 0 years');
     });
 
-    it('resolves a stored resume key and recognizes PDF MIME type on a signed URL', async () => {
+    it('resolves a stored resume key and uses AI_SERVICE_URL when configured', async () => {
+      config.get.mockImplementation((key: string, defaultValue?: any) => {
+        if (key === 'GEMINI_API_KEY') return 'test-gemini-key';
+        if (key === 'GEMINI_MODEL') return 'gemini-flash-lite-latest';
+        if (key === 'AI_SERVICE_URL') return 'http://ai-service.test';
+        return defaultValue;
+      });
       (service as any).fileUpload.getPresignedUrl.mockResolvedValue(
         'https://example.com/resume.pdf?signature=fictional',
       );
@@ -179,6 +185,96 @@ describe('ResumeRankingService', () => {
         expect(String(fetchMock.mock.calls[1][0])).toContain(
           '/ai/extract-resume-text',
         );
+      } finally {
+        fetchMock.mockRestore();
+      }
+    });
+
+    it('extracts PDF directly via Gemini with model fallback when AI_SERVICE_URL is unset', async () => {
+      const { GoogleGenAI } = require('@google/genai');
+      const generateContent = jest
+        .fn()
+        .mockRejectedValueOnce(
+          Object.assign(new Error('High demand'), { status: 503 }),
+        )
+        .mockResolvedValueOnce({
+          text: 'Extracted resume text describing TypeScript and React projects.',
+        });
+      GoogleGenAI.mockImplementation(() => ({ models: { generateContent } }));
+
+      const bytes = new TextEncoder().encode('%PDF-1.4 document');
+      const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => bytes.buffer,
+      } as Response);
+      try {
+        const result = await (service as any).extractSingleResume(
+          'https://example.com/resume.pdf',
+        );
+        expect(result).toContain('TypeScript and React projects');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(generateContent).toHaveBeenCalledTimes(2);
+        expect(generateContent.mock.calls[1][0].model).toBe(
+          'gemini-3.1-flash-lite',
+        );
+      } finally {
+        fetchMock.mockRestore();
+      }
+    });
+
+    it('extracts DOCX paragraphs and table cells natively without an external parser service', async () => {
+      const { deflateRawSync } = require('zlib');
+      const xml =
+        '<w:document><w:body><w:p><w:r><w:t>Jane Doe &amp; Co</w:t></w:r></w:p>' +
+        '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Built TypeScript APIs</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+        '</w:body></w:document>';
+      const compressed = deflateRawSync(Buffer.from(xml, 'utf8'));
+      const name = Buffer.from('word/document.xml', 'utf8');
+
+      const local = Buffer.alloc(30 + name.length);
+      local.writeUInt32LE(0x04034b50, 0);
+      local.writeUInt16LE(20, 4);
+      local.writeUInt16LE(8, 8);
+      local.writeUInt32LE(compressed.length, 18);
+      local.writeUInt32LE(Buffer.byteLength(xml), 22);
+      local.writeUInt16LE(name.length, 26);
+      name.copy(local, 30);
+
+      const centralOffset = local.length + compressed.length;
+      const central = Buffer.alloc(46 + name.length);
+      central.writeUInt32LE(0x02014b50, 0);
+      central.writeUInt16LE(20, 4);
+      central.writeUInt16LE(20, 6);
+      central.writeUInt16LE(8, 10);
+      central.writeUInt32LE(compressed.length, 20);
+      central.writeUInt32LE(Buffer.byteLength(xml), 24);
+      central.writeUInt16LE(name.length, 28);
+      central.writeUInt32LE(0, 42);
+      name.copy(central, 46);
+
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0);
+      eocd.writeUInt16LE(1, 8);
+      eocd.writeUInt16LE(1, 10);
+      eocd.writeUInt32LE(central.length, 12);
+      eocd.writeUInt32LE(centralOffset, 16);
+
+      const docxBuffer = Buffer.concat([local, compressed, central, eocd]);
+      const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () =>
+          docxBuffer.buffer.slice(
+            docxBuffer.byteOffset,
+            docxBuffer.byteOffset + docxBuffer.byteLength,
+          ),
+      } as Response);
+      try {
+        const result = await (service as any).extractSingleResume(
+          'https://example.com/resume.docx',
+        );
+        expect(result).toContain('Jane Doe & Co');
+        expect(result).toContain('Built TypeScript APIs');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
       } finally {
         fetchMock.mockRestore();
       }
