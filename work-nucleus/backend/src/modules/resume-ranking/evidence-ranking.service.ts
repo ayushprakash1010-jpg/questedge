@@ -651,24 +651,31 @@ JD sources: ${JSON.stringify(jdSources)}`,
               ) && QUALIFICATIONS.includes(f.qualification),
               'Invalid evidence finding',
             );
-            this.assert(
-              typeof f.explanation === 'string' &&
-                f.explanation.trim().length > 0 &&
-                f.explanation.length <= 1000,
-              'Missing evidence explanation',
-            );
             let finding = f.finding as EvidenceFinding;
             let qualification = f.qualification as RequirementFinding['qualification'];
-            let explanation = f.explanation as string;
+            let explanation =
+              typeof f.explanation === 'string' && f.explanation.trim().length > 0
+                ? f.explanation.trim().slice(0, 1000)
+                : '';
             let sourceIds = this.validateSources(
               f.sourceIds,
               packet!.sources,
-              finding !== 'NO_EVIDENCE',
+              false,
             );
+            if (finding !== 'NO_EVIDENCE' && sourceIds.length === 0) {
+              // Treat uncited non-NO_EVIDENCE classifications as NO_EVIDENCE instead of failing the pool.
+              finding = 'NO_EVIDENCE';
+              qualification = 'UNCONFIRMED';
+            }
             if (finding === 'NO_EVIDENCE') {
               sourceIds = [];
               qualification = 'UNCONFIRMED';
+              if (!explanation) {
+                explanation =
+                  'No supporting evidence identified in the supplied resume.';
+              }
             }
+            this.assert(explanation.length > 0, 'Missing evidence explanation');
             if (
               requirement!.kind === 'SKILL' &&
               ['DEMONSTRATED', 'PARTIAL', 'PLAUSIBLE', 'TEAM_CONTEXT'].includes(
@@ -757,10 +764,10 @@ JD sources: ${JSON.stringify(jdSources)}`,
     this.assert(
       ids.every(
         (id) => typeof id === 'string' && sources.some((s) => s.id === id),
-      ) && new Set(ids).size === ids.length,
+      ),
       'Invalid evidence references',
     );
-    return ids as string[];
+    return Array.from(new Set(ids as string[]));
   }
 
   private async generate<T>(
@@ -780,7 +787,7 @@ JD sources: ${JSON.stringify(jdSources)}`,
     const stage =
       schema === scorecardSchema ? 'job scorecard' : 'candidate evaluation';
     const models = geminiModelCandidates(model);
-    const timeoutMs = schema === scorecardSchema ? 30_000 : 60_000;
+    const timeoutMs = schema === scorecardSchema ? 30_000 : 45_000;
 
     let response;
     let succeededModel = model;

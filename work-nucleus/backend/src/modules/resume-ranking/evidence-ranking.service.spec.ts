@@ -243,6 +243,50 @@ describe('Evidence ranking pipeline', () => {
     expect(skillCriterion.qualification).toBe('UNCONFIRMED');
   });
 
+  it('normalizes findings with empty sourceIds to NO_EVIDENCE instead of failing the batch', async () => {
+    const provider = (service as any).generate as jest.Mock;
+    provider.mockImplementationOnce(
+      async (_model: any, _schema: any, prompt: any, validate: any) => {
+        const input = JSON.parse(prompt.slice(prompt.lastIndexOf('\n') + 1));
+        return validate({
+          candidates: input.candidates.map((c: any) => ({
+            candidateId: c.candidateId,
+            findings: input.requirements.map((r: any) => ({
+              requirementId: r.id,
+              finding: 'PARTIAL',
+              qualification: 'MET',
+              sourceIds: [],
+              explanation: 'No matching lines found.',
+            })),
+          })),
+        });
+      },
+    );
+    const input = payload();
+    const result = await service.rank('org-a', {
+      ...input,
+      shortlistingRules: {},
+      confirmedScorecard: [
+        {
+          id: 'R001',
+          text: 'Hands-on React',
+          kind: 'SKILL',
+          dimension: 'skillsMatch',
+          priority: 'MANDATORY',
+          rule: 'mandatorySkills',
+          required: false,
+          sourceIds: ['J1'],
+          maxPoints: 100,
+        } as any,
+      ],
+    });
+    expect(result.rankings[0].totalScore).toBe(0);
+    expect(
+      (result.rankings[0].scoreBreakdown as any).skillsMatch.criteria[0]
+        .finding,
+    ).toBe('NO_EVIDENCE');
+  });
+
   it('bounds model responses for larger mandate pools without losing candidates', async () => {
     const input = payload();
     input.candidates = Array.from({ length: 11 }, (_, index) => ({

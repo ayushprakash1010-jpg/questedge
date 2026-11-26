@@ -24,9 +24,9 @@ export const EVIDENCE_CREDIT = {
 
 export const GEMINI_FALLBACK_MODELS = [
   'gemini-3.1-flash-lite',
-  'gemini-3-flash-preview',
   'gemini-3.5-flash-lite',
   'gemini-flash-lite-latest',
+  'gemini-3-flash-preview',
   'gemini-flash-latest',
 ] as const;
 
