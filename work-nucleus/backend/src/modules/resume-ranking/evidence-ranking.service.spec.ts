@@ -230,11 +230,17 @@ describe('Evidence ranking pipeline', () => {
     expect(provider).not.toHaveBeenCalled();
   });
 
-  it('rejects hands-on credit supported only by a global skills list', async () => {
+  it('downgrades hands-on credit supported only by a global skills list to LISTED_ONLY', async () => {
     skillsOnlyEvidence = true;
-    await expect(service.rank('org-a', payload())).rejects.toThrow(
-      'Applied skill findings need a project or work experience source',
+    const result = await service.rank('org-a', payload());
+    expect(result.rankings[0].totalScore).toBe(20);
+    expect(result.rankings[0].scoreBreakdown.eligibility).toBe(
+      'NEEDS_VERIFICATION',
     );
+    const skillCriterion = (result.rankings[0].scoreBreakdown as any).skillsMatch
+      .criteria[0];
+    expect(skillCriterion.finding).toBe('LISTED_ONLY');
+    expect(skillCriterion.qualification).toBe('UNCONFIRMED');
   });
 
   it('bounds model responses for larger mandate pools without losing candidates', async () => {
