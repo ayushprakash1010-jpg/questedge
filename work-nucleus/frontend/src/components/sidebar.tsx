@@ -549,17 +549,6 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
 
   const isOverlayPeek = Boolean(isCollapsed && autoPeek && isPeeking);
   const effectiveCollapsed = isCollapsed && !isOverlayPeek;
-  const setOverlayPeek = shell?.setIsOverlayPeek;
-
-  useEffect(() => {
-    setOverlayPeek?.(isOverlayPeek);
-  }, [setOverlayPeek, isOverlayPeek]);
-
-  useEffect(() => {
-    return () => {
-      setOverlayPeek?.(false);
-    };
-  }, [setOverlayPeek]);
 
   const clearPeekTimers = useCallback(() => {
     if (peekEnterRef.current) {
@@ -1128,14 +1117,16 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
         <SearchQuerySync onChange={setSearchString} />
       </Suspense>
 
-      {/* Desktop Slot Reserve (stays 68px during Hover-to-Peek so content never shifts) */}
+      {/* Desktop Slot Reserve (smoothly shifts content right whenever sidebar expands) */}
       <div
         className={cn(
           "relative hidden lg:block h-full shrink-0",
           hydrated && "transition-[width] duration-200 ease-out"
         )}
         style={{
-          width: isCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
+          width: effectiveCollapsed
+            ? SIDEBAR_COLLAPSED_WIDTH
+            : SIDEBAR_EXPANDED_WIDTH,
         }}
         onMouseEnter={handleRailMouseEnter}
         onMouseLeave={handleRailMouseLeave}
@@ -1148,11 +1139,9 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
               : SIDEBAR_EXPANDED_WIDTH,
           }}
           className={cn(
-            "flex flex-col border-r border-slate-200/70 bg-white dark:border-slate-800/80 dark:bg-slate-900 select-none",
+            "relative flex h-full flex-col border-r border-slate-200/70 bg-white dark:border-slate-800/80 dark:bg-slate-900 select-none",
             hydrated && "transition-[width,box-shadow] duration-200 ease-out",
-            isOverlayPeek
-              ? "fixed left-0 top-0 bottom-0 z-40 shadow-2xl"
-              : "relative h-full"
+            isOverlayPeek && "shadow-md"
           )}
         >
           {renderSidebarBody({ collapsed: effectiveCollapsed })}

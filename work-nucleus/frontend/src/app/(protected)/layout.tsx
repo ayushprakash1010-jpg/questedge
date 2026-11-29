@@ -62,10 +62,10 @@ function WorkspaceShell({
         >
           Skip to main content
         </a>
-        <div className="print:hidden">
+        <div className="print:hidden shrink-0">
           <Sidebar userType={userType} />
         </div>
-        <div className="flex flex-1 flex-col overflow-hidden print:h-auto print:block print:overflow-visible">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden print:h-auto print:block print:overflow-visible">
           <div className="print:hidden">
             <TopBar />
           </div>
