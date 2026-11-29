@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { getRecruiterDashboard } from "@/lib/marketplace-api";
 import { MandateCard } from "@/components/marketplace/MandateCard";
 import { useRouter } from "next/navigation";
@@ -13,6 +14,8 @@ import {
   AlertCircle,
   ChevronRight,
   Search,
+  RefreshCw,
+  Compass,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -31,6 +34,16 @@ import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
 import { TrustProfileCard } from "@/components/recruiter/trust-profile-card";
 
+type ChartTab = "funnel" | "velocity";
+
+function formatCompactInr(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return "₹0";
+  const abs = Math.abs(value);
+  if (abs >= 1e7) return `₹${+(value / 1e7).toFixed(1)}Cr`;
+  if (abs >= 1e5) return `₹${+(value / 1e5).toFixed(1)}L`;
+  if (abs >= 1e3) return `₹${+(value / 1e3).toFixed(value % 1000 === 0 ? 0 : 1)}K`;
+  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+}
 
 // ── Referral status step ──────────────────────────────────────────
 
@@ -58,7 +71,7 @@ function FunnelBar({
               {conversionRate}% pass
             </span>
           )}
-          <span className="font-bold text-slate-900">{value}</span>
+          <span className="font-bold text-slate-900 tabular-nums">{value}</span>
         </div>
       </div>
       <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -78,34 +91,58 @@ const referralStatusLabels: Record<string, { label: string; color: string }> = {
   CONSENT_REQUESTED: { label: "Email Sent", color: "bg-blue-50 text-blue-700 border-blue-200" },
   CANDIDATE_ACCEPTED: { label: "Accepted", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   ACTIVATED: { label: "In Pipeline", color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-  CANDIDATE_DECLINED: { label: "Declined", color: "bg-red-50 text-red-600 border-red-200" },
+  UNDER_REVIEW: { label: "Under Review", color: "bg-sky-50 text-sky-700 border-sky-200" },
+  SHORTLISTED: { label: "Shortlisted", color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  INTERVIEW: { label: "Interview", color: "bg-purple-50 text-purple-700 border-purple-200" },
+  SELECTED: { label: "Selected", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  HIRED: { label: "Hired", color: "bg-emerald-50 text-emerald-800 border-emerald-300" },
+  REJECTED: { label: "Not Selected", color: "bg-slate-100 text-slate-600 border-slate-200" },
+  CANDIDATE_DECLINED: { label: "Declined", color: "bg-rose-50 text-rose-600 border-rose-200" },
+  WITHDRAWN: { label: "Withdrawn", color: "bg-slate-100 text-slate-500 border-slate-200" },
 };
+
+function getStatusBadge(status: string) {
+  if (referralStatusLabels[status]) return referralStatusLabels[status];
+  const label = status
+    .toLowerCase()
+    .split("_")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+  return { label, color: "bg-slate-50 text-slate-600 border-slate-200" };
+}
 
 export default function RecruiterDashboardPage() {
   const router = useRouter();
   const [dashboard, setDashboard] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [needsProfile, setNeedsProfile] = useState(false);
   const [token, setToken] = useState<string | null>(null);
+  const [chartTab, setChartTab] = useState<ChartTab>("funnel");
+
+  const loadDashboard = useCallback(async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
+    setRefreshing(true);
+    try {
+      const tokenRes = await fetch("/api/auth/token");
+      const { accessToken } = await tokenRes.json();
+      if (accessToken) setToken(accessToken);
+      const data = await getRecruiterDashboard(accessToken);
+      setDashboard(data);
+    } catch (err: any) {
+      if (err?.status === 400 || err?.status === 404 || err?.message?.includes("profile not found")) {
+        setNeedsProfile(true);
+      }
+      console.error(err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const tokenRes = await fetch("/api/auth/token");
-        const { accessToken } = await tokenRes.json();
-        if (accessToken) setToken(accessToken);
-        const data = await getRecruiterDashboard(accessToken);
-        setDashboard(data);
-      } catch (err: any) {
-        if (err?.status === 400 || err?.status === 404 || err?.message?.includes("profile not found")) {
-          setNeedsProfile(true);
-        }
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+    loadDashboard();
+  }, [loadDashboard]);
 
   if (loading) {
     return <BrandLoader fullscreen={false} message="Loading recruiter dashboard..." />;
@@ -139,272 +176,383 @@ export default function RecruiterDashboardPage() {
 
   const { stats, recentReferrals, topMandates, profile, funnel, rewardBreakdown, timeToHire } = dashboard;
   const totalReferrals = stats.totalReferrals;
+  const hiredCount = funnel?.hired ?? timeToHire?.hiredCount ?? 0;
 
   return (
-    <>
-      <PageHeader 
-        title={`Welcome back, ${profile?.name || "Partner"} 👋`} 
-        subtitle={profile?.headline || "Recruiter Dashboard"} 
+    <div className="space-y-5 pb-8">
+      <PageHeader
+        title={`Welcome back, ${profile?.name || "Partner"} 👋`}
+        subtitle={profile?.headline || "Recruiter Sourcing Overview"}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={refreshing}
+              onClick={() => loadDashboard(true)}
+              className="h-8 gap-1.5 text-xs"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+              Refresh
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => router.push("/recruiter/discover")}
+              className="h-8 gap-1.5 text-xs bg-sky-600 hover:bg-sky-700 text-white"
+            >
+              <Compass className="h-3.5 w-3.5" />
+              Discover Mandates
+            </Button>
+          </div>
+        }
       />
 
-      <div className="space-y-8 pb-8">
-        {/* P4-01: Trust Profile & Verification Tier */}
-        <TrustProfileCard token={token || undefined} />
+      {/* Compact expandable Trust Profile strip */}
+      <TrustProfileCard token={token || undefined} compact onRefresh={() => loadDashboard(true)} />
 
-        {/* KPI row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Primary KPI row (deduplicated) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard
+          title="Total Earned"
+          value={formatCompactInr(Number(stats.totalEarnings || 0))}
+          subValue={
+            (stats.pendingEarnings ?? 0) > 0
+              ? `${formatCompactInr(Number(stats.pendingEarnings))} pending pipeline`
+              : "Paid & approved rewards"
+          }
+          icon={<IndianRupee />}
+          accent="emerald"
+          onClick={() => router.push("/recruiter/earnings")}
+        />
+        <KpiCard
+          title="Active Pipeline"
+          value={stats.activePipeline ?? 0}
+          subValue={
+            (stats.pendingConsents ?? 0) > 0
+              ? `${stats.pendingConsents} awaiting consent`
+              : `${stats.activeMandates ?? 0} active mandate${stats.activeMandates === 1 ? "" : "s"}`
+          }
+          icon={<Users />}
+          accent="cyan"
+          onClick={() => router.push("/recruiter/referrals")}
+        />
+        <KpiCard
+          title="Placement Rate"
+          value={`${stats.placementSuccessRate || 0}%`}
+          subValue={
+            timeToHire?.avgDays
+              ? `Avg ${timeToHire.avgDays}d to hire · ${hiredCount} placed`
+              : `${stats.reputationTier || "BRONZE"} tier`
+          }
+          icon={<TrendingUp />}
+          accent="purple"
+        />
+        <KpiCard
+          title="Total Referrals"
+          value={totalReferrals}
+          subValue={`${stats.reputationTier || "BRONZE"} tier · All time`}
+          icon={<CheckCircle2 />}
+          accent="amber"
+          onClick={() => router.push("/recruiter/referrals")}
+        />
+      </div>
 
-          <KpiCard
-            title="Total Earned"
-            value={`₹${(stats.totalEarnings / 1000).toFixed(0)}K`}
-            subValue="Paid referral rewards"
-            icon={<IndianRupee />}
-            accent="emerald"
-          />
-          <KpiCard
-            title="Reputation Tier"
-            value={stats.reputationTier || 'BRONZE'}
-            subValue="Based on successful placements"
-            icon={<CheckCircle2 />}
-            accent={
-              stats.reputationTier === 'PLATINUM' ? "indigo" :
-              stats.reputationTier === 'GOLD' ? "amber" :
-              stats.reputationTier === 'SILVER' ? "cyan" :
-              "amber"
-            }
-          />
-          <KpiCard
-            title="Placement Rate"
-            value={`${stats.placementSuccessRate || 0}%`}
-            subValue={timeToHire?.avgDays ? `Avg ${timeToHire.avgDays}d to hire` : "Candidates hired"}
-            icon={<TrendingUp />}
-            accent="purple"
-          />
-          <KpiCard
-            title="Total Referrals"
-            value={stats.totalReferrals}
-            subValue="All time pipeline"
-            icon={<Users />}
-            accent="cyan"
-          />
-        </div>
+      {/* Main 2-Column Workspace: Tabbed Analytics (left) + Recent Referrals (right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <Card className="lg:col-span-7 flex flex-col">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
+            <div className="flex items-center gap-1 rounded-lg bg-slate-100/80 p-1">
+              <button
+                type="button"
+                onClick={() => setChartTab("funnel")}
+                className={cn(
+                  "rounded-md px-3 py-1 text-xs font-medium transition-all",
+                  chartTab === "funnel"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
+                )}
+              >
+                Conversion Funnel
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartTab("velocity")}
+                className={cn(
+                  "rounded-md px-3 py-1 text-xs font-medium transition-all",
+                  chartTab === "velocity"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
+                )}
+              >
+                Velocity (6m)
+              </button>
+            </div>
 
-        {/* Reward Distribution Breakdown */}
-        {rewardBreakdown && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-            <div>
-              <p className="text-[11px] text-slate-500 font-medium">Potential Pool</p>
-              <p className="text-base font-bold text-slate-800 mt-0.5">
-                ₹{Number(rewardBreakdown.potential || 0).toLocaleString("en-IN")}
-              </p>
-              <p className="text-[10px] text-slate-400">In pipeline</p>
-            </div>
-            <div>
-              <p className="text-[11px] text-slate-500 font-medium">Pending Approval</p>
-              <p className="text-base font-bold text-amber-600 mt-0.5">
-                ₹{Number(rewardBreakdown.pendingApproval || 0).toLocaleString("en-IN")}
-              </p>
-              <p className="text-[10px] text-slate-400">Offers made</p>
-            </div>
-            <div>
-              <p className="text-[11px] text-slate-500 font-medium">Approved Rewards</p>
-              <p className="text-base font-bold text-indigo-600 mt-0.5">
-                ₹{Number(rewardBreakdown.approved || 0).toLocaleString("en-IN")}
-              </p>
-              <p className="text-[10px] text-slate-400">Awaiting release</p>
-            </div>
-            <div>
-              <p className="text-[11px] text-slate-500 font-medium">Disbursed Total</p>
-              <p className="text-base font-bold text-emerald-600 mt-0.5">
-                ₹{Number(rewardBreakdown.paid || 0).toLocaleString("en-IN")}
-              </p>
-              <p className="text-[10px] text-slate-400">
-                {rewardBreakdown.avgPerHire > 0 ? `Avg ₹${rewardBreakdown.avgPerHire.toLocaleString("en-IN")}/hire` : "Paid out"}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Referral Velocity Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Referral Velocity</CardTitle>
-            <p className="text-sm text-slate-500">Your sourcing momentum over the last 6 months</p>
+            <Link
+              href="/recruiter/earnings"
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-sky-600"
+            >
+              Earnings <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </CardHeader>
-          <CardContent>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={dashboard.monthlyReferrals || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-                  <CartesianGrid vertical={false} stroke="#e2e8f0" strokeDasharray="4 4" />
-                  <Tooltip 
-                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                    labelStyle={{ fontWeight: 'bold', color: '#0f172a' }}
-                  />
-                  <Area type="monotone" dataKey="count" name="Referrals" stroke="#0ea5e9" strokeWidth={3} fillOpacity={1} fill="url(#colorCount)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Referral funnel */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Referral Funnel & Conversion</CardTitle>
-              <p className="text-xs text-slate-400">Conversion velocity across recruitment stages</p>
-            </CardHeader>
-            <CardContent className="space-y-3.5">
-              <FunnelBar
-                label="1. Referred"
-                value={funnel?.referred ?? totalReferrals}
-                max={totalReferrals}
-                color="bg-cyan-500"
-              />
-              <FunnelBar
-                label="2. Consented"
-                value={funnel?.consented ?? (totalReferrals - stats.pendingConsents)}
-                max={totalReferrals}
-                color="bg-sky-500"
-                conversionRate={funnel?.rates?.referredToConsented}
-              />
-              <FunnelBar
-                label="3. Screened"
-                value={funnel?.screened ?? stats.activePipeline}
-                max={totalReferrals}
-                color="bg-indigo-500"
-                conversionRate={funnel?.rates?.consentedToScreened}
-              />
-              <FunnelBar
-                label="4. Interviewed"
-                value={funnel?.interviewed ?? 0}
-                max={totalReferrals}
-                color="bg-purple-500"
-                conversionRate={funnel?.rates?.screenedToInterviewed}
-              />
-              <FunnelBar
-                label="5. Placed / Hired"
-                value={funnel?.hired ?? stats.placementSuccessRate ?? 0}
-                max={totalReferrals}
-                color="bg-emerald-500"
-                conversionRate={funnel?.rates?.interviewedToHired}
-              />
-
-              <div className="pt-3 mt-2 border-t border-slate-100 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500 font-medium">Overall Conversion</span>
-                  <span className="font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                    {funnel?.rates?.overallConversion ?? stats.placementSuccessRate ?? 0}%
-                  </span>
-                </div>
-                {timeToHire?.avgDays ? (
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-500">Avg Time to Placement</span>
-                    <span className="font-semibold text-slate-800">
-                      {timeToHire.avgDays} {timeToHire.avgDays === 1 ? "day" : "days"}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-
-              {totalReferrals === 0 && (
-                <div className="pt-2">
-                  <Button variant="outline" className="w-full text-sky-600 border-sky-200 hover:bg-sky-50" onClick={() => router.push("/recruiter/discover")}>
+          <CardContent className="flex-1 flex flex-col justify-between pt-1">
+            {chartTab === "funnel" ? (
+              totalReferrals === 0 ? (
+                <div className="flex min-h-[210px] flex-col items-center justify-center text-center py-6">
+                  <p className="text-sm font-semibold text-slate-800">No funnel activity yet</p>
+                  <p className="mt-1 max-w-xs text-xs text-slate-500">
+                    Refer candidates to active mandates to track consent and interview conversion.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-4 text-sky-600 border-sky-200 hover:bg-sky-50"
+                    onClick={() => router.push("/recruiter/discover")}
+                  >
                     Discover Jobs
                   </Button>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Recent referrals */}
-          <Card className="lg:col-span-2">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle>Recent Referrals</CardTitle>
-              <Button variant="ghost" size="sm" onClick={() => router.push("/recruiter/referrals")} className="h-8 text-xs text-sky-600">
-                View all <ArrowRight className="ml-1 h-3 w-3" />
-              </Button>
-            </CardHeader>
-            <CardContent>
-              {recentReferrals.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-8 text-center">
-                  <Users className="h-10 w-10 text-slate-200 mb-3" />
-                  <p className="text-sm font-medium text-slate-800">No referrals yet</p>
-                  <p className="text-xs text-slate-500 mt-1 mb-4 max-w-[200px]">Browse active mandates and submit your first referral to start earning.</p>
-                  <Button size="sm" onClick={() => router.push("/recruiter/discover")}>
-                    Browse Mandates
-                  </Button>
-                </div>
               ) : (
-                <div className="space-y-3 mt-2">
-                  {recentReferrals.slice(0, 5).map((ref: any) => {
-                    const statusConfig = referralStatusLabels[ref.status] ?? { label: ref.status, color: "bg-slate-50 text-slate-600 border-slate-200" };
-                    return (
-                      <div key={ref.id} className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
-                        <div className="h-9 w-9 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 text-xs font-bold shrink-0">
-                          {ref.candidateProfile?.name?.[0] ?? "?"}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-800 truncate">{ref.candidateProfile?.name}</p>
-                          <p className="text-xs text-slate-400 truncate">{ref.mandate?.title} · {ref.mandate?.organization?.name}</p>
-                        </div>
-                        <span className={cn("text-xs font-medium border rounded-full px-2.5 py-0.5 shrink-0", statusConfig.color)}>
-                          {statusConfig.label}
-                        </span>
-                      </div>
-                    );
-                  })}
+                <div className="space-y-3.5 py-1">
+                  <FunnelBar
+                    label="1. Referred"
+                    value={funnel?.referred ?? totalReferrals}
+                    max={totalReferrals}
+                    color="bg-cyan-500"
+                  />
+                  <FunnelBar
+                    label="2. Consented"
+                    value={funnel?.consented ?? Math.max(0, totalReferrals - (stats.pendingConsents || 0))}
+                    max={totalReferrals}
+                    color="bg-sky-500"
+                    conversionRate={funnel?.rates?.referredToConsented}
+                  />
+                  <FunnelBar
+                    label="3. Screened"
+                    value={funnel?.screened ?? stats.activePipeline ?? 0}
+                    max={totalReferrals}
+                    color="bg-indigo-500"
+                    conversionRate={funnel?.rates?.consentedToScreened}
+                  />
+                  <FunnelBar
+                    label="4. Interviewed"
+                    value={funnel?.interviewed ?? 0}
+                    max={totalReferrals}
+                    color="bg-purple-500"
+                    conversionRate={funnel?.rates?.screenedToInterviewed}
+                  />
+                  <FunnelBar
+                    label="5. Placed / Hired"
+                    value={hiredCount}
+                    max={totalReferrals}
+                    color="bg-emerald-500"
+                    conversionRate={funnel?.rates?.interviewedToHired}
+                  />
                 </div>
-              )}
-            </CardContent>
-          </Card>
+              )
+            ) : (
+              <div className="h-56 w-full pt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={dashboard.monthlyReferrals || []}
+                    margin={{ top: 10, right: 10, left: -24, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis
+                      dataKey="name"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: "#64748b" }}
+                      dy={8}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: "#64748b" }}
+                    />
+                    <CartesianGrid vertical={false} stroke="#f1f5f9" strokeDasharray="3 3" />
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: "8px",
+                        border: "1px solid #e2e8f0",
+                        boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.08)",
+                      }}
+                      labelStyle={{ fontWeight: "bold", color: "#0f172a" }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="count"
+                      name="Referrals"
+                      stroke="#0ea5e9"
+                      strokeWidth={2.5}
+                      fillOpacity={1}
+                      fill="url(#colorCount)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Recent referrals */}
+        <Card className="lg:col-span-5 flex flex-col">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-base">Recent Referrals</CardTitle>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push("/recruiter/referrals")}
+              className="h-8 text-xs text-sky-600"
+            >
+              View all <ArrowRight className="ml-1 h-3 w-3" />
+            </Button>
+          </CardHeader>
+          <CardContent className="flex-1">
+            {recentReferrals.length === 0 ? (
+              <div className="flex h-full min-h-[190px] flex-col items-center justify-center py-6 text-center">
+                <Users className="h-8 w-8 text-slate-300 mb-2" />
+                <p className="text-sm font-medium text-slate-800">No referrals yet</p>
+                <p className="text-xs text-slate-500 mt-1 mb-3 max-w-[220px]">
+                  Browse active mandates and submit your first referral to start earning.
+                </p>
+                <Button size="sm" onClick={() => router.push("/recruiter/discover")}>
+                  Browse Mandates
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-2.5 pt-1">
+                {recentReferrals.slice(0, 5).map((ref: any) => {
+                  const statusConfig = getStatusBadge(ref.status || "");
+                  return (
+                    <Link
+                      key={ref.id}
+                      href="/recruiter/referrals"
+                      className="flex items-center gap-3 p-2.5 rounded-lg border border-slate-100 hover:bg-slate-50 transition-colors"
+                    >
+                      <div className="h-8 w-8 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 text-xs font-bold shrink-0">
+                        {ref.candidateProfile?.name?.[0] ?? "?"}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-semibold text-slate-800 truncate">
+                          {ref.candidateProfile?.name}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {ref.mandate?.title}
+                          {ref.mandate?.organization?.name ? ` · ${ref.mandate.organization.name}` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "text-[11px] font-medium border rounded-full px-2.5 py-0.5 shrink-0",
+                          statusConfig.color
+                        )}
+                      >
+                        {statusConfig.label}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Slim Single-Row Payout Breakdown Bar */}
+      {rewardBreakdown && (
+        <div className="grid grid-cols-2 md:grid-cols-5 items-center gap-4 rounded-xl border border-slate-200/80 bg-white px-5 py-3.5 shadow-xs">
+          <div>
+            <p className="text-[11px] text-slate-500 font-medium">Potential Pool</p>
+            <p className="text-sm font-semibold text-slate-800 mt-0.5 tabular-nums">
+              ₹{Number(rewardBreakdown.potential || 0).toLocaleString("en-IN")}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-500 font-medium">Pending Approval</p>
+            <p className="text-sm font-semibold text-amber-600 mt-0.5 tabular-nums">
+              ₹{Number(rewardBreakdown.pendingApproval || 0).toLocaleString("en-IN")}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-500 font-medium">Approved Rewards</p>
+            <p className="text-sm font-semibold text-indigo-600 mt-0.5 tabular-nums">
+              ₹{Number(rewardBreakdown.approved || 0).toLocaleString("en-IN")}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-500 font-medium">Avg / Placement</p>
+            <p className="text-sm font-semibold text-emerald-600 mt-0.5 tabular-nums">
+              ₹{Number(rewardBreakdown.avgPerHire || 0).toLocaleString("en-IN")}
+            </p>
+          </div>
+          <div className="col-span-2 md:col-span-1 flex md:justify-end">
+            <Link
+              href="/recruiter/earnings"
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-sky-600"
+            >
+              Earnings <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Active Mandates */}
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold text-slate-800">My Active Mandates</h3>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push("/recruiter/discover")}
+            className="h-8 text-xs text-sky-600"
+          >
+            Browse more <ChevronRight className="ml-1 h-3 w-3" />
+          </Button>
         </div>
 
-        {/* Top mandates */}
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold text-slate-800">My Active Mandates</h3>
-            <Button variant="ghost" size="sm" onClick={() => router.push("/recruiter/discover")} className="h-8 text-xs text-sky-600">
-              Browse more <ChevronRight className="ml-1 h-3 w-3" />
+        {topMandates.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {topMandates.map((m: any) => (
+              <MandateCard
+                key={m.id}
+                {...m}
+                isJoined={true}
+                viewAs="recruiter"
+                onClick={(id) => router.push(`/recruiter/mandates/${id}`)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+                <Search className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-800">No joined mandates yet</p>
+                <p className="text-xs text-slate-500">
+                  Discover open roles with high referral bounties and start submitting candidates.
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => router.push("/recruiter/discover")}
+              className="shrink-0 bg-sky-600 hover:bg-sky-700 text-white"
+            >
+              Discover High-Reward Jobs
             </Button>
           </div>
-          
-          {topMandates.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {topMandates.map((m: any) => (
-                <MandateCard
-                  key={m.id}
-                  {...m}
-                  isJoined={true}
-                  viewAs="recruiter"
-                  onClick={(id) => router.push(`/recruiter/mandates/${id}`)}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="border border-dashed border-slate-200 rounded-xl bg-slate-50 p-8 flex flex-col items-center text-center">
-              <div className="h-12 w-12 rounded-full bg-white flex items-center justify-center shadow-sm mb-3">
-                <Search className="h-6 w-6 text-slate-400" />
-              </div>
-              <p className="text-sm font-semibold text-slate-800">No Active Mandates</p>
-              <p className="text-xs text-slate-500 mt-1 mb-4 max-w-sm">
-                You haven't joined any mandates yet. Discover high-reward jobs and join them to start referring candidates.
-              </p>
-              <Button onClick={() => router.push("/recruiter/discover")}>
-                Discover High-Reward Jobs
-              </Button>
-            </div>
-          )}
-        </div>
+        )}
       </div>
-    </>
+    </div>
   );
 }
