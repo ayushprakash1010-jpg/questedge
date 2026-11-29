@@ -3,6 +3,11 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ToolsService } from './tools.service';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
+import {
+  BulkToolActionDto,
+  ExportOrgDataDto,
+  UpdateFeatureFlagsDto,
+} from './dto/support-operations.dto';
 
 @ApiTags('Support Tools')
 @ApiBearerAuth()
@@ -14,12 +19,8 @@ export class ToolsController {
   @Post('export-data')
   @Roles(Role.SUPPORT_ADMIN)
   @ApiOperation({ summary: 'Export org data for compliance/GDPR requests' })
-  exportData(
-    @Body('orgId') orgId: string,
-    @Body('dataTypes') dataTypes: string[],
-    @Req() req: any,
-  ) {
-    return this.toolsService.exportData(orgId, dataTypes, req.user?.id);
+  exportData(@Body() body: ExportOrgDataDto, @Req() req: any) {
+    return this.toolsService.exportData(body.orgId, body.dataTypes, req.user?.id);
   }
 
   @Get('feature-flags/:orgId')
@@ -33,24 +34,19 @@ export class ToolsController {
   @ApiOperation({ summary: 'Update feature flags for an organization' })
   updateFeatureFlags(
     @Param('orgId') orgId: string,
-    @Body() flags: Record<string, boolean>,
+    @Body() flags: UpdateFeatureFlagsDto,
     @Req() req: any,
   ) {
-    return this.toolsService.updateFeatureFlags(orgId, flags, req.user?.id);
+    const cleanFlags = Object.fromEntries(
+      Object.entries(flags).filter(([, v]) => typeof v === 'boolean'),
+    ) as Record<string, boolean>;
+    return this.toolsService.updateFeatureFlags(orgId, cleanFlags, req.user?.id);
   }
 
   @Post('bulk-action')
   @Roles(Role.SUPPORT_ADMIN)
   @ApiOperation({ summary: 'Execute bulk operations' })
-  bulkAction(
-    @Body()
-    payload: {
-      action: string;
-      params: Record<string, any>;
-      reason?: string;
-    },
-    @Req() req: any,
-  ) {
+  bulkAction(@Body() payload: BulkToolActionDto, @Req() req: any) {
     return this.toolsService.bulkAction(
       payload.action,
       payload.params,

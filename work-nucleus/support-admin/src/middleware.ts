@@ -41,12 +41,12 @@ export async function middleware(request: NextRequest) {
   // ── Normal mode ─────────────────────────────────────────────
   const { auth0 } = await import("./lib/auth0");
 
-  // Skip Auth0 middleware for non-auth API routes
-  if (pathname.startsWith("/api/") && !pathname.startsWith("/api/auth") && !pathname.startsWith("/auth")) {
+  // Skip Auth0 page-redirect middleware for all API routes; route handlers enforce JSON 401/403 directly.
+  if (pathname.startsWith("/api/")) {
     return NextResponse.next();
   }
 
-  // Let Auth0 handle auth routes
+  // Let Auth0 handle auth routes (/auth/*)
   const authResponse = await auth0.middleware(request);
 
   if (pathname.startsWith("/auth")) {
@@ -58,8 +58,8 @@ export async function middleware(request: NextRequest) {
     return authResponse;
   }
 
-  // Protect all other pages — require session
-  const session = await auth0.getSession();
+  // Protect all other pages — require session from the incoming request
+  const session = await auth0.getSession(request);
   if (!session) {
     return NextResponse.redirect(new URL("/login", request.url));
   }

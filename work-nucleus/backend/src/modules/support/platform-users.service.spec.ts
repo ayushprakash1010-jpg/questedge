@@ -277,5 +277,83 @@ describe('PlatformUsersService - Admin Role Management', () => {
       expect(auth0MgmtMock.blockUser).toHaveBeenCalledWith('auth0|u-1');
       invalidateSpy.mockRestore();
     });
+
+    it('blocks self-deactivation, root-owner deactivation, and last active SUPPORT_ADMIN deactivation', async () => {
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+        id: 'admin-self',
+        auth0Sub: 'auth0|self',
+        email: 'self@questedge.in',
+        name: 'Self',
+        orgId: 'org-1',
+        isActive: true,
+        role: Role.SUPPORT_ADMIN,
+      });
+      await expect(
+        service.deactivateUser('admin-self', 'admin-self', 'Self disable test'),
+      ).rejects.toThrow(BadRequestException);
+
+      process.env.SUPPORT_ADMIN_EMAILS = 'root@questedge.in';
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+        id: 'root-id',
+        auth0Sub: 'auth0|root',
+        email: 'root@questedge.in',
+        name: 'Root',
+        orgId: 'org-1',
+        isActive: true,
+        role: Role.SUPPORT_ADMIN,
+      });
+      await expect(
+        service.deactivateUser('root-id', 'other-admin', 'Attempt root disable'),
+      ).rejects.toThrow(BadRequestException);
+      delete process.env.SUPPORT_ADMIN_EMAILS;
+
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+        id: 'last-admin',
+        auth0Sub: 'auth0|last',
+        email: 'last@questedge.in',
+        name: 'Last',
+        orgId: 'org-1',
+        isActive: true,
+        role: Role.SUPPORT_ADMIN,
+      });
+      prismaMock.user.count.mockResolvedValueOnce(1);
+      await expect(
+        service.deactivateUser('last-admin', 'other-admin', 'Disable last admin'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('supports RecruiterProfile and CandidateProfile IDs in bulkUpdateUsers', async () => {
+      prismaMock.user.findMany = jest.fn().mockResolvedValue([]);
+      prismaMock.user.findUnique.mockResolvedValue({ orgId: 'platform-org' });
+      prismaMock.recruiterProfile = {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'rec-1', auth0Sub: 'auth0|rec-1', email: 'rec@test.com', name: 'Rec', isActive: true },
+        ]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      };
+      prismaMock.candidateProfile = {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'cand-1', auth0Sub: 'auth0|cand-1', email: 'cand@test.com', name: 'Cand', isActive: true },
+        ]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      };
+
+      const res = await service.bulkUpdateUsers(
+        ['rec-1', 'cand-1'],
+        'deactivate',
+        'admin-1',
+        'Policy enforcement',
+      );
+      expect(res.updated).toBe(2);
+      expect(prismaMock.recruiterProfile.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['rec-1'] } },
+        data: { isActive: false },
+      });
+      expect(prismaMock.candidateProfile.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['cand-1'] } },
+        data: { isActive: false },
+      });
+      expect(auditMock.log).toHaveBeenCalledTimes(2);
+    });
   });
 });

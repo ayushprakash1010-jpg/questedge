@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
+import { useProfile } from "@/hooks/use-profile";
 
 interface Org {
   id: string;
@@ -35,6 +36,8 @@ function HealthBadge({ score }: { score: number | null }) {
 }
 
 export default function OrganizationsPage() {
+  const { profile } = useProfile();
+  const isAdmin = profile?.role === "SUPPORT_ADMIN";
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -143,14 +146,16 @@ export default function OrganizationsPage() {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
-          <button
-            id="orgs-export-csv"
-            onClick={exportCsv}
-            className="flex items-center gap-1.5 h-9 rounded-md bg-primary text-primary-foreground px-3 text-xs font-medium hover:bg-primary/90 transition-colors"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export CSV
-          </button>
+          {isAdmin && (
+            <button
+              id="orgs-export-csv"
+              onClick={exportCsv}
+              className="flex items-center gap-1.5 h-9 rounded-md bg-primary text-primary-foreground px-3 text-xs font-medium hover:bg-primary/90 transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </button>
+          )}
         </div>
       </div>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { HeartPulse, CheckCircle2, AlertTriangle, XCircle, Clock } from "lucide-react";
+import { AdminOnlyGate } from "@/components/admin-only-gate";
 
 interface HealthStatus {
   status: string;
@@ -35,7 +36,7 @@ function StatusBadge({ status }: { status?: string }) {
   return <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">{status ?? "Unknown"}</span>;
 }
 
-export default function SystemHealthPage() {
+function SystemHealthContent() {
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
@@ -162,5 +163,13 @@ export default function SystemHealthPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function SystemHealthPage() {
+  return (
+    <AdminOnlyGate>
+      <SystemHealthContent />
+    </AdminOnlyGate>
   );
 }

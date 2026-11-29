@@ -20,9 +20,12 @@ export default function SupportAdminLoginPage() {
       return;
     }
 
-    fetch("/api/auth/session")
-      .then((res) => {
-        if (res.ok) {
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then(async (res) => {
+        const isJson = res.headers.get("content-type")?.includes("application/json");
+        if (!res.ok || res.redirected || !isJson) return;
+        const data = await res.json().catch(() => null);
+        if (data?.user?.sub) {
           router.push("/");
         }
       })

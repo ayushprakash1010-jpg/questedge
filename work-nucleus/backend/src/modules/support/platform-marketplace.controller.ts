@@ -18,6 +18,7 @@ import {
 import { Role, MandateStatus } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { PlatformMarketplaceService } from './platform-marketplace.service';
+import { DeactivateAccountDto } from './dto/support-operations.dto';
 
 @ApiTags('Platform Marketplace (Support Admin)')
 @ApiBearerAuth()
@@ -109,7 +110,7 @@ export class PlatformMarketplaceController {
   })
   deactivateRecruiter(
     @Param('recruiterId', ParseUUIDPipe) recruiterId: string,
-    @Body() body: { reason: string },
+    @Body() body: DeactivateAccountDto,
     @Req() req: any,
   ) {
     if (!body.reason || body.reason.trim().length < 10) {

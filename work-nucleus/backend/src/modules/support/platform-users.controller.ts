@@ -22,6 +22,11 @@ import { Role, UserType } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { PlatformUsersService } from './platform-users.service';
 import { AddSupportAdminDto, UpdateUserRoleDto } from './dto/add-support-admin.dto';
+import {
+  ActivateAccountDto,
+  BulkUpdateUsersDto,
+  DeactivateAccountDto,
+} from './dto/support-operations.dto';
 
 @ApiTags('Platform Users (Support Admin)')
 @ApiBearerAuth()
@@ -103,15 +108,9 @@ export class PlatformUsersController {
   @Roles(Role.SUPPORT_ADMIN)
   @ApiOperation({ summary: 'Platform: Bulk activate or deactivate users (SUPPORT_ADMIN only)' })
   bulkUpdateUsers(
-    @Body() body: { userIds: string[]; action: 'activate' | 'deactivate'; reason: string },
+    @Body() body: BulkUpdateUsersDto,
     @Req() req: any,
   ) {
-    if (!body.userIds || body.userIds.length === 0) {
-      throw new BadRequestException('At least one user ID is required');
-    }
-    if (!['activate', 'deactivate'].includes(body.action)) {
-      throw new BadRequestException('Action must be activate or deactivate');
-    }
     if (!body.reason || body.reason.trim().length < 5) {
       throw new BadRequestException('Reason is required');
     }
@@ -136,7 +135,7 @@ export class PlatformUsersController {
   })
   deactivateUser(
     @Param('userId', ParseUUIDPipe) userId: string,
-    @Body() body: { reason: string },
+    @Body() body: DeactivateAccountDto,
     @Req() req: any,
   ) {
     if (!body.reason || body.reason.trim().length < 10) {
@@ -156,7 +155,7 @@ export class PlatformUsersController {
   })
   activateUser(
     @Param('userId', ParseUUIDPipe) userId: string,
-    @Body() body: { reason: string },
+    @Body() body: ActivateAccountDto,
     @Req() req: any,
   ) {
     if (!body.reason || body.reason.trim().length < 5) {

@@ -23,9 +23,11 @@ export default function ProtectedLayout({
   useEffect(() => {
     if (IS_MOCK) return;
 
-    fetch("/api/auth/session")
-      .then((res) => {
-        if (res.ok) {
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then(async (res) => {
+        const isJson = res.headers.get("content-type")?.includes("application/json");
+        const data = isJson ? await res.json().catch(() => null) : null;
+        if (res.ok && !res.redirected && data?.user?.sub) {
           setHasSession(true);
         } else {
           router.push("/login");
@@ -101,7 +103,7 @@ export default function ProtectedLayout({
     );
   }
 
-  if (!["SUPPORT_REP", "SUPPORT_ADMIN"].includes(profile.role ?? "")) {
+  if (!profile.isProvisioned || !["SUPPORT_REP", "SUPPORT_ADMIN"].includes(profile.role ?? "")) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-white">
         <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center shadow-2xl">

@@ -22,6 +22,10 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AggregationService } from '../external-jobs/services/aggregation.service';
 import { ExternalJobsService } from '../external-jobs/external-jobs.service';
+import {
+  ToggleExternalJobDto,
+  VerifyExternalUrlsDto,
+} from './dto/support-operations.dto';
 
 @ApiTags('Platform External Jobs (Support Admin)')
 @ApiBearerAuth()
@@ -137,7 +141,8 @@ export class PlatformExternalJobsController {
   @Post('verify-urls')
   @Roles(Role.SUPPORT_ADMIN)
   @ApiOperation({ summary: 'Run on-demand URL health verification & deactivation' })
-  async verifyUrls(@Body('batchSize') batchSize?: number, @Req() req?: any) {
+  async verifyUrls(@Body() body: VerifyExternalUrlsDto, @Req() req?: any) {
+    const batchSize = body?.batchSize;
     const count = batchSize && batchSize > 0 ? Math.min(batchSize, 100) : 30;
     const startTime = Date.now();
     const result = await this.aggregation.verifyJobUrls(count);
@@ -210,9 +215,10 @@ export class PlatformExternalJobsController {
   @ApiOperation({ summary: 'Toggle active status of an external job' })
   async toggleActive(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body('reason') reason: string,
+    @Body() body: ToggleExternalJobDto,
     @Req() req: any,
   ) {
+    const reason = body?.reason;
     const job = await this.prisma.externalJob.findUniqueOrThrow({
       where: { id },
     });

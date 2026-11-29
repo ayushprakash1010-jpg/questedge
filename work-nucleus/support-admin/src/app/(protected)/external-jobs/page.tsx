@@ -127,6 +127,7 @@ export default function ExternalJobsPage() {
   }, [loadStats, loadJobs]);
 
   async function handleVerifyUrls() {
+    if (!isAdmin) return;
     setVerifying(true);
     setVerifyResult(null);
     try {
@@ -150,6 +151,7 @@ export default function ExternalJobsPage() {
   }
 
   async function handleTriggerSync() {
+    if (!isAdmin) return;
     setSyncing(true);
     setSyncMessage(null);
     try {
@@ -263,7 +265,8 @@ export default function ExternalJobsPage() {
         </div>
       </div>
 
-      {/* Quick Action Operations Panel */}
+      {/* Quick Action Operations Panel (SUPPORT_ADMIN only) */}
+      {isAdmin && (
       <div className="rounded-xl border bg-card p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between border-b pb-3">
           <div>
@@ -349,6 +352,7 @@ export default function ExternalJobsPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

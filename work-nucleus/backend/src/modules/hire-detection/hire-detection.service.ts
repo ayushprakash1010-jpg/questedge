@@ -1050,7 +1050,7 @@ export class HireDetectionService {
 
   // ── Query APIs ─────────────────────────────────────────────────
 
-  /** Get all unresolved bypass flags (for support admin dashboard) */
+  /** Get bypass flags (filterable by resolution status for support dashboard) */
   async getBypassFlags(opts: {
     orgId?: string;
     riskLevel?: BypassRiskLevel;
@@ -1058,11 +1058,12 @@ export class HireDetectionService {
     limit?: number;
     offset?: number;
   }) {
-    const { orgId, riskLevel, isResolved = false, limit = 20, offset = 0 } = opts;
+    const { orgId, riskLevel, isResolved, limit = 20, offset = 0 } = opts;
     const take = Math.min(Math.max(limit, 1), 50);
     const skip = Math.max(offset, 0);
 
-    const where: any = { isResolved };
+    const where: any = {};
+    if (isResolved !== undefined) where.isResolved = isResolved;
     if (orgId) where.orgId = orgId;
     if (riskLevel) where.riskLevel = riskLevel;
 
@@ -1168,7 +1169,7 @@ export class HireDetectionService {
   /** Get bypass flags summary stats */
   async getBypassStats(orgId?: string) {
     const baseWhere = orgId ? { orgId } : {};
-    const [total, unresolved, critical, high, medium, confirmedHires] =
+    const [total, unresolved, critical, high, medium, low, resolved, confirmedHires] =
       await Promise.all([
         this.prisma.hireBypassFlag.count({ where: baseWhere }),
         this.prisma.hireBypassFlag.count({ where: { ...baseWhere, isResolved: false } }),
@@ -1182,11 +1183,33 @@ export class HireDetectionService {
           where: { ...baseWhere, riskLevel: 'MEDIUM', isResolved: false },
         }),
         this.prisma.hireBypassFlag.count({
+          where: { ...baseWhere, riskLevel: 'LOW', isResolved: false },
+        }),
+        this.prisma.hireBypassFlag.count({ where: { ...baseWhere, isResolved: true } }),
+        this.prisma.hireBypassFlag.count({
           where: { ...baseWhere, resolution: 'CONFIRMED_HIRE' },
         }),
       ]);
 
-    return { total, unresolved, critical, high, medium, confirmedHires };
+    return {
+      total,
+      unresolved,
+      critical,
+      high,
+      medium,
+      low,
+      resolved,
+      confirmedHires,
+      totalFlags: total,
+      unresolvedCount: unresolved,
+      criticalCount: critical,
+      highCount: high,
+      mediumCount: medium,
+      lowCount: low,
+      resolvedCount: resolved,
+      confirmedHiresRecovered: confirmedHires,
+      recoveredCommissionValue: 0,
+    };
   }
 
   // ── Helpers ────────────────────────────────────────────────────

@@ -8,11 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { ArrowLeft, Download, Settings, Trash2, CheckCircle } from "lucide-react";
 import Link from "next/link";
+import { AdminOnlyGate } from "@/components/admin-only-gate";
 
 interface OrgOption { id: string; name: string; }
 interface FeatureFlags { [key: string]: boolean; }
 
-export default function BulkToolsPage() {
+function BulkToolsContent() {
   const [tab, setTab] = useState<"export" | "flags" | "bulk">("export");
   const [orgs, setOrgs] = useState<OrgOption[]>([]);
   const [selectedOrg, setSelectedOrg] = useState("");
@@ -306,5 +307,13 @@ export default function BulkToolsPage() {
         </Card>
       )}
     </div>
+  );
+}
+
+export default function BulkToolsPage() {
+  return (
+    <AdminOnlyGate>
+      <BulkToolsContent />
+    </AdminOnlyGate>
   );
 }

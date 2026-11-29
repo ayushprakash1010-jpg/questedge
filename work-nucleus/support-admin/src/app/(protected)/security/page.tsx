@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Shield, Clock, Search } from "lucide-react";
+import { AdminOnlyGate } from "@/components/admin-only-gate";
 
 interface AuditEntry {
   id: string;
@@ -28,7 +29,7 @@ interface SecurityEntry {
 
 type Tab = "audit" | "security";
 
-export default function SecurityPage() {
+function SecurityContent() {
   const [tab, setTab] = useState<Tab>("audit");
   const [auditData, setAuditData] = useState<AuditEntry[]>([]);
   const [secData, setSecData] = useState<SecurityEntry[]>([]);
@@ -189,5 +190,13 @@ export default function SecurityPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function SecurityPage() {
+  return (
+    <AdminOnlyGate>
+      <SecurityContent />
+    </AdminOnlyGate>
   );
 }

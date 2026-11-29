@@ -6,6 +6,7 @@ import {
   Filter, X, Clock, User, Database, Zap,
 } from "lucide-react";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
+import { AdminOnlyGate } from "@/components/admin-only-gate";
 
 interface AuditEntry {
   id: string;
@@ -31,7 +32,7 @@ function actionColor(action: string) {
   return "text-blue-500 bg-blue-500/10";
 }
 
-export default function AuditLogsPage() {
+function AuditLogsContent() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -376,5 +377,13 @@ export default function AuditLogsPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function AuditLogsPage() {
+  return (
+    <AdminOnlyGate>
+      <AuditLogsContent />
+    </AdminOnlyGate>
   );
 }

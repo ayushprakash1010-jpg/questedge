@@ -224,5 +224,54 @@ describe('HireDetectionService', () => {
       );
     });
   });
+
+  describe('getBypassFlags & getBypassStats', () => {
+    it('passes isResolved undefined when omitted so both resolved and unresolved flags load', async () => {
+      await service.getBypassFlags({});
+      expect(prisma.hireBypassFlag.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {},
+        }),
+      );
+
+      await service.getBypassFlags({ isResolved: true });
+      expect(prisma.hireBypassFlag.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: { isResolved: true },
+        }),
+      );
+
+      const { HireDetectionController } = await import('./hire-detection.controller');
+      const mockSvc: any = { getBypassFlags: jest.fn().mockResolvedValue({ data: [], meta: {} }) };
+      const ctrl = new HireDetectionController(mockSvc);
+      await ctrl.getBypassFlags({ role: 'SUPPORT_ADMIN' }, undefined, undefined, undefined);
+      expect(mockSvc.getBypassFlags).toHaveBeenCalledWith(
+        expect.objectContaining({ isResolved: undefined }),
+      );
+      await ctrl.getBypassFlags({ role: 'SUPPORT_ADMIN' }, undefined, undefined, 'false');
+      expect(mockSvc.getBypassFlags).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isResolved: false }),
+      );
+    });
+
+    it('returns non-hardcoded bypass statistics from database counts', async () => {
+      prisma.hireBypassFlag.count
+        .mockResolvedValueOnce(10)
+        .mockResolvedValueOnce(4)
+        .mockResolvedValueOnce(1)
+        .mockResolvedValueOnce(2)
+        .mockResolvedValueOnce(1)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(6)
+        .mockResolvedValueOnce(2);
+
+      const stats = await service.getBypassStats();
+      expect(stats.total).toBe(10);
+      expect(stats.unresolved).toBe(4);
+      expect(stats.resolved).toBe(6);
+      expect(stats.confirmedHires).toBe(2);
+      expect(stats.recoveredCommissionValue).toBe(0);
+    });
+  });
 });
 

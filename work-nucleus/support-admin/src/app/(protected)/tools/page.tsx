@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Eye, History, Database, Settings } from "lucide-react";
 import Link from "next/link";
+import { useProfile } from "@/hooks/use-profile";
 
 const tools = [
   {
@@ -11,6 +12,7 @@ const tools = [
     icon: Eye,
     href: "/tools/shadow",
     color: "text-blue-600",
+    adminOnly: false,
   },
   {
     title: "Session History",
@@ -18,6 +20,7 @@ const tools = [
     icon: History,
     href: "/tools/sessions",
     color: "text-purple-600",
+    adminOnly: false,
   },
   {
     title: "Bulk Operations",
@@ -25,10 +28,15 @@ const tools = [
     icon: Database,
     href: "/tools/bulk",
     color: "text-green-600",
+    adminOnly: true,
   },
 ];
 
 export default function ToolsPage() {
+  const { profile } = useProfile();
+  const isAdmin = profile?.role === "SUPPORT_ADMIN";
+  const visibleTools = tools.filter((t) => !t.adminOnly || isAdmin);
+
   return (
     <div className="space-y-6">
       <div>
@@ -37,7 +45,7 @@ export default function ToolsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {tools.map((tool) => (
+        {visibleTools.map((tool) => (
           <Link key={tool.href} href={tool.href}>
             <Card className="hover:shadow-md transition-shadow cursor-pointer h-full">
               <CardHeader>

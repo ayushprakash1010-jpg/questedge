@@ -16,6 +16,7 @@ import { CreateTicketDto } from './dto/create-ticket.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
 import { CreateNoteDto } from './dto/create-note.dto';
 import { EscalateTicketDto } from './dto/escalate-ticket.dto';
+import { AssignTicketDto } from './dto/support-operations.dto';
 
 @ApiTags('Support Tickets')
 @ApiBearerAuth()
@@ -82,10 +83,10 @@ export class TicketsController {
   @ApiOperation({ summary: 'Assign or reassign a ticket' })
   assignTicket(
     @Param('id') id: string,
-    @Body('assigneeId') assigneeId: string,
+    @Body() body: AssignTicketDto,
     @Req() req: any,
   ) {
-    return this.ticketsService.assignTicket(id, assigneeId, req.user?.id);
+    return this.ticketsService.assignTicket(id, body.assigneeId, req.user?.id);
   }
 
   @Post(':id/escalate')

@@ -259,7 +259,7 @@ export default function UsersPage() {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
-          {someSelected && (
+          {isSuperAdmin && someSelected && (
             <button
               id="users-bulk-action-btn"
               onClick={() => setShowBulkPanel(true)}
@@ -269,14 +269,16 @@ export default function UsersPage() {
               Bulk Action ({selected.size})
             </button>
           )}
-          <button
-            id="users-export-csv"
-            onClick={exportCsv}
-            className="flex items-center gap-1.5 h-9 rounded-md border px-3 text-xs font-medium hover:bg-accent transition-colors"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export CSV
-          </button>
+          {isSuperAdmin && (
+            <button
+              id="users-export-csv"
+              onClick={exportCsv}
+              className="flex items-center gap-1.5 h-9 rounded-md border px-3 text-xs font-medium hover:bg-accent transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </button>
+          )}
           {isSuperAdmin && (
             <button
               id="users-add-admin-btn"
@@ -314,7 +316,7 @@ export default function UsersPage() {
       )}
 
       {/* Bulk Action Panel */}
-      {showBulkPanel && (
+      {isSuperAdmin && showBulkPanel && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold flex items-center gap-1.5">
@@ -422,16 +424,18 @@ export default function UsersPage() {
         <table className="w-full text-sm" aria-label="Users table" aria-busy={loading}>
           <thead className="border-b bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th scope="col" className="px-4 py-3 text-left">
-                <button
-                  id="users-select-all"
-                  onClick={toggleAll}
-                  aria-label={allSelected ? "Deselect all" : "Select all"}
-                  className="text-primary hover:text-primary/80 transition-colors"
-                >
-                  {allSelected ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
-                </button>
-              </th>
+              {isSuperAdmin && (
+                <th scope="col" className="px-4 py-3 text-left">
+                  <button
+                    id="users-select-all"
+                    onClick={toggleAll}
+                    aria-label={allSelected ? "Deselect all" : "Select all"}
+                    className="text-primary hover:text-primary/80 transition-colors"
+                  >
+                    {allSelected ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
+                  </button>
+                </th>
+              )}
               <th scope="col" className="px-4 py-3 text-left font-semibold">Name</th>
               <th scope="col" className="px-4 py-3 text-left font-semibold">Email</th>
               <th scope="col" className="px-4 py-3 text-left font-semibold">Type</th>
@@ -442,27 +446,29 @@ export default function UsersPage() {
             </tr>
           </thead>
           {loading ? (
-            <TableSkeleton cols={8} rows={8} />
+            <TableSkeleton cols={isSuperAdmin ? 8 : 7} rows={8} />
           ) : error ? (
-            <tbody><tr><td colSpan={8}><ErrorState message={error} onRetry={fetchUsers} /></td></tr></tbody>
+            <tbody><tr><td colSpan={isSuperAdmin ? 8 : 7}><ErrorState message={error} onRetry={fetchUsers} /></td></tr></tbody>
           ) : users.length === 0 ? (
-            <tbody><tr><td colSpan={8}><EmptyState title="No users found" description="Try adjusting your search or filters." /></td></tr></tbody>
+            <tbody><tr><td colSpan={isSuperAdmin ? 8 : 7}><EmptyState title="No users found" description="Try adjusting your search or filters." /></td></tr></tbody>
           ) : (
             <tbody className="divide-y">
               {users.map((user) => (
                 <tr
                   key={user.id}
-                  className={`hover:bg-muted/20 transition-colors ${selected.has(user.id) ? "bg-primary/5" : ""}`}
+                  className={`hover:bg-muted/20 transition-colors ${isSuperAdmin && selected.has(user.id) ? "bg-primary/5" : ""}`}
                 >
-                  <td className="px-4 py-3">
-                    <button
-                      onClick={() => toggleUser(user.id)}
-                      aria-label={`${selected.has(user.id) ? "Deselect" : "Select"} ${user.name}`}
-                      className="text-primary hover:text-primary/80 transition-colors"
-                    >
-                      {selected.has(user.id) ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4 text-muted-foreground" />}
-                    </button>
-                  </td>
+                  {isSuperAdmin && (
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => toggleUser(user.id)}
+                        aria-label={`${selected.has(user.id) ? "Deselect" : "Select"} ${user.name}`}
+                        className="text-primary hover:text-primary/80 transition-colors"
+                      >
+                        {selected.has(user.id) ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4 text-muted-foreground" />}
+                      </button>
+                    </td>
+                  )}
                   <td className="px-4 py-3 font-medium">{user.name}</td>
                   <td className="px-4 py-3 text-muted-foreground">{user.email}</td>
                   <td className="px-4 py-3"><StatusBadge value={user.userType || "COMPANY_USER"} /></td>

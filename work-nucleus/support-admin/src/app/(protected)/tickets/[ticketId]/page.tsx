@@ -66,11 +66,20 @@ export default function TicketDetailPage() {
   const [noteText, setNoteText] = useState("");
   const [isInternal, setIsInternal] = useState(true);
   const [submittingNote, setSubmittingNote] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [showEscalateForm, setShowEscalateForm] = useState(false);
+  const [escalateLevel, setEscalateLevel] = useState<"L1" | "L2" | "L3" | "MANAGEMENT">("L2");
+  const [escalateReason, setEscalateReason] = useState("");
 
   const fetchTicket = () => {
     fetch(`/api/support/tickets/${ticketId}`)
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error("Ticket not found");
+        return r.json();
+      })
       .then(setTicket)
+      .catch(() => setTicket(null))
       .finally(() => setLoading(false));
   };
 
@@ -79,19 +88,68 @@ export default function TicketDetailPage() {
   const addNote = async () => {
     if (!noteText.trim()) return;
     setSubmittingNote(true);
-    await fetch(`/api/support/tickets/${ticketId}/notes`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: noteText, isInternal }),
-    });
-    setNoteText("");
-    fetchTicket();
-    setSubmittingNote(false);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/support/tickets/${ticketId}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: noteText, isInternal }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || err.error || "Failed to add note");
+      }
+      setNoteText("");
+      fetchTicket();
+    } catch (e: any) {
+      setActionError(e.message || "Failed to add note");
+    } finally {
+      setSubmittingNote(false);
+    }
   };
 
-  const handleAction = async (action: string) => {
-    await fetch(`/api/support/tickets/${ticketId}/${action}`, { method: "POST" });
-    fetchTicket();
+  const handleAction = async (action: "resolve" | "close") => {
+    setActionLoading(true);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/support/tickets/${ticketId}/${action}`, { method: "POST" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || err.error || `Failed to ${action} ticket`);
+      }
+      fetchTicket();
+    } catch (e: any) {
+      setActionError(e.message || `Failed to ${action} ticket`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const submitEscalate = async () => {
+    if (!escalateReason.trim()) {
+      setActionError("Escalation reason is required");
+      return;
+    }
+    setActionLoading(true);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/support/tickets/${ticketId}/escalate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ level: escalateLevel, reason: escalateReason.trim() }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || err.error || "Failed to escalate ticket");
+      }
+      setShowEscalateForm(false);
+      setEscalateReason("");
+      fetchTicket();
+    } catch (e: any) {
+      setActionError(e.message || "Failed to escalate ticket");
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   if (loading) {
@@ -251,18 +309,58 @@ export default function TicketDetailPage() {
           <Card>
             <CardHeader><CardTitle className="text-sm">Actions</CardTitle></CardHeader>
             <CardContent className="space-y-2">
+              {actionError && (
+                <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {actionError}
+                </div>
+              )}
               {ticket.status !== "RESOLVED" && ticket.status !== "CLOSED" && (
                 <>
-                  <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => handleAction("resolve")}>
+                  <Button variant="outline" size="sm" className="w-full justify-start" disabled={actionLoading} onClick={() => handleAction("resolve")}>
                     <CheckCircle className="h-4 w-4 mr-2 text-green-600" /> Resolve
                   </Button>
-                  <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => handleAction("escalate")}>
+                  <Button variant="outline" size="sm" className="w-full justify-start" disabled={actionLoading} onClick={() => setShowEscalateForm((v) => !v)}>
                     <AlertTriangle className="h-4 w-4 mr-2 text-red-600" /> Escalate
                   </Button>
+                  {showEscalateForm && (
+                    <div className="rounded-md border bg-slate-50 p-3 space-y-2 text-xs">
+                      <div>
+                        <label className="block font-medium mb-1">Escalation Level</label>
+                        <select
+                          value={escalateLevel}
+                          onChange={(e) => setEscalateLevel(e.target.value as any)}
+                          className="w-full rounded border bg-white px-2 py-1.5 text-xs"
+                        >
+                          <option value="L1">L1</option>
+                          <option value="L2">L2</option>
+                          <option value="L3">L3</option>
+                          <option value="MANAGEMENT">MANAGEMENT</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-medium mb-1">Reason *</label>
+                        <textarea
+                          rows={2}
+                          value={escalateReason}
+                          onChange={(e) => setEscalateReason(e.target.value)}
+                          placeholder="Why is this ticket being escalated?"
+                          className="w-full rounded border bg-white px-2 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div className="flex gap-2 justify-end">
+                        <Button variant="ghost" size="sm" onClick={() => setShowEscalateForm(false)} disabled={actionLoading}>
+                          Cancel
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={submitEscalate} disabled={actionLoading || !escalateReason.trim()}>
+                          {actionLoading ? "Escalating..." : "Confirm Escalate"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
               {ticket.status === "RESOLVED" && (
-                <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => handleAction("close")}>
+                <Button variant="outline" size="sm" className="w-full justify-start" disabled={actionLoading} onClick={() => handleAction("close")}>
                   <XCircle className="h-4 w-4 mr-2" /> Close Ticket
                 </Button>
               )}

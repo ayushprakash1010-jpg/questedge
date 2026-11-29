@@ -125,9 +125,14 @@ export class HireDetectionController {
     return this.hireDetection.getBypassFlags({
       orgId: scopedOrgId,
       riskLevel: riskLevel as any,
-      isResolved: isResolved === 'true',
-      limit: limit ? parseInt(limit) : undefined,
-      offset: offset ? parseInt(offset) : undefined,
+      isResolved:
+        isResolved === 'true'
+          ? true
+          : isResolved === 'false'
+            ? false
+            : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+      offset: offset ? parseInt(offset, 10) : undefined,
     });
   }
 

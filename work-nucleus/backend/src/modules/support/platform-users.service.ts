@@ -354,6 +354,65 @@ export class PlatformUsersService {
     throw new NotFoundException(`User with ID ${userId} not found`);
   }
 
+  private isProtectedRootOwner(user: {
+    email?: string | null;
+    auth0Sub?: string | null;
+  }): boolean {
+    const supportAdminEmails = (process.env.SUPPORT_ADMIN_EMAILS || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    const supportAdminSubs = (process.env.SUPPORT_ADMIN_SUBS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return Boolean(
+      (user.email && supportAdminEmails.includes(user.email.toLowerCase())) ||
+        (user.auth0Sub && supportAdminSubs.includes(user.auth0Sub)),
+    );
+  }
+
+  private async assertCanDemoteOrDeactivateUser(
+    target: {
+      id: string;
+      email?: string | null;
+      auth0Sub?: string | null;
+      role?: Role | null;
+      isActive?: boolean;
+    },
+    actorId: string,
+    operation: 'demote' | 'deactivate',
+  ): Promise<void> {
+    if (actorId && actorId === target.id) {
+      throw new BadRequestException(
+        operation === 'demote'
+          ? 'You cannot remove your own admin access'
+          : 'You cannot deactivate your own account',
+      );
+    }
+
+    if (this.isProtectedRootOwner(target)) {
+      throw new BadRequestException(
+        operation === 'demote'
+          ? 'Root platform owner cannot be demoted'
+          : 'Root platform owner cannot be deactivated',
+      );
+    }
+
+    if (target.role === Role.SUPPORT_ADMIN && target.isActive !== false) {
+      const activeSupportAdmins = await this.prisma.user.count({
+        where: { role: Role.SUPPORT_ADMIN, isActive: true },
+      });
+      if (activeSupportAdmins <= 1) {
+        throw new BadRequestException(
+          operation === 'demote'
+            ? 'Cannot demote the last active SUPPORT_ADMIN'
+            : 'Cannot deactivate the last active SUPPORT_ADMIN',
+        );
+      }
+    }
+  }
+
   private async setProfileActiveState(
     userId: string,
     actorId: string,
@@ -382,6 +441,9 @@ export class PlatformUsersService {
       },
     });
     if (user) {
+      if (!isActive) {
+        await this.assertCanDemoteOrDeactivateUser(user, actorId, 'deactivate');
+      }
       await this.prisma.user.update({
         where: { id: userId },
         data: { isActive },
@@ -457,37 +519,124 @@ export class PlatformUsersService {
     actorId: string,
     reason: string,
   ) {
+    const uniqueIds = Array.from(new Set(userIds));
     const isActive = action === 'activate';
     const syncAction = isActive ? 'unblock' : 'block';
+    const auditAction = isActive
+      ? 'ADMIN_USER_BULK_ACTIVATED'
+      : 'ADMIN_USER_BULK_DEACTIVATED';
 
-    // Fetch all target users
     const users = await this.prisma.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, auth0Sub: true, email: true, name: true, orgId: true, isActive: true },
+      where: { id: { in: uniqueIds } },
+      select: {
+        id: true,
+        auth0Sub: true,
+        email: true,
+        name: true,
+        orgId: true,
+        isActive: true,
+        role: true,
+      },
     });
+    const toUpdateUsers = users.filter((u) => u.isActive !== isActive);
 
-    // Only update users that need a change
-    const toUpdate = users.filter((u) => u.isActive !== isActive);
-    if (toUpdate.length === 0) return { updated: 0, skipped: users.length };
+    if (!isActive && toUpdateUsers.length > 0) {
+      for (const user of toUpdateUsers) {
+        if (actorId && actorId === user.id) {
+          throw new BadRequestException('You cannot deactivate your own account');
+        }
+        if (this.isProtectedRootOwner(user)) {
+          throw new BadRequestException('Root platform owner cannot be deactivated');
+        }
+      }
+      const supportAdminsToDisable = toUpdateUsers.filter(
+        (u) => u.role === Role.SUPPORT_ADMIN && u.isActive !== false,
+      ).length;
+      if (supportAdminsToDisable > 0) {
+        const activeSupportAdmins = await this.prisma.user.count({
+          where: { role: Role.SUPPORT_ADMIN, isActive: true },
+        });
+        if (activeSupportAdmins - supportAdminsToDisable <= 0) {
+          throw new BadRequestException(
+            'Cannot deactivate the last active SUPPORT_ADMIN',
+          );
+        }
+      }
+    }
 
-    await this.prisma.user.updateMany({
-      where: { id: { in: toUpdate.map((u) => u.id) } },
-      data: { isActive },
-    });
+    const matchedUserIds = new Set(users.map((u) => u.id));
+    const remainingIds = uniqueIds.filter((id) => !matchedUserIds.has(id));
 
+    const recruiters =
+      remainingIds.length > 0 && this.prisma.recruiterProfile
+        ? await this.prisma.recruiterProfile.findMany({
+            where: { id: { in: remainingIds } },
+            select: { id: true, auth0Sub: true, email: true, name: true, isActive: true },
+          })
+        : [];
+    const matchedRecIds = new Set(recruiters.map((r) => r.id));
+    const candidateIds = remainingIds.filter((id) => !matchedRecIds.has(id));
+
+    const candidates =
+      candidateIds.length > 0 && this.prisma.candidateProfile
+        ? await this.prisma.candidateProfile.findMany({
+            where: { id: { in: candidateIds } },
+            select: { id: true, auth0Sub: true, email: true, name: true, isActive: true },
+          })
+        : [];
+
+    const toUpdateRecruiters = recruiters.filter((r) => r.isActive !== isActive);
+    const toUpdateCandidates = candidates.filter((c) => c.isActive !== isActive);
+
+    const totalMatched = users.length + recruiters.length + candidates.length;
+    const totalUpdated =
+      toUpdateUsers.length + toUpdateRecruiters.length + toUpdateCandidates.length;
+
+    if (totalUpdated === 0) {
+      return { updated: 0, skipped: totalMatched };
+    }
+
+    if (toUpdateUsers.length > 0) {
+      await this.prisma.user.updateMany({
+        where: { id: { in: toUpdateUsers.map((u) => u.id) } },
+        data: { isActive },
+      });
+    }
+    if (toUpdateRecruiters.length > 0) {
+      await this.prisma.recruiterProfile.updateMany({
+        where: { id: { in: toUpdateRecruiters.map((r) => r.id) } },
+        data: { isActive },
+      });
+    }
+    if (toUpdateCandidates.length > 0) {
+      await this.prisma.candidateProfile.updateMany({
+        where: { id: { in: toUpdateCandidates.map((c) => c.id) } },
+        data: { isActive },
+      });
+    }
+
+    const authTargets = [
+      ...toUpdateUsers,
+      ...toUpdateRecruiters,
+      ...toUpdateCandidates,
+    ];
     await Promise.all(
-      toUpdate.map((user) =>
-        syncAuth0ActivationState(user.auth0Sub, syncAction, this.auth0Management),
+      authTargets.map((target) =>
+        syncAuth0ActivationState(target.auth0Sub, syncAction, this.auth0Management),
       ),
     );
 
-    // Audit each update
-    await Promise.all(
-      toUpdate.map((user) =>
+    const auditFallbackOrgId =
+      toUpdateRecruiters.length > 0 || toUpdateCandidates.length > 0
+        ? await this.getValidOrgId(actorId)
+        : undefined;
+
+    await Promise.all([
+      ...toUpdateUsers.map((user) =>
         this.auditService.log({
           orgId: user.orgId,
           userId: actorId,
-          action: isActive ? 'ADMIN_USER_BULK_ACTIVATED' : 'ADMIN_USER_BULK_DEACTIVATED',
+          action: auditAction,
           entityType: 'USER',
           entityId: user.id,
           changes: {
@@ -499,12 +648,44 @@ export class PlatformUsersService {
           },
         }),
       ),
-    );
+      ...toUpdateRecruiters.map((recruiter) =>
+        this.auditService.log({
+          orgId: auditFallbackOrgId!,
+          userId: actorId,
+          action: auditAction,
+          entityType: 'RECRUITER_PROFILE',
+          entityId: recruiter.id,
+          changes: {
+            before: { isActive: !isActive },
+            after: { isActive },
+            reason,
+            targetEmail: recruiter.email,
+            bulkOperation: true,
+          },
+        }),
+      ),
+      ...toUpdateCandidates.map((candidate) =>
+        this.auditService.log({
+          orgId: auditFallbackOrgId!,
+          userId: actorId,
+          action: auditAction,
+          entityType: 'CANDIDATE_PROFILE',
+          entityId: candidate.id,
+          changes: {
+            before: { isActive: !isActive },
+            after: { isActive },
+            reason,
+            targetEmail: candidate.email,
+            bulkOperation: true,
+          },
+        }),
+      ),
+    ]);
 
     return {
-      updated: toUpdate.length,
-      skipped: users.length - toUpdate.length,
-      message: `${toUpdate.length} user(s) ${action}d successfully`,
+      updated: totalUpdated,
+      skipped: totalMatched - totalUpdated,
+      message: `${totalUpdated} user(s) ${action}d successfully`,
     };
   }
 
@@ -756,33 +937,9 @@ export class PlatformUsersService {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
 
-    // Protect root admin owners (from SUPPORT_ADMIN_EMAILS / SUPPORT_ADMIN_SUBS) and last active SUPPORT_ADMIN from demotion
-    const supportAdminEmails = (process.env.SUPPORT_ADMIN_EMAILS || '')
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
-    const supportAdminSubs = (process.env.SUPPORT_ADMIN_SUBS || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const isProtectedOwner =
-      (user.email && supportAdminEmails.includes(user.email.toLowerCase())) ||
-      (user.auth0Sub && supportAdminSubs.includes(user.auth0Sub));
-    if (isProtectedOwner && role !== Role.SUPPORT_ADMIN) {
-      throw new BadRequestException('Root platform owner cannot be demoted');
-    }
-    if (user.role === Role.SUPPORT_ADMIN && role !== Role.SUPPORT_ADMIN) {
-      const activeSupportAdmins = await this.prisma.user.count({
-        where: { role: Role.SUPPORT_ADMIN, isActive: true },
-      });
-      if (activeSupportAdmins <= 1) {
-        throw new BadRequestException('Cannot demote the last active SUPPORT_ADMIN');
-      }
-    }
-
-    // Protect self-lockout
-    if (actorId === user.id && role !== Role.SUPPORT_ADMIN) {
-      throw new BadRequestException('You cannot remove your own admin access');
+    // Protect root owners, last active SUPPORT_ADMIN, and self-lockout on demotion
+    if (role !== Role.SUPPORT_ADMIN) {
+      await this.assertCanDemoteOrDeactivateUser(user, actorId, 'demote');
     }
 
     const previousRole = user.role;

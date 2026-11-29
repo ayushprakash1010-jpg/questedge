@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Bot, TrendingUp, Zap, AlertCircle, BarChart2, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { AdminOnlyGate } from "@/components/admin-only-gate";
 
 interface AiDashboard {
   period: { from: string; to: string; days: number };
@@ -29,7 +30,7 @@ function KpiCard({ label, value, sub, icon: Icon, color }: { label: string; valu
   );
 }
 
-export default function AiOperationsPage() {
+function AiOperationsContent() {
   const [data, setData] = useState<AiDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -153,5 +154,13 @@ export default function AiOperationsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AiOperationsPage() {
+  return (
+    <AdminOnlyGate>
+      <AiOperationsContent />
+    </AdminOnlyGate>
   );
 }

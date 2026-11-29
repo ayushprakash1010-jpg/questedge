@@ -27,51 +27,76 @@ export default function ShadowModePage() {
   const [reason, setReason] = useState("");
   const [activeSession, setActiveSession] = useState<ActiveSession | null>(null);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/support/organizations?limit=100")
       .then((r) => r.json())
-      .then((d) => setOrgs((d.data || []).map((o: any) => ({ id: o.id, name: o.name }))));
+      .then((d) => setOrgs((d.data || []).map((o: any) => ({ id: o.id, name: o.name }))))
+      .catch(() => setOrgs([]));
 
     fetch("/api/support/sessions/active")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((sessions) => {
         if (Array.isArray(sessions) && sessions.length > 0) {
           setActiveSession(sessions[0]);
         }
-      });
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     if (!selectedOrg) { setUsers([]); return; }
     fetch(`/api/support/organizations/${selectedOrg}/users`)
-      .then((r) => r.json())
-      .then((d) => setUsers(d.data || d));
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((d) => setUsers(Array.isArray(d) ? d : d.data || []))
+      .catch(() => setUsers([]));
   }, [selectedOrg]);
 
   const startSession = async () => {
-    if (!selectedOrg || !reason) return;
+    if (!selectedOrg || !reason.trim()) return;
     setLoading(true);
-    const res = await fetch("/api/support/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        targetOrgId: selectedOrg,
-        targetUserId: selectedUser || undefined,
-        reason,
-      }),
-    });
-    if (res.ok) {
-      const session = await res.json();
-      setActiveSession(session);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/support/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetOrgId: selectedOrg,
+          targetUserId: selectedUser || undefined,
+          reason: reason.trim(),
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(payload.message || payload.error || `Failed to start session (${res.status})`);
+        return;
+      }
+      setActiveSession(payload);
+    } catch {
+      setErrorMsg("Network error while starting session");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const endSession = async () => {
     if (!activeSession) return;
-    await fetch(`/api/support/sessions/${activeSession.id}/end`, { method: "POST" });
-    setActiveSession(null);
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/support/sessions/${activeSession.id}/end`, { method: "POST" });
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}));
+        setErrorMsg(payload.message || payload.error || `Failed to end session (${res.status})`);
+        return;
+      }
+      setActiveSession(null);
+    } catch {
+      setErrorMsg("Network error while ending session");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -82,6 +107,12 @@ export default function ShadowModePage() {
         </Link>
         <h1 className="text-2xl font-bold">Shadow Mode</h1>
       </div>
+
+      {errorMsg && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorMsg}
+        </div>
+      )}
 
       {activeSession ? (
         <Card className="border-blue-200 bg-blue-50">

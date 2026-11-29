@@ -21,10 +21,11 @@ import {
   Award,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useProfile } from "@/hooks/use-profile";
 
 interface Signal {
   type: string;
-  weight: number;
+  weight?: number;
   detail: string;
 }
 
@@ -32,11 +33,16 @@ interface BypassFlag {
   id: string;
   mandateId: string;
   orgId: string;
-  companyName: string;
-  mandateTitle: string;
-  candidateName: string;
-  candidateEmail: string;
-  recruiterName: string;
+  companyName?: string;
+  mandateTitle?: string;
+  candidateName?: string;
+  candidateEmail?: string;
+  recruiterName?: string;
+  referral?: {
+    candidateProfile?: { name?: string; email?: string } | null;
+    recruiter?: { name?: string; email?: string } | null;
+    mandate?: { title?: string; organization?: { name?: string } | null } | null;
+  } | null;
   riskLevel: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
   riskScore: number;
   signals: Signal[];
@@ -49,13 +55,21 @@ interface BypassFlag {
 }
 
 interface BypassStats {
-  totalFlags: number;
-  unresolvedCount: number;
-  criticalCount: number;
-  highCount: number;
-  mediumCount: number;
-  lowCount: number;
-  resolvedCount: number;
+  total?: number;
+  unresolved?: number;
+  critical?: number;
+  high?: number;
+  medium?: number;
+  low?: number;
+  resolved?: number;
+  confirmedHires?: number;
+  totalFlags?: number;
+  unresolvedCount?: number;
+  criticalCount?: number;
+  highCount?: number;
+  mediumCount?: number;
+  lowCount?: number;
+  resolvedCount?: number;
   confirmedHiresRecovered?: number;
   recoveredCommissionValue?: number;
 }
@@ -63,7 +77,8 @@ interface BypassStats {
 interface TrustScore {
   id: string;
   orgId: string;
-  companyName: string;
+  companyName?: string;
+  organization?: { id: string; name: string; industry?: string } | null;
   trustLevel: "TRUSTED" | "STANDARD" | "FLAGGED" | "SUSPENDED";
   responseRate: number;
   hireReportRate: number;
@@ -88,14 +103,38 @@ const TRUST_BADGES: Record<string, { label: string; bg: string; text: string }> 
   SUSPENDED: { label: "Suspended", bg: "bg-red-50", text: "text-red-700" },
 };
 
+function normalizeFlag(raw: BypassFlag): BypassFlag & {
+  companyName: string;
+  mandateTitle: string;
+  candidateName: string;
+  candidateEmail: string;
+  recruiterName: string;
+} {
+  return {
+    ...raw,
+    companyName:
+      raw.companyName || raw.referral?.mandate?.organization?.name || "Organization",
+    mandateTitle: raw.mandateTitle || raw.referral?.mandate?.title || "Mandate",
+    candidateName:
+      raw.candidateName || raw.referral?.candidateProfile?.name || "Candidate",
+    candidateEmail:
+      raw.candidateEmail || raw.referral?.candidateProfile?.email || "—",
+    recruiterName: raw.recruiterName || raw.referral?.recruiter?.name || "Recruiter",
+    signals: Array.isArray(raw.signals) ? raw.signals : [],
+  };
+}
+
 export default function BypassDetectionPage() {
+  const { profile } = useProfile();
+  const isAdmin = profile?.role === "SUPPORT_ADMIN";
   const [activeTab, setActiveTab] = useState<"flags" | "trust">("flags");
-  const [flags, setFlags] = useState<BypassFlag[]>([]);
+  const [flags, setFlags] = useState<ReturnType<typeof normalizeFlag>[]>([]);
   const [stats, setStats] = useState<BypassStats | null>(null);
   const [trustScores, setTrustScores] = useState<TrustScore[]>([]);
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<any | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Filters
   const [search, setSearch] = useState("");
@@ -103,7 +142,7 @@ export default function BypassDetectionPage() {
   const [resolvedFilter, setResolvedFilter] = useState("unresolved");
 
   // Resolve modal state
-  const [selectedFlag, setSelectedFlag] = useState<BypassFlag | null>(null);
+  const [selectedFlag, setSelectedFlag] = useState<ReturnType<typeof normalizeFlag> | null>(null);
   const [resolutionChoice, setResolutionChoice] = useState("CONFIRMED_HIRE");
   const [resolutionNotes, setResolutionNotes] = useState("");
   const [resolving, setResolving] = useState(false);
@@ -114,6 +153,7 @@ export default function BypassDetectionPage() {
 
   async function loadData() {
     setLoading(true);
+    setActionError(null);
     try {
       const [flagsRes, statsRes, trustRes] = await Promise.all([
         fetch("/api/support/bypass-flags"),
@@ -123,7 +163,8 @@ export default function BypassDetectionPage() {
 
       if (flagsRes.ok) {
         const json = await flagsRes.json();
-        setFlags(Array.isArray(json) ? json : json.data || []);
+        const rawList = Array.isArray(json) ? json : json.data || [];
+        setFlags(rawList.map(normalizeFlag));
       }
       if (statsRes.ok) {
         setStats(await statsRes.json());
@@ -134,31 +175,39 @@ export default function BypassDetectionPage() {
       }
     } catch (e) {
       console.error("Failed to load bypass detection data:", e);
+      setActionError("Failed to load bypass detection data");
     } finally {
       setLoading(false);
     }
   }
 
   async function triggerScan() {
+    if (!isAdmin) return;
     setScanning(true);
     setScanResult(null);
+    setActionError(null);
     try {
       const res = await fetch("/api/support/bypass-flags/scan", { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         setScanResult(data);
         await loadData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setActionError(err.message || err.error || "Failed to trigger detection scan");
       }
     } catch (e) {
       console.error("Failed to trigger detection scan:", e);
+      setActionError("Failed to trigger detection scan");
     } finally {
       setScanning(false);
     }
   }
 
   async function handleResolveSubmit() {
-    if (!selectedFlag) return;
+    if (!selectedFlag || !isAdmin) return;
     setResolving(true);
+    setActionError(null);
     try {
       const res = await fetch(`/api/support/bypass-flags/${selectedFlag.id}/resolve`, {
         method: "PATCH",
@@ -172,9 +221,13 @@ export default function BypassDetectionPage() {
         setSelectedFlag(null);
         setResolutionNotes("");
         await loadData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setActionError(err.message || err.error || "Failed to resolve flag");
       }
     } catch (e) {
       console.error("Failed to resolve flag:", e);
+      setActionError("Failed to resolve flag");
     } finally {
       setResolving(false);
     }
@@ -228,17 +281,25 @@ export default function BypassDetectionPage() {
             Refresh
           </Button>
 
-          <Button
-            size="sm"
-            onClick={triggerScan}
-            disabled={scanning}
-            className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white"
-          >
-            <Play className={`h-4 w-4 ${scanning ? "animate-spin" : ""}`} />
-            {scanning ? "Scanning Pipelines..." : "Run Surveillance Scan"}
-          </Button>
+          {isAdmin && (
+            <Button
+              size="sm"
+              onClick={triggerScan}
+              disabled={scanning}
+              className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              <Play className={`h-4 w-4 ${scanning ? "animate-spin" : ""}`} />
+              {scanning ? "Scanning Pipelines..." : "Run Surveillance Scan"}
+            </Button>
+          )}
         </div>
       </div>
+
+      {actionError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {actionError}
+        </div>
+      )}
 
       {/* Scan Result Notification */}
       {scanResult && (
@@ -271,9 +332,11 @@ export default function BypassDetectionPage() {
             <AlertTriangle className="h-4 w-4 text-amber-500" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold">{stats?.unresolvedCount ?? 0}</span>
+            <span className="text-3xl font-extrabold">
+              {stats?.unresolvedCount ?? stats?.unresolved ?? 0}
+            </span>
             <span className="text-xs text-muted-foreground">
-              of {stats?.totalFlags ?? 0} total cases
+              of {stats?.totalFlags ?? stats?.total ?? 0} total cases
             </span>
           </div>
         </div>
@@ -286,7 +349,9 @@ export default function BypassDetectionPage() {
             <ShieldAlert className="h-4 w-4 text-red-500" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-red-600">{stats?.criticalCount ?? 0}</span>
+            <span className="text-3xl font-extrabold text-red-600">
+              {stats?.criticalCount ?? stats?.critical ?? 0}
+            </span>
             <span className="text-xs text-muted-foreground">require immediate action</span>
           </div>
         </div>
@@ -300,7 +365,7 @@ export default function BypassDetectionPage() {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-extrabold text-emerald-600">
-              {stats?.confirmedHiresRecovered ?? 4}
+              {stats?.confirmedHiresRecovered ?? stats?.confirmedHires ?? 0}
             </span>
             <span className="text-xs text-muted-foreground">bypasses detected</span>
           </div>
@@ -315,7 +380,7 @@ export default function BypassDetectionPage() {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-extrabold text-indigo-600">
-              ₹{(stats?.recoveredCommissionValue ?? 480000).toLocaleString("en-IN")}
+              ₹{(stats?.recoveredCommissionValue ?? 0).toLocaleString("en-IN")}
             </span>
             <span className="text-xs text-muted-foreground">unlocked for recruiters</span>
           </div>
@@ -493,7 +558,7 @@ export default function BypassDetectionPage() {
                               </p>
                             )}
                           </div>
-                        ) : (
+                        ) : isAdmin ? (
                           <Button
                             size="sm"
                             onClick={() => {
@@ -506,6 +571,10 @@ export default function BypassDetectionPage() {
                             <ShieldAlert className="h-3.5 w-3.5" />
                             Investigate & Resolve
                           </Button>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                            Admin Only
+                          </span>
                         )}
                       </div>
                     </div>
@@ -550,7 +619,7 @@ export default function BypassDetectionPage() {
                       <td className="px-5 py-3.5 font-semibold text-foreground">
                         <div className="flex items-center gap-2">
                           <Building2 className="h-4 w-4 text-slate-400" />
-                          {score.companyName}
+                          {score.companyName || score.organization?.name || "Organization"}
                         </div>
                       </td>
                       <td className="px-4 py-3.5">

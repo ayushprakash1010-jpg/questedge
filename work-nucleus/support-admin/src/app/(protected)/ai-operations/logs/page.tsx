@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Search } from "lucide-react";
+import { AdminOnlyGate } from "@/components/admin-only-gate";
 
 interface CallLog {
   id: string;
@@ -17,7 +18,7 @@ interface CallLog {
   createdAt: string;
 }
 
-export default function AiLogsPage() {
+function AiLogsContent() {
   const [logs, setLogs] = useState<CallLog[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -119,5 +120,13 @@ export default function AiLogsPage() {
           )}
       </div>
     </div>
+  );
+}
+
+export default function AiLogsPage() {
+  return (
+    <AdminOnlyGate>
+      <AiLogsContent />
+    </AdminOnlyGate>
   );
 }
