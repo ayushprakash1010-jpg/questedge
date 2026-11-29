@@ -259,12 +259,33 @@ export class NormalizerService {
     title: string,
     tags?: string[],
   ): string[] {
-    const text = `${title} ${descriptionPlain}`.toLowerCase();
+    const rawCombined = `${title} ${descriptionPlain}`;
+    const text = rawCombined.toLowerCase();
     const found = new Set<string>();
 
+    const ENGLISH_GO_PHRASE =
+      /\b(?:to|will|can|may|might|could|would|should|must|we|you|they|let'?s|on\s+the)\s+go\b|\bgo\s+(?:to|beyond|above|through|live|on|back|up|down|out|ahead|further|over|into|about|far|home|wrong|missing|viral)\b/gi;
+    const textWithoutEnglishGo = rawCombined.replace(ENGLISH_GO_PHRASE, ' ');
+
     for (const skill of SKILL_DICTIONARY) {
+      if (skill === 'go') {
+        const hasGolangWord = /\bgolang\b/i.test(text);
+        const hasCapitalizedGo =
+          /(?:^|[\s,;/(\[])Go(?:$|[\s,;\/)\].])/.test(textWithoutEnglishGo) ||
+          /\b(?:java|python|rust|c\+\+|node\.?js|typescript|kubernetes|docker)\s+go\b/i.test(
+            textWithoutEnglishGo,
+          ) ||
+          /\bgo\s+(?:java|python|rust|c\+\+|node\.?js|typescript|kubernetes|docker)\b/i.test(
+            textWithoutEnglishGo,
+          );
+        if (hasGolangWord || hasCapitalizedGo) {
+          found.add('Go');
+        }
+        continue;
+      }
+
       const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+      const regex = new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i');
       if (regex.test(text)) {
         found.add(
           skill

@@ -2,6 +2,61 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { NormalizerService } from './normalizer.service';
 
+const SKILL_ALIASES: Record<string, string> = {
+  reactjs: 'react',
+  nextjs: 'next',
+  vuejs: 'vue',
+  angularjs: 'angular',
+  nodejs: 'node',
+  expressjs: 'express',
+  nestjs: 'nest',
+  golang: 'go',
+  postgres: 'postgresql',
+  k8s: 'kubernetes',
+  tailwindcss: 'tailwind',
+  gcp: 'googlecloud',
+  artificialintelligence: 'ai',
+  machinelearning: 'ml',
+  restful: 'rest',
+  restapi: 'rest',
+  restapis: 'rest',
+  js: 'javascript',
+  ts: 'typescript',
+  py: 'python',
+};
+
+const BROAD_LOW_SIGNAL_SKILLS = new Set([
+  'ai',
+  'go',
+  'git',
+  'agile',
+  'scrum',
+  'jira',
+  'testing',
+  'html',
+  'css',
+]);
+
+const ROLE_SYNONYM_GROUPS: string[][] = [
+  ['developer', 'engineer', 'programmer', 'sde', 'swe', 'software'],
+  ['fullstack', 'frontend', 'backend', 'web'],
+  ['ai', 'ml', 'machine', 'learning', 'genai', 'llm', 'data'],
+  ['devops', 'sre', 'cloud', 'platform', 'infrastructure'],
+  ['mobile', 'ios', 'android', 'flutter'],
+];
+
+const NON_TECH_TITLE_PATTERN =
+  /\b(payroll|account executive|sales|deal desk|business development|bdr|sdr|recruiter|talent acquisition|people ops|human resources|\bhr\b|legal|counsel|attorney|accountant|accounting|bookkeeper|customer success|support specialist|content moderator|annotator|rater|product matching|product designer|graphic designer|marketing|copywriter)\b/i;
+
+const TECH_TITLE_PATTERN =
+  /\b(engineer|developer|programmer|architect|devops|sre|data scientist|machine learning|\bml\b|\bsoftware\b|full[- ]?stack|front[- ]?end|back[- ]?end)\b/i;
+
+/**
+ * Bump whenever scoring logic changes materially so stale ExternalJobMatch rows
+ * auto-recompute on next recommendation request.
+ */
+export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-11-29T05:26:00Z');
+
 /**
  * Pre-computes match scores between candidate profiles and external jobs.
  * Uses the same 100-point scoring system as AiMatchingService:
@@ -64,6 +119,8 @@ export class MatchPrecomputeService {
         employmentType: true,
         department: true,
         companyName: true,
+        tags: true,
+        descriptionSnippet: true,
       },
     });
 
@@ -121,6 +178,8 @@ export class MatchPrecomputeService {
           employmentType: true,
           department: true,
           companyName: true,
+          tags: true,
+          descriptionSnippet: true,
         },
       });
     }
@@ -169,11 +228,27 @@ export class MatchPrecomputeService {
       }
     }
 
+    const candidateIsTechnical = this.isTechnicalCandidateProfile(
+      candidateRole,
+      preferredRoles,
+      candidateSkills,
+    );
+
     // Score all jobs
     const scored = externalJobs.map((job) => {
-      const jobSkills = this.extractArray(job.extractedSkills);
+      const rawJobSkills = this.extractArray(job.extractedSkills);
+      const jobText = `${job.title || ''} ${job.department || ''}`;
+      const jobIsExplicitlyNonTech =
+        NON_TECH_TITLE_PATTERN.test(jobText) && !TECH_TITLE_PATTERN.test(jobText);
 
-      const skillsResult = this.evaluateSkillsFit(candidateSkills, jobSkills);
+      const skillsResult = this.evaluateSkillsFit(
+        candidateSkills,
+        rawJobSkills,
+        job.title || '',
+        this.extractArray(job.tags),
+        job.descriptionSnippet || '',
+        candidateIsTechnical && jobIsExplicitlyNonTech,
+      );
       const experienceScore = this.evaluateExperienceFit(
         candidateExp,
         job.experienceLevel,
@@ -181,7 +256,7 @@ export class MatchPrecomputeService {
       const roleFitScore = this.evaluateRoleFit(
         candidateRole,
         preferredRoles,
-        job.title,
+        job.title || '',
         job.department || '',
       );
       const preferencesScore = this.evaluatePreferencesFit(
@@ -196,18 +271,24 @@ export class MatchPrecomputeService {
         candidate.noticePeriodDays,
       );
 
-      const totalScore = Math.min(
-        100,
-        Math.max(
-          0,
-          Math.round(
-            skillsResult.score +
-              experienceScore +
-              roleFitScore +
-              preferencesScore,
-          ),
-        ),
+      let rawTotal = Math.round(
+        skillsResult.score +
+          experienceScore +
+          roleFitScore +
+          preferencesScore,
       );
+
+      if (
+        candidateIsTechnical &&
+        jobIsExplicitlyNonTech &&
+        roleFitScore === 0
+      ) {
+        rawTotal = Math.min(rawTotal, 28);
+      } else if (skillsResult.score === 0 && roleFitScore === 0) {
+        rawTotal = Math.min(rawTotal, 25);
+      }
+
+      const totalScore = Math.min(100, Math.max(0, rawTotal));
 
       return {
         externalJobId: job.id,
@@ -255,36 +336,89 @@ export class MatchPrecomputeService {
 
   private evaluateSkillsFit(
     candidateSkills: string[],
-    jobSkills: string[],
+    rawJobSkills: string[],
+    jobTitle: string,
+    jobTags: string[],
+    jobSnippet: string,
+    ignoreBroadBoilerplateTags: boolean,
   ): { score: number; matched: string[]; missing: string[] } {
-    if (jobSkills.length === 0) {
-      // No skills listed — give partial score
-      return { score: 20, matched: [], missing: [] };
-    }
+    const candidateNormSet = new Set(
+      candidateSkills.map((s) => this.normalizeSkill(s)).filter(Boolean),
+    );
 
-    const normCandidate = candidateSkills.map((s) => this.normalizeSkill(s));
+    const jobSkills = ignoreBroadBoilerplateTags
+      ? rawJobSkills.filter(
+          (s) => !BROAD_LOW_SIGNAL_SKILLS.has(this.normalizeSkill(s)),
+        )
+      : rawJobSkills;
+
     const matched: string[] = [];
+    const matchedNormSet = new Set<string>();
     const missing: string[] = [];
 
     for (const skill of jobSkills) {
       const normSkill = this.normalizeSkill(skill);
-      const isMatch = normCandidate.some(
-        (c) =>
-          c === normSkill ||
-          c.includes(normSkill) ||
-          normSkill.includes(c),
-      );
-      if (isMatch) {
-        matched.push(skill);
+      if (!normSkill) continue;
+      if (candidateNormSet.has(normSkill)) {
+        if (!matchedNormSet.has(normSkill)) {
+          matchedNormSet.add(normSkill);
+          matched.push(skill);
+        }
       } else {
         missing.push(skill);
       }
     }
 
-    const ratio = matched.length / jobSkills.length;
-    const score = Math.round(ratio * 40);
+    // Supplement sparse job skill lists using exact non-broad candidate skills mentioned in title/tags
+    if (!ignoreBroadBoilerplateTags) {
+      const searchableTitleAndTags = `${jobTitle} ${jobTags.join(' ')} ${jobSnippet}`;
+      for (const rawCandSkill of candidateSkills) {
+        const normCand = this.normalizeSkill(rawCandSkill);
+        if (
+          !normCand ||
+          normCand.length < 3 ||
+          BROAD_LOW_SIGNAL_SKILLS.has(normCand) ||
+          matchedNormSet.has(normCand)
+        ) {
+          continue;
+        }
+        const escaped = rawCandSkill
+          .trim()
+          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (
+          new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(
+            searchableTitleAndTags,
+          )
+        ) {
+          matchedNormSet.add(normCand);
+          matched.push(rawCandSkill);
+        }
+      }
+    }
 
-    return { score: Math.min(40, score), matched, missing };
+    const effectiveTotal = matched.length + missing.length;
+    if (effectiveTotal === 0 || matched.length === 0) {
+      return { score: 0, matched, missing };
+    }
+
+    const coverageRatio = matched.length / effectiveTotal;
+    const onlyBroadMatched = Array.from(matchedNormSet).every((s) =>
+      BROAD_LOW_SIGNAL_SKILLS.has(s),
+    );
+
+    let score: number;
+    if (matched.length === 1) {
+      score = onlyBroadMatched ? 8 : Math.round(coverageRatio * 15);
+    } else if (matched.length === 2) {
+      score = onlyBroadMatched ? 14 : Math.round(coverageRatio * 26);
+    } else if (coverageRatio === 1) {
+      score = 40;
+    } else {
+      const depthRatio = Math.min(1, matched.length / 4);
+      score = Math.round((coverageRatio * 0.7 + depthRatio * 0.3) * 40);
+    }
+
+    return { score: Math.min(40, Math.max(0, score)), matched, missing };
   }
 
   // ── Experience Fit (0-25 pts) ──────────────────────────────────
@@ -293,7 +427,7 @@ export class MatchPrecomputeService {
     candidateYears: number,
     experienceLevel?: string | null,
   ): number {
-    if (!experienceLevel) return 20; // No requirement specified
+    if (!experienceLevel) return 10; // Neutral score when requirement not specified
 
     const level = experienceLevel.toLowerCase();
     let minExp = 0;
@@ -334,31 +468,38 @@ export class MatchPrecomputeService {
     jobDepartment: string,
   ): number {
     const jobText = `${jobTitle} ${jobDepartment}`.toLowerCase();
-    const jobTokens = jobText.split(/[\s\-_/,]+/).filter((t) => t.length > 2);
+    const jobTokens = new Set(
+      this.expandRoleTokens(
+        jobText.split(/[\s\-_/,&]+/).filter((t) => t.length >= 2),
+      ),
+    );
 
-    // Check preferred roles first
     for (const role of preferredRoles) {
-      const roleTokens = role.toLowerCase().split(/[\s\-_/,]+/);
-      const overlap = roleTokens.filter(
-        (t) => t.length > 2 && jobTokens.includes(t),
+      const roleTokens = this.expandRoleTokens(
+        role
+          .toLowerCase()
+          .split(/[\s\-_/,&]+/)
+          .filter((t) => t.length >= 2),
       );
+      const overlap = roleTokens.filter((t) => jobTokens.has(t));
       if (overlap.length >= 1) return 20;
     }
 
-    // Check candidate's current role
-    const cTokens = candidateRole
-      .toLowerCase()
-      .split(/[\s\-_/,]+/)
-      .filter((t) => t.length > 2);
+    const cTokens = this.expandRoleTokens(
+      candidateRole
+        .toLowerCase()
+        .split(/[\s\-_/,&]+/)
+        .filter((t) => t.length >= 2),
+    );
 
-    let commonCount = 0;
+    const matchedTokens = new Set<string>();
     for (const token of cTokens) {
-      if (jobTokens.includes(token)) commonCount++;
+      if (jobTokens.has(token)) matchedTokens.add(token);
     }
 
-    if (commonCount >= 2) return 20;
-    if (commonCount === 1) return 15;
-    return 8;
+    if (matchedTokens.size >= 2) return 20;
+    if (matchedTokens.size === 1) return 15;
+    return 0;
   }
 
   // ── Preferences Fit (0-15 pts) ────────────────────────────────
@@ -419,7 +560,7 @@ export class MatchPrecomputeService {
       else if (candidateExpectedCtc <= jobSalaryMax * 1.2) score += 2;
       else score += 0;
     } else {
-      score += 2; // No data = neutral
+      score += 1; // Neutral when salary unknown
     }
 
     // Notice period (max 2 pts)
@@ -431,6 +572,29 @@ export class MatchPrecomputeService {
   }
 
   // ── Utilities ─────────────────────────────────────────────────
+
+  private isTechnicalCandidateProfile(
+    candidateRole: string,
+    preferredRoles: string[],
+    candidateSkills: string[],
+  ): boolean {
+    const roleText = [candidateRole, ...preferredRoles].join(' ');
+    if (NON_TECH_TITLE_PATTERN.test(roleText) && !TECH_TITLE_PATTERN.test(roleText)) {
+      return false;
+    }
+    if (TECH_TITLE_PATTERN.test(roleText)) return true;
+    return candidateSkills.length >= 3;
+  }
+
+  private expandRoleTokens(tokens: string[]): string[] {
+    const expanded = new Set(tokens);
+    for (const group of ROLE_SYNONYM_GROUPS) {
+      if (group.some((member) => expanded.has(member))) {
+        for (const member of group) expanded.add(member);
+      }
+    }
+    return Array.from(expanded);
+  }
 
   private extractArray(raw: any): string[] {
     if (!raw) return [];
@@ -456,11 +620,15 @@ export class MatchPrecomputeService {
   }
 
   private normalizeSkill(skill: string): string {
-    return skill
+    const compact = skill
       .toLowerCase()
+      .replace(/c\+\+/g, 'cpp')
+      .replace(/c#/g, 'csharp')
+      .replace(/\.net\b/g, 'dotnet')
       .replace(/\.js\b/g, '')
-      .replace(/[.\-_]/g, '')
+      .replace(/[.\-_\s]/g, '')
       .trim();
+    return SKILL_ALIASES[compact] || compact;
   }
 }
 

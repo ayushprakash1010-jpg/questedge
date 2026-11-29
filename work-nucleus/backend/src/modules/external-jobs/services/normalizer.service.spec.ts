@@ -195,6 +195,26 @@ describe('NormalizerService', () => {
       );
       expect(skills.length).toBe(0);
     });
+
+    it('should not extract Go from common English phrases in non-tech roles', () => {
+      const skills = service.extractSkills(
+        'Help enterprise customers go live and go beyond quarterly targets with go to market execution.',
+        'Enterprise Account Executive',
+        [],
+      );
+      expect(skills).not.toContain('Go');
+    });
+
+    it('should extract C++ and Go when genuinely listed as skills', () => {
+      const skills = service.extractSkills(
+        'Looking for backend engineers experienced in Go, Rust, and C++ services.',
+        'Senior Backend Engineer',
+        [],
+      );
+      expect(skills).toContain('Go');
+      expect(skills).toContain('Rust');
+      expect(skills).toContain('C++');
+    });
   });
 
   // ── Experience Level Inference ────────────────────────────────────

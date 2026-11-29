@@ -2,7 +2,10 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { HotCacheService } from '../cache/cache.service';
 import { AggregationService } from './services/aggregation.service';
-import { MatchPrecomputeService } from './services/match-precompute.service';
+import {
+  MATCH_ALGORITHM_VERSION_AT,
+  MatchPrecomputeService,
+} from './services/match-precompute.service';
 import { SearchExternalJobsDto } from './dto/search-external-jobs.dto';
 import { Prisma } from '@prisma/client';
 
@@ -519,14 +522,14 @@ export class ExternalJobsService {
     return user.id || null;
   }
 
-  async getRecommendedJobs(candidateProfileId: string, limit = 20) {
-    let matches = await this.prisma.externalJobMatch.findMany({
+  private fetchCandidateMatchRows(candidateProfileId: string, take: number) {
+    return this.prisma.externalJobMatch.findMany({
       where: {
         candidateProfileId,
         externalJob: { isActive: true },
       },
       orderBy: { totalScore: 'desc' },
-      take: limit,
+      take,
       include: {
         externalJob: {
           select: {
@@ -552,50 +555,60 @@ export class ExternalJobsService {
         },
       },
     });
+  }
 
-    // If no precomputed matches exist, compute on demand!
-    if (matches.length === 0) {
-      const candidate = await this.prisma.candidateProfile.findUnique({
+  async getRecommendedJobs(candidateProfileId: string, limit = 20) {
+    const fetchWindow = Math.max(limit * 3, 60);
+    const [initialMatches, candidate] = await Promise.all([
+      this.fetchCandidateMatchRows(candidateProfileId, fetchWindow),
+      this.prisma.candidateProfile.findUnique({
         where: { id: candidateProfileId },
-      });
-      if (candidate) {
-        await this.matchPrecompute.computeMatchesForCandidate(candidate);
-        matches = await this.prisma.externalJobMatch.findMany({
-          where: {
-            candidateProfileId,
-            externalJob: { isActive: true },
-          },
-          orderBy: { totalScore: 'desc' },
-          take: limit,
-          include: {
-            externalJob: {
-              select: {
-                id: true,
-                sourceName: true,
-                title: true,
-                companyName: true,
-                companyLogoUrl: true,
-                location: true,
-                isRemote: true,
-                workplaceType: true,
-                salaryMin: true,
-                salaryMax: true,
-                salaryCurrency: true,
-                salaryRaw: true,
-                descriptionSnippet: true,
-                employmentType: true,
-                requiredExperience: true,
-                extractedSkills: true,
-                applyUrl: true,
-                postedAt: true,
-              },
-            },
-          },
-        });
-      }
+      }),
+    ]);
+
+    let matches = initialMatches;
+    const latestComputedAt = matches[0]?.computedAt
+      ? new Date(matches[0].computedAt)
+      : null;
+    const isStaleVersion = Boolean(
+      latestComputedAt && latestComputedAt < MATCH_ALGORITHM_VERSION_AT,
+    );
+    const isStaleForProfile = Boolean(
+      latestComputedAt &&
+        candidate?.updatedAt &&
+        latestComputedAt < new Date(candidate.updatedAt),
+    );
+
+    if (
+      candidate &&
+      typeof this.matchPrecompute?.computeMatchesForCandidate === 'function' &&
+      (matches.length === 0 || isStaleVersion || isStaleForProfile)
+    ) {
+      await this.matchPrecompute.computeMatchesForCandidate(candidate);
+      matches = await this.fetchCandidateMatchRows(
+        candidateProfileId,
+        fetchWindow,
+      );
     }
 
-    return matches.map((m) => ({
+    const seenKeys = new Set<string>();
+    const deduped = matches.filter((m) => {
+      const company = (m.externalJob?.companyName || '').toLowerCase().trim();
+      const title = (m.externalJob?.title || '').toLowerCase().trim();
+      if (!company && !title) return true;
+      const key = `${company}|${title}`;
+      if (seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      return true;
+    });
+
+    const qualityMatches = deduped.filter((m) => (m.totalScore ?? 0) >= 40);
+    const selected = (qualityMatches.length > 0 ? qualityMatches : deduped).slice(
+      0,
+      limit,
+    );
+
+    return selected.map((m) => ({
       ...m.externalJob,
       matchScore: m.totalScore,
       skillsScore: m.skillsScore,

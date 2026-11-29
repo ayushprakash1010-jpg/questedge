@@ -116,6 +116,7 @@ describe('ExternalJobsService', () => {
         candidatesProcessed: 5,
         matchesWritten: 50,
       }),
+      computeMatchesForCandidate: jest.fn().mockResolvedValue(1),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -379,6 +380,65 @@ describe('ExternalJobsService', () => {
       expect(result[0].matchScore).toBe(92);
       expect(result[0].skillsScore).toBe(38);
       expect(result[0].matchedSkills).toEqual(['react', 'typescript']);
+    });
+
+    it('should recompute stale matches when candidate profile updated or algorithm bumped and deduplicate identical listings', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValueOnce({
+        id: 'cand-1',
+        updatedAt: new Date('2026-11-29T06:00:00Z'),
+      });
+      prisma.externalJobMatch.findMany
+        .mockResolvedValueOnce([
+          {
+            externalJobId: 'old-1',
+            totalScore: 87,
+            computedAt: new Date('2026-11-28T00:00:00Z'),
+            externalJob: { id: 'old-1', title: 'Payroll Analyst', companyName: 'OldCo' },
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            externalJobId: 'dev-1',
+            totalScore: 88,
+            skillsScore: 34,
+            experienceScore: 25,
+            roleFitScore: 20,
+            preferencesScore: 9,
+            matchedSkills: ['react', 'typescript'],
+            missingSkills: [],
+            computedAt: new Date('2026-11-29T06:05:00Z'),
+            externalJob: { ...mockJob, id: 'dev-1', title: 'Full Stack Engineer', companyName: 'Elastic' },
+          },
+          {
+            externalJobId: 'dev-1-dup',
+            totalScore: 86,
+            skillsScore: 34,
+            experienceScore: 25,
+            roleFitScore: 20,
+            preferencesScore: 7,
+            matchedSkills: ['react', 'typescript'],
+            missingSkills: [],
+            computedAt: new Date('2026-11-29T06:05:00Z'),
+            externalJob: { ...mockJob, id: 'dev-1-dup', title: 'Full Stack Engineer', companyName: 'Elastic' },
+          },
+          {
+            externalJobId: 'low-1',
+            totalScore: 25,
+            skillsScore: 0,
+            experienceScore: 10,
+            roleFitScore: 0,
+            preferencesScore: 15,
+            matchedSkills: [],
+            missingSkills: [],
+            computedAt: new Date('2026-11-29T06:05:00Z'),
+            externalJob: { ...mockJob, id: 'low-1', title: 'Payroll Analyst', companyName: 'OtherCo' },
+          },
+        ]);
+
+      const result = await service.getRecommendedJobs('cand-1', 10);
+      expect(matchPrecompute.computeMatchesForCandidate).toHaveBeenCalledTimes(1);
+      expect(result).toHaveLength(1);
+      expect(result[0].id).toBe('dev-1');
     });
   });
 

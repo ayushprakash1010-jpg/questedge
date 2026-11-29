@@ -154,18 +154,18 @@ describe('MatchPrecomputeService', () => {
       expect(match.skillsScore).toBe(0);
     });
 
-    it('should give partial credit when no job skills listed', async () => {
+    it('should give zero skills score when no job skills listed', async () => {
       mockPrisma.externalJobMatch.deleteMany.mockResolvedValue({ count: 0 });
       mockPrisma.externalJobMatch.createMany.mockResolvedValue({ count: 1 });
 
       const candidate = makeCandidate();
-      const jobs = [makeJob({ extractedSkills: [] })];
+      const jobs = [makeJob({ title: 'Operations Coordinator', department: 'Operations', extractedSkills: [] })];
 
       await service.computeMatchesForCandidate(candidate, jobs);
 
       const createCall = mockPrisma.externalJobMatch.createMany.mock.calls[0][0];
       const match = createCall.data[0];
-      expect(match.skillsScore).toBe(20); // Partial credit
+      expect(match.skillsScore).toBe(0);
     });
 
     it('should give high experience score for matching level', async () => {
@@ -196,7 +196,7 @@ describe('MatchPrecomputeService', () => {
       expect(match.experienceScore).toBe(18); // Within min-1 to max+2
     });
 
-    it('should give default experience score when level not specified', async () => {
+    it('should give neutral experience score when level not specified', async () => {
       mockPrisma.externalJobMatch.deleteMany.mockResolvedValue({ count: 0 });
       mockPrisma.externalJobMatch.createMany.mockResolvedValue({ count: 1 });
 
@@ -207,7 +207,7 @@ describe('MatchPrecomputeService', () => {
 
       const createCall = mockPrisma.externalJobMatch.createMany.mock.calls[0][0];
       const match = createCall.data[0];
-      expect(match.experienceScore).toBe(20); // Default
+      expect(match.experienceScore).toBe(10); // Neutral when omitted
     });
 
     it('should give role fit score when preferred role matches', async () => {
@@ -242,6 +242,58 @@ describe('MatchPrecomputeService', () => {
       const match = createCall.data[0];
       expect(match.totalScore).toBeGreaterThanOrEqual(0);
       expect(match.totalScore).toBeLessThanOrEqual(100);
+    });
+
+    it('should not match Tailwind to AI or give high scores to unrelated non-tech roles with single generic tags', async () => {
+      mockPrisma.externalJobMatch.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrisma.externalJobMatch.createMany.mockResolvedValue({ count: 3 });
+
+      const fullStackAiCandidate = makeCandidate({
+        skills: ['React', 'Next.js', 'TypeScript', 'Node.js', 'Tailwind', 'AI', 'Python'],
+        experienceYears: 1,
+        preferredRoles: ['Full-Stack Developer', 'AI Engineer'],
+        headline: 'Full-Stack & AI Developer',
+      });
+
+      const payrollJob = makeJob({
+        id: 'payroll-1',
+        title: 'International Payroll Analyst',
+        department: 'Finance',
+        workplaceType: 'Remote',
+        experienceLevel: null,
+        extractedSkills: ['Ai'],
+      });
+      const dealDeskJob = makeJob({
+        id: 'deal-1',
+        title: 'Deal Desk',
+        department: 'Sales',
+        workplaceType: 'Remote',
+        experienceLevel: null,
+        extractedSkills: ['Ai'],
+      });
+      const realDevJob = makeJob({
+        id: 'dev-1',
+        title: 'Full Stack Software Engineer',
+        department: 'Engineering',
+        workplaceType: 'Remote',
+        experienceLevel: 'Fresher',
+        extractedSkills: ['React', 'TypeScript', 'Node.js', 'Python', 'Docker'],
+      });
+
+      await service.computeMatchesForCandidate(fullStackAiCandidate, [
+        payrollJob,
+        dealDeskJob,
+        realDevJob,
+      ]);
+
+      const rows = mockPrisma.externalJobMatch.createMany.mock.calls[0][0].data;
+      expect(rows[0].externalJobId).toBe('dev-1');
+      expect(rows[0].totalScore).toBeGreaterThanOrEqual(75);
+      const payrollMatch = rows.find((r: any) => r.externalJobId === 'payroll-1');
+      const dealMatch = rows.find((r: any) => r.externalJobId === 'deal-1');
+      expect(payrollMatch.totalScore).toBeLessThanOrEqual(30);
+      expect(payrollMatch.skillsScore).toBe(0);
+      expect(dealMatch.totalScore).toBeLessThanOrEqual(30);
     });
   });
 
