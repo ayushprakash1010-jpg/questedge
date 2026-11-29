@@ -211,4 +211,71 @@ describe('PlatformUsersService - Admin Role Management', () => {
       ).rejects.toThrow(BadRequestException);
     });
   });
+
+  describe('deactivation & cache invalidation', () => {
+    it('invalidates Auth0 JWT cache and blocks/unblocks user on deactivate/activate/bulkUpdate', async () => {
+      const { Auth0JwtStrategy } = await import('../../auth/strategies/auth0-jwt.strategy');
+      const invalidateSpy = jest.spyOn(Auth0JwtStrategy, 'invalidateCache');
+      const auth0MgmtMock = {
+        blockUser: jest.fn().mockResolvedValue(undefined),
+        unblockUser: jest.fn().mockResolvedValue(undefined),
+      };
+      prismaMock.user.findMany = jest.fn().mockResolvedValue([
+        {
+          id: 'u-1',
+          auth0Sub: 'auth0|u-1',
+          email: 'u1@org.com',
+          name: 'U1',
+          orgId: 'org-1',
+          isActive: true,
+        },
+        {
+          id: 'u-2',
+          auth0Sub: 'pending_123',
+          email: 'u2@org.com',
+          name: 'U2',
+          orgId: 'org-1',
+          isActive: true,
+        },
+      ]);
+      prismaMock.user.updateMany = jest.fn().mockResolvedValue({ count: 2 });
+
+      const svc = new PlatformUsersService(
+        prismaMock,
+        auditMock,
+        auth0MgmtMock as any,
+      );
+
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+        id: 'u-1',
+        auth0Sub: 'auth0|u-1',
+        email: 'u1@org.com',
+        name: 'U1',
+        orgId: 'org-1',
+        isActive: true,
+        role: Role.HR,
+      });
+      await svc.deactivateUser('u-1', 'admin-1', 'Offboarding');
+      expect(invalidateSpy).toHaveBeenCalledWith('auth0|u-1');
+      expect(auth0MgmtMock.blockUser).toHaveBeenCalledWith('auth0|u-1');
+
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+        id: 'u-1',
+        auth0Sub: 'auth0|u-1',
+        email: 'u1@org.com',
+        name: 'U1',
+        orgId: 'org-1',
+        isActive: false,
+      });
+      await svc.activateUser('u-1', 'admin-1', 'Rehired');
+      expect(invalidateSpy).toHaveBeenCalledWith('auth0|u-1');
+      expect(auth0MgmtMock.unblockUser).toHaveBeenCalledWith('auth0|u-1');
+
+      auth0MgmtMock.blockUser.mockClear();
+      await svc.bulkUpdateUsers(['u-1', 'u-2'], 'deactivate', 'admin-1', 'Bulk disable');
+      expect(auth0MgmtMock.blockUser).toHaveBeenCalledTimes(1);
+      expect(auth0MgmtMock.blockUser).toHaveBeenCalledWith('auth0|u-1');
+      invalidateSpy.mockRestore();
+    });
+  });
 });

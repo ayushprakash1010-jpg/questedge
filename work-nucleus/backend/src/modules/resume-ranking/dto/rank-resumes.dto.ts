@@ -271,3 +271,16 @@ export class QuickRankDto {
   @Type(() => ShortlistingRulesDto)
   shortlistingRules?: ShortlistingRulesDto;
 }
+
+export class CompareCandidatesDto {
+  @ApiProperty({
+    description: 'Candidate or rank IDs to compare side by side (2-4)',
+    type: [String],
+  })
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(4)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  candidateIds: string[];
+}

@@ -1,13 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { MandateStatus } from '@prisma/client';
+import { Auth0ManagementService } from '../../auth/auth0-management.service';
+import { syncAuth0ActivationState } from '../../auth/auth0-activation.util';
 
 @Injectable()
 export class PlatformMarketplaceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    @Optional() private readonly auth0Management?: Auth0ManagementService,
   ) {}
 
   // ── Mandates ────────────────────────────────────────────────────
@@ -240,10 +243,10 @@ export class PlatformMarketplaceService {
 
     const recruiter = await this.prisma.recruiterProfile.findUniqueOrThrow({
       where: { id: recruiterId },
-      select: { id: true, email: true, name: true, isActive: true },
+      select: { id: true, auth0Sub: true, email: true, name: true, isActive: true },
     });
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await tx.recruiterProfile.update({
         where: { id: recruiterId },
         data: { isActive: false },
@@ -271,6 +274,10 @@ export class PlatformMarketplaceService {
         message: `Recruiter ${recruiter.name} deactivated`,
       };
     });
+
+    await syncAuth0ActivationState(recruiter.auth0Sub, 'block', this.auth0Management);
+
+    return result;
   }
 
   // ── Rewards ─────────────────────────────────────────────────────

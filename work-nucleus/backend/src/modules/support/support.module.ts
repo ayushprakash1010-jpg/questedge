@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
 import { ExternalJobsModule } from '../external-jobs/external-jobs.module';
 
@@ -24,7 +25,7 @@ import { PlatformObservabilityService } from './platform-observability.service';
 import { PlatformExternalJobsController } from './platform-external-jobs.controller';
 
 @Module({
-  imports: [AuditModule, ExternalJobsModule],
+  imports: [AuthModule, AuditModule, ExternalJobsModule],
   controllers: [
     SupportController,
     TicketsController,

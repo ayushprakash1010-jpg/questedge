@@ -22,6 +22,9 @@ import { ErrorBanner } from "@/components/ui/error-state";
 import { RewardAuditModal } from "@/components/rewards/reward-audit-modal";
 import { RewardDisputeModal } from "@/components/rewards/reward-dispute-modal";
 
+const ALLOW_SIMULATED_PAYOUTS =
+  process.env.NODE_ENV !== "production" ||
+  process.env.NEXT_PUBLIC_ENABLE_SIMULATED_PAYOUTS === "true";
 
 export default function EarningsDashboard() {
   const router = useRouter();
@@ -113,12 +116,20 @@ export default function EarningsDashboard() {
     <div className="max-w-7xl mx-auto px-6 py-8 space-y-6">
       <h1 className="text-2xl font-bold text-slate-900">Earnings & Rewards</h1>
 
-      {/* Demo / Sandbox Banner (P0-10) */}
+      {/* Payout Settlement Mode Banner */}
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-800 text-sm flex items-start gap-3">
         <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
         <div>
-          <p className="font-semibold text-amber-900">Simulated Payout Environment</p>
-          <p className="text-amber-700 text-xs mt-0.5">Automated bank transfers and payouts are currently operating in sandbox simulation mode. Withdrawals generate test payment references for workflow testing.</p>
+          <p className="font-semibold text-amber-900">
+            {ALLOW_SIMULATED_PAYOUTS
+              ? "Simulated Payout Environment"
+              : "Manual Payout Settlement"}
+          </p>
+          <p className="text-amber-700 text-xs mt-0.5">
+            {ALLOW_SIMULATED_PAYOUTS
+              ? "Automated bank transfers and payouts are currently operating in sandbox simulation mode. Withdrawals generate test payment references for workflow testing."
+              : "Approved rewards are verified and settled directly by QuestEdge Finance while automated bank/UPI rails are being enabled."}
+          </p>
         </div>
       </div>
 
@@ -277,16 +288,21 @@ export default function EarningsDashboard() {
                         </button>
                       )}
 
-                      {reward.status === "APPROVED" && (
-                        <Button
-                          size="sm"
-                          onClick={() => handleWithdraw(reward.id)}
-                          disabled={withdrawingId === reward.id}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm text-xs"
-                        >
-                          {withdrawingId === reward.id ? "Processing..." : "Withdraw (Demo)"}
-                        </Button>
-                      )}
+                      {reward.status === "APPROVED" &&
+                        (ALLOW_SIMULATED_PAYOUTS ? (
+                          <Button
+                            size="sm"
+                            onClick={() => handleWithdraw(reward.id)}
+                            disabled={withdrawingId === reward.id}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm text-xs"
+                          >
+                            {withdrawingId === reward.id ? "Processing..." : "Withdraw (Demo)"}
+                          </Button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-200">
+                            Settlement Pending
+                          </span>
+                        ))}
                       {reward.status === "PAID" && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-200">
                           ✓ {reward.paymentRef || "Paid"}

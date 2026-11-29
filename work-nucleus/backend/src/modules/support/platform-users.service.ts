@@ -1,8 +1,10 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { Role, UserType } from '@prisma/client';
 import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
+import { Auth0ManagementService } from '../../auth/auth0-management.service';
+import { syncAuth0ActivationState } from '../../auth/auth0-activation.util';
 
 export interface ListUsersQuery {
   page?: number;
@@ -19,6 +21,7 @@ export class PlatformUsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    @Optional() private readonly auth0Management?: Auth0ManagementService,
   ) {}
 
   private async getValidOrgId(actorId: string): Promise<string> {
@@ -351,11 +354,26 @@ export class PlatformUsersService {
     throw new NotFoundException(`User with ID ${userId} not found`);
   }
 
-  async deactivateUser(userId: string, actorId: string, reason: string) {
+  private async setProfileActiveState(
+    userId: string,
+    actorId: string,
+    isActive: boolean,
+    reason: string,
+  ) {
+    const action = isActive ? 'ADMIN_USER_ACTIVATED' : 'ADMIN_USER_DEACTIVATED';
+    const verb = isActive ? 'activated' : 'deactivated';
+    const syncAction = isActive ? 'unblock' : 'block';
+    const changes = {
+      before: { isActive: !isActive },
+      after: { isActive },
+      reason,
+    };
+
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
+        auth0Sub: true,
         email: true,
         name: true,
         isActive: true,
@@ -363,29 +381,21 @@ export class PlatformUsersService {
         role: true,
       },
     });
-
     if (user) {
       await this.prisma.user.update({
         where: { id: userId },
-        data: { isActive: false },
+        data: { isActive },
       });
-
+      await syncAuth0ActivationState(user.auth0Sub, syncAction, this.auth0Management);
       await this.auditService.log({
         orgId: user.orgId,
         userId: actorId,
-        action: 'ADMIN_USER_DEACTIVATED',
+        action,
         entityType: 'USER',
         entityId: userId,
-        changes: {
-          before: { isActive: true },
-          after: { isActive: false },
-          reason,
-          targetEmail: user.email,
-          targetName: user.name,
-        },
+        changes: { ...changes, targetEmail: user.email, targetName: user.name },
       });
-
-      return { success: true, message: `User ${user.email} deactivated` };
+      return { success: true, message: `User ${user.email} ${verb}` };
     }
 
     const recruiter = await this.prisma.recruiterProfile.findUnique({
@@ -394,24 +404,19 @@ export class PlatformUsersService {
     if (recruiter) {
       await this.prisma.recruiterProfile.update({
         where: { id: userId },
-        data: { isActive: false },
+        data: { isActive },
       });
+      await syncAuth0ActivationState(recruiter.auth0Sub, syncAction, this.auth0Management);
       const orgId = await this.getValidOrgId(actorId);
       await this.auditService.log({
         orgId,
         userId: actorId,
-        action: 'ADMIN_USER_DEACTIVATED',
+        action,
         entityType: 'RECRUITER_PROFILE',
         entityId: userId,
-        changes: {
-          before: { isActive: true },
-          after: { isActive: false },
-          reason,
-          targetEmail: recruiter.email,
-          targetName: recruiter.name,
-        },
+        changes: { ...changes, targetEmail: recruiter.email, targetName: recruiter.name },
       });
-      return { success: true, message: `Recruiter ${recruiter.email} deactivated` };
+      return { success: true, message: `Recruiter ${recruiter.email} ${verb}` };
     }
 
     const candidate = await this.prisma.candidateProfile.findUnique({
@@ -420,118 +425,30 @@ export class PlatformUsersService {
     if (candidate) {
       await this.prisma.candidateProfile.update({
         where: { id: userId },
-        data: { isActive: false },
+        data: { isActive },
       });
+      await syncAuth0ActivationState(candidate.auth0Sub, syncAction, this.auth0Management);
       const orgId = await this.getValidOrgId(actorId);
       await this.auditService.log({
         orgId,
         userId: actorId,
-        action: 'ADMIN_USER_DEACTIVATED',
+        action,
         entityType: 'CANDIDATE_PROFILE',
         entityId: userId,
-        changes: {
-          before: { isActive: true },
-          after: { isActive: false },
-          reason,
-          targetEmail: candidate.email,
-          targetName: candidate.name,
-        },
+        changes: { ...changes, targetEmail: candidate.email, targetName: candidate.name },
       });
-      return { success: true, message: `Candidate ${candidate.email} deactivated` };
+      return { success: true, message: `Candidate ${candidate.email} ${verb}` };
     }
 
     throw new NotFoundException(`User with ID ${userId} not found`);
   }
 
+  async deactivateUser(userId: string, actorId: string, reason: string) {
+    return this.setProfileActiveState(userId, actorId, false, reason);
+  }
+
   async activateUser(userId: string, actorId: string, reason: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        isActive: true,
-        orgId: true,
-      },
-    });
-
-    if (user) {
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { isActive: true },
-      });
-
-      await this.auditService.log({
-        orgId: user.orgId,
-        userId: actorId,
-        action: 'ADMIN_USER_ACTIVATED',
-        entityType: 'USER',
-        entityId: userId,
-        changes: {
-          before: { isActive: false },
-          after: { isActive: true },
-          reason,
-          targetEmail: user.email,
-          targetName: user.name,
-        },
-      });
-
-      return { success: true, message: `User ${user.email} activated` };
-    }
-
-    const recruiter = await this.prisma.recruiterProfile.findUnique({
-      where: { id: userId },
-    });
-    if (recruiter) {
-      await this.prisma.recruiterProfile.update({
-        where: { id: userId },
-        data: { isActive: true },
-      });
-      const orgId = await this.getValidOrgId(actorId);
-      await this.auditService.log({
-        orgId,
-        userId: actorId,
-        action: 'ADMIN_USER_ACTIVATED',
-        entityType: 'RECRUITER_PROFILE',
-        entityId: userId,
-        changes: {
-          before: { isActive: false },
-          after: { isActive: true },
-          reason,
-          targetEmail: recruiter.email,
-          targetName: recruiter.name,
-        },
-      });
-      return { success: true, message: `Recruiter ${recruiter.email} activated` };
-    }
-
-    const candidate = await this.prisma.candidateProfile.findUnique({
-      where: { id: userId },
-    });
-    if (candidate) {
-      await this.prisma.candidateProfile.update({
-        where: { id: userId },
-        data: { isActive: true },
-      });
-      const orgId = await this.getValidOrgId(actorId);
-      await this.auditService.log({
-        orgId,
-        userId: actorId,
-        action: 'ADMIN_USER_ACTIVATED',
-        entityType: 'CANDIDATE_PROFILE',
-        entityId: userId,
-        changes: {
-          before: { isActive: false },
-          after: { isActive: true },
-          reason,
-          targetEmail: candidate.email,
-          targetName: candidate.name,
-        },
-      });
-      return { success: true, message: `Candidate ${candidate.email} activated` };
-    }
-
-    throw new NotFoundException(`User with ID ${userId} not found`);
+    return this.setProfileActiveState(userId, actorId, true, reason);
   }
 
   async bulkUpdateUsers(
@@ -541,11 +458,12 @@ export class PlatformUsersService {
     reason: string,
   ) {
     const isActive = action === 'activate';
+    const syncAction = isActive ? 'unblock' : 'block';
 
     // Fetch all target users
     const users = await this.prisma.user.findMany({
       where: { id: { in: userIds } },
-      select: { id: true, email: true, name: true, orgId: true, isActive: true },
+      select: { id: true, auth0Sub: true, email: true, name: true, orgId: true, isActive: true },
     });
 
     // Only update users that need a change
@@ -556,6 +474,12 @@ export class PlatformUsersService {
       where: { id: { in: toUpdate.map((u) => u.id) } },
       data: { isActive },
     });
+
+    await Promise.all(
+      toUpdate.map((user) =>
+        syncAuth0ActivationState(user.auth0Sub, syncAction, this.auth0Management),
+      ),
+    );
 
     // Audit each update
     await Promise.all(

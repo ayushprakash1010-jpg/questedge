@@ -293,6 +293,15 @@ export class RewardsService {
   }
 
   async withdrawReward(auth0Sub: string, rewardId: string) {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.ENABLE_SIMULATED_PAYOUTS !== 'true'
+    ) {
+      throw new BadRequestException(
+        'Self-serve payout withdrawals are disabled in production while automated payment rails are offline. Approved rewards are settled manually by QuestEdge Finance.',
+      );
+    }
+
     const recruiter = await this.findRecruiter(auth0Sub);
     if (!recruiter) throw new NotFoundException('Recruiter not found');
 

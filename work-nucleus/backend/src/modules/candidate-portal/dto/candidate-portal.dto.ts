@@ -7,6 +7,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -149,4 +150,15 @@ export class UpdateResumeDto {
   @IsString()
   @IsNotEmpty()
   resumeUrl: string;
+}
+
+export class ParseResumeTextDto {
+  @ApiPropertyOptional({
+    description: 'Raw resume text to extract structured profile fields',
+    maxLength: 200000,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200000)
+  text?: string;
 }

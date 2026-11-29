@@ -12,6 +12,50 @@ export interface SecurityEvent {
   payload?: Record<string, unknown>;
 }
 
+/** Recursively sort object keys so Postgres jsonb reordering never alters hashes. */
+function canonicalizeJson(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalizeJson);
+  }
+  if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      const prop = (value as Record<string, unknown>)[key];
+      if (prop !== undefined) {
+        out[key] = canonicalizeJson(prop);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+function computeSecurityEntryHash(
+  prevHash: string | null,
+  entry: {
+    eventType: SecurityEventType;
+    userId?: string | null;
+    ipAddress?: string | null;
+    userAgent?: string | null;
+    payload?: unknown;
+    orgId: string;
+    ts: string;
+  },
+): string {
+  const body = JSON.stringify({
+    eventType: entry.eventType,
+    userId: entry.userId ?? null,
+    ipAddress: entry.ipAddress ?? null,
+    userAgent: entry.userAgent ?? null,
+    payload: canonicalizeJson(entry.payload ?? {}),
+    orgId: entry.orgId,
+    ts: entry.ts,
+  });
+  return createHash('sha256')
+    .update((prevHash ?? '') + body)
+    .digest('hex');
+}
+
 /**
  * Tamper-evident security log: every row carries `hash = sha256(prevHash || payload)`.
  * A break anywhere in the chain reveals tampering. SOC 2 control SC-12.
@@ -21,36 +65,49 @@ export class SecurityService {
   constructor(private readonly prisma: PrismaService) {}
 
   async append(event: SecurityEvent) {
-    const last = await this.prisma.securityLog.findFirst({
-      where: { orgId: event.orgId },
-      orderBy: { createdAt: 'desc' },
-      select: { hash: true },
-    });
-    const prevHash = last?.hash ?? null;
-    const body = JSON.stringify({
-      eventType: event.eventType,
-      userId: event.userId ?? null,
-      ipAddress: event.ipAddress ?? null,
-      userAgent: event.userAgent ?? null,
-      payload: event.payload ?? {},
-      orgId: event.orgId,
-      ts: new Date().toISOString(),
-    });
-    const hash = createHash('sha256')
-      .update((prevHash ?? '') + body)
-      .digest('hex');
-    return this.prisma.securityLog.create({
-      data: {
-        orgId: event.orgId,
+    const writeEntry = async (tx: any) => {
+      // Serialize concurrent appends per orgId so prevHash links cannot fork.
+      if (typeof tx.$executeRaw === 'function') {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${event.orgId}))`;
+      }
+
+      const last = await tx.securityLog.findFirst({
+        where: { orgId: event.orgId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { hash: true },
+      });
+      const prevHash = last?.hash ?? null;
+      const createdAt = new Date();
+      const canonicalPayload = canonicalizeJson(event.payload ?? {});
+      const hash = computeSecurityEntryHash(prevHash, {
         eventType: event.eventType,
         userId: event.userId,
         ipAddress: event.ipAddress,
         userAgent: event.userAgent,
-        payload: (event.payload ?? {}) as Prisma.InputJsonValue,
-        prevHash,
-        hash,
-      },
-    });
+        payload: canonicalPayload,
+        orgId: event.orgId,
+        ts: createdAt.toISOString(),
+      });
+
+      return tx.securityLog.create({
+        data: {
+          orgId: event.orgId,
+          eventType: event.eventType,
+          userId: event.userId,
+          ipAddress: event.ipAddress,
+          userAgent: event.userAgent,
+          payload: canonicalPayload as Prisma.InputJsonValue,
+          prevHash,
+          hash,
+          createdAt,
+        },
+      });
+    };
+
+    if (typeof (this.prisma as any).$transaction === 'function') {
+      return this.prisma.$transaction((tx) => writeEntry(tx));
+    }
+    return writeEntry(this.prisma);
   }
 
   /**
@@ -62,7 +119,7 @@ export class SecurityService {
   ): Promise<{ ok: boolean; brokenAtIndex: number; total: number }> {
     const rows = await this.prisma.securityLog.findMany({
       where: { orgId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     let lastHash: string | null = null;
     for (let i = 0; i < rows.length; i++) {
@@ -70,7 +127,7 @@ export class SecurityService {
       if ((row.prevHash ?? null) !== lastHash) {
         return { ok: false, brokenAtIndex: i, total: rows.length };
       }
-      const body = JSON.stringify({
+      const expected = computeSecurityEntryHash(lastHash, {
         eventType: row.eventType,
         userId: row.userId,
         ipAddress: row.ipAddress,
@@ -79,9 +136,6 @@ export class SecurityService {
         orgId: row.orgId,
         ts: row.createdAt.toISOString(),
       });
-      const expected: string = createHash('sha256')
-        .update((lastHash ?? '') + body)
-        .digest('hex');
       // Verify the stored hash matches our recomputed hash — mismatch = tampering detected.
       if (expected !== row.hash) {
         return { ok: false, brokenAtIndex: i, total: rows.length };

@@ -1,5 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { SettingsService } from './settings.service';
+import { UpdateOrgSettingsDto } from './dto/update-org-settings.dto';
+import { ParseResumeTextDto } from '../candidate-portal/dto/candidate-portal.dto';
+import { CompareCandidatesDto } from '../resume-ranking/dto/rank-resumes.dto';
 import { PipelineService } from '../pipeline/pipeline.service';
 import { DecisionsService } from '../decisions/decisions.service';
 import { Auth0ManagementService } from '../../auth/auth0-management.service';
@@ -180,6 +183,54 @@ describe('Phase 3 OrgSettings Enforcement & Auth0 Invite Email', () => {
       await expect(
         service.createUser('new2@company.com', 'Rohan'),
       ).resolves.toBe('auth0|new-user');
+    });
+  });
+
+  describe('DTO ValidationPipe enforcement', () => {
+    const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true });
+
+    it('validates UpdateOrgSettingsDto, ParseResumeTextDto, and CompareCandidatesDto', async () => {
+      await expect(
+        pipe.transform(
+          { maxInterviewRounds: 5, approvalWorkflowEnabled: true, bgvProvider: 'idfy' },
+          { type: 'body', metatype: UpdateOrgSettingsDto },
+        ),
+      ).resolves.toMatchObject({ maxInterviewRounds: 5, approvalWorkflowEnabled: true });
+
+      await expect(
+        pipe.transform(
+          { maxInterviewRounds: 50, unknownField: 'x' },
+          { type: 'body', metatype: UpdateOrgSettingsDto },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        pipe.transform(
+          { text: 'Experienced TypeScript developer' },
+          { type: 'body', metatype: ParseResumeTextDto },
+        ),
+      ).resolves.toMatchObject({ text: 'Experienced TypeScript developer' });
+
+      await expect(
+        pipe.transform(
+          { text: 12345 },
+          { type: 'body', metatype: ParseResumeTextDto },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        pipe.transform(
+          { candidateIds: ['cand-1', 'cand-2'] },
+          { type: 'body', metatype: CompareCandidatesDto },
+        ),
+      ).resolves.toMatchObject({ candidateIds: ['cand-1', 'cand-2'] });
+
+      await expect(
+        pipe.transform(
+          { candidateIds: ['only-one'] },
+          { type: 'body', metatype: CompareCandidatesDto },
+        ),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

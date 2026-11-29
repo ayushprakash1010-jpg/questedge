@@ -24,6 +24,7 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Role, UserType } from '@prisma/client';
 import { ResumeRankingService } from './resume-ranking.service';
 import {
+  CompareCandidatesDto,
   RankResumesDto,
   ReRankDto,
   QuickRankDto,
@@ -141,7 +142,7 @@ export class ResumeRankingController {
   async compareCandidates(
     @CurrentUser() user: any,
     @Param('sessionId') sessionId: string,
-    @Body() body: { candidateIds: string[] },
+    @Body() body: CompareCandidatesDto,
   ) {
     return this.rankingService.compareCandidates(
       user.orgId,

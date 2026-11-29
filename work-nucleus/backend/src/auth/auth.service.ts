@@ -434,6 +434,10 @@ export class AuthService {
       return null;
     }
 
+    if (recruiter.isActive === false) {
+      throw new UnauthorizedException('User account is deactivated');
+    }
+
     const normalizedCallerEmail = callerEmail?.trim().toLowerCase();
     if (
       normalizedCallerEmail &&
@@ -470,6 +474,10 @@ export class AuthService {
 
     if (!candidate) {
       return null;
+    }
+
+    if (candidate.isActive === false) {
+      throw new UnauthorizedException('User account is deactivated');
     }
 
     const normalizedCallerEmail = callerEmail?.trim().toLowerCase();

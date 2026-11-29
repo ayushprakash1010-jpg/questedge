@@ -457,6 +457,23 @@ describe('RewardsService', () => {
         }),
       ).rejects.toThrow('Unauthorized');
     });
+
+    it('blocks simulated withdrawReward in production unless ENABLE_SIMULATED_PAYOUTS=true', async () => {
+      const prevEnv = process.env.NODE_ENV;
+      const prevSim = process.env.ENABLE_SIMULATED_PAYOUTS;
+      process.env.NODE_ENV = 'production';
+      delete process.env.ENABLE_SIMULATED_PAYOUTS;
+
+      try {
+        await expect(
+          disputeService.withdrawReward('auth0|rec', 'rew-123'),
+        ).rejects.toThrow(/disabled in production/i);
+      } finally {
+        process.env.NODE_ENV = prevEnv;
+        if (prevSim === undefined) delete process.env.ENABLE_SIMULATED_PAYOUTS;
+        else process.env.ENABLE_SIMULATED_PAYOUTS = prevSim;
+      }
+    });
   });
 });
 

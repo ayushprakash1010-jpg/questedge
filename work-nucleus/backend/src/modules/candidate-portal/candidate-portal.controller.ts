@@ -33,6 +33,7 @@ import {
   UpsertCandidateProfileDto,
   DirectApplyDto,
   ConsentResponseDto,
+  ParseResumeTextDto,
   UpdateResumeDto,
 } from './dto/candidate-portal.dto';
 import { FilterMandateDto } from '../mandates/dto/filter-mandate.dto';
@@ -77,7 +78,7 @@ export class CandidatePortalController {
 
   @Post('profile/parse-resume')
   @ApiOperation({ summary: 'Parse raw resume text using Gemini AI' })
-  async parseResume(@Body() body: { text: string }) {
+  async parseResume(@Body() body: ParseResumeTextDto) {
     if (!body.text) return {};
     return this.candidatePortalService.parseResumeText(body.text);
   }

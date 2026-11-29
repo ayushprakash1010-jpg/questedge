@@ -1,6 +1,7 @@
 import { Controller, Get, Patch, Body, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SettingsService } from './settings.service';
+import { UpdateOrgSettingsDto } from './dto/update-org-settings.dto';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 
@@ -19,7 +20,7 @@ export class SettingsController {
 
   @Patch()
   @ApiOperation({ summary: 'Update organization settings' })
-  update(@Req() req: any, @Body() body: Record<string, any>) {
+  update(@Req() req: any, @Body() body: UpdateOrgSettingsDto) {
     return this.settingsService.update(req.user.orgId, body, req.user.id);
   }
 }

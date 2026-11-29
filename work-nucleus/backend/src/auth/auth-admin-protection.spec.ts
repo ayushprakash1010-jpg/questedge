@@ -337,4 +337,30 @@ describe('AuthService - Admin Protection and Identity Verification', () => {
     expect(validated.role).toBe(Role.SUPPORT_ADMIN);
     expect(validated.userType).toBe('PLATFORM_ADMIN');
   });
+
+  it('rejects deactivated recruiter and candidate profiles in getRecruiterMe/getCandidateMe', async () => {
+    prismaMock.recruiterProfile = {
+      findUnique: jest.fn().mockResolvedValue({
+        id: 'rec-1',
+        auth0Sub: 'auth0|rec-disabled',
+        email: 'rec@example.com',
+        isActive: false,
+      }),
+    };
+    prismaMock.candidateProfile = {
+      findUnique: jest.fn().mockResolvedValue({
+        id: 'cand-1',
+        auth0Sub: 'auth0|cand-disabled',
+        email: 'cand@example.com',
+        isActive: false,
+      }),
+    };
+
+    await expect(
+      authService.getRecruiterMe('auth0|rec-disabled', 'rec@example.com'),
+    ).rejects.toThrow(/deactivated/i);
+    await expect(
+      authService.getCandidateMe('auth0|cand-disabled', 'cand@example.com'),
+    ).rejects.toThrow(/deactivated/i);
+  });
 });
