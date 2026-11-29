@@ -287,13 +287,6 @@ export default function RecruiterDashboardPage() {
                 Velocity (6m)
               </button>
             </div>
-
-            <Link
-              href="/recruiter/earnings"
-              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-sky-600"
-            >
-              Earnings <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
           </CardHeader>
 
           <CardContent className="flex-1 flex flex-col justify-between pt-1">
