@@ -39,6 +39,7 @@ import {
 } from "@/components/shared/data-table";
 import { cn } from "@/lib/utils";
 import { apiClient, readResponseError } from "@/lib/api";
+import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 
 interface Application {
   id: string;
@@ -473,7 +474,11 @@ export default function CandidatesPage() {
                 }}
                 className="w-56"
               >
-                <option value="">All Positions & Plans</option>
+                <option value="">
+                  {PORTAL_LAUNCH_FLAGS.company.hiringPlans
+                    ? "All Positions & Plans"
+                    : "All Positions & Mandates"}
+                </option>
                 {hiringPlans.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.title}
@@ -548,7 +553,8 @@ export default function CandidatesPage() {
           {topN && hiringPlanId && (
             <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
               <Trophy className="h-4 w-4" />
-              Showing top {topN} candidates by AI match score for the selected hiring plan
+              Showing top {topN} candidates by AI match score for the selected{" "}
+              {PORTAL_LAUNCH_FLAGS.company.hiringPlans ? "hiring plan" : "position"}
             </div>
           )}
         </CardContent>

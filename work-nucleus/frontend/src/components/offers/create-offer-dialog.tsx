@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
+import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 
 export interface EligibleApplicationOption {
   id: string;
@@ -200,7 +201,11 @@ export function CreateOfferDialog({
                 </label>
                 {applications.length === 0 ? (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                    No unselected-offer applications in SELECTED state. Mark a candidate SELECTED in Hiring Plans first.
+                    No unselected-offer applications in SELECTED state. Mark a candidate SELECTED in{" "}
+                    {PORTAL_LAUNCH_FLAGS.company.hiringPlans
+                      ? "Hiring Plans"
+                      : "Mandates or Candidates"}{" "}
+                    first.
                   </p>
                 ) : (
                   <Select

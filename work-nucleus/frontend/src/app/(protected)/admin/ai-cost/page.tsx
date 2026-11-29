@@ -113,7 +113,13 @@ export default function AiCostPage() {
                 <XAxis dataKey="day" tick={{ fill: "#64748b", fontSize: 11 }} />
                 <YAxis tick={{ fill: "#64748b", fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="rupees" name="Spend (₹)" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                <Bar
+                  dataKey="rupees"
+                  name="Spend (₹)"
+                  fill="#6366f1"
+                  maxBarSize={48}
+                  radius={[4, 4, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
