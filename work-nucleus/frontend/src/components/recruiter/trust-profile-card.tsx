@@ -71,10 +71,12 @@ export function TrustProfileCard({
   onRefresh,
   token: tokenProp,
   compact = false,
+  variant = "light",
 }: {
   onRefresh?: () => void;
   token?: string;
   compact?: boolean;
+  variant?: "light" | "glass";
 }) {
   const [profile, setProfile] = useState<TrustProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -152,6 +154,11 @@ export function TrustProfileCard({
   };
 
   if (loading) {
+    if (variant === "glass") {
+      return (
+        <div className="h-[132px] w-full sm:w-[260px] rounded-xl bg-slate-900/85 ring-1 ring-white/10 p-4 animate-pulse" />
+      );
+    }
     return compact ? (
       <div className="h-12 w-full rounded-xl border border-slate-200/80 bg-white px-4 flex items-center gap-3 animate-pulse">
         <div className="h-6 w-6 rounded-lg bg-slate-100" />
@@ -290,7 +297,57 @@ export function TrustProfileCard({
 
   return (
     <>
-      {compact ? (
+      {variant === "glass" ? (
+        <div className="w-full md:w-auto">
+          <div className="relative group">
+            <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-sky-500/30 to-cyan-500/30 blur opacity-40 group-hover:opacity-70 transition duration-500" />
+            <div className="relative rounded-xl bg-slate-900/85 backdrop-blur-md ring-1 ring-white/10 p-4 min-w-[250px]">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-sky-400" />
+                  Trust Index
+                </span>
+                <span className="text-sm font-bold text-sky-300 tabular-nums">
+                  {profile.trustScore}/100
+                </span>
+              </div>
+              <div className="w-full h-2 bg-slate-700/80 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-all duration-700"
+                  style={{ width: `${Math.max(4, profile.trustScore)}%` }}
+                />
+              </div>
+              <p className="mt-2 text-[11px] text-slate-400 truncate max-w-[240px]">
+                {tier.label} · {profile.isVerified ? "Verified" : "Identity Pending"} · Profile{" "}
+                {profile.trustBreakdown?.profileCompleteness?.pct ?? 0}%
+              </p>
+              <div className="mt-2.5 flex items-center justify-between gap-3">
+                {!profile.isVerified ? (
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(true)}
+                    className="text-xs text-sky-400 hover:text-sky-300 transition-colors inline-flex items-center gap-1 font-medium cursor-pointer"
+                  >
+                    Apply for Badge
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
+                ) : (
+                  <span className="text-xs text-emerald-400 font-medium inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3" /> Verified
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setExpanded(true)}
+                  className="text-[11px] text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+                >
+                  Breakdown
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : compact ? (
         <div className="rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -395,6 +452,57 @@ export function TrustProfileCard({
           </div>
 
           {breakdownGrid}
+        </div>
+      )}
+
+      {/* Trust Score Breakdown Modal for glass variant */}
+      {variant === "glass" && expanded && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-sky-50/50">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-sky-100 text-sky-700">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Trust Index Breakdown ({profile.trustScore}/100)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {tier.label} · Dynamic 5-factor reputation composite
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              {breakdownGrid}
+              {!profile.isVerified && (
+                <div className="flex justify-end pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExpanded(false);
+                      setModalOpen(true);
+                    }}
+                    className="px-4 py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white inline-flex items-center gap-1"
+                  >
+                    Apply for Badge <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

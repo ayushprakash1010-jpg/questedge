@@ -16,6 +16,7 @@ import {
   Search,
   RefreshCw,
   Compass,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -28,7 +29,6 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { KpiCard } from "@/components/shared/kpi-card";
-import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
@@ -156,39 +156,71 @@ export default function RecruiterDashboardPage() {
   const hiredCount = funnel?.hired ?? timeToHire?.hiredCount ?? 0;
 
   return (
-    <div className="space-y-5 pb-8">
-      <PageHeader
-        title={`Welcome back, ${profile?.name || "Partner"} 👋`}
-        subtitle={profile?.headline || "Recruiter Sourcing Overview"}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={refreshing}
-              onClick={() => loadDashboard(true)}
-              className="h-8 gap-1.5 text-xs"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
-              Refresh
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => router.push("/recruiter/discover")}
-              className="h-8 gap-1.5 text-xs bg-sky-600 hover:bg-sky-700 text-white"
-            >
-              <Compass className="h-3.5 w-3.5" />
-              Discover Mandates
-            </Button>
+    <div className="mx-auto max-w-7xl space-y-5 pb-10">
+      {/* Dark Sky/Cyan Hero Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-slate-900 px-6 pt-7 pb-12 md:pt-8 md:pb-14 shadow-md">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-sky-500/20 via-slate-900 to-slate-900" />
+        <div className="absolute -left-20 -top-20 h-[260px] w-[260px] rounded-full bg-sky-500/15 blur-[80px]" />
+        <div className="absolute right-0 bottom-0 h-[180px] w-[180px] rounded-full bg-cyan-500/10 blur-[60px]" />
+
+        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/20 text-sky-400 ring-1 ring-sky-500/30">
+                <Sparkles className="h-3.5 w-3.5" />
+              </div>
+              <span className="text-sky-400 text-xs font-bold uppercase tracking-wider">
+                Recruiter Portal
+              </span>
+            </div>
+
+            <div>
+              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+                Welcome back,{" "}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-cyan-300">
+                  {profile?.name || "Partner"}
+                </span>{" "}
+                👋
+              </h1>
+              <p className="mt-1 text-slate-400 text-sm max-w-xl">
+                {profile?.headline ||
+                  "Discover high-reward mandates, refer top candidates, and track placements."}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => router.push("/recruiter/discover")}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
+              >
+                <Compass className="h-3.5 w-3.5" />
+                Discover Mandates
+              </button>
+              <button
+                type="button"
+                disabled={refreshing}
+                onClick={() => loadDashboard(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+                Refresh
+              </button>
+            </div>
           </div>
-        }
-      />
 
-      {/* Compact expandable Trust Profile strip */}
-      <TrustProfileCard token={token || undefined} compact onRefresh={() => loadDashboard(true)} />
+          {/* Glassmorphic Trust Index Card */}
+          <TrustProfileCard
+            token={token || undefined}
+            compact
+            variant="glass"
+            onRefresh={() => loadDashboard(true)}
+          />
+        </div>
+      </div>
 
-      {/* Primary KPI row (deduplicated) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Primary KPI row */}
+      <div className="relative z-10 -mt-10 grid grid-cols-2 lg:grid-cols-4 gap-4 px-2 sm:px-4">
         <KpiCard
           title="Total Earned"
           value={formatCompactInr(Number(stats.totalEarnings || 0))}
