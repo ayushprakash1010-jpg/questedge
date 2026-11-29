@@ -270,19 +270,35 @@ export class BgvService {
     const provider = this.router.byVendor(profile.vendor);
     let vendorRefId = profile.vendorRefId;
     if (!vendorRefId) {
-      const r = await provider.initiateProfile({
-        candidate: {
-          fullName: profile.candidate.name,
-          email: profile.candidate.email,
-          phone: profile.candidate.phone ?? undefined,
-        },
-        orgRefId: profile.orgId,
-      });
-      vendorRefId = r.vendorRefId;
-      await this.prisma.bgvProfile.update({
-        where: { id: profile.id },
-        data: { vendorRefId },
-      });
+      try {
+        const r = await provider.initiateProfile({
+          candidate: {
+            fullName: profile.candidate.name,
+            email: profile.candidate.email,
+            phone: profile.candidate.phone ?? undefined,
+          },
+          orgRefId: profile.orgId,
+        });
+        vendorRefId = r.vendorRefId;
+        await this.prisma.bgvProfile.update({
+          where: { id: profile.id },
+          data: { vendorRefId },
+        });
+      } catch (err) {
+        const reason =
+          err instanceof Error ? err.message : 'Vendor profile initiation failed';
+        this.logger.warn(
+          `BGV vendor initiateProfile failed for profile ${profile.id}: ${reason}`,
+        );
+        await this.prisma.bgvCheck.updateMany({
+          where: { id: { in: profile.checks.map((c) => c.id) } },
+          data: {
+            status: BgvCheckStatus.FAILED,
+            failureReason: reason,
+          },
+        });
+        return;
+      }
     }
 
     for (const check of profile.checks) {
@@ -525,7 +541,13 @@ export class BgvService {
     });
     await this.prisma.bgvCheck.update({
       where: { id: checkId },
-      data: { finding, response: audit as any },
+      data: {
+        finding,
+        status: BgvCheckStatus.COMPLETED,
+        completedAt: check.completedAt ?? new Date(),
+        failureReason: null,
+        response: audit as any,
+      },
     });
     await this.maybeFinalizeProfile(check.profileId);
     return this.prisma.bgvCheck.findUnique({ where: { id: checkId } });

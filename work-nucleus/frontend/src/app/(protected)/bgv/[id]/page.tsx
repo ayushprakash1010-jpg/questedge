@@ -254,8 +254,13 @@ export default function BgvDetailPage() {
 
         <TabsContent value="checks">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle>Verification checks</CardTitle>
+              {data.checks.some((c) => c.status === "QUEUED" || c.status === "FAILED") && (
+                <p className="text-xs text-slate-500">
+                  Vendor checks not yet dispatched or failed? Use <strong>Override</strong> to record manual verification results.
+                </p>
+              )}
             </CardHeader>
             <CardContent className="px-0 pb-0">
               <DataTable className="rounded-none border-0 shadow-none">
@@ -274,7 +279,14 @@ export default function BgvDetailPage() {
                       <DataTableCell className="font-medium text-slate-900">
                         {c.type}
                       </DataTableCell>
-                      <DataTableCell>{c.status}</DataTableCell>
+                      <DataTableCell>
+                        <span>{c.status}</span>
+                        {c.failureReason && (
+                          <p className="mt-0.5 max-w-xs text-[11px] text-rose-600">
+                            {c.failureReason}
+                          </p>
+                        )}
+                      </DataTableCell>
                       <DataTableCell>
                         <Badge variant={findingVariant[c.finding] ?? "outline"}>
                           {c.finding.replace(/_/g, " ")}

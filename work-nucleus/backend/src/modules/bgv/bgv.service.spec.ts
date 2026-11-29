@@ -163,4 +163,79 @@ describe('BgvService OTP delivery & override finalization', () => {
       }),
     );
   });
+
+  it('transitions a QUEUED check to COMPLETED on override so manual BGV can finalize', async () => {
+    const { svc, prisma } = buildService();
+    prisma.bgvCheck.findFirst.mockResolvedValue({
+      id: 'chk-q1',
+      profileId: 'prof-q1',
+      status: BgvCheckStatus.QUEUED,
+      finding: BgvFinding.PENDING,
+      completedAt: null,
+      response: {},
+    });
+    prisma.bgvCheck.update.mockResolvedValue({});
+    prisma.bgvCheck.findUnique.mockResolvedValue({
+      id: 'chk-q1',
+      status: BgvCheckStatus.COMPLETED,
+      finding: BgvFinding.CLEAR,
+    });
+    prisma.bgvProfile.findUnique.mockResolvedValue({
+      id: 'prof-q1',
+      orgId: 'org-1',
+      status: BgvProfileStatus.IN_PROGRESS,
+      vendor: BgvVendor.AUTHBRIDGE,
+      offerId: 'offer-1',
+      candidate: { name: 'Asha' },
+      checks: [
+        {
+          id: 'chk-q1',
+          type: BgvCheckType.PAN,
+          status: BgvCheckStatus.COMPLETED,
+          finding: BgvFinding.CLEAR,
+          reportUrl: null,
+          response: {},
+        },
+      ],
+    });
+    prisma.candidateJoining.findUnique.mockResolvedValue({
+      id: 'join-1',
+      offerId: 'offer-1',
+      status: 'IN_PROGRESS',
+    });
+
+    await svc.overrideFinding(
+      'org-1',
+      'chk-q1',
+      'hr-1',
+      BgvFinding.CLEAR,
+      'Manually verified PAN card document',
+    );
+
+    expect(prisma.bgvCheck.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'chk-q1' },
+        data: expect.objectContaining({
+          finding: BgvFinding.CLEAR,
+          status: BgvCheckStatus.COMPLETED,
+          failureReason: null,
+        }),
+      }),
+    );
+    expect(prisma.bgvProfile.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'prof-q1' },
+        data: expect.objectContaining({
+          status: BgvProfileStatus.COMPLETED,
+          riskScore: 'GREEN',
+        }),
+      }),
+    );
+    expect(prisma.candidateJoining.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'join-1' },
+        data: { status: 'READY_TO_JOIN' },
+      }),
+    );
+  });
 });
