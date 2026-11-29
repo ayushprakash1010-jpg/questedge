@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getCandidateProfile, upsertCandidateProfile, parseResumeText, exportCandidateData, eraseCandidateData } from "@/lib/marketplace-api";
+import { getCandidateProfile, upsertCandidateProfile, parseResumeText, exportCandidateData, eraseCandidateData, deleteCandidateResume } from "@/lib/marketplace-api";
 import { getClientApiUrl, getDemoRole } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toaster";
@@ -465,6 +465,24 @@ export default function CandidateProfilePage() {
   };
 
   const [confirmEraseOpen, setConfirmEraseOpen] = useState(false);
+  const [isDeletingResume, setIsDeletingResume] = useState(false);
+
+  const handleDeleteResume = async () => {
+    if (!window.confirm("Delete your saved resume from QuestEdge?")) return;
+    try {
+      setIsDeletingResume(true);
+      const tokenRes = await fetch("/api/auth/token");
+      const { accessToken } = await tokenRes.json();
+      await deleteCandidateResume(accessToken);
+      setResumeUrl(null);
+      setResumeUploadStatus("idle");
+      toast.success("Resume removed from your profile.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete resume");
+    } finally {
+      setIsDeletingResume(false);
+    }
+  };
 
   const handleEraseData = async () => {
     try {
@@ -759,6 +777,19 @@ export default function CandidateProfilePage() {
                             <ExternalLink className="h-3 w-3" />
                           )}
                           Preview Resume
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleDeleteResume}
+                          disabled={isDeletingResume}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-100/80 hover:bg-rose-200/70 px-2.5 py-1 rounded-md transition-colors shadow-xs disabled:opacity-50"
+                        >
+                          {isDeletingResume ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3 w-3" />
+                          )}
+                          Delete
                         </button>
                       </div>
                     ) : (

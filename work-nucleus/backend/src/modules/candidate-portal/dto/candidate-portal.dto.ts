@@ -3,6 +3,7 @@ import {
   IsBoolean,
   IsEmail,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -141,4 +142,11 @@ export class ConsentResponseDto {
   @ApiProperty({ description: 'Accept (true) or decline (false) the referral' })
   @IsBoolean()
   accepted: boolean;
+}
+
+export class UpdateResumeDto {
+  @ApiProperty({ description: 'Candidate-scoped S3 resume storage key' })
+  @IsString()
+  @IsNotEmpty()
+  resumeUrl: string;
 }

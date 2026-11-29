@@ -365,4 +365,27 @@ describe('MandatesService', () => {
       prisma.candidateApplication.findFirst.mock.invocationCallOrder[0],
     );
   });
+
+  it('auto-closes expired mandates and excludes expired deadlines in publicDiscover', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    prisma.mandate.findMany = jest.fn().mockResolvedValue([]);
+    prisma.mandate.count = jest.fn().mockResolvedValue(0);
+
+    await service.publicDiscover({ page: 1, limit: 20 } as any);
+
+    expect(prisma.mandate.updateMany).toHaveBeenCalled();
+    const findArg = prisma.mandate.findMany.mock.calls[0][0];
+    expect(findArg.where.status).toBe('ACTIVE');
+    expect(findArg.where.AND).toEqual(
+      expect.arrayContaining([
+        {
+          OR: [
+            { applicationDeadline: null },
+            { applicationDeadline: { gte: expect.any(Date) } },
+          ],
+        },
+      ]),
+    );
+  });
 });

@@ -9,6 +9,7 @@ import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
+  DeleteObjectCommand,
   CreateBucketCommand,
   HeadBucketCommand,
 } from '@aws-sdk/client-s3';
@@ -267,5 +268,19 @@ export class FileUploadService implements OnModuleInit {
       chunks.push(Buffer.from(chunk));
     }
     return Buffer.concat(chunks);
+  }
+
+  async deleteFile(key: string): Promise<void> {
+    if (!key || !this.s3 || !this.bucket) return;
+    try {
+      await this.s3.send(
+        new DeleteObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+        }),
+      );
+    } catch (err) {
+      this.logger.warn(`Failed to delete S3 object ${key}: ${err}`);
+    }
   }
 }

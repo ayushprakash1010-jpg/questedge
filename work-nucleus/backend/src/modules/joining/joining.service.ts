@@ -355,10 +355,26 @@ export class JoiningService implements OnModuleInit {
     if (item.owner !== 'CANDIDATE')
       throw new BadRequestException('Item is not candidate-owned');
 
+    const safeToken = token.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'doc';
+    const expectedPrefix = `joining/${safeToken}/`;
+    const cleanFileUrl = (dto.fileUrl || '').trim();
+    if (
+      !cleanFileUrl ||
+      !cleanFileUrl.startsWith(expectedPrefix) ||
+      cleanFileUrl.includes('..') ||
+      cleanFileUrl.includes('\\') ||
+      cleanFileUrl.includes('?') ||
+      cleanFileUrl.includes('\0')
+    ) {
+      throw new BadRequestException(
+        'Invalid document key for this joining session.',
+      );
+    }
+
     const submissions = (j.submissions as Record<string, any>) ?? {};
     submissions[dto.itemKey] = {
       status: 'SUBMITTED',
-      fileUrl: dto.fileUrl,
+      fileUrl: cleanFileUrl,
       submittedAt: new Date().toISOString(),
       notes: dto.notes,
       reviewStatus: 'PENDING_REVIEW',
@@ -412,6 +428,13 @@ export class JoiningService implements OnModuleInit {
     }
     if (/^https?:\/\//i.test(fileUrl)) {
       return { url: fileUrl };
+    }
+    if (
+      !fileUrl.startsWith('joining/') ||
+      fileUrl.includes('..') ||
+      fileUrl.includes('\\')
+    ) {
+      throw new BadRequestException('Invalid onboarding document storage key');
     }
     if (!this.fileUpload) {
       throw new ServiceUnavailableException('File storage service is not configured');

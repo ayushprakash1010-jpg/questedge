@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { getClientApiUrl } from "@/lib/api";
 import {
   Building2,
   Briefcase,
@@ -30,8 +31,6 @@ interface StatusCheckData {
   expiresAt: string;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
-
 // ── Status Check Page ─────────────────────────────────────────────
 
 export default function StatusCheckPage() {
@@ -48,7 +47,9 @@ export default function StatusCheckPage() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`${API_URL}/api/v1/candidate-status-check/${token}`);
+        const res = await fetch(
+          `${getClientApiUrl()}/api/v1/candidate-status-check/${encodeURIComponent(token)}`,
+        );
         if (res.ok) {
           setCheck(await res.json());
         } else {
@@ -68,8 +69,10 @@ export default function StatusCheckPage() {
     setSubmitting(true);
 
     try {
-      const res = await fetch(`${API_URL}/api/v1/candidate-status-check/${token}/respond`, {
-        method: "POST",
+      const res = await fetch(
+        `${getClientApiUrl()}/api/v1/candidate-status-check/${encodeURIComponent(token)}/respond`,
+        {
+          method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           response: selectedResponse,

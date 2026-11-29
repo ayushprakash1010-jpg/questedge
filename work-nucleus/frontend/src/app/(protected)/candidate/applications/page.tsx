@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { getMyApplications } from "@/lib/marketplace-api";
+import {
+  getMyApplications,
+  withdrawDirectApplication,
+  withdrawReferralConsent,
+} from "@/lib/marketplace-api";
+import { toast } from "@/components/ui/toaster";
 import {
   Loader2,
   ArrowLeft,
@@ -11,6 +16,7 @@ import {
   Clock,
   CheckCircle2,
   Sparkles,
+  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,6 +35,7 @@ export default function CandidateApplicationsPage() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
 
   const fetchApplications = useCallback(async () => {
     try {
@@ -45,6 +52,44 @@ export default function CandidateApplicationsPage() {
       setLoading(false);
     }
   }, []);
+
+  const handleWithdrawDirect = async (applicationId: string) => {
+    if (!window.confirm("Withdraw this application? You can still re-apply later if the role remains open.")) {
+      return;
+    }
+    try {
+      setWithdrawingId(applicationId);
+      const tokenRes = await fetch("/api/auth/token");
+      const { accessToken } = await tokenRes.json();
+      await withdrawDirectApplication(accessToken, applicationId);
+      toast.success("Application withdrawn.");
+      window.dispatchEvent(new Event("questedge:refresh-counts"));
+      await fetchApplications();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to withdraw application");
+    } finally {
+      setWithdrawingId(null);
+    }
+  };
+
+  const handleWithdrawReferral = async (referralId: string) => {
+    if (!window.confirm("Withdraw your referral consent? This releases the recruiter's exclusivity claim for this role.")) {
+      return;
+    }
+    try {
+      setWithdrawingId(referralId);
+      const tokenRes = await fetch("/api/auth/token");
+      const { accessToken } = await tokenRes.json();
+      await withdrawReferralConsent(accessToken, referralId);
+      toast.success("Referral consent withdrawn.");
+      window.dispatchEvent(new Event("questedge:refresh-counts"));
+      await fetchApplications();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to withdraw referral consent");
+    } finally {
+      setWithdrawingId(null);
+    }
+  };
 
   useEffect(() => {
     fetchApplications();
@@ -146,9 +191,26 @@ export default function CandidateApplicationsPage() {
                             {statusMeta.label}
                           </span>
                         </div>
-                        <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
-                          <Clock className="h-3.5 w-3.5" />
-                          Applied {app.appliedAt ? formatDistanceToNow(new Date(app.appliedAt)) : "recently"} ago
+                        <div className="mt-4 flex items-center justify-between gap-2 text-xs text-slate-400">
+                          <span className="flex items-center gap-2">
+                            <Clock className="h-3.5 w-3.5" />
+                            Applied {app.appliedAt ? formatDistanceToNow(new Date(app.appliedAt)) : "recently"} ago
+                          </span>
+                          {(app.status === "ACTIVE" || app.status === "ON_HOLD") && (
+                            <button
+                              type="button"
+                              disabled={withdrawingId === app.id}
+                              onClick={() => handleWithdrawDirect(app.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
+                            >
+                              {withdrawingId === app.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <XCircle className="h-3 w-3" />
+                              )}
+                              Withdraw Application
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -214,9 +276,26 @@ export default function CandidateApplicationsPage() {
                             </span>
                           </div>
                         </div>
-                        <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
-                          <Clock className="h-3.5 w-3.5" />
-                          Updated {ref.updatedAt ? formatDistanceToNow(new Date(ref.updatedAt)) : ref.createdAt ? formatDistanceToNow(new Date(ref.createdAt)) : "recently"} ago
+                        <div className="mt-4 flex items-center justify-between gap-2 text-xs text-slate-400">
+                          <span className="flex items-center gap-2">
+                            <Clock className="h-3.5 w-3.5" />
+                            Updated {ref.updatedAt ? formatDistanceToNow(new Date(ref.updatedAt)) : ref.createdAt ? formatDistanceToNow(new Date(ref.createdAt)) : "recently"} ago
+                          </span>
+                          {!["SELECTED", "HIRED", "REJECTED", "CANDIDATE_DECLINED", "WITHDRAWN"].includes(ref.status) && (
+                            <button
+                              type="button"
+                              disabled={withdrawingId === ref.id}
+                              onClick={() => handleWithdrawReferral(ref.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
+                            >
+                              {withdrawingId === ref.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <XCircle className="h-3 w-3" />
+                              )}
+                              Withdraw Consent
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

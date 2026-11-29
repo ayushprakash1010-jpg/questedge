@@ -120,7 +120,7 @@ export class AiMatchingService {
   // ── 3. Candidate Recommendations ────────────────────────────────
   async getRecommendationsForCandidate(
     candidateProfileId: string,
-    limit = 10,
+    limit = 20,
   ): Promise<MandateMatchItem[]> {
     const candidate = await this.prisma.candidateProfile.findUnique({
       where: { id: candidateProfileId },
@@ -139,7 +139,7 @@ export class AiMatchingService {
           { applicationDeadline: { gte: new Date() } },
         ],
       },
-      take: 40,
+      take: 100,
       orderBy: { createdAt: 'desc' },
       include: {
         organization: { select: { id: true, name: true } },
@@ -155,7 +155,8 @@ export class AiMatchingService {
     scoredMandates.sort(
       (a, b) => b.deterministic.matchScore - a.deterministic.matchScore,
     );
-    const topMandates = scoredMandates.slice(0, Math.min(limit, 10));
+    const boundedLimit = Math.min(Math.max(limit || 20, 1), 50);
+    const topMandates = scoredMandates.slice(0, boundedLimit);
 
     // 2. Evaluate top matches in parallel
     const matches: MandateMatchItem[] = await Promise.all(

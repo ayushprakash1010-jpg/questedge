@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ExternalJob, ExternalJobMatchData, reportExternalJobInactive } from "@/lib/external-jobs-api";
+import { sanitizeJobDescriptionHtml } from "@/lib/sanitize-html";
 import { toast } from "@/components/ui/toaster";
 import { CompanyLogo } from "./CompanyLogo";
 import {
@@ -278,14 +279,7 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
                 <div
                   className="prose prose-sm prose-slate max-w-none text-slate-600"
                   dangerouslySetInnerHTML={{
-                    __html: job.descriptionHtml.includes('&lt;') && job.descriptionHtml.includes('&gt;')
-                      ? job.descriptionHtml
-                          .replace(/&lt;/g, '<')
-                          .replace(/&gt;/g, '>')
-                          .replace(/&quot;/g, '"')
-                          .replace(/&#39;/g, "'")
-                          .replace(/&amp;/g, '&')
-                      : job.descriptionHtml,
+                    __html: sanitizeJobDescriptionHtml(job.descriptionHtml),
                   }}
                 />
               ) : (

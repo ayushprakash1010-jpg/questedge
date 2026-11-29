@@ -209,5 +209,23 @@ describe('AiMatchingService', () => {
         recommendations[1].match.matchScore,
       );
     });
+
+    it('supports limits above 10 up to 50 for candidate recommendations', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValue(mockCandidate);
+      prisma.mandate.findMany.mockResolvedValue(
+        Array.from({ length: 15 }, (_, idx) => ({
+          ...mockMandate,
+          id: `mandate-${idx}`,
+          title: `Role ${idx}`,
+        })),
+      );
+
+      const recommendations = await service.getRecommendationsForCandidate(
+        'candidate-uuid-1',
+        15,
+      );
+
+      expect(recommendations).toHaveLength(15);
+    });
   });
 });

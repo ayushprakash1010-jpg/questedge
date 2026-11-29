@@ -311,4 +311,58 @@ describe('ReferralsService', () => {
       },
     });
   });
+
+  it('allows re-referring after candidate previously declined instead of permanent ClaimScope lockout', async () => {
+    prisma.recruiterProfile.findFirst.mockResolvedValue({
+      id: 'rec-2',
+      auth0Sub: 'auth0|rec-2',
+      email: 'rec2@example.com',
+      name: 'Recruiter Two',
+    });
+    prisma.mandate.findUnique.mockResolvedValue({
+      id: 'mandate-1',
+      orgId: 'org-1',
+      title: 'Backend Engineer',
+      acceptsReferrals: true,
+      status: 'ACTIVE',
+      ownershipPeriodDays: 90,
+      applicationDeadline: null,
+      organization: { name: 'Acme' },
+    });
+    prisma.candidateProfile.findFirst.mockResolvedValue({
+      id: 'cand-1',
+      email: 'jane@example.com',
+      name: 'Jane Doe',
+    });
+    prisma.claimScope.update = jest.fn().mockResolvedValue({ id: 'claim-1' });
+    prisma.claimScope.findUnique.mockResolvedValue({
+      id: 'claim-1',
+      status: 'EXPIRED',
+      sourceType: 'RECRUITER_REFERRAL',
+      ownershipExpiresAt: new Date(Date.now() - 1000),
+    });
+    prisma.referral.findFirst.mockResolvedValue({
+      id: 'ref-old',
+      status: ReferralStatus.CANDIDATE_DECLINED,
+    });
+    prisma.referral.update.mockResolvedValue({ id: 'ref-old', recruiterId: 'rec-2' });
+
+    const res = await service.createReferral('auth0|rec-2', {
+      mandateId: 'mandate-1',
+      candidateEmail: 'jane@example.com',
+      candidateName: 'Jane Doe',
+    });
+
+    expect(res.success).toBe(true);
+    expect(prisma.referral.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'ref-old' },
+        data: expect.objectContaining({
+          recruiterId: 'rec-2',
+          status: ReferralStatus.PENDING_CONSENT,
+        }),
+      }),
+    );
+    expect(prisma.claimScope.update).toHaveBeenCalled();
+  });
 });

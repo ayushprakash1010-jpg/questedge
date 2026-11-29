@@ -606,8 +606,18 @@ export class MandatesService {
   async publicDiscover(
     filter: FilterMandateDto,
   ): Promise<PaginatedResult<Mandate>> {
+    await this.autoCloseExpiredMandates();
     const where = this.buildWhereClause(filter);
     where.status = 'ACTIVE';
+    const deadlineFilter: Prisma.MandateWhereInput = {
+      OR: [
+        { applicationDeadline: null },
+        { applicationDeadline: { gte: new Date() } },
+      ],
+    };
+    where.AND = Array.isArray(where.AND)
+      ? [...where.AND, deadlineFilter]
+      : [deadlineFilter];
     where.organization = {
       ...(where.organization as object),
       users: { none: { isDemoAccount: true } },

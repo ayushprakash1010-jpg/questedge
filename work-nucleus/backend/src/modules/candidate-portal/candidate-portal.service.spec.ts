@@ -349,13 +349,194 @@ describe('CandidatePortalService', () => {
       });
       prisma.candidateConsent.update.mockResolvedValue({ id: 'con-2', status: ConsentStatus.DECLINED });
 
-      await service.respondToConsent('tok-decline', false, '127.0.0.1');
+      await expect(service.respondToConsent('tok-decline', false, '127.0.0.1')).resolves.toBeDefined();
 
       expect(aiScreening.evaluateReferralFit).toHaveBeenCalledTimes(1);
       expect(emailService.sendReferralStatusUpdate).toHaveBeenLastCalledWith(
         expect.objectContaining({
           toEmail: 'bob@example.com',
           newStatus: 'Candidate Declined Consent',
+        }),
+      );
+    });
+
+    it('releases active ClaimScope ownership lock when candidate declines consent', async () => {
+      prisma.claimScope = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
+      prisma.candidateConsent.findUnique.mockResolvedValueOnce({
+        id: 'con-decl',
+        referralId: 'ref-decl',
+        status: ConsentStatus.PENDING,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        referral: {
+          id: 'ref-decl',
+          recruiterId: 'rec-1',
+          mandate: { id: 'mand-1', orgId: 'org-1', title: 'Fullstack Dev', referralRewardAmount: null },
+          recruiter: { name: 'Bob', email: 'bob@example.com', auth0Sub: null },
+          candidateProfile: { name: 'Jane Doe' },
+        },
+      });
+      prisma.candidateConsent.update.mockResolvedValue({ id: 'con-decl', status: ConsentStatus.DECLINED });
+
+      await service.respondToConsent('tok-decl-lock', false, '127.0.0.1');
+
+      expect(prisma.claimScope.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ referralId: 'ref-decl', status: 'ACTIVE' }),
+          data: expect.objectContaining({ status: 'EXPIRED' }),
+        }),
+      );
+    });
+  });
+
+  describe('updateResume & ClaimScope enforcement', () => {
+    it('rejects arbitrary or cross-candidate S3 keys in updateResume and accepts candidate-scoped keys', async () => {
+      await expect(
+        service.updateResume('profile-uuid-1', 'offers/secret-offer.pdf'),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.updateResume('profile-uuid-1', 'resumes/other-victim/cv.pdf'),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.updateResume('profile-uuid-1', 'resumes/profile-uuid-1/../other-victim/cv.pdf'),
+      ).rejects.toThrow(BadRequestException);
+
+      prisma.candidateProfile.update.mockResolvedValue({ id: 'profile-uuid-1', resumeUrl: 'resumes/profile-uuid-1/123-cv.pdf' });
+      await service.updateResume('profile-uuid-1', 'resumes/profile-uuid-1/123-cv.pdf');
+      expect(prisma.candidateProfile.update).toHaveBeenCalledWith({
+        where: { id: 'profile-uuid-1' },
+        data: { resumeUrl: 'resumes/profile-uuid-1/123-cv.pdf' },
+      });
+    });
+
+    it('blocks direct apply when candidate has an active recruiter referral ClaimScope', async () => {
+      prisma.mandate.findUnique.mockResolvedValue({
+        id: 'mandate-1',
+        orgId: 'org-1',
+        status: 'ACTIVE',
+        acceptsDirectApply: true,
+        applicationDeadline: null,
+        organization: { name: 'Acme' },
+      });
+      prisma.candidateProfile.findUnique.mockResolvedValue(mockProfile);
+      prisma.candidateApplication.findFirst.mockResolvedValue(null);
+      prisma.claimScope = {
+        findFirst: jest.fn().mockResolvedValue({
+          status: 'ACTIVE',
+          sourceType: 'RECRUITER_REFERRAL',
+          ownershipExpiresAt: new Date(Date.now() + 86_400_000),
+          referral: { status: 'ACTIVATED' },
+        }),
+      };
+
+      await expect(
+        service.applyDirectly('profile-uuid-1', 'mandate-1', {} as any, false),
+      ).rejects.toThrow(/active recruiter referral/i);
+    });
+  });
+
+  describe('Withdrawal, Resume Delete & Extended GDPR Erasure', () => {
+    it('withdraws direct application and expires its direct ClaimScope', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValue({ id: 'profile-uuid-1' });
+      prisma.candidateApplication = {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'app-direct-1',
+          candidateProfileId: 'profile-uuid-1',
+          mandateId: 'mand-1',
+          referralId: null,
+          status: 'ACTIVE',
+          offer: null,
+        }),
+        update: jest.fn().mockResolvedValue({ id: 'app-direct-1', status: 'WITHDRAWN' }),
+      };
+      prisma.claimScope = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
+
+      const res = await service.withdrawDirectApplication('profile-uuid-1', 'app-direct-1');
+      expect(res.status).toBe('WITHDRAWN');
+      expect(prisma.candidateApplication.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'app-direct-1' },
+          data: expect.objectContaining({ status: 'WITHDRAWN' }),
+        }),
+      );
+      expect(prisma.claimScope.updateMany).toHaveBeenCalled();
+    });
+
+    it('withdraws accepted referral consent before an offer, cancels reward, and releases ClaimScope', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValue({ id: 'profile-uuid-1' });
+      prisma.referral = {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'ref-1',
+          status: 'ACTIVATED',
+          consent: { id: 'con-1' },
+          mandate: { id: 'mand-1', orgId: 'org-1', title: 'Fullstack' },
+          recruiter: { id: 'rec-1', email: 'bob@example.com', name: 'Bob', auth0Sub: 'auth0|rec-1' },
+          candidateProfile: { name: 'Jane Doe' },
+        }),
+        update: jest.fn().mockResolvedValue({ id: 'ref-1', status: 'WITHDRAWN' }),
+      };
+      prisma.candidateApplication = {
+        findFirst: jest.fn().mockResolvedValue(null),
+      };
+      prisma.claimScope = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
+      prisma.rewardTracking = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
+
+      const res = await service.withdrawReferralConsent('profile-uuid-1', 'ref-1');
+      expect(res.status).toBe('WITHDRAWN');
+      expect(prisma.referral.update).toHaveBeenCalledWith({
+        where: { id: 'ref-1' },
+        data: { status: 'WITHDRAWN' },
+      });
+      expect(prisma.claimScope.updateMany).toHaveBeenCalled();
+      expect(prisma.rewardTracking.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'CANCELLED' }),
+        }),
+      );
+    });
+
+    it('deletes candidate resume S3 key and clears resumeUrl on profile', async () => {
+      const mockFileUpload: any = { deleteFile: jest.fn().mockResolvedValue(undefined) };
+      (service as any).fileUpload = mockFileUpload;
+      prisma.candidateProfile.findUnique.mockResolvedValue({
+        id: 'profile-uuid-1',
+        resumeUrl: 'resumes/profile-uuid-1/123-cv.pdf',
+      });
+      prisma.candidateProfile.update.mockResolvedValue({ id: 'profile-uuid-1', resumeUrl: null });
+
+      const res = await service.deleteMyResume('profile-uuid-1');
+      expect(res).toEqual({ success: true, resumeUrl: null });
+      expect(mockFileUpload.deleteFile).toHaveBeenCalledWith('resumes/profile-uuid-1/123-cv.pdf');
+      expect(prisma.candidateProfile.update).toHaveBeenCalledWith({
+        where: { id: 'profile-uuid-1' },
+        data: { resumeUrl: null },
+      });
+    });
+
+    it('scrubs External* records, legacy Candidate rows, and S3 resume in eraseCandidateData', async () => {
+      const mockFileUpload: any = { deleteFile: jest.fn().mockResolvedValue(undefined) };
+      (service as any).fileUpload = mockFileUpload;
+      prisma.candidateProfile.findUnique.mockResolvedValue(mockProfile);
+      prisma.candidateProfile.update.mockResolvedValue({ id: 'profile-uuid-1' });
+      prisma.externalSavedJob = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
+      prisma.externalJobClick = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
+      prisma.externalJobMatch = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
+      prisma.candidate = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
+      prisma.claimScope = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
+
+      await service.eraseCandidateData('profile-uuid-1');
+
+      expect(mockFileUpload.deleteFile).toHaveBeenCalledWith('resumes/jane.pdf');
+      expect(prisma.externalSavedJob.deleteMany).toHaveBeenCalled();
+      expect(prisma.externalJobClick.deleteMany).toHaveBeenCalled();
+      expect(prisma.externalJobMatch.deleteMany).toHaveBeenCalled();
+      expect(prisma.candidate.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            name: 'Deleted Candidate',
+            resumeUrl: null,
+          }),
         }),
       );
     });

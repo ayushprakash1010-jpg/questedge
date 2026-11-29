@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -14,6 +15,7 @@ import {
   UploadedFile,
   BadRequestException,
   NotFoundException,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -31,6 +33,7 @@ import {
   UpsertCandidateProfileDto,
   DirectApplyDto,
   ConsentResponseDto,
+  UpdateResumeDto,
 } from './dto/candidate-portal.dto';
 import { FilterMandateDto } from '../mandates/dto/filter-mandate.dto';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
@@ -104,6 +107,13 @@ export class CandidatePortalController {
     ) {
       downloadUrl = profile.resumeUrl;
     } else {
+      if (
+        !profile.resumeUrl.startsWith('resumes/') ||
+        profile.resumeUrl.includes('..') ||
+        profile.resumeUrl.includes('\\')
+      ) {
+        throw new BadRequestException('Invalid resume storage key.');
+      }
       const cleanName = (profile.name || 'My')
         .trim()
         .replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -134,6 +144,13 @@ export class CandidatePortalController {
     if (resumeKey.startsWith('http://') || resumeKey.startsWith('https://')) {
       downloadUrl = resumeKey;
     } else {
+      if (
+        !resumeKey.startsWith('resumes/') ||
+        resumeKey.includes('..') ||
+        resumeKey.includes('\\')
+      ) {
+        throw new BadRequestException('Invalid resume storage key.');
+      }
       const cleanName = (candidateName || 'Candidate')
         .trim()
         .replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -149,13 +166,24 @@ export class CandidatePortalController {
   @ApiOperation({ summary: 'Update resume URL after file upload' })
   async updateResume(
     @CurrentUser() user: any,
-    @Body('resumeUrl') resumeUrl: string,
+    @Body() dto: UpdateResumeDto,
   ) {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
     );
-    return this.candidatePortalService.updateResume(profile.id, resumeUrl);
+    return this.candidatePortalService.updateResume(profile.id, dto.resumeUrl);
+  }
+
+  @Delete('profile/resume')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete uploaded candidate resume from S3 and profile' })
+  async deleteMyResume(@CurrentUser() user: any) {
+    const profile = await this.candidatePortalService.getMyProfile(
+      user.auth0Sub,
+      user.email,
+    );
+    return this.candidatePortalService.deleteMyResume(profile.id);
   }
 
   @Post('profile/upload-resume')
@@ -265,6 +293,40 @@ export class CandidatePortalController {
       return { applications: [], referrals: [] };
     }
     return this.candidatePortalService.getMyApplications(profile.id);
+  }
+
+  @Post('applications/:applicationId/withdraw')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Withdraw a direct job application before an offer is made' })
+  async withdrawDirectApplication(
+    @CurrentUser() user: any,
+    @Param('applicationId', ParseUUIDPipe) applicationId: string,
+  ) {
+    const profile = await this.candidatePortalService.getMyProfile(
+      user.auth0Sub,
+      user.email,
+    );
+    return this.candidatePortalService.withdrawDirectApplication(
+      profile.id,
+      applicationId,
+    );
+  }
+
+  @Post('referrals/:referralId/withdraw')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Withdraw previously accepted referral consent before an offer is made' })
+  async withdrawReferralConsent(
+    @CurrentUser() user: any,
+    @Param('referralId', ParseUUIDPipe) referralId: string,
+  ) {
+    const profile = await this.candidatePortalService.getMyProfile(
+      user.auth0Sub,
+      user.email,
+    );
+    return this.candidatePortalService.withdrawReferralConsent(
+      profile.id,
+      referralId,
+    );
   }
 
   // ── Consent ───────────────────────────────────────────────────────

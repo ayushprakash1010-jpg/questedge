@@ -97,7 +97,10 @@ export class AiMatchingController {
       return [];
     }
 
-    const maxResults = limit ? parseInt(limit, 10) : 10;
+    const parsed = limit ? parseInt(limit, 10) : 20;
+    const maxResults = Number.isFinite(parsed)
+      ? Math.min(Math.max(parsed, 1), 50)
+      : 20;
     return this.aiMatchingService.getRecommendationsForCandidate(candidate.id, maxResults);
   }
 

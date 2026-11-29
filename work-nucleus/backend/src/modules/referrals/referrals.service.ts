@@ -201,7 +201,7 @@ export class ReferralsService {
       }
     }
 
-    // 4. Check ClaimScope (Ownership Lock)
+    // 4. Check ClaimScope (Ownership Lock) & existing referral state
     const existingClaim = await this.prisma.claimScope.findUnique({
       where: {
         candidateProfileId_mandateId: {
@@ -210,19 +210,33 @@ export class ReferralsService {
         },
       },
     });
+    const existingReferral = await this.prisma.referral.findFirst({
+      where: {
+        mandateId: mandate.id,
+        candidateProfileId: candidate.id,
+      },
+    });
 
-    if (existingClaim) {
-      if (
-        existingClaim.status === OwnershipStatus.ACTIVE &&
-        existingClaim.ownershipExpiresAt > new Date()
-      ) {
-        throw new ConflictException(
-          'This candidate is already locked by another recruiter or direct application for this mandate.',
-        );
-      }
-      // If expired, we could override. For MVP, we'll just throw if any claim exists.
+    const isReferralInactive =
+      existingReferral &&
+      ['CANDIDATE_DECLINED', 'WITHDRAWN', 'EXPIRED'].includes(
+        String(existingReferral.status),
+      );
+
+    if (existingReferral && !isReferralInactive) {
       throw new ConflictException(
-        'This candidate has already been submitted for this mandate.',
+        'This candidate already has an active or completed referral for this mandate.',
+      );
+    }
+
+    if (
+      existingClaim &&
+      existingClaim.status === OwnershipStatus.ACTIVE &&
+      new Date(existingClaim.ownershipExpiresAt) > new Date() &&
+      !isReferralInactive
+    ) {
+      throw new ConflictException(
+        'This candidate is already locked by another recruiter or direct application for this mandate.',
       );
     }
 
@@ -233,34 +247,60 @@ export class ReferralsService {
       ownershipExpiresAt.getDate() + mandate.ownershipPeriodDays,
     );
 
-    // 6. Transaction: Create Referral, Consent, and ClaimScope
+    // 6. Transaction: Create or reassign Referral, Consent, and ClaimScope
     const result = await this.prisma.$transaction(async (tx) => {
-      // Create Referral
-      const referral = await tx.referral.create({
-        data: {
-          mandateId: mandate.id,
-          recruiterId: recruiter.id,
-          candidateProfileId: candidate.id,
-          status: ReferralStatus.PENDING_CONSENT,
-          recruiterNote: dto.recruiterNote,
-          consentToken: token, // Note: storing token here too based on schema
-          consentRequestedAt: new Date(),
-        },
-      });
-
-      // Create Consent Record
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7); // Consent expires in 7 days
 
-      await tx.candidateConsent.create({
-        data: {
-          referralId: referral.id,
-          candidateProfileId: candidate.id,
-          status: ConsentStatus.PENDING,
-          consentToken: token,
-          expiresAt,
-        },
-      });
+      let referral;
+      if (existingReferral) {
+        referral = await tx.referral.update({
+          where: { id: existingReferral.id },
+          data: {
+            recruiterId: recruiter.id,
+            status: ReferralStatus.PENDING_CONSENT,
+            recruiterNote: dto.recruiterNote,
+            consentToken: token,
+            consentRequestedAt: new Date(),
+            activatedAt: null,
+          },
+        });
+
+        await tx.candidateConsent.update({
+          where: { referralId: referral.id },
+          data: {
+            candidateProfileId: candidate.id,
+            status: ConsentStatus.PENDING,
+            consentToken: token,
+            requestedAt: new Date(),
+            respondedAt: null,
+            ipAddress: null,
+            expiresAt,
+          },
+        });
+      } else {
+        referral = await tx.referral.create({
+          data: {
+            mandateId: mandate.id,
+            recruiterId: recruiter.id,
+            candidateProfileId: candidate.id,
+            status: ReferralStatus.PENDING_CONSENT,
+            recruiterNote: dto.recruiterNote,
+            consentToken: token, // Note: storing token here too based on schema
+            consentRequestedAt: new Date(),
+          },
+        });
+
+        await tx.candidateConsent.create({
+          data: {
+            referralId: referral.id,
+            candidateProfileId: candidate.id,
+            status: ConsentStatus.PENDING,
+            consentToken: token,
+            expiresAt,
+          },
+        });
+      }
 
       // Ensure the referring recruiter is tracked as an active participant on non-invite-only mandates
       if (
@@ -283,19 +323,32 @@ export class ReferralsService {
         });
       }
 
-      // Create ClaimScope
-      await tx.claimScope.create({
-        data: {
-          candidateProfileId: candidate.id,
-          mandateId: mandate.id,
-          orgId: mandate.orgId,
-          referralId: referral.id,
-          sourceType: SourceType.RECRUITER_REFERRAL,
-          ownedByRecruiterId: recruiter.id,
-          status: OwnershipStatus.ACTIVE,
-          ownershipExpiresAt,
-        },
-      });
+      if (existingClaim) {
+        await tx.claimScope.update({
+          where: { id: existingClaim.id },
+          data: {
+            referralId: referral.id,
+            sourceType: SourceType.RECRUITER_REFERRAL,
+            ownedByRecruiterId: recruiter.id,
+            status: OwnershipStatus.ACTIVE,
+            ownershipStartsAt: new Date(),
+            ownershipExpiresAt,
+          },
+        });
+      } else {
+        await tx.claimScope.create({
+          data: {
+            candidateProfileId: candidate.id,
+            mandateId: mandate.id,
+            orgId: mandate.orgId,
+            referralId: referral.id,
+            sourceType: SourceType.RECRUITER_REFERRAL,
+            ownedByRecruiterId: recruiter.id,
+            status: OwnershipStatus.ACTIVE,
+            ownershipExpiresAt,
+          },
+        });
+      }
 
       return referral;
     });

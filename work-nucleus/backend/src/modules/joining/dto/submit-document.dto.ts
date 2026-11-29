@@ -1,13 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUrl } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class SubmitDocumentDto {
   @ApiProperty()
   @IsString()
+  @IsNotEmpty()
   itemKey!: string;
 
-  @ApiProperty({ description: 'S3 key produced by the upload presign step' })
+  @ApiProperty({ description: 'S3 key produced by the upload step' })
   @IsString()
+  @IsNotEmpty()
   fileUrl!: string;
 
   @ApiPropertyOptional()

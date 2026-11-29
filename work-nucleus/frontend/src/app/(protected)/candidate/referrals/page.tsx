@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getPendingConsents, getMyApplications, respondToConsent } from "@/lib/marketplace-api";
+import {
+  getPendingConsents,
+  getMyApplications,
+  respondToConsent,
+  withdrawReferralConsent,
+} from "@/lib/marketplace-api";
 import {
   Loader2, CheckCircle2, XCircle, Clock, Building2, MapPin,
   Users, ArrowLeft, Sparkles, Shield, TrendingUp, ArrowRight, Briefcase
@@ -19,6 +24,7 @@ export default function CandidateReferralsPage() {
   const [acceptedReferrals, setAcceptedReferrals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [respondingTo, setRespondingTo] = useState<string | null>(null);
+  const [withdrawingReferralId, setWithdrawingReferralId] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -59,6 +65,29 @@ export default function CandidateReferralsPage() {
       toast.error("Failed to respond to referral. Please try again.");
     } finally {
       setRespondingTo(null);
+    }
+  };
+
+  const handleWithdrawAcceptedReferral = async (referralId: string) => {
+    if (
+      !window.confirm(
+        "Withdraw your referral consent? This releases the recruiter's claim on this opportunity before any offer is made.",
+      )
+    ) {
+      return;
+    }
+    setWithdrawingReferralId(referralId);
+    try {
+      const tokenRes = await fetch("/api/auth/token");
+      const { accessToken } = await tokenRes.json();
+      await withdrawReferralConsent(accessToken, referralId);
+      setAcceptedReferrals((prev) => prev.filter((r) => r.id !== referralId));
+      window.dispatchEvent(new Event("questedge:refresh-counts"));
+      toast.success("Referral consent withdrawn.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to withdraw referral consent");
+    } finally {
+      setWithdrawingReferralId(null);
     }
   };
 
@@ -363,9 +392,26 @@ export default function CandidateReferralsPage() {
                                   </span>
                                 </div>
                               )}
-                              <div className="flex items-center gap-1.5 text-xs text-slate-400 ml-auto">
-                                <Clock className="h-3 w-3" />
-                                Updated {formattedDate}
+                              <div className="flex items-center gap-3 ml-auto">
+                                {!["SELECTED", "HIRED", "REJECTED", "CANDIDATE_DECLINED", "WITHDRAWN"].includes(ref.status) && (
+                                  <button
+                                    type="button"
+                                    disabled={withdrawingReferralId === ref.id}
+                                    onClick={() => handleWithdrawAcceptedReferral(ref.id)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
+                                  >
+                                    {withdrawingReferralId === ref.id ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <XCircle className="h-3 w-3" />
+                                    )}
+                                    Withdraw Consent
+                                  </button>
+                                )}
+                                <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                                  <Clock className="h-3 w-3" />
+                                  Updated {formattedDate}
+                                </div>
                               </div>
                             </div>
                           </div>

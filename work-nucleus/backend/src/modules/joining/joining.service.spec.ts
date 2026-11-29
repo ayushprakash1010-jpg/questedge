@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { JoiningService } from './joining.service';
 import { BgvWorkers } from '../bgv/services/bgv.workers';
 
@@ -44,5 +45,51 @@ describe('Joining & BGV Worker Retry Propagation', () => {
       handlers['bgv.start']([{ data: { profileId: 'prof-1' } }]),
     ).rejects.toThrow('Vendor timeout');
     await expect(handlers['bgv.poll']()).rejects.toThrow('Poll timeout');
+  });
+
+  it('rejects arbitrary or cross-session S3 keys in submitDocument and getDocumentUrl', async () => {
+    const joiningRecord = {
+      id: 'join-1',
+      orgId: 'org-1',
+      candidateToken: 'tok-abc123',
+      status: 'IN_PROGRESS',
+      checklist: {
+        items: [{ key: 'pan_card', owner: 'CANDIDATE', required: true }],
+      },
+      submissions: {
+        pan_card: { fileUrl: 'resumes/victim-1/secret.pdf' },
+      },
+    };
+    const mockPrisma: any = {
+      candidateJoining: {
+        findFirst: jest.fn().mockResolvedValue(joiningRecord),
+        update: jest.fn().mockResolvedValue({ id: 'join-1' }),
+      },
+    };
+    const service = new JoiningService(mockPrisma, {} as any);
+
+    await expect(
+      service.submitDocument('tok-abc123', {
+        itemKey: 'pan_card',
+        fileUrl: 'resumes/victim-1/secret.pdf',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.submitDocument('tok-abc123', {
+        itemKey: 'pan_card',
+        fileUrl: 'joining/other-session/secret.pdf',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.getDocumentUrl('org-1', 'join-1', 'pan_card'),
+    ).rejects.toThrow(BadRequestException);
+
+    await service.submitDocument('tok-abc123', {
+      itemKey: 'pan_card',
+      fileUrl: 'joining/tok-abc123/1234-pan.pdf',
+    });
+    expect(mockPrisma.candidateJoining.update).toHaveBeenCalled();
   });
 });

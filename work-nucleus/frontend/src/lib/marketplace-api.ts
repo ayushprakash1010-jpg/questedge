@@ -267,6 +267,35 @@ export async function respondToConsent(token: string, accepted: boolean): Promis
   });
 }
 
+export async function withdrawDirectApplication(
+  token: string,
+  applicationId: string,
+): Promise<{ success: boolean; status: string }> {
+  return apiClient(`/api/v1/candidate/applications/${applicationId}/withdraw`, {
+    method: "POST",
+    token,
+  });
+}
+
+export async function withdrawReferralConsent(
+  token: string,
+  referralId: string,
+): Promise<{ success: boolean; status: string }> {
+  return apiClient(`/api/v1/candidate/referrals/${referralId}/withdraw`, {
+    method: "POST",
+    token,
+  });
+}
+
+export async function deleteCandidateResume(
+  token: string,
+): Promise<{ success: boolean; resumeUrl: null }> {
+  return apiClient("/api/v1/candidate/profile/resume", {
+    method: "DELETE",
+    token,
+  });
+}
+
 // ── Privacy & Data-Subject Rights (GDPR / DPDP) ───────────────────
 
 export async function exportCandidateData(token: string): Promise<any> {
@@ -525,7 +554,7 @@ export async function getCandidateMandateMatch(
 
 export async function getCandidateRecommendations(
   token: string,
-  limit = 10,
+  limit = 20,
 ): Promise<MandateMatchItem[]> {
   return apiClient(`/api/v1/ai-matching/candidate/recommendations?limit=${limit}`, { token });
 }
