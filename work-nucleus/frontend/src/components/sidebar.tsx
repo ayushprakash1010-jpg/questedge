@@ -549,6 +549,17 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
 
   const isOverlayPeek = Boolean(isCollapsed && autoPeek && isPeeking);
   const effectiveCollapsed = isCollapsed && !isOverlayPeek;
+  const setOverlayPeek = shell?.setIsOverlayPeek;
+
+  useEffect(() => {
+    setOverlayPeek?.(isOverlayPeek);
+  }, [setOverlayPeek, isOverlayPeek]);
+
+  useEffect(() => {
+    return () => {
+      setOverlayPeek?.(false);
+    };
+  }, [setOverlayPeek]);
 
   const clearPeekTimers = useCallback(() => {
     if (peekEnterRef.current) {

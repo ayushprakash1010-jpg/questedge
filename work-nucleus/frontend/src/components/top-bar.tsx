@@ -104,7 +104,10 @@ export function TopBar() {
 
   return (
     <header
-      className="flex items-center justify-between gap-3 border-b border-slate-200/70 bg-white px-4 sm:px-6 dark:border-slate-800/80 dark:bg-slate-900"
+      className={cn(
+        "flex items-center justify-between gap-3 border-b border-slate-200/70 bg-white px-4 sm:px-6 transition-[padding] duration-200 ease-out dark:border-slate-800/80 dark:bg-slate-900",
+        shell?.isOverlayPeek && "lg:pl-[196px]"
+      )}
       style={{ height: "var(--topbar-height)" }}
     >
       <Suspense fallback={null}>

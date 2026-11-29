@@ -348,6 +348,58 @@ describe('MatchPrecomputeService', () => {
       expect(kernelRow.totalScore).toBeLessThan(65);
       expect(directorRow.totalScore).toBeLessThan(50);
     });
+
+    it('should rank core software engineering roles above support engineer and solution architect roles for SWE profiles', async () => {
+      mockPrisma.externalJobMatch.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrisma.externalJobMatch.createMany.mockResolvedValue({ count: 3 });
+
+      const sweCandidate = makeCandidate({
+        skills: ['React', 'Next.js', 'TypeScript', 'Node.js', 'Figma'],
+        experienceYears: 5,
+        preferredRoles: ['Full-Stack Developer', 'Software Engineer'],
+        headline: 'Senior Full Stack Engineer',
+        workModel: 'remote',
+      });
+
+      const sweRole = makeJob({
+        id: 'swe-1',
+        title: 'Senior Software Engineer, Agent Experience',
+        department: 'Engineering',
+        workplaceType: 'Remote',
+        experienceLevel: 'Senior',
+        extractedSkills: ['React', 'TypeScript', 'Node.js', 'Figma'],
+      });
+      const supportRole = makeJob({
+        id: 'support-1',
+        title: 'Senior Support Engineer',
+        department: 'Support',
+        workplaceType: 'Remote',
+        experienceLevel: 'Senior',
+        extractedSkills: ['JavaScript', 'TypeScript', 'Next.js', 'Figma'],
+      });
+      const architectRole = makeJob({
+        id: 'arch-1',
+        title: 'Customer Solution Architect, Team Lead',
+        department: 'Customer Engineering',
+        workplaceType: 'Remote',
+        experienceLevel: 'Senior',
+        extractedSkills: ['React', 'TypeScript', 'Node.js', 'PostgreSQL'],
+      });
+
+      await service.computeMatchesForCandidate(sweCandidate, [
+        supportRole,
+        architectRole,
+        sweRole,
+      ]);
+
+      const rows = mockPrisma.externalJobMatch.createMany.mock.calls[0][0].data;
+      expect(rows[0].externalJobId).toBe('swe-1');
+      expect(rows[0].totalScore).toBeGreaterThanOrEqual(80);
+      const supportMatch = rows.find((r: any) => r.externalJobId === 'support-1');
+      const archMatch = rows.find((r: any) => r.externalJobId === 'arch-1');
+      expect(supportMatch.totalScore).toBeLessThanOrEqual(64);
+      expect(archMatch.totalScore).toBeLessThanOrEqual(64);
+    });
   });
 
   // ── computeAllMatches() ───────────────────────────────────────────

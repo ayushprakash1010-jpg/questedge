@@ -80,7 +80,10 @@ const GENERIC_ENGINEERING_TOKENS = new Set([
 ]);
 
 const NICHE_SYSTEMS_PATTERN =
-  /\b(kernel|firmware|embedded|linux|ubuntu|hardware|asic|fpga|driver|robotics|sales engineer|solutions engineer|business systems)\b/i;
+  /\b(kernel|firmware|embedded|linux|ubuntu|hardware|asic|fpga|driver|robotics)\b/i;
+
+const CUSTOMER_FACING_TECH_PATTERN =
+  /\b(support engineer|technical support|customer support|solution(?:s)? architect|solution(?:s)? engineer|sales engineer|customer engineer|forward deployed|field engineer|developer advocate|devrel|evangelist|business systems|technical account manager)\b/i;
 
 const EXECUTIVE_LEADERSHIP_PATTERN =
   /\b(director|vp|vice president|head of|chief technology|cto)\b/i;
@@ -95,7 +98,7 @@ const TECH_TITLE_PATTERN =
  * Bump whenever scoring logic changes materially so stale ExternalJobMatch rows
  * auto-recompute on next recommendation request.
  */
-export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-11-29T05:35:00Z');
+export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-11-29T06:13:00Z');
 
 /**
  * Pre-computes match scores between candidate profiles and external jobs.
@@ -316,6 +319,11 @@ export class MatchPrecomputeService {
         candidate.noticePeriodDays,
       );
 
+      const isCustomerFacingJob =
+        Boolean(candidateRole || preferredRoles.length > 0) &&
+        CUSTOMER_FACING_TECH_PATTERN.test(job.title || '') &&
+        !CUSTOMER_FACING_TECH_PATTERN.test([candidateRole, ...preferredRoles].join(' '));
+
       let rawTotal = Math.round(
         skillsResult.score +
           experienceResult.score +
@@ -332,6 +340,9 @@ export class MatchPrecomputeService {
         rawTotal = Math.min(rawTotal, 28);
       } else if (skillsResult.score === 0 && roleFitScore === 0) {
         rawTotal = Math.min(rawTotal, 25);
+      } else if (isCustomerFacingJob) {
+        // Keep customer support / pre-sales / solutions architect roles below core engineering matches
+        rawTotal = Math.min(rawTotal, 64);
       }
 
       const totalScore = Math.min(100, Math.max(0, rawTotal));
@@ -595,6 +606,14 @@ export class MatchPrecomputeService {
     const jobIsExecutive = EXECUTIVE_LEADERSHIP_PATTERN.test(jobTitle);
     if (jobIsExecutive && !candWantsExecutive) {
       return 6;
+    }
+
+    if (
+      candRoleText.trim() &&
+      CUSTOMER_FACING_TECH_PATTERN.test(jobTitle) &&
+      !CUSTOMER_FACING_TECH_PATTERN.test(candRoleText)
+    ) {
+      return 2;
     }
 
     const candIsNiche = NICHE_SYSTEMS_PATTERN.test(

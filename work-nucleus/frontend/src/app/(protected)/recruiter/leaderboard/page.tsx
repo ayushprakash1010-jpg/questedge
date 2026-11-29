@@ -70,7 +70,12 @@ export default function LeaderboardPage() {
             <div>
               <p className="text-sm font-medium text-indigo-900">Top Placements</p>
               <h3 className="text-xl font-bold text-indigo-700">
-                {leaders.length > 0 ? Math.max(...leaders.map(l => l.hiredCount)) : "..."} Hires
+                {leaders.length > 0
+                  ? (() => {
+                      const topHires = Math.max(...leaders.map((l) => l.hiredCount));
+                      return `${topHires} ${topHires === 1 ? "Hire" : "Hires"}`;
+                    })()
+                  : "..."}
               </h3>
             </div>
           </CardContent>

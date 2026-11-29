@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { discoverMandates, joinMandate, leaveMandate, Mandate, MandateFilters } from "@/lib/marketplace-api";
+import { discoverMandates, getMyApplications, joinMandate, leaveMandate, Mandate, MandateFilters } from "@/lib/marketplace-api";
 import { MandateCard } from "@/components/marketplace/MandateCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,7 @@ export default function RecruiterDiscoverPage() {
   const [error, setError] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [appliedMandateIds, setAppliedMandateIds] = useState<Set<string>>(new Set());
 
   // Filters
   const [search, setSearch] = useState("");
@@ -75,7 +76,19 @@ export default function RecruiterDiscoverPage() {
         limit: 12,
       };
 
-      const result = await discoverMandates(accessToken, filters);
+      const [result, appsData] = await Promise.all([
+        discoverMandates(accessToken, filters),
+        getMyApplications(accessToken).catch(() => null),
+      ]);
+
+      if (appsData?.applications) {
+        const appliedIds = new Set<string>();
+        appsData.applications.forEach((a: any) => {
+          if (a.mandateId) appliedIds.add(a.mandateId);
+          if (a.mandate?.id) appliedIds.add(a.mandate.id);
+        });
+        setAppliedMandateIds(appliedIds);
+      }
 
       if (reset) {
         setMandates(result.data);
@@ -148,7 +161,7 @@ export default function RecruiterDiscoverPage() {
               </h1>
               <p className="text-slate-400 text-sm md:text-base max-w-xl">
                 {total > 0 
-                  ? `Browse ${total} active jobs waiting for top talent. Refer your network and earn massive placement rewards.` 
+                  ? `Browse ${total} active ${total === 1 ? "job" : "jobs"} waiting for top talent. Refer your network and earn massive placement rewards.` 
                   : "Browse top companies actively looking to hire and earn rewards for successful referrals."}
               </p>
             </div>
@@ -327,6 +340,7 @@ export default function RecruiterDiscoverPage() {
                     recruiterCount={mandate._count?.participations}
                     viewAs="recruiter"
                     isJoined={mandate.isJoined}
+                    isApplied={appliedMandateIds.has(mandate.id)}
                     onJoin={handleJoin}
                     onApply={(id) => router.push(`/recruiter/mandates/${id}`)}
                     onClick={(id) => router.push(`/recruiter/mandates/${id}`)}

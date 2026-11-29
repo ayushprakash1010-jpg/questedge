@@ -35,6 +35,8 @@ interface WorkspaceShellContextValue {
   autoPeek: boolean;
   setAutoPeek: (enabled: boolean) => void;
   toggleAutoPeek: () => void;
+  isOverlayPeek: boolean;
+  setIsOverlayPeek: (peeking: boolean) => void;
   isMobileOpen: boolean;
   setMobileOpen: (open: boolean) => void;
   toggleMobileOpen: () => void;
@@ -70,6 +72,7 @@ export function WorkspaceShellProvider({
   const pathname = usePathname();
   const [isCollapsed, setIsCollapsedState] = useState(false);
   const [autoPeek, setAutoPeekState] = useState(false);
+  const [isOverlayPeek, setIsOverlayPeek] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState<
     Record<string, boolean>
   >({});
@@ -299,6 +302,8 @@ export function WorkspaceShellProvider({
       autoPeek,
       setAutoPeek,
       toggleAutoPeek,
+      isOverlayPeek,
+      setIsOverlayPeek,
       isMobileOpen,
       setMobileOpen: setIsMobileOpen,
       toggleMobileOpen,
@@ -319,6 +324,8 @@ export function WorkspaceShellProvider({
       autoPeek,
       setAutoPeek,
       toggleAutoPeek,
+      isOverlayPeek,
+      setIsOverlayPeek,
       isMobileOpen,
       toggleMobileOpen,
       isSectionCollapsed,

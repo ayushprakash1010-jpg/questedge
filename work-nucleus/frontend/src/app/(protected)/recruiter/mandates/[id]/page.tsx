@@ -12,6 +12,7 @@ import {
   parseResumeText,
   applyDirectly,
   getCandidateProfile,
+  getMyApplications,
   upsertCandidateProfile,
   Mandate,
   CandidateMatchItem,
@@ -121,6 +122,7 @@ export default function RecruiterMandateDetail() {
   const [selfApplyCoverLetter, setSelfApplyCoverLetter] = useState("");
   const [selfApplySubmitting, setSelfApplySubmitting] = useState(false);
   const [selfApplySuccess, setSelfApplySuccess] = useState(false);
+  const [isAlreadyApplied, setIsAlreadyApplied] = useState(false);
   const [selfApplyError, setSelfApplyError] = useState("");
   const [myProfileCandidate, setMyProfileCandidate] = useState<any>(null);
   const [myCandidateSkills, setMyCandidateSkills] = useState<string[]>([]);
@@ -155,18 +157,24 @@ export default function RecruiterMandateDetail() {
           if (isMounted) setTalentLoading(false);
         }
 
-        // 3. Load recruiter's own candidate profile if available
-        try {
-          const cand = await getCandidateProfile(accessToken);
-          if (isMounted && cand) {
-            setMyProfileCandidate(cand);
-            const skills: string[] = Array.isArray(cand.skills)
-              ? cand.skills.map((s: any) => (typeof s === "string" ? s : s.name || ""))
-              : [];
-            setMyCandidateSkills(skills);
-          }
-        } catch {
-          // No candidate profile yet
+        // 3. Load recruiter's own candidate profile & direct application state if available
+        const [candResult, appsResult] = await Promise.allSettled([
+          getCandidateProfile(accessToken),
+          getMyApplications(accessToken),
+        ]);
+        if (isMounted && candResult.status === "fulfilled" && candResult.value) {
+          const cand = candResult.value;
+          setMyProfileCandidate(cand);
+          const skills: string[] = Array.isArray(cand.skills)
+            ? cand.skills.map((s: any) => (typeof s === "string" ? s : s.name || ""))
+            : [];
+          setMyCandidateSkills(skills);
+        }
+        if (isMounted && appsResult.status === "fulfilled" && appsResult.value?.applications) {
+          const applied = appsResult.value.applications.some(
+            (a: any) => a.mandateId === id || a.mandate?.id === id,
+          );
+          setIsAlreadyApplied(applied);
         }
       } catch (err) {
         console.error(err);
@@ -406,6 +414,7 @@ export default function RecruiterMandateDetail() {
       const { accessToken } = await tokenRes.json();
       await applyDirectly(id, accessToken, selfApplyCoverLetter);
       setSelfApplySuccess(true);
+      setIsAlreadyApplied(true);
       toast.success("Application submitted successfully!");
     } catch (err: any) {
       setSelfApplyError(err.message || "Failed to submit application.");
@@ -491,18 +500,31 @@ export default function RecruiterMandateDetail() {
               <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
                 <Button
                   variant="outline"
-                  disabled={mandate.status !== "ACTIVE" || isDeadlinePassed || !mandate.acceptsDirectApply}
+                  disabled={
+                    isAlreadyApplied ||
+                    mandate.status !== "ACTIVE" ||
+                    isDeadlinePassed ||
+                    !mandate.acceptsDirectApply
+                  }
                   onClick={handleOpenSelfApply}
                   size="lg"
-                  className="border-indigo-200 text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 hover:border-indigo-300 font-semibold shadow-xs gap-2 w-full sm:w-auto cursor-pointer"
+                  className={
+                    isAlreadyApplied
+                      ? "border-slate-200 bg-slate-100 text-slate-500 font-semibold gap-2 w-full sm:w-auto cursor-default"
+                      : "border-indigo-200 text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 hover:border-indigo-300 font-semibold shadow-xs gap-2 w-full sm:w-auto cursor-pointer"
+                  }
                   title={
-                    !mandate.acceptsDirectApply
+                    isAlreadyApplied
+                      ? "You have already applied directly to this mandate"
+                      : !mandate.acceptsDirectApply
                       ? "Company only accepts recruiter referrals for this role"
                       : "Apply for this mandate yourself"
                   }
                 >
-                  <Briefcase className="h-4 w-4 text-indigo-600" />
-                  Apply for Myself
+                  <Briefcase
+                    className={`h-4 w-4 ${isAlreadyApplied ? "text-slate-400" : "text-indigo-600"}`}
+                  />
+                  {isAlreadyApplied ? "Applied ✓" : "Apply for Myself"}
                 </Button>
                 <Button
                   disabled={mandate.status !== "ACTIVE" || isDeadlinePassed}

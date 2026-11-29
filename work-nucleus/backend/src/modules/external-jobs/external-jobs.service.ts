@@ -31,6 +31,35 @@ export class ExternalJobsService {
     private readonly matchPrecompute: MatchPrecomputeService,
   ) {}
 
+  private normalizeJobTitleForDedup(title?: string | null): string {
+    return (title || '')
+      .toLowerCase()
+      .trim()
+      .replace(
+        /\s*(?:\(|\[|,|-|–|—)\s*(?:noram|us\/canada|north america|u\.s\.|usa|us|uk|emea|apac|latam|india|europe|germany|canada|global|remote)\s*[\)\]]*\s*$/i,
+        '',
+      )
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  private dedupeJobsByCompanyAndTitle<T>(
+    items: T[],
+    getJob: (item: T) => { companyName?: string | null; title?: string | null } | null | undefined,
+  ): T[] {
+    const seenKeys = new Set<string>();
+    return items.filter((item) => {
+      const job = getJob(item);
+      const company = (job?.companyName || '').toLowerCase().trim();
+      const title = this.normalizeJobTitleForDedup(job?.title);
+      if (!company && !title) return true;
+      const key = `${company}|${title}`;
+      if (seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      return true;
+    });
+  }
+
   private buildSearchTermClauses(
     term: string,
   ): Prisma.ExternalJobWhereInput[] {
@@ -196,10 +225,10 @@ export class ExternalJobsService {
       await this.ensureFreshCandidateMatches(candidateProfileId);
     }
 
-    const dbSkip = useMatchRanking ? 0 : skip;
+    const dbSkip = 0;
     const dbTake = useMatchRanking
       ? Math.min(400, Math.max(skip + limit + 60, 200))
-      : limit;
+      : Math.min(400, Math.max(skip + limit * 3, limit * 2));
 
     const [jobs, total] = await Promise.all([
       this.prisma.externalJob.findMany({
@@ -267,37 +296,42 @@ export class ExternalJobsService {
     if (useMatchRanking) {
       const prioritizeMatch = dto.sortBy === 'match';
       const searchStr = dto.search || '';
-      jobsWithScores = [...jobsWithScores]
-        .sort((a, b) => {
-          const rankDiff =
-            this.computeSearchRelevanceRank(
-              b,
-              searchStr,
-              b.matchScore ?? null,
-              prioritizeMatch,
-            ) -
-            this.computeSearchRelevanceRank(
-              a,
-              searchStr,
-              a.matchScore ?? null,
-              prioritizeMatch,
-            );
-          if (Math.abs(rankDiff) > 0.01) return rankDiff;
-          const timeA = a.postedAt ? new Date(a.postedAt).getTime() : 0;
-          const timeB = b.postedAt ? new Date(b.postedAt).getTime() : 0;
-          return timeB - timeA;
-        })
-        .slice(skip, skip + limit);
+      jobsWithScores = [...jobsWithScores].sort((a, b) => {
+        const rankDiff =
+          this.computeSearchRelevanceRank(
+            b,
+            searchStr,
+            b.matchScore ?? null,
+            prioritizeMatch,
+          ) -
+          this.computeSearchRelevanceRank(
+            a,
+            searchStr,
+            a.matchScore ?? null,
+            prioritizeMatch,
+          );
+        if (Math.abs(rankDiff) > 0.01) return rankDiff;
+        const timeA = a.postedAt ? new Date(a.postedAt).getTime() : 0;
+        const timeB = b.postedAt ? new Date(b.postedAt).getTime() : 0;
+        return timeB - timeA;
+      });
     }
 
+    const dedupedJobs = this.dedupeJobsByCompanyAndTitle(jobsWithScores, (j) => j);
+    const pagedJobs = dedupedJobs.slice(skip, skip + limit);
+    const scannedAllMatching = jobs.length < dbTake;
+    const effectiveTotal = scannedAllMatching ? dedupedJobs.length : total;
+
     return {
-      jobs: jobsWithScores,
+      jobs: pagedJobs,
       pagination: {
         page,
         limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-        hasNext: page * limit < total,
+        total: effectiveTotal,
+        totalPages: Math.ceil(effectiveTotal / limit),
+        hasNext: scannedAllMatching
+          ? skip + pagedJobs.length < dedupedJobs.length
+          : page * limit < effectiveTotal,
       },
     };
   }
@@ -717,16 +751,7 @@ export class ExternalJobsService {
       );
     }
 
-    const seenKeys = new Set<string>();
-    const deduped = matches.filter((m) => {
-      const company = (m.externalJob?.companyName || '').toLowerCase().trim();
-      const title = (m.externalJob?.title || '').toLowerCase().trim();
-      if (!company && !title) return true;
-      const key = `${company}|${title}`;
-      if (seenKeys.has(key)) return false;
-      seenKeys.add(key);
-      return true;
-    });
+    const deduped = this.dedupeJobsByCompanyAndTitle(matches, (m) => m.externalJob);
 
     const qualityMatches = deduped.filter((m) => (m.totalScore ?? 0) >= 40);
     const selected = (qualityMatches.length > 0 ? qualityMatches : deduped).slice(

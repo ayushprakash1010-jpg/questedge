@@ -248,6 +248,40 @@ describe('ExternalJobsService', () => {
       );
     });
 
+    it('should deduplicate identical or regional-suffix duplicates in searchJobs()', async () => {
+      prisma.externalJob.findMany.mockResolvedValueOnce([
+        {
+          ...mockJob,
+          id: 'elastic-1',
+          companyName: 'Elastic',
+          title: 'Senior Software Engineer - Serverless',
+        },
+        {
+          ...mockJob,
+          id: 'elastic-2',
+          companyName: 'Elastic',
+          title: 'Senior Software Engineer - Serverless',
+        },
+        {
+          ...mockJob,
+          id: 'sanity-noram',
+          companyName: 'Sanity',
+          title: 'Senior Support Engineer, NORAM',
+        },
+        {
+          ...mockJob,
+          id: 'sanity-base',
+          companyName: 'Sanity',
+          title: 'Senior Support Engineer',
+        },
+      ]);
+      prisma.externalJob.count.mockResolvedValueOnce(4);
+
+      const result = await service.searchJobs({ limit: 15, page: 1 });
+      expect(result.jobs.map((j: any) => j.id)).toEqual(['elastic-1', 'sanity-noram']);
+      expect(result.pagination.total).toBe(2);
+    });
+
     it('should attach matchScore and matchedSkills when candidateProfileId is provided', async () => {
       const result = await service.searchJobs({}, 'candidate-123');
       expect(result.jobs[0].matchScore).toBe(92);

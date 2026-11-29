@@ -231,7 +231,7 @@ export function TrustProfileCard({
               />
             </div>
             <span className="text-[10px] text-slate-400 mt-1 block">
-              40% weight ({profile.hiredCount} hires)
+              40% weight ({profile.hiredCount} {profile.hiredCount === 1 ? "hire" : "hires"})
             </span>
           </div>
 
