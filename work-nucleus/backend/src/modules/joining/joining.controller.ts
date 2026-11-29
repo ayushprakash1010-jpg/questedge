@@ -13,7 +13,10 @@ import { Role } from '@prisma/client';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CreateChecklistDto } from './dto/checklist.dto';
-import { ReviewDocumentDto } from './dto/submit-document.dto';
+import {
+  AssignJoiningDetailsDto,
+  ReviewDocumentDto,
+} from './dto/submit-document.dto';
 import { JoiningService } from './joining.service';
 
 @ApiTags('Joining (v2)')
@@ -63,8 +66,7 @@ export class JoiningController {
   assign(
     @CurrentUser('orgId') orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body()
-    body: { buddyUserId?: string; reportingMgrId?: string; joinDate?: string },
+    @Body() body: AssignJoiningDetailsDto,
   ) {
     return this.service.setBuddyAndManager(orgId, id, {
       buddyUserId: body.buddyUserId,

@@ -19,6 +19,7 @@ import {
   ApiHeader,
 } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
+import { Role } from '@prisma/client';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { ProvisionDto } from './dto/provision.dto';
@@ -30,6 +31,12 @@ import { DemoSwitchRoleDto } from './dto/demo-switch-role.dto';
 @Controller('api/v1/auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  private resolveCompanyUserType(role?: Role | string | null): string {
+    if (role === Role.SUPPORT_ADMIN) return 'PLATFORM_ADMIN';
+    if (role === Role.ADMIN) return 'COMPANY_ADMIN';
+    return 'COMPANY_USER';
+  }
 
   @Post('provision')
   @ApiBearerAuth()
@@ -92,7 +99,11 @@ export class AuthController {
             ...candidateProfile,
           };
         }
-      } else if (user.userType === 'COMPANY_USER') {
+      } else if (
+        user.userType === 'COMPANY_USER' ||
+        user.userType === 'COMPANY_ADMIN' ||
+        user.userType === 'PLATFORM_ADMIN'
+      ) {
         const profile = await this.authService.getMe(
           user.auth0Sub,
           user.email,
@@ -101,7 +112,7 @@ export class AuthController {
         if (profile) {
           return {
             isProvisioned: true,
-            userType: 'COMPANY_USER',
+            userType: this.resolveCompanyUserType(profile.role),
             ...profile,
           };
         }
@@ -116,7 +127,11 @@ export class AuthController {
       user.emailVerified === true,
     );
     if (profile) {
-      return { isProvisioned: true, userType: 'COMPANY_USER', ...profile };
+      return {
+        isProvisioned: true,
+        userType: this.resolveCompanyUserType(profile.role),
+        ...profile,
+      };
     }
 
     // Check recruiter profiles table

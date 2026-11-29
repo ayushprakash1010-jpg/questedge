@@ -338,6 +338,117 @@ describe('AuthService - Admin Protection and Identity Verification', () => {
     expect(validated.userType).toBe('PLATFORM_ADMIN');
   });
 
+  it('keeps pre-provisioned SUPPORT_REP as COMPANY_USER without promoting to SUPPORT_ADMIN, and marks unprovisioned callers userType=undefined', async () => {
+    const prevSubs = process.env.SUPPORT_ADMIN_SUBS;
+    const prevEmails = process.env.SUPPORT_ADMIN_EMAILS;
+    delete process.env.SUPPORT_ADMIN_SUBS;
+    delete process.env.SUPPORT_ADMIN_EMAILS;
+    try {
+      const { Auth0JwtStrategy } = await import('./strategies/auth0-jwt.strategy');
+      const strategyPrisma: any = {
+        organization: { findFirst: jest.fn() },
+        user: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'u-rep-1',
+            auth0Sub: 'auth0|support-rep-1',
+            email: 'rep@questedge.in',
+            name: 'Support Rep',
+            role: Role.SUPPORT_REP,
+            isActive: true,
+            isDemoAccount: false,
+            orgId: 'org-platform',
+            organization: { id: 'org-platform', name: 'QuestEdge Platform' },
+          }),
+          findFirst: jest.fn().mockResolvedValue(null),
+        },
+        recruiterProfile: { findUnique: jest.fn().mockResolvedValue(null) },
+        candidateProfile: { findUnique: jest.fn().mockResolvedValue(null) },
+      };
+      const strategy = new Auth0JwtStrategy(
+        strategyPrisma,
+        {
+          get: jest.fn((key: string) => {
+            if (key === 'AUTH0_DOMAIN') return 'auth.example.com';
+            if (key === 'AUTH0_AUDIENCE') return 'https://api.example.com';
+            return undefined;
+          }),
+        } as any,
+      );
+
+      const repValidated = await strategy.validate(
+        { headers: {} },
+        {
+          sub: 'auth0|support-rep-1',
+          email: 'rep@questedge.in',
+          email_verified: true,
+        },
+      );
+      expect(repValidated.role).toBe(Role.SUPPORT_REP);
+      expect(repValidated.userType).toBe('COMPANY_USER');
+      expect(repValidated.isProvisioned).toBe(true);
+
+      strategyPrisma.user.findUnique.mockResolvedValue(null);
+      const unprovisioned = await strategy.validate(
+        { headers: {} },
+        {
+          sub: 'auth0|brand-new',
+          email: 'new@example.com',
+          email_verified: true,
+        },
+      );
+      expect(unprovisioned.isProvisioned).toBe(false);
+      expect(unprovisioned.userType).toBeUndefined();
+    } finally {
+      if (prevSubs === undefined) delete process.env.SUPPORT_ADMIN_SUBS;
+      else process.env.SUPPORT_ADMIN_SUBS = prevSubs;
+      if (prevEmails === undefined) delete process.env.SUPPORT_ADMIN_EMAILS;
+      else process.env.SUPPORT_ADMIN_EMAILS = prevEmails;
+    }
+  });
+
+  it('AuthController.me maps SUPPORT_ADMIN, ADMIN, and SUPPORT_REP to distinct userTypes', async () => {
+    const { AuthController } = await import('./auth.controller');
+    const mockAuthService: any = {
+      getMe: jest.fn(),
+      getRecruiterMe: jest.fn().mockResolvedValue(null),
+      getCandidateMe: jest.fn().mockResolvedValue(null),
+    };
+    const controller = new AuthController(mockAuthService);
+
+    mockAuthService.getMe.mockResolvedValueOnce({
+      id: 'u-admin',
+      role: Role.SUPPORT_ADMIN,
+    });
+    const plat: any = await controller.me({
+      auth0Sub: 'auth0|sup-admin',
+      email: 'admin@questedge.in',
+      emailVerified: true,
+    });
+    expect(plat.userType).toBe('PLATFORM_ADMIN');
+
+    mockAuthService.getMe.mockResolvedValueOnce({
+      id: 'u-org-admin',
+      role: Role.ADMIN,
+    });
+    const compAdmin: any = await controller.me({
+      auth0Sub: 'auth0|org-admin',
+      email: 'ceo@acme.com',
+      emailVerified: true,
+    });
+    expect(compAdmin.userType).toBe('COMPANY_ADMIN');
+
+    mockAuthService.getMe.mockResolvedValueOnce({
+      id: 'u-rep',
+      role: Role.SUPPORT_REP,
+    });
+    const rep: any = await controller.me({
+      auth0Sub: 'auth0|rep',
+      email: 'rep@questedge.in',
+      emailVerified: true,
+    });
+    expect(rep.userType).toBe('COMPANY_USER');
+  });
+
   it('rejects deactivated recruiter and candidate profiles in getRecruiterMe/getCandidateMe', async () => {
     prismaMock.recruiterProfile = {
       findUnique: jest.fn().mockResolvedValue({

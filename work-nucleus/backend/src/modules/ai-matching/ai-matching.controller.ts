@@ -50,11 +50,18 @@ export class AiMatchingController {
       throw new NotFoundException(`Job mandate ${mandateId} not found`);
     }
 
+    const verifiedEmail =
+      user.emailVerified === true &&
+      email &&
+      !email.includes('@placeholder.com')
+        ? email
+        : '';
+
     const candidate = await this.prisma.candidateProfile.findFirst({
       where: {
         OR: [
           ...(sub ? [{ auth0Sub: sub }] : []),
-          ...(email ? [{ email }] : []),
+          ...(verifiedEmail ? [{ email: verifiedEmail }] : []),
         ],
       },
     });
@@ -84,11 +91,18 @@ export class AiMatchingController {
     const sub = user.auth0Sub || user.sub;
     const email = user.email ? String(user.email).toLowerCase().trim() : '';
 
+    const verifiedEmail =
+      user.emailVerified === true &&
+      email &&
+      !email.includes('@placeholder.com')
+        ? email
+        : '';
+
     let candidate = await this.prisma.candidateProfile.findFirst({
       where: {
         OR: [
           ...(sub ? [{ auth0Sub: sub }] : []),
-          ...(email ? [{ email }] : []),
+          ...(verifiedEmail ? [{ email: verifiedEmail }] : []),
         ],
       },
     });

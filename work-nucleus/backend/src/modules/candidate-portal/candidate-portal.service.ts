@@ -43,6 +43,29 @@ export class CandidatePortalService {
 
   // ── Profile ─────────────────────────────────────────────────────
 
+  private assertCanClaimOrRelink(
+    target: { auth0Sub?: string | null; email?: string | null },
+    callerSub: string,
+    cleanEmail: string,
+    emailVerified: boolean,
+  ): void {
+    if (target.auth0Sub === callerSub) {
+      return;
+    }
+    const isVerifiedOwner =
+      emailVerified === true &&
+      Boolean(cleanEmail) &&
+      Boolean(target.email) &&
+      target.email!.toLowerCase() === cleanEmail.toLowerCase();
+
+    if (!isVerifiedOwner) {
+      throw new ConflictException(
+        'This email is associated with a different account. ' +
+          'Please verify your email or log in with the original account.',
+      );
+    }
+  }
+
   async upsertProfile(
     auth0Sub: string,
     email: string,
@@ -130,20 +153,12 @@ export class CandidatePortalService {
       existingByHash &&
       existingBySub.id !== existingByHash.id
     ) {
-      if (
-        existingByHash.auth0Sub &&
-        existingByHash.auth0Sub !== auth0Sub &&
-        !(
-          emailVerified &&
-          cleanEmail &&
-          existingByHash.email.toLowerCase() === cleanEmail.toLowerCase()
-        )
-      ) {
-        throw new ConflictException(
-          'This email is associated with a different account. ' +
-            'Please log in with the original account or contact support.',
-        );
-      }
+      this.assertCanClaimOrRelink(
+        existingByHash,
+        auth0Sub,
+        cleanEmail,
+        emailVerified,
+      );
 
       // Reassign foreign key dependencies from existingBySub to existingByHash
       const tempId = existingBySub.id;
@@ -192,28 +207,18 @@ export class CandidatePortalService {
 
     // 4. Update existing profile
     if (canonical) {
-      // ── P0-06: Never overwrite a non-null auth0Sub with a different value ──
-      // If the profile already has an auth0Sub that differs from the caller,
-      // allow takeover ONLY IF the caller has a verified email matching the canonical email.
-      if (
-        canonical.auth0Sub &&
-        canonical.auth0Sub !== auth0Sub
-      ) {
-        const isVerifiedOwner =
-          emailVerified &&
-          cleanEmail &&
-          canonical.email.toLowerCase() === cleanEmail.toLowerCase();
-
-        if (isVerifiedOwner) {
-          this.logger.log(
-            `Relinking verified account email ${cleanEmail}: ${canonical.auth0Sub} -> ${auth0Sub}`,
-          );
-        } else {
-          throw new ConflictException(
-            'This email is associated with a different account. ' +
-            'Please log in with the original account or contact support.',
-          );
-        }
+      // Never link/overwrite an existing profile (claimed OR unclaimed referral stub) unless
+      // the caller already owns auth0Sub OR proved ownership via a verified matching email.
+      if (canonical.auth0Sub !== auth0Sub) {
+        this.assertCanClaimOrRelink(
+          canonical,
+          auth0Sub,
+          cleanEmail,
+          emailVerified,
+        );
+        this.logger.log(
+          `Linking verified account email ${cleanEmail}: ${canonical.auth0Sub ?? 'unclaimed'} -> ${auth0Sub}`,
+        );
       }
 
       return this.prisma.candidateProfile.update({
@@ -253,20 +258,12 @@ export class CandidatePortalService {
           },
         });
         if (fallback) {
-          if (
-            fallback.auth0Sub &&
-            fallback.auth0Sub !== auth0Sub &&
-            !(
-              emailVerified &&
-              cleanEmail &&
-              fallback.email.toLowerCase() === cleanEmail.toLowerCase()
-            )
-          ) {
-            throw new ConflictException(
-              'This email is associated with a different account. ' +
-                'Please log in with the original account or contact support.',
-            );
-          }
+          this.assertCanClaimOrRelink(
+            fallback,
+            auth0Sub,
+            cleanEmail,
+            emailVerified,
+          );
 
           return this.prisma.candidateProfile.update({
             where: { id: fallback.id },
@@ -303,14 +300,14 @@ export class CandidatePortalService {
       },
     });
 
-    if (!profile && email && !email.includes('@placeholder.com')) {
+    if (!profile && emailVerified && email && !email.includes('@placeholder.com')) {
       const cleanEmail = email.toLowerCase().trim();
       const emailHash = crypto
         .createHash('sha256')
         .update(cleanEmail)
         .digest('hex');
 
-      profile = await this.prisma.candidateProfile.findFirst({
+      const matchedByEmail = await this.prisma.candidateProfile.findFirst({
         where: {
           OR: [
             { emailHash },
@@ -329,24 +326,24 @@ export class CandidatePortalService {
         },
       });
 
-      if (profile && !profile.auth0Sub && emailVerified) {
-        // P0-06: Only auto-link auth0Sub if:
-        // 1. The profile has no existing auth0Sub (unclaimed)
-        // 2. The caller's email is verified (from JWT claim)
-        profile = await this.prisma.candidateProfile.update({
-          where: { id: profile.id },
-          data: { auth0Sub },
-          include: {
-            _count: {
-              select: {
-                referrals: true,
-                applications: true,
-                savedJobs: true,
-                consents: true,
+      if (matchedByEmail && (!matchedByEmail.auth0Sub || matchedByEmail.auth0Sub === auth0Sub)) {
+        // Only link an unclaimed stub (or own profile) after confirmed email verification
+        profile = !matchedByEmail.auth0Sub
+          ? await this.prisma.candidateProfile.update({
+              where: { id: matchedByEmail.id },
+              data: { auth0Sub },
+              include: {
+                _count: {
+                  select: {
+                    referrals: true,
+                    applications: true,
+                    savedJobs: true,
+                    consents: true,
+                  },
+                },
               },
-            },
-          },
-        });
+            })
+          : matchedByEmail;
       }
     }
 
@@ -366,18 +363,25 @@ export class CandidatePortalService {
     auth0Sub: string,
     email?: string,
     name?: string,
+    emailVerified: boolean = false,
   ): Promise<CandidateProfile> {
     try {
-      return await this.getMyProfile(auth0Sub, email);
-    } catch {
+      return await this.getMyProfile(auth0Sub, email, emailVerified);
+    } catch (err) {
+      if (!(err instanceof NotFoundException)) {
+        throw err;
+      }
       const cleanEmail =
-        email && !email.includes('@placeholder.com')
+        email && emailVerified && !email.includes('@placeholder.com')
           ? email.toLowerCase().trim()
           : `${(auth0Sub || 'user').replace(/[^a-zA-Z0-9]/g, '_')}@questedge.user`;
       const fallbackName = name || cleanEmail.split('@')[0] || 'User';
-      return await this.upsertProfile(auth0Sub, cleanEmail, {
-        name: fallbackName,
-      } as any);
+      return await this.upsertProfile(
+        auth0Sub,
+        cleanEmail,
+        { name: fallbackName } as any,
+        emailVerified,
+      );
     }
   }
 
@@ -631,7 +635,12 @@ export class CandidatePortalService {
       if (user.role === Role.SUPPORT_ADMIN || user.role === Role.SUPPORT_REP) {
         return { resumeKey: directCandidate.resumeUrl, candidateName };
       }
-      if (user.email && user.email.toLowerCase() === directCandidate.email.toLowerCase()) {
+      if (
+        user.emailVerified === true &&
+        user.email &&
+        !user.email.includes('@placeholder.com') &&
+        user.email.toLowerCase() === directCandidate.email.toLowerCase()
+      ) {
         return { resumeKey: directCandidate.resumeUrl, candidateName };
       }
     }

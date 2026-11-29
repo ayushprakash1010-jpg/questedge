@@ -66,7 +66,12 @@ export class CandidatePortalController {
     @Body() dto: UpsertCandidateProfileDto,
   ) {
     const isTokenEmail = !!(user.email && !user.email.includes('@placeholder.com'));
-    const emailToUse = isTokenEmail ? user.email : dto.fallbackEmail;
+    const allowClientFallback = process.env.NODE_ENV !== 'production';
+    const emailToUse = isTokenEmail
+      ? user.email
+      : allowClientFallback
+        ? dto.fallbackEmail || user.email
+        : user.email;
     const isEmailVerified = isTokenEmail && user.emailVerified === true;
     return this.candidatePortalService.upsertProfile(
       user.auth0Sub,
@@ -86,7 +91,11 @@ export class CandidatePortalController {
   @Get('profile')
   @ApiOperation({ summary: 'Get own candidate profile' })
   async getMyProfile(@CurrentUser() user: any) {
-    return this.candidatePortalService.getMyProfile(user.auth0Sub, user.email);
+    return this.candidatePortalService.getMyProfile(
+      user.auth0Sub,
+      user.email,
+      user.emailVerified === true,
+    );
   }
 
   @Get(['profile/resume', 'profile/my/resume'])
@@ -97,6 +106,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     if (!profile.resumeUrl) {
       throw new NotFoundException('No resume uploaded for this profile.');
@@ -172,6 +182,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     return this.candidatePortalService.updateResume(profile.id, dto.resumeUrl);
   }
@@ -183,6 +194,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     return this.candidatePortalService.deleteMyResume(profile.id);
   }
@@ -206,6 +218,7 @@ export class CandidatePortalController {
       user.auth0Sub,
       user.email,
       user.name,
+      user.emailVerified === true,
     );
     const resumeKey = await this.fileUploadService.uploadResume(
       file,
@@ -228,6 +241,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     return this.candidatePortalService.discoverJobs(profile.id, filter);
   }
@@ -243,6 +257,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     return this.candidatePortalService.toggleSaveJob(profile.id, mandateId);
   }
@@ -253,6 +268,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     return this.candidatePortalService.getSavedJobs(profile.id);
   }
@@ -269,6 +285,7 @@ export class CandidatePortalController {
       user.auth0Sub,
       user.email,
       user.name,
+      user.emailVerified === true,
     );
     const isRecruiter = user.userType === 'RECRUITER';
     return this.candidatePortalService.applyDirectly(
@@ -289,6 +306,7 @@ export class CandidatePortalController {
       profile = await this.candidatePortalService.getMyProfile(
         user.auth0Sub,
         user.email,
+        user.emailVerified === true,
       );
     } catch {
       return { applications: [], referrals: [] };
@@ -306,6 +324,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     return this.candidatePortalService.withdrawDirectApplication(
       profile.id,
@@ -323,6 +342,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     return this.candidatePortalService.withdrawReferralConsent(
       profile.id,
@@ -341,6 +361,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     return this.candidatePortalService.getPendingConsents(profile.id);
   }
@@ -401,6 +422,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     return this.candidatePortalService.exportCandidateData(profile.id);
   }
@@ -415,6 +437,7 @@ export class CandidatePortalController {
     const profile = await this.candidatePortalService.getMyProfile(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     return this.candidatePortalService.eraseCandidateData(profile.id);
   }

@@ -588,5 +588,30 @@ describe('CandidatePortalService', () => {
         ),
       ).rejects.toThrow(/different account/i);
     });
+
+    it('blocks unverified callers from claiming or reading an unclaimed referral stub (auth0Sub=null)', async () => {
+      prisma.user.findUnique = jest.fn().mockResolvedValue(null);
+      prisma.candidateProfile.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'cand-stub-1',
+          auth0Sub: null,
+          email: 'referred@test.com',
+        });
+
+      await expect(
+        service.upsertProfile(
+          'auth0|impersonator',
+          'referred@test.com',
+          { name: 'Impersonator' } as any,
+          false,
+        ),
+      ).rejects.toThrow(/different account/i);
+
+      prisma.candidateProfile.findUnique.mockResolvedValueOnce(null);
+      await expect(
+        service.getMyProfile('auth0|impersonator', 'referred@test.com', false),
+      ).rejects.toThrow(NotFoundException);
+    });
   });
 });

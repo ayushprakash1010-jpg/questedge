@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+  IsDateString,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 
 export class SubmitDocumentDto {
   @ApiProperty()
@@ -31,4 +38,21 @@ export class ReviewDocumentDto {
   @IsOptional()
   @IsString()
   notes?: string;
+}
+
+export class AssignJoiningDetailsDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  buddyUserId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  reportingMgrId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  joinDate?: string;
 }

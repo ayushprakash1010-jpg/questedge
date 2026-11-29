@@ -54,9 +54,12 @@ export class RecruiterController {
     const hasTokenEmail = Boolean(
       user.email && !user.email.includes('@placeholder.com'),
     );
+    const allowClientFallback = process.env.NODE_ENV !== 'production';
     const emailToUse = hasTokenEmail
       ? user.email
-      : dto.fallbackEmail || dto.email || user.email;
+      : allowClientFallback
+        ? dto.fallbackEmail || dto.email || user.email
+        : user.email;
     const isEmailVerified = hasTokenEmail && user.emailVerified === true;
     return this.recruiterService.createProfile(
       user.auth0Sub,
@@ -93,6 +96,12 @@ export class RecruiterController {
   }
 
   @Get('leaderboard')
+  @UserTypes(
+    UserType.RECRUITER,
+    UserType.COMPANY_ADMIN,
+    UserType.COMPANY_USER,
+    UserType.PLATFORM_ADMIN,
+  )
   @ApiOperation({ summary: 'Recruiter: Get global leaderboard' })
   async getLeaderboard(@Query('limit') limit?: string) {
     return this.recruiterService.getLeaderboard(
@@ -156,6 +165,12 @@ export class RecruiterController {
   }
 
   @Get(':id/trust-profile')
+  @UserTypes(
+    UserType.RECRUITER,
+    UserType.COMPANY_ADMIN,
+    UserType.COMPANY_USER,
+    UserType.PLATFORM_ADMIN,
+  )
   @ApiOperation({
     summary: 'Public/Company: View recruiter trust profile and score breakdown',
   })
@@ -165,6 +180,12 @@ export class RecruiterController {
   }
 
   @Get(':id/public')
+  @UserTypes(
+    UserType.RECRUITER,
+    UserType.COMPANY_ADMIN,
+    UserType.COMPANY_USER,
+    UserType.PLATFORM_ADMIN,
+  )
   @ApiOperation({ summary: 'Public: View a recruiter public profile' })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async getPublicProfile(@Param('id', ParseUUIDPipe) id: string) {

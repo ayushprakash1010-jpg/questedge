@@ -60,6 +60,7 @@ describe('CandidatePortalController', () => {
       expect(candidatePortalService.getMyProfile).toHaveBeenCalledWith(
         'auth0|user123',
         'jane@example.com',
+        false,
       );
       expect(candidatePortalService.exportCandidateData).toHaveBeenCalledWith(
         'profile-uuid-1',
@@ -78,6 +79,7 @@ describe('CandidatePortalController', () => {
       expect(candidatePortalService.getMyProfile).toHaveBeenCalledWith(
         'auth0|user123',
         'jane@example.com',
+        false,
       );
       expect(candidatePortalService.eraseCandidateData).toHaveBeenCalledWith(
         'profile-uuid-1',
@@ -137,6 +139,32 @@ describe('CandidatePortalController', () => {
         { name: 'User' },
         false,
       );
+    });
+
+    it('upsertProfile ignores dto.fallbackEmail in production', async () => {
+      const prevEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      candidatePortalService.upsertProfile.mockResolvedValue({ id: 'p-2' });
+      try {
+        await controller.upsertProfile(
+          {
+            auth0Sub: 'auth0|no-email',
+            email: 'auth0_no_email@placeholder.com',
+            emailVerified: true,
+          },
+          { name: 'Attacker', fallbackEmail: 'victim@example.com' } as any,
+        );
+
+        expect(candidatePortalService.upsertProfile).toHaveBeenCalledWith(
+          'auth0|no-email',
+          'auth0_no_email@placeholder.com',
+          { name: 'Attacker', fallbackEmail: 'victim@example.com' },
+          false,
+        );
+      } finally {
+        if (prevEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = prevEnv;
+      }
     });
   });
 });

@@ -92,4 +92,53 @@ describe('Joining & BGV Worker Retry Propagation', () => {
     });
     expect(mockPrisma.candidateJoining.update).toHaveBeenCalled();
   });
+
+  it('rejects cross-org or inactive buddyUserId and reportingMgrId in setBuddyAndManager', async () => {
+    const mockPrisma: any = {
+      candidateJoining: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'join-1', offer: { orgId: 'org-1' } }),
+        update: jest.fn().mockResolvedValue({ id: 'join-1' }),
+      },
+      user: {
+        findFirst: jest.fn(),
+      },
+    };
+    const service = new JoiningService(mockPrisma, {} as any);
+
+    mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      service.setBuddyAndManager('org-1', 'join-1', {
+        buddyUserId: 'other-org-user',
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.candidateJoining.update).not.toHaveBeenCalled();
+
+    mockPrisma.user.findFirst
+      .mockResolvedValueOnce({ id: 'buddy-1' })
+      .mockResolvedValueOnce(null);
+    await expect(
+      service.setBuddyAndManager('org-1', 'join-1', {
+        buddyUserId: 'buddy-1',
+        reportingMgrId: 'inactive-or-cross-org-mgr',
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.candidateJoining.update).not.toHaveBeenCalled();
+
+    mockPrisma.user.findFirst
+      .mockResolvedValueOnce({ id: 'buddy-1' })
+      .mockResolvedValueOnce({ id: 'mgr-1' });
+    await service.setBuddyAndManager('org-1', 'join-1', {
+      buddyUserId: 'buddy-1',
+      reportingMgrId: 'mgr-1',
+    });
+    expect(mockPrisma.candidateJoining.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'join-1' },
+        data: expect.objectContaining({
+          buddyUserId: 'buddy-1',
+          reportingMgrId: 'mgr-1',
+        }),
+      }),
+    );
+  });
 });

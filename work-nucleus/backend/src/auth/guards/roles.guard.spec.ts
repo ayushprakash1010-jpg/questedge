@@ -70,4 +70,20 @@ describe('RolesGuard', () => {
 
     expect(allowed).toBe(true);
   });
+
+  it('denies unprovisioned caller when route requires roles or userTypes even with forged claims', () => {
+    reflector.getAllAndOverride
+      .mockReturnValueOnce([Role.ADMIN])
+      .mockReturnValueOnce([UserType.COMPANY_ADMIN]);
+
+    const allowed = guard.canActivate(
+      makeContext({
+        isProvisioned: false,
+        role: Role.ADMIN,
+        userType: UserType.COMPANY_ADMIN,
+      }),
+    );
+
+    expect(allowed).toBe(false);
+  });
 });

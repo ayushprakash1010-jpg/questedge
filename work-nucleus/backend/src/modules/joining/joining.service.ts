@@ -281,6 +281,26 @@ export class JoiningService implements OnModuleInit {
     body: { buddyUserId?: string; reportingMgrId?: string; joinDate?: Date },
   ) {
     await this.findOneForOrg(orgId, joiningId);
+
+    const orgUserRefs: Array<[string, string | undefined]> = [
+      ['buddyUserId', body.buddyUserId],
+      ['reportingMgrId', body.reportingMgrId],
+    ];
+    for (const [field, targetUserId] of orgUserRefs) {
+      if (targetUserId === undefined) continue;
+      const orgUser = targetUserId
+        ? await this.prisma.user.findFirst({
+            where: { id: targetUserId, orgId, isActive: true },
+            select: { id: true },
+          })
+        : null;
+      if (!orgUser) {
+        throw new BadRequestException(
+          `${field} must reference an active user in the organization`,
+        );
+      }
+    }
+
     return this.prisma.candidateJoining.update({
       where: { id: joiningId },
       data: {

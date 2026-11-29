@@ -145,22 +145,23 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       .filter(Boolean);
 
     // CRITICAL SECURITY GUARD:
-    // Only strictly verified email (email_verified === true) or immutable sub can qualify for admin privileges
+    // Only strictly verified email (email_verified === true) or immutable sub can qualify for admin privileges.
+    // Pre-provisioned SUPPORT_REP users must NOT be promoted to SUPPORT_ADMIN on login.
     let isDesignatedAdmin =
       supportAdminSubs.includes(auth0Sub) ||
       (Boolean(verifiedEmail) && supportAdminEmails.includes(verifiedEmail));
+    let preProvisionedSupportRole: Role | null = null;
 
-    // Check if user was pre-provisioned in database with a support role
     if (!isDesignatedAdmin && verifiedEmail) {
       const preProvisioned = await this.prisma.user.findUnique({
         where: { email: verifiedEmail },
         select: { role: true, isActive: true },
       });
-      if (
-        preProvisioned &&
-        (preProvisioned.role === Role.SUPPORT_ADMIN || preProvisioned.role === Role.SUPPORT_REP)
-      ) {
+      if (preProvisioned?.role === Role.SUPPORT_ADMIN) {
         isDesignatedAdmin = true;
+        preProvisionedSupportRole = Role.SUPPORT_ADMIN;
+      } else if (preProvisioned?.role === Role.SUPPORT_REP) {
+        preProvisionedSupportRole = Role.SUPPORT_REP;
       }
     }
 
@@ -170,8 +171,9 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       (process.env.DEMO_AUTH0_SUB &&
         auth0Sub === process.env.DEMO_AUTH0_SUB.trim());
 
-    // Check cache (bypassed for demo accounts and designated admins for instant updates)
-    if (!isDemoAccount && !isDesignatedAdmin) {
+    // Check cache (bypassed for demo accounts and support staff for instant updates)
+    const isSupportStaff = isDesignatedAdmin || preProvisionedSupportRole !== null;
+    if (!isDemoAccount && !isSupportStaff) {
       const cached = this.authCache.get(auth0Sub);
       if (cached && cached.expiry > Date.now()) {
         if (cached.profile.isActive === false) {
@@ -373,22 +375,10 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       rawEmail = resolvedProfile.email.toLowerCase().trim();
     }
 
-    // ── P0-03: Support admin identification & promotion ───────
+    // ── P0-03: Support admin / pre-provisioned support rep linking ───────
     const isSupportAdmin = isDesignatedAdmin;
 
-    if (isSupportAdmin) {
-      let platformOrg = await this.prisma.organization.findFirst({
-        where: { name: 'QuestEdge Platform' },
-      });
-      if (!platformOrg) {
-        platformOrg = await this.prisma.organization.create({
-          data: {
-            name: 'QuestEdge Platform',
-            industry: 'Technology',
-          },
-        });
-      }
-
+    if (isSupportAdmin || preProvisionedSupportRole) {
       const adminEmail = verifiedEmail || `${auth0Sub}@placeholder.com`;
       const adminName =
         payload['https://api.questedge.com/name'] ||
@@ -400,7 +390,7 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         if (resolvedProfile.isActive === false) {
           throw new UnauthorizedException('User account is deactivated');
         }
-        if (resolvedProfile.role !== Role.SUPPORT_ADMIN) {
+        if (isSupportAdmin && resolvedProfile.role !== Role.SUPPORT_ADMIN) {
           resolvedProfile = await this.prisma.user.update({
             where: { id: resolvedProfile.id },
             data: {
@@ -421,18 +411,31 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           if (existingUser.isActive === false) {
             throw new UnauthorizedException('User account is deactivated');
           }
+          const linkedRole =
+            existingUser.role === Role.SUPPORT_REP && !isSupportAdmin
+              ? Role.SUPPORT_REP
+              : Role.SUPPORT_ADMIN;
           resolvedProfile = await this.prisma.user.update({
             where: { id: existingUser.id },
             data: {
               auth0Sub,
-              role:
-                existingUser.role === Role.SUPPORT_REP
-                  ? Role.SUPPORT_REP
-                  : Role.SUPPORT_ADMIN,
+              role: linkedRole,
             },
             include: { organization: true },
           });
-        } else {
+        } else if (isSupportAdmin) {
+          let platformOrg = await this.prisma.organization.findFirst({
+            where: { name: 'QuestEdge Platform' },
+          });
+          if (!platformOrg) {
+            platformOrg = await this.prisma.organization.create({
+              data: {
+                name: 'QuestEdge Platform',
+                industry: 'Technology',
+              },
+            });
+          }
+
           resolvedProfile = await this.prisma.user.upsert({
             where: { auth0Sub },
             update: {
@@ -466,7 +469,7 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           `${auth0Sub}@placeholder.com`,
         emailVerified: isEmailVerified,
         name: payload['https://api.questedge.com/name'] || payload.name,
-        userType: actualUserType,
+        userType: undefined,
         isProvisioned: false,
       };
       return unprovisioned;

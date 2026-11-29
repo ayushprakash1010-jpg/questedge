@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   Logger,
@@ -9,38 +10,59 @@ import {
   Post,
   Query,
   Req,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { NotificationChannel, Prisma, Role } from '@prisma/client';
+import { Prisma, Role, UserType } from '@prisma/client';
 import { Request } from 'express';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Public } from '../../auth/decorators/public.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { UserTypes } from '../../auth/decorators/user-types.decorator';
 import { Msg91Client } from '../../integrations/msg91/msg91.client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CommsService } from './comms.service';
+import { SetCommsPreferenceDto } from './dto/comms-preference.dto';
 
 @ApiTags('Communications (v2)')
 @ApiBearerAuth()
 @Controller('api/v2/comms')
+// UserNotificationPref.userId FK references users.id (Company/Platform users only).
+@UserTypes(
+  UserType.COMPANY_ADMIN,
+  UserType.COMPANY_USER,
+  UserType.PLATFORM_ADMIN,
+)
 export class CommsController {
   constructor(private readonly service: CommsService) {}
 
+  private requireProvisionedUserId(user: any): string {
+    if (!user || user.isProvisioned === false || !user.id) {
+      throw new UnauthorizedException('Provisioned user account required');
+    }
+    return user.id;
+  }
+
+  private parseOptionalDate(value: string | undefined, field: string): Date | undefined {
+    if (!value) return undefined;
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new BadRequestException(`Invalid ${field} date`);
+    }
+    return parsed;
+  }
+
   @Get('preferences')
   @ApiOperation({ summary: "Get the current user's notification preferences" })
-  myPrefs(@CurrentUser('id') userId: string) {
-    return this.service.listPrefs(userId);
+  myPrefs(@CurrentUser() user: any) {
+    return this.service.listPrefs(this.requireProvisionedUserId(user));
   }
 
   @Patch('preferences')
   @ApiOperation({ summary: 'Set/clear preference for (eventType, channel)' })
-  setPref(
-    @CurrentUser('id') userId: string,
-    @Body()
-    body: { eventType: string; channel: NotificationChannel; enabled: boolean },
-  ) {
+  setPref(@CurrentUser() user: any, @Body() body: SetCommsPreferenceDto) {
     return this.service.setPref(
-      userId,
+      this.requireProvisionedUserId(user),
       body.eventType,
       body.channel,
       body.enabled,
@@ -55,9 +77,12 @@ export class CommsController {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
+    if (!orgId) {
+      throw new ForbiddenException('Organization scope required');
+    }
     return this.service.costReport(orgId, {
-      from: from ? new Date(from) : undefined,
-      to: to ? new Date(to) : undefined,
+      from: this.parseOptionalDate(from, 'from'),
+      to: this.parseOptionalDate(to, 'to'),
     });
   }
 }
