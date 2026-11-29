@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ESignProvider, ESignStatus, OfferStatus } from '@prisma/client';
@@ -11,6 +12,7 @@ import { JobQueueService } from '../../job-queue/job-queue.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ESignService } from '../../../integrations/esign/esign.service';
 import { BgvService } from '../../bgv/bgv.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { OfferRenderService } from './offer-render.service';
 
 const JOINING_AUTO_CREATE_QUEUE = 'joining.auto-create';
@@ -26,13 +28,54 @@ export class OfferESignService {
     private readonly fileUpload: FileUploadService,
     private readonly queue: JobQueueService,
     private readonly bgvService: BgvService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
+
+  private notifyCandidateOfferSent(orgId: string, offer: any) {
+    const app = offer?.application;
+    const candidateEmail = app?.candidate?.email;
+    const candidateUserId = app?.candidateProfileId || app?.candidateId;
+    if (!this.notifications || !candidateEmail || !candidateUserId) return;
+
+    const roleTitle =
+      app?.mandate?.title ||
+      app?.hiringPlan?.designation ||
+      app?.hiringPlan?.title ||
+      'the role';
+    const orgName =
+      app?.mandate?.organization?.name ||
+      app?.hiringPlan?.organization?.name ||
+      'the company';
+    const actionUrl = offer?.candidateToken
+      ? `/offer/${offer.candidateToken}`
+      : '/candidate/applications';
+
+    Promise.resolve(
+      this.notifications.create({
+        userId: candidateUserId,
+        orgId,
+        type: 'OFFER_SENT',
+        title: `Offer Letter Ready: ${roleTitle}`,
+        body: `${orgName} sent you an offer letter for ${roleTitle}. Review your compensation summary and respond online.`,
+        entityType: 'OFFER',
+        entityId: offer.id,
+        actionUrl,
+        toEmail: candidateEmail,
+      }),
+    ).catch(() => null);
+  }
 
   async initiate(orgId: string, offerId: string) {
     const offer = await this.prisma.offer.findFirst({
       where: { id: offerId, orgId },
       include: {
-        application: { include: { candidate: true } },
+        application: {
+          include: {
+            candidate: true,
+            mandate: { include: { organization: { select: { name: true } } } },
+            hiringPlan: { include: { organization: { select: { name: true } } } },
+          },
+        },
         signatureRequest: true,
         docVersions: { orderBy: { version: 'desc' }, take: 1 },
       },
@@ -110,6 +153,7 @@ export class OfferESignService {
           expiresAt: offer.expiresAt ?? expiresAt,
         },
       });
+      this.notifyCandidateOfferSent(orgId, offer);
       return {
         mode: 'PORTAL',
         eSignRequest: null,
@@ -151,6 +195,7 @@ export class OfferESignService {
         expiresAt: offer.expiresAt ?? expiresAt,
       },
     });
+    this.notifyCandidateOfferSent(orgId, offer);
 
     return {
       mode: providerEnum,

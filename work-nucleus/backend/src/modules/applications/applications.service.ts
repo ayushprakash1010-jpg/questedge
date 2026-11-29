@@ -15,6 +15,7 @@ import { ConfigService } from '@nestjs/config';
 
 import { RewardsService } from '../rewards/rewards.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class ApplicationsService {
@@ -23,7 +24,43 @@ export class ApplicationsService {
     private readonly rewardsService: RewardsService,
     private readonly config: ConfigService,
     @Optional() private readonly aiCost?: AiCostService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
+
+  private notifyCandidateApplicationUpdate(
+    application: any,
+    params: {
+      orgId?: string;
+      type: string;
+      title: string;
+      body: string;
+      actionUrl?: string;
+    },
+  ) {
+    const recipientEmail = application?.candidate?.email;
+    const resolvedOrgId =
+      params.orgId ||
+      application?.hiringPlan?.orgId ||
+      application?.mandate?.orgId;
+    const recipientId =
+      application?.candidateProfileId || application?.candidateId;
+    if (!this.notifications || !resolvedOrgId || !recipientId || !recipientEmail) {
+      return;
+    }
+    Promise.resolve(
+      this.notifications.create({
+        userId: recipientId,
+        orgId: resolvedOrgId,
+        type: params.type,
+        title: params.title,
+        body: params.body,
+        entityType: 'APPLICATION',
+        entityId: application.id,
+        actionUrl: params.actionUrl || '/candidate/applications',
+        toEmail: recipientEmail,
+      }),
+    ).catch(() => null);
+  }
 
   async addToPipeline(hiringPlanId: string, dto: AddToPipelineDto, orgId?: string) {
     // P0-04: Verify the hiring plan belongs to the caller's org
@@ -166,7 +203,27 @@ export class ApplicationsService {
         id: applicationId,
         ...(orgId ? { hiringPlan: { orgId } } : {}),
       },
-      include: { currentStage: true },
+      include: {
+        currentStage: true,
+        candidate: { select: { id: true, name: true, email: true } },
+        hiringPlan: {
+          select: {
+            id: true,
+            orgId: true,
+            title: true,
+            designation: true,
+            organization: { select: { name: true } },
+          },
+        },
+        mandate: {
+          select: {
+            id: true,
+            orgId: true,
+            title: true,
+            organization: { select: { name: true } },
+          },
+        },
+      },
     });
 
     if (!application) throw new NotFoundException('Application not found');
@@ -258,6 +315,24 @@ export class ApplicationsService {
       }
     }
 
+    if (application.currentStageId !== dto.targetStageId) {
+      const roleTitle =
+        application.mandate?.title ||
+        application.hiringPlan?.designation ||
+        application.hiringPlan?.title ||
+        'your applied role';
+      const orgName =
+        application.mandate?.organization?.name ||
+        application.hiringPlan?.organization?.name ||
+        'the hiring team';
+      this.notifyCandidateApplicationUpdate(application, {
+        orgId,
+        type: 'PIPELINE_STAGE_MOVED',
+        title: `Moved to ${targetStage.name}: ${roleTitle}`,
+        body: `Your application for ${roleTitle} at ${orgName} has moved to the ${targetStage.name} stage.`,
+      });
+    }
+
     return updated;
   }
 
@@ -267,6 +342,26 @@ export class ApplicationsService {
       where: {
         id: applicationId,
         ...(orgId ? { hiringPlan: { orgId } } : {}),
+      },
+      include: {
+        candidate: { select: { id: true, name: true, email: true } },
+        hiringPlan: {
+          select: {
+            id: true,
+            orgId: true,
+            title: true,
+            designation: true,
+            organization: { select: { name: true } },
+          },
+        },
+        mandate: {
+          select: {
+            id: true,
+            orgId: true,
+            title: true,
+            organization: { select: { name: true } },
+          },
+        },
       },
     });
     if (!application) throw new NotFoundException('Application not found');
@@ -345,6 +440,32 @@ export class ApplicationsService {
             console.error('Failed to trigger reward eligibility:', err);
           });
       }
+    }
+
+    const roleTitle =
+      application.mandate?.title ||
+      application.hiringPlan?.designation ||
+      application.hiringPlan?.title ||
+      'the role';
+    const orgName =
+      application.mandate?.organization?.name ||
+      application.hiringPlan?.organization?.name ||
+      'the hiring team';
+
+    if (dto.status === ApplicationStatus.REJECTED) {
+      this.notifyCandidateApplicationUpdate(application, {
+        orgId,
+        type: 'DECISION_REJECTED',
+        title: `Application Update: ${roleTitle}`,
+        body: `${orgName} is not moving forward with your application for ${roleTitle} at this time.`,
+      });
+    } else if (dto.status === ApplicationStatus.SELECTED) {
+      this.notifyCandidateApplicationUpdate(application, {
+        orgId,
+        type: 'DECISION_SELECTED',
+        title: `Congratulations! Selected for ${roleTitle}`,
+        body: `${orgName} has selected you for ${roleTitle}. Visit your Candidate Portal for next steps.`,
+      });
     }
 
     return result;

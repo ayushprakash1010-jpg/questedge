@@ -1495,6 +1495,7 @@ export class MandatesService {
       }
 
       await this.syncReferralApplication(orgId, mandateId, referralId, newStatus);
+      await this.notifyCandidateReferralStatus(orgId, referralId, newStatus);
 
       return updatedReferral;
     }
@@ -1535,8 +1536,55 @@ export class MandatesService {
     }
 
     await this.syncReferralApplication(orgId, mandateId, referralId, newStatus);
+    await this.notifyCandidateReferralStatus(orgId, referralId, newStatus);
 
     return updated;
+  }
+
+  private async notifyCandidateReferralStatus(
+    orgId: string,
+    referralId: string,
+    newStatus: string,
+  ) {
+    try {
+      const ref = await this.prisma.referral.findUnique({
+        where: { id: referralId },
+        include: {
+          candidateProfile: { select: { id: true, email: true, name: true } },
+          mandate: {
+            select: { title: true, organization: { select: { name: true } } },
+          },
+        },
+      });
+      const email = ref?.candidateProfile?.email;
+      const cpId = ref?.candidateProfile?.id;
+      if (!email || !cpId) return;
+
+      const roleTitle = ref?.mandate?.title || 'the role';
+      const orgName = ref?.mandate?.organization?.name || 'the hiring team';
+      const isSelected = newStatus === 'SELECTED' || newStatus === 'HIRED';
+      const statusText = newStatus.replace(/_/g, ' ').toLowerCase();
+
+      await Promise.resolve(
+        this.notifications.create({
+          userId: cpId,
+          orgId,
+          type: isSelected ? 'DECISION_SELECTED' : 'PIPELINE_STAGE_MOVED',
+          title: isSelected
+            ? `Congratulations! Selected for ${roleTitle}`
+            : `Application Update: ${roleTitle}`,
+          body: isSelected
+            ? `${orgName} has selected you for ${roleTitle}. Visit your Candidate Portal for next steps.`
+            : `Your referred application for ${roleTitle} at ${orgName} moved to ${statusText}.`,
+          entityType: 'REFERRAL',
+          entityId: referralId,
+          actionUrl: '/candidate/applications',
+          toEmail: email,
+        }),
+      );
+    } catch {
+      // Non-blocking notification helper
+    }
   }
 
   private async syncReferralApplication(

@@ -7,13 +7,15 @@ import { useOptionalWorkspaceShell } from "@/components/workspace-shell-context"
 import {
   Bell,
   Check,
-  X,
   ArrowRight,
   Target,
   Briefcase,
   Gift,
   Clock,
   Sparkles,
+  FileText,
+  ClipboardCheck,
+  ShieldCheck,
 } from "lucide-react";
 
 interface Notification {
@@ -121,7 +123,42 @@ export function NotificationBell() {
         </div>
       );
     }
-    if (t.includes("MANDATE")) {
+    if (t.includes("DECISION")) {
+      return (
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-300">
+          <Sparkles className="h-4 w-4" />
+        </div>
+      );
+    }
+    if (t.includes("OFFER")) {
+      return (
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-100 text-teal-600 dark:bg-teal-950/70 dark:text-teal-300">
+          <FileText className="h-4 w-4" />
+        </div>
+      );
+    }
+    if (t.includes("ASSESSMENT")) {
+      return (
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-950/70 dark:text-sky-300">
+          <ClipboardCheck className="h-4 w-4" />
+        </div>
+      );
+    }
+    if (t.includes("JOINING")) {
+      return (
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-100 text-cyan-600 dark:bg-cyan-950/70 dark:text-cyan-300">
+          <Check className="h-4 w-4" />
+        </div>
+      );
+    }
+    if (t.includes("BGV")) {
+      return (
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-950/70 dark:text-blue-300">
+          <ShieldCheck className="h-4 w-4" />
+        </div>
+      );
+    }
+    if (t.includes("PIPELINE") || t.includes("STAGE") || t.includes("MANDATE")) {
       return (
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-300">
           <Briefcase className="h-4 w-4" />

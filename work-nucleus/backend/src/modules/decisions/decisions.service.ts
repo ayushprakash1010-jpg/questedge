@@ -15,6 +15,7 @@ import { DecisionType, ApplicationStatus, Prisma } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { AuditService } from '../audit/audit.service';
 import { RewardsService } from '../rewards/rewards.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class DecisionsService {
@@ -24,6 +25,7 @@ export class DecisionsService {
     @Optional() private readonly aiCost?: AiCostService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly rewardsService?: RewardsService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async makeDecision(
@@ -346,7 +348,27 @@ export class DecisionsService {
       },
       include: {
         application: {
-          select: { hiringPlan: { select: { orgId: true } } },
+          select: {
+            id: true,
+            candidateId: true,
+            candidateProfileId: true,
+            candidate: { select: { id: true, name: true, email: true } },
+            hiringPlan: {
+              select: {
+                orgId: true,
+                title: true,
+                designation: true,
+                organization: { select: { name: true } },
+              },
+            },
+            mandate: {
+              select: {
+                orgId: true,
+                title: true,
+                organization: { select: { name: true } },
+              },
+            },
+          },
         },
       },
     });
@@ -367,10 +389,52 @@ export class DecisionsService {
       }
     }
 
-    return this.prisma.selectionDecision.update({
+    const updated = await this.prisma.selectionDecision.update({
       where: { id: decision.id },
       data: { communicationSent: true, communicationSentAt: new Date() },
     });
+
+    const app = decision.application;
+    const recipientEmail = app?.candidate?.email;
+    const recipientId = app?.candidateProfileId || app?.candidateId;
+    if (this.notifications && resolvedOrgId && recipientId && recipientEmail) {
+      const roleTitle =
+        app?.mandate?.title ||
+        app?.hiringPlan?.designation ||
+        app?.hiringPlan?.title ||
+        'the position';
+      const orgName =
+        app?.mandate?.organization?.name ||
+        app?.hiringPlan?.organization?.name ||
+        'the hiring team';
+      const draft = (decision.communicationDraft as any) || {};
+      const title =
+        draft.subject ||
+        (decision.decision === DecisionType.SELECTED
+          ? `Congratulations! Selected for ${roleTitle}`
+          : `Application Update: ${roleTitle}`);
+      const body =
+        draft.body ||
+        (decision.decision === DecisionType.SELECTED
+          ? `You have been selected for ${roleTitle} at ${orgName}.`
+          : `Thank you for interviewing for ${roleTitle} at ${orgName}.`);
+
+      Promise.resolve(
+        this.notifications.create({
+          userId: recipientId,
+          orgId: resolvedOrgId,
+          type: 'DECISION_COMMUNICATION',
+          title,
+          body,
+          entityType: 'APPLICATION',
+          entityId: app.id,
+          actionUrl: '/candidate/applications',
+          toEmail: recipientEmail,
+        }),
+      ).catch(() => null);
+    }
+
+    return updated;
   }
 
   async getDecision(applicationId: string, orgId?: string) {

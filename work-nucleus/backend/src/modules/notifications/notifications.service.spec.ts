@@ -40,6 +40,15 @@ describe('NotificationsService', () => {
       candidateConsent: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      candidateProfile: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      candidateApplication: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      assessmentAttempt: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       rewardTracking: {
         findMany: jest.fn().mockResolvedValue([]),
       },
@@ -140,6 +149,133 @@ describe('NotificationsService', () => {
       );
       expect(res.data).toHaveLength(1);
       expect(res.data[0].title).toContain('Candidate Consented: Rohan');
+    });
+
+    it('should build stage progression, decision, offer, joining, assessment, and consent notifications for candidates', async () => {
+      const t1 = new Date('2026-11-28T09:00:00Z');
+      const t2 = new Date('2026-11-28T10:00:00Z');
+      const t3 = new Date('2026-11-28T11:00:00Z');
+      const t4 = new Date('2026-11-28T12:00:00Z');
+      const t5 = new Date('2026-11-28T13:00:00Z');
+
+      prisma.candidateProfile.findMany.mockResolvedValue([
+        { id: 'cand-profile-1', email: 'ayush@example.com' },
+      ]);
+      prisma.candidateConsent.findMany.mockResolvedValue([
+        {
+          id: 'consent-1',
+          referralId: 'ref-1',
+          status: 'ACCEPTED',
+          requestedAt: t1,
+          respondedAt: t1,
+          referral: {
+            mandate: {
+              title: 'Senior Full Stack Developer',
+              organization: { name: 'roboto' },
+            },
+            recruiter: { name: 'Recruiter One' },
+          },
+        },
+      ]);
+      prisma.candidateApplication.findMany.mockResolvedValue([
+        {
+          id: 'app-1',
+          referralId: 'ref-1',
+          status: 'SELECTED',
+          appliedAt: t1,
+          stageEnteredAt: t3,
+          completedAt: t3,
+          mandate: {
+            id: 'mandate-1',
+            title: 'Senior Full Stack Developer',
+            organization: { name: 'roboto' },
+          },
+          hiringPlan: null,
+          candidate: { id: 'cand-1', bgvProfiles: [] },
+          currentStage: { id: 's-2', name: 'Interview', stageType: 'HR', stageOrder: 4 },
+          stageHistory: [
+            {
+              id: 'h-1',
+              enteredAt: t1,
+              stage: { id: 's-1', name: 'Sourced', stageType: 'SCREENING', stageOrder: 1 },
+            },
+            {
+              id: 'h-2',
+              enteredAt: t2,
+              stage: { id: 's-2', name: 'Interview', stageType: 'HR', stageOrder: 4 },
+            },
+          ],
+          decision: {
+            id: 'dec-1',
+            decision: 'SELECTED',
+            offerDesignation: 'Senior Full Stack Developer',
+            createdAt: t3,
+          },
+          offer: {
+            id: 'offer-1',
+            status: 'SENT',
+            candidateToken: 'offer-tok-1',
+            createdAt: t4,
+            updatedAt: t4,
+            joining: {
+              id: 'join-1',
+              status: 'IN_PROGRESS',
+              candidateToken: 'join-tok-1',
+              createdAt: t5,
+              updatedAt: t5,
+            },
+            bgvProfile: {
+              id: 'bgv-1',
+              status: 'CONSENT_PENDING',
+              consentToken: 'bgv-tok-1',
+              createdAt: t5,
+              updatedAt: t5,
+            },
+          },
+        },
+      ]);
+      prisma.assessmentAttempt.findMany.mockResolvedValue([
+        {
+          id: 'attempt-1',
+          status: 'NOT_STARTED',
+          accessToken: 'assess-tok-1',
+          createdAt: t2,
+          assessment: { id: 'a-1', title: 'System Design Screen', type: 'TECHNICAL' },
+        },
+      ]);
+
+      const candidate = {
+        id: 'cand-profile-1',
+        email: 'ayush@example.com',
+        userType: 'CANDIDATE',
+      };
+
+      const allRes = await service.findAll(candidate, { page: 1, limit: 20 });
+      const titles = allRes.data.map((n) => n.title);
+      expect(titles).toContain('Referral Accepted: Senior Full Stack Developer');
+      expect(titles).toContain('Moved to Interview: Senior Full Stack Developer');
+      expect(titles).toContain('Selected for Senior Full Stack Developer!');
+      expect(titles).toContain('Offer Letter Ready: Senior Full Stack Developer');
+      expect(titles).toContain('Joining Checklist Ready: Senior Full Stack Developer');
+      expect(titles).toContain('Background Verification Consent Needed: Senior Full Stack Developer');
+      expect(titles).toContain('Assessment Assigned: System Design Screen');
+
+      const pipelineRes = await service.findAll(candidate, {
+        page: 1,
+        limit: 20,
+        type: 'MANDATES',
+      });
+      expect(pipelineRes.data.some((n) => n.type === 'PIPELINE')).toBe(true);
+      expect(pipelineRes.data.some((n) => n.type === 'DECISION')).toBe(true);
+      expect(pipelineRes.data.some((n) => n.type === 'OFFER')).toBe(true);
+
+      const refRes = await service.findAll(candidate, {
+        page: 1,
+        limit: 20,
+        type: 'REFERRALS',
+      });
+      expect(refRes.data).toHaveLength(1);
+      expect(refRes.data[0].type).toBe('REFERRAL');
     });
   });
 

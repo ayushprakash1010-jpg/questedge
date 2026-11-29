@@ -13,10 +13,12 @@ import {
   Gift,
   Clock,
   ArrowRight,
-  Filter,
-  Inbox,
-  ExternalLink,
+  Sparkles,
+  FileText,
+  ClipboardCheck,
+  ShieldCheck,
 } from "lucide-react";
+import { useOptionalWorkspaceShell } from "@/components/workspace-shell-context";
 import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
 import { ErrorBanner } from "@/components/ui/error-state";
 
@@ -32,7 +34,7 @@ interface NotificationItem {
   createdAt: string;
 }
 
-const CATEGORY_TABS = [
+const DEFAULT_CATEGORY_TABS = [
   { id: "ALL", label: "All Notifications" },
   { id: "UNREAD", label: "Unread" },
   { id: "REFERRALS", label: "Referrals & Consents" },
@@ -41,6 +43,11 @@ const CATEGORY_TABS = [
 ];
 
 export default function NotificationsPage() {
+  const shell = useOptionalWorkspaceShell();
+  const isCandidatePortal = shell?.userType === "candidate";
+  const categoryTabs = isCandidatePortal
+    ? DEFAULT_CATEGORY_TABS.filter((tab) => tab.id !== "REWARDS")
+    : DEFAULT_CATEGORY_TABS;
   const [activeTab, setActiveTab] = useState("ALL");
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -50,15 +57,25 @@ export default function NotificationsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
 
+  const syncUnreadCount = useCallback(
+    (next: number | ((prev: number) => number)) => {
+      setUnreadCount(next);
+      if (shell) {
+        shell.setUnreadCount(next);
+      }
+    },
+    [shell],
+  );
+
   const fetchUnreadCount = useCallback(async () => {
     try {
       const res = await fetch("/api/notifications?type=unread-count");
       if (res.ok) {
         const data = await res.json();
-        setUnreadCount(data.unreadCount || 0);
+        syncUnreadCount(data.unreadCount || 0);
       }
     } catch {}
-  }, []);
+  }, [syncUnreadCount]);
 
   const fetchNotifications = useCallback(async () => {
     setLoading(true);
@@ -108,7 +125,7 @@ export default function NotificationsPage() {
   const handleMarkAllRead = async () => {
     try {
       await fetch("/api/notifications?action=mark-all-read", { method: "POST" });
-      setUnreadCount(0);
+      syncUnreadCount(0);
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch (err) {
       console.error("Failed to mark all read:", err);
@@ -126,7 +143,7 @@ export default function NotificationsPage() {
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, read: true } : n))
       );
-      setUnreadCount((c) => Math.max(0, c - 1));
+      syncUnreadCount((c) => Math.max(0, c - 1));
     } catch (err) {
       console.error("Failed to mark notification read:", err);
     }
@@ -146,7 +163,7 @@ export default function NotificationsPage() {
       setNotifications((prev) =>
         prev.map((item) => (item.id === n.id ? { ...item, read: true } : item))
       );
-      setUnreadCount((c) => Math.max(0, c - 1));
+      syncUnreadCount((c) => Math.max(0, c - 1));
     }
     if (n.actionUrl) {
       window.location.href = n.actionUrl;
@@ -163,9 +180,49 @@ export default function NotificationsPage() {
         iconBg: "bg-violet-100 text-violet-600",
       };
     }
-    if (t.includes("MANDATE")) {
+    if (t.includes("DECISION")) {
       return {
-        label: "Mandate",
+        label: "Decision",
+        icon: Sparkles,
+        badgeBg: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        iconBg: "bg-emerald-100 text-emerald-600",
+      };
+    }
+    if (t.includes("OFFER")) {
+      return {
+        label: "Offer",
+        icon: FileText,
+        badgeBg: "bg-teal-50 text-teal-700 border-teal-200",
+        iconBg: "bg-teal-100 text-teal-600",
+      };
+    }
+    if (t.includes("ASSESSMENT")) {
+      return {
+        label: "Assessment",
+        icon: ClipboardCheck,
+        badgeBg: "bg-sky-50 text-sky-700 border-sky-200",
+        iconBg: "bg-sky-100 text-sky-600",
+      };
+    }
+    if (t.includes("JOINING")) {
+      return {
+        label: "Onboarding",
+        icon: Check,
+        badgeBg: "bg-cyan-50 text-cyan-700 border-cyan-200",
+        iconBg: "bg-cyan-100 text-cyan-600",
+      };
+    }
+    if (t.includes("BGV")) {
+      return {
+        label: "Verification",
+        icon: ShieldCheck,
+        badgeBg: "bg-blue-50 text-blue-700 border-blue-200",
+        iconBg: "bg-blue-100 text-blue-600",
+      };
+    }
+    if (t.includes("PIPELINE") || t.includes("STAGE") || t.includes("MANDATE")) {
+      return {
+        label: t.includes("PIPELINE") || t.includes("STAGE") ? "Pipeline" : "Mandate",
         icon: Briefcase,
         badgeBg: "bg-indigo-50 text-indigo-700 border-indigo-200",
         iconBg: "bg-indigo-100 text-indigo-600",
@@ -227,7 +284,9 @@ export default function NotificationsPage() {
                 Notification Center
               </h1>
               <p className="text-sm text-slate-500">
-                Live activity feed for mandates, candidate referral consents, and bounty rewards.
+                {isCandidatePortal
+                  ? "Live activity feed for referral invitations, pipeline stages, assessments, and offers."
+                  : "Live activity feed for mandates, candidate referral consents, and bounty rewards."}
               </p>
             </div>
           </div>
@@ -260,7 +319,7 @@ export default function NotificationsPage() {
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-2">
-        {CATEGORY_TABS.map((tab) => {
+        {categoryTabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
             <button
@@ -318,8 +377,12 @@ export default function NotificationsPage() {
           title={activeTab === "UNREAD" ? "No Unread Notifications" : "All Caught Up!"}
           description={
             activeTab === "UNREAD"
-              ? "You have zero unread notifications. New alerts will show up here as candidates advance."
-              : "No activity records found in this category. Check back later or review your active mandates."
+              ? isCandidatePortal
+                ? "You have zero unread notifications. Updates will appear here as your applications progress."
+                : "You have zero unread notifications. New alerts will show up here as candidates advance."
+              : isCandidatePortal
+                ? "No activity records found in this category. Check back later or review your applications."
+                : "No activity records found in this category. Check back later or review your active mandates."
           }
         />
       ) : (
