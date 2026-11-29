@@ -48,6 +48,8 @@ appraisal_agent = AppraisalAgent()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.INTERNAL_API_KEY == "dev-internal-key":
+        logger.warning("AI service running with default dev INTERNAL_API_KEY")
     await init_db()
     yield
 
@@ -64,7 +66,7 @@ async def health():
     return {
         "status": "ok",
         "service": "questedge-ai",
-        "model": settings.CLAUDE_MODEL,
+        "model": settings.GEMINI_MODEL,
     }
 
 

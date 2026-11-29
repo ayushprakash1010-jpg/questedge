@@ -97,23 +97,36 @@ async function bootstrap() {
     logger.log('Swagger documentation disabled in production (set ENABLE_SWAGGER=true to override)');
   }
 
-  // Auto-provision & trim demo account on boot if DEMO_AUTH0_SUB is provided
+  // Auto-provision & trim demo account on boot only outside production (or when ENABLE_DEMO_MODE=true)
   const demoSub = process.env.DEMO_AUTH0_SUB?.trim();
   const demoEmail = process.env.DEMO_EMAIL?.trim().toLowerCase();
-  if (demoSub && demoEmail) {
+  const allowDemoBoot =
+    process.env.NODE_ENV !== 'production' ||
+    process.env.ENABLE_DEMO_MODE === 'true';
+  if (allowDemoBoot && demoSub && demoEmail) {
     try {
       const prisma = app.get(PrismaService);
-      // Ensure existing records with trailing newlines are trimmed
+      const [local, domain] = demoEmail.split('@');
+      const recruiterEmail = local && domain ? `${local}+recruiter@${domain}` : demoEmail;
+      const candidateEmail = local && domain ? `${local}+candidate@${domain}` : demoEmail;
+
+      // Ensure existing records for the configured demo account are trimmed
       await prisma.user.updateMany({
         where: { email: demoEmail, isDemoAccount: true },
         data: { auth0Sub: demoSub },
       });
       await prisma.recruiterProfile.updateMany({
-        where: { isDemoAccount: true },
+        where: {
+          isDemoAccount: true,
+          OR: [{ email: demoEmail }, { email: recruiterEmail }, { auth0Sub: demoSub }],
+        },
         data: { auth0Sub: demoSub },
       });
       await prisma.candidateProfile.updateMany({
-        where: { isDemoAccount: true },
+        where: {
+          isDemoAccount: true,
+          OR: [{ email: demoEmail }, { email: candidateEmail }, { auth0Sub: demoSub }],
+        },
         data: { auth0Sub: demoSub },
       });
 
@@ -122,19 +135,12 @@ async function bootstrap() {
         where: { auth0Sub: demoSub },
       });
       if (primaryCandidate) {
-        const candidateEmails: string[] = [];
-        if (demoEmail) {
-          const [local, domain] = demoEmail.split('@');
-          candidateEmails.push(demoEmail);
-          if (local && domain) candidateEmails.push(`${local}+candidate@${domain}`);
-        }
+        const candidateEmails = [demoEmail, ...(local && domain ? [candidateEmail] : [])];
         const dupCandidates = await prisma.candidateProfile.findMany({
           where: {
             id: { not: primaryCandidate.id },
-            OR: [
-              ...candidateEmails.map((email) => ({ email })),
-              { isDemoAccount: true },
-            ],
+            isDemoAccount: true,
+            email: { in: candidateEmails },
           },
         });
         for (const dup of dupCandidates) {

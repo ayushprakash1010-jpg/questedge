@@ -130,6 +130,21 @@ export class CandidatePortalService {
       existingByHash &&
       existingBySub.id !== existingByHash.id
     ) {
+      if (
+        existingByHash.auth0Sub &&
+        existingByHash.auth0Sub !== auth0Sub &&
+        !(
+          emailVerified &&
+          cleanEmail &&
+          existingByHash.email.toLowerCase() === cleanEmail.toLowerCase()
+        )
+      ) {
+        throw new ConflictException(
+          'This email is associated with a different account. ' +
+            'Please log in with the original account or contact support.',
+        );
+      }
+
       // Reassign foreign key dependencies from existingBySub to existingByHash
       const tempId = existingBySub.id;
       const targetId = existingByHash.id;
@@ -238,6 +253,21 @@ export class CandidatePortalService {
           },
         });
         if (fallback) {
+          if (
+            fallback.auth0Sub &&
+            fallback.auth0Sub !== auth0Sub &&
+            !(
+              emailVerified &&
+              cleanEmail &&
+              fallback.email.toLowerCase() === cleanEmail.toLowerCase()
+            )
+          ) {
+            throw new ConflictException(
+              'This email is associated with a different account. ' +
+                'Please log in with the original account or contact support.',
+            );
+          }
+
           return this.prisma.candidateProfile.update({
             where: { id: fallback.id },
             data: {

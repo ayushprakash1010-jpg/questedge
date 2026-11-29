@@ -15,7 +15,7 @@ export default function ProtectedLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { profile, isLoading: profileLoading } = useProfile();
+  const { profile, error: profileError, isLoading: profileLoading, refreshProfile } = useProfile();
   const router = useRouter();
   const [sessionChecked, setSessionChecked] = useState(IS_MOCK);
   const [hasSession, setHasSession] = useState(false);
@@ -65,7 +65,7 @@ export default function ProtectedLayout({
     );
   }
 
-  if (!sessionChecked || !hasSession) {
+  if (!sessionChecked || !hasSession || profileLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
@@ -73,7 +73,35 @@ export default function ProtectedLayout({
     );
   }
 
-  if (!profileLoading && profile && !["SUPPORT_REP", "SUPPORT_ADMIN"].includes(profile.role ?? "")) {
+  if (profileError || !profile) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-white">
+        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center shadow-2xl">
+          <h1 className="text-xl font-bold">Unable to Verify Support Session</h1>
+          <p className="mt-2 text-sm text-slate-400">
+            {profileError || "Support profile verification failed. Access is denied until your Support Admin session is confirmed."}
+          </p>
+          <div className="mt-6 flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => void refreshProfile()}
+              className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition"
+            >
+              Retry Verification
+            </button>
+            <a
+              href="/auth/logout"
+              className="rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800 transition"
+            >
+              Sign Out
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!["SUPPORT_REP", "SUPPORT_ADMIN"].includes(profile.role ?? "")) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-white">
         <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center shadow-2xl">

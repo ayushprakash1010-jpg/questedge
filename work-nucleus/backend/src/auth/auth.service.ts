@@ -558,6 +558,14 @@ export class AuthService {
   // -------------------------------------------------------------------------
 
   async provisionDemo(auth0Sub: string, email: string, dto: DemoProvisionDto) {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.ENABLE_DEMO_MODE !== 'true'
+    ) {
+      throw new ForbiddenException(
+        'Demo account provisioning is disabled in production.',
+      );
+    }
     auth0Sub = auth0Sub.trim();
     email = email.trim().toLowerCase();
     const [existingUser, existingRecruiter, existingCandidate] =

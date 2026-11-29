@@ -271,4 +271,70 @@ describe('AuthService - Admin Protection and Identity Verification', () => {
     expect(prismaMock.user.delete).not.toHaveBeenCalled();
     expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
+
+  it('blocks AuthService.provisionDemo in production unless ENABLE_DEMO_MODE=true', async () => {
+    const prevEnv = process.env.NODE_ENV;
+    const prevDemo = process.env.ENABLE_DEMO_MODE;
+    process.env.NODE_ENV = 'production';
+    delete process.env.ENABLE_DEMO_MODE;
+
+    try {
+      await expect(
+        authService.provisionDemo('auth0|user-1', 'user@example.com', {
+          orgName: 'Acme',
+          name: 'User',
+        } as any),
+      ).rejects.toThrow(ForbiddenException);
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+      if (prevDemo === undefined) delete process.env.ENABLE_DEMO_MODE;
+      else process.env.ENABLE_DEMO_MODE = prevDemo;
+    }
+  });
+
+  it('sets userType=PLATFORM_ADMIN when Auth0JwtStrategy resolves a SUPPORT_ADMIN profile', async () => {
+    process.env.SUPPORT_ADMIN_SUBS = 'auth0|platform-support-1';
+    const { Auth0JwtStrategy } = await import('./strategies/auth0-jwt.strategy');
+    const strategyPrisma: any = {
+      organization: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'org-platform', name: 'QuestEdge Platform' }),
+      },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'u-sup-1',
+          auth0Sub: 'auth0|platform-support-1',
+          email: 'support@questedge.in',
+          name: 'Platform Support',
+          role: Role.SUPPORT_ADMIN,
+          isActive: true,
+          isDemoAccount: false,
+          orgId: 'org-platform',
+          organization: { id: 'org-platform', name: 'QuestEdge Platform' },
+        }),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+    };
+    const strategy = new Auth0JwtStrategy(
+      strategyPrisma,
+      {
+        get: jest.fn((key: string) => {
+          if (key === 'AUTH0_DOMAIN') return 'auth.example.com';
+          if (key === 'AUTH0_AUDIENCE') return 'https://api.example.com';
+          return undefined;
+        }),
+      } as any,
+    );
+
+    const validated = await strategy.validate(
+      { headers: {} },
+      {
+        sub: 'auth0|platform-support-1',
+        email: 'support@questedge.in',
+        email_verified: true,
+      },
+    );
+
+    expect(validated.role).toBe(Role.SUPPORT_ADMIN);
+    expect(validated.userType).toBe('PLATFORM_ADMIN');
+  });
 });

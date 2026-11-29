@@ -540,5 +540,53 @@ describe('CandidatePortalService', () => {
         }),
       );
     });
+
+    it('blocks unverified email relink on both sub+email conflict merge and P2002 create collision', async () => {
+      prisma.candidateProfile.delete = jest.fn();
+      prisma.candidateProfile.findFirst = jest.fn();
+      prisma.user.findUnique = jest.fn().mockResolvedValue(null);
+      prisma.candidateProfile.findUnique
+        .mockResolvedValueOnce({
+          id: 'cand-attacker',
+          auth0Sub: 'auth0|attacker',
+          email: 'attacker@test.com',
+        })
+        .mockResolvedValueOnce({
+          id: 'cand-victim',
+          auth0Sub: 'auth0|victim',
+          email: 'victim@test.com',
+        });
+
+      await expect(
+        service.upsertProfile(
+          'auth0|attacker',
+          'victim@test.com',
+          { name: 'Attacker' } as any,
+          false,
+        ),
+      ).rejects.toThrow(/different account/i);
+      expect(prisma.candidateProfile.delete).not.toHaveBeenCalled();
+
+      prisma.candidateProfile.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null);
+      prisma.candidateProfile.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'cand-victim-p2002',
+          auth0Sub: 'auth0|victim',
+          email: 'victim@test.com',
+        });
+      prisma.candidateProfile.create.mockRejectedValueOnce({ code: 'P2002' });
+
+      await expect(
+        service.upsertProfile(
+          'auth0|attacker-2',
+          'victim@test.com',
+          { name: 'Attacker 2' } as any,
+          false,
+        ),
+      ).rejects.toThrow(/different account/i);
+    });
   });
 });

@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   BadRequestException,
+  ForbiddenException,
   UnauthorizedException,
   NotFoundException,
 } from '@nestjs/common';
@@ -202,6 +203,15 @@ export class AuthController {
     @CurrentUser() user: any,
     @Body() dto: DemoProvisionDto,
   ) {
+    if (process.env.NODE_ENV === 'production') {
+      const demoEnabled = process.env.ENABLE_DEMO_MODE === 'true';
+      const allowedSub = process.env.DEMO_AUTH0_SUB?.trim();
+      if (!demoEnabled || !allowedSub || user?.auth0Sub?.trim() !== allowedSub) {
+        throw new ForbiddenException(
+          'Demo account provisioning is disabled in production.',
+        );
+      }
+    }
     if (!user?.auth0Sub) {
       throw new BadRequestException('Auth0 identity not found in token');
     }

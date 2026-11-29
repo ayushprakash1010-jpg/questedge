@@ -462,9 +462,7 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         auth0Sub,
         email:
           verifiedEmail ||
-          rawEmail ||
-          payload['https://api.questedge.com/email'] ||
-          payload.email ||
+          (isDev ? rawEmail : undefined) ||
           `${auth0Sub}@placeholder.com`,
         emailVerified: isEmailVerified,
         name: payload['https://api.questedge.com/name'] || payload.name,
@@ -479,11 +477,13 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     const resolvedUserType =
-      actualUserType === 'COMPANY_USER' &&
-      'role' in resolvedProfile &&
-      resolvedProfile.role === Role.ADMIN
-        ? 'COMPANY_ADMIN'
-        : actualUserType;
+      'role' in resolvedProfile && resolvedProfile.role === Role.SUPPORT_ADMIN
+        ? 'PLATFORM_ADMIN'
+        : actualUserType === 'COMPANY_USER' &&
+            'role' in resolvedProfile &&
+            resolvedProfile.role === Role.ADMIN
+          ? 'COMPANY_ADMIN'
+          : actualUserType;
 
     const finalProfile = {
       ...resolvedProfile,

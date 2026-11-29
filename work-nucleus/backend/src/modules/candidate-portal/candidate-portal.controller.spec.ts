@@ -119,5 +119,24 @@ describe('CandidatePortalController', () => {
       );
       expect(result.url).toBe('https://s3.signed/Ravi_Kumar_Resume.pdf');
     });
+
+    it('upsertProfile never promotes unverified token email to verified', async () => {
+      candidatePortalService.upsertProfile.mockResolvedValue({ id: 'p-1' });
+      await controller.upsertProfile(
+        {
+          auth0Sub: 'auth0|new-user',
+          email: 'victim@example.com',
+          emailVerified: false,
+        },
+        { name: 'User' } as any,
+      );
+
+      expect(candidatePortalService.upsertProfile).toHaveBeenCalledWith(
+        'auth0|new-user',
+        'victim@example.com',
+        { name: 'User' },
+        false,
+      );
+    });
   });
 });

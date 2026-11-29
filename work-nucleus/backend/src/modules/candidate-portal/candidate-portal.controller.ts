@@ -66,7 +66,7 @@ export class CandidatePortalController {
   ) {
     const isTokenEmail = !!(user.email && !user.email.includes('@placeholder.com'));
     const emailToUse = isTokenEmail ? user.email : dto.fallbackEmail;
-    const isEmailVerified = user.emailVerified === true || isTokenEmail;
+    const isEmailVerified = isTokenEmail && user.emailVerified === true;
     return this.candidatePortalService.upsertProfile(
       user.auth0Sub,
       emailToUse,

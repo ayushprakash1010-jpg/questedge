@@ -1,7 +1,7 @@
 "use client";
 
 import { useUser } from "@auth0/nextjs-auth0/client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface UserProfile {
   isProvisioned: boolean;
@@ -24,40 +24,61 @@ const IS_MOCK =
 export function useProfile() {
   const { user, isLoading: auth0Loading } = useUser();
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const fetchProfile = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const res = await fetch("/api/profile");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data?.error) {
+        setError(data?.error || `Failed to verify profile (${res.status})`);
+        setProfile(null);
+      } else {
+        setProfile(data);
+      }
+    } catch {
+      setError("Unable to reach authentication service");
+      setProfile(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (IS_MOCK) {
       fetch("/api/profile")
-        .then((res) => res.json())
+        .then(async (res) => {
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data || data?.error) {
+            throw new Error("Failed to load mock profile");
+          }
+          return data;
+        })
         .then((data) => setProfile(data))
         .catch(() => setProfile(null))
         .finally(() => setIsLoading(false));
       return;
     }
 
-    if (auth0Loading || !user) {
+    if (auth0Loading) {
+      return;
+    }
+
+    if (!user) {
       setIsLoading(false);
       return;
     }
 
-    async function fetchProfile() {
-      try {
-        const res = await fetch("/api/profile");
-        const data = await res.json();
-        setProfile(data);
-      } catch {
-        setProfile(null);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    fetchProfile();
-  }, [user, auth0Loading]);
+    void fetchProfile();
+  }, [user, auth0Loading, fetchProfile]);
 
   return {
     profile,
+    error,
+    refreshProfile: fetchProfile,
     isLoading: IS_MOCK ? isLoading : auth0Loading || isLoading,
     user: IS_MOCK ? ({ email: "support@questedge.com", name: "Support Admin" } as typeof user) : user,
   };
