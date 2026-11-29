@@ -11,6 +11,7 @@ import {
   Download,
   ShieldCheck,
   ChevronLeft,
+  Copy,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -490,13 +491,31 @@ function FormColumn({
             </Button>
           )}
         {candidateUrl && (
-          <Link
-            href={candidateUrl}
-            target="_blank"
-            className="block text-center text-[11px] text-indigo-600 hover:underline"
-          >
-            Preview candidate view ↗
-          </Link>
+          <div className="space-y-1.5">
+            {(offer.status === "SENT" || offer.status === "VIEWED") && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const full = `${window.location.origin}${candidateUrl}`;
+                  navigator.clipboard.writeText(full);
+                  toast.success("Candidate offer link copied");
+                }}
+                className="w-full justify-center"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copy Candidate Link
+              </Button>
+            )}
+            <Link
+              href={`${candidateUrl}?preview=1`}
+              target="_blank"
+              className="block text-center text-[11px] text-indigo-600 hover:underline"
+            >
+              Preview candidate view (read-only) ↗
+            </Link>
+          </div>
         )}
       </div>
     </aside>

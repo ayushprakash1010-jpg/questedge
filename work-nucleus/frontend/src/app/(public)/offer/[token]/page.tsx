@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { toast } from "@/components/ui/toaster";
-import { CheckCircle2, FileText, XCircle, MessageSquare } from "lucide-react";
+import { CheckCircle2, Eye, FileText, XCircle, MessageSquare } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -38,7 +38,17 @@ interface OfferView {
 type Action = "idle" | "accepting" | "declining" | "negotiating";
 
 export default function PublicOfferPage() {
+  return (
+    <Suspense fallback={<BrandLoader message="Loading offer letter..." />}>
+      <PublicOfferContent />
+    </Suspense>
+  );
+}
+
+function PublicOfferContent() {
   const { token } = useParams<{ token: string }>();
+  const searchParams = useSearchParams();
+  const isPreview = searchParams.get("preview") === "1";
   const [offer, setOffer] = useState<OfferView | null>(null);
   const [docUrl, setDocUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +68,9 @@ export default function PublicOfferPage() {
         const data: OfferView = await res.json();
         if (cancelled) return;
         setOffer(data);
-        await fetch(`${API_BASE}/api/v2/public/offers/${token}/viewed`, { method: "POST" });
+        if (!isPreview) {
+          await fetch(`${API_BASE}/api/v2/public/offers/${token}/viewed`, { method: "POST" });
+        }
         const docRes = await fetch(`${API_BASE}/api/v2/public/offers/${token}/document`);
         if (docRes.ok) {
           const d = await docRes.json();
@@ -71,7 +83,7 @@ export default function PublicOfferPage() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, isPreview]);
 
   async function submitAccept() {
     if (signerName.trim().length < 2 || !agreedToTerms) return;
@@ -163,6 +175,16 @@ export default function PublicOfferPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <div className="max-w-4xl mx-auto px-6 py-12">
+        {isPreview && (
+          <div className="mb-6 flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+            <Eye className="h-4 w-4 shrink-0 text-indigo-600" />
+            <div>
+              <span className="font-semibold">HR Preview Mode (Read Only):</span>{" "}
+              View tracking and candidate signature/response actions are disabled. Use{" "}
+              <span className="font-medium">Copy Candidate Link</span> on the offer page to share the live link.
+            </div>
+          </div>
+        )}
         <header className="mb-8">
           <p className="text-sm uppercase tracking-wider text-slate-500">Offer of employment</p>
           <h1 className="mt-2 text-3xl font-semibold text-slate-900">{offer.organization.name}</h1>
@@ -216,7 +238,19 @@ export default function PublicOfferPage() {
           </CardContent>
         </Card>
 
-        {!closed && (
+        {!closed && isPreview && (
+          <Card className="border-slate-200 bg-slate-100/70">
+            <CardContent className="flex items-center gap-2.5 p-5 text-sm text-slate-600">
+              <Eye className="h-4 w-4 shrink-0 text-slate-500" />
+              <span>
+                Candidate response actions (<strong>Accept &amp; e-sign</strong>,{" "}
+                <strong>Negotiate</strong>, <strong>Decline</strong>) are disabled in HR Preview Mode.
+              </span>
+            </CardContent>
+          </Card>
+        )}
+
+        {!closed && !isPreview && (
           <Card>
             <CardHeader>
               <CardTitle>Your decision</CardTitle>

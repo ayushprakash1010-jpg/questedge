@@ -216,6 +216,12 @@ export class OffersService {
       where: { candidateToken: token },
     });
     if (!offer) throw new NotFoundException('Offer not found');
+    if (
+      offer.status !== OfferStatus.SENT &&
+      offer.status !== OfferStatus.VIEWED
+    ) {
+      return offer;
+    }
     if (offer.firstViewedAt) return offer;
     return this.prisma.offer.update({
       where: { id: offer.id },
