@@ -497,6 +497,24 @@ describe('ExternalJobsService', () => {
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('dev-1');
     });
+
+    it('should serve cached recommendations when cache is valid and profile has not changed', async () => {
+      const moduleRef = service as any;
+      const cachedItems = [{ ...mockJob, id: 'cached-1', matchScore: 95 }];
+      moduleRef.cache.get.mockResolvedValueOnce({
+        items: cachedItems,
+        algoAt: Date.now(),
+        candidateUpdatedAtMs: new Date('2026-11-29T05:00:00Z').getTime(),
+        cachedAtMs: Date.now(),
+      });
+      prisma.candidateProfile.findUnique.mockResolvedValueOnce({
+        updatedAt: new Date('2026-11-29T04:00:00Z'),
+      });
+
+      const result = await service.getRecommendedJobs('cand-1', 20);
+      expect(result).toEqual(cachedItems);
+      expect(prisma.externalJobMatch.findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('getStats()', () => {

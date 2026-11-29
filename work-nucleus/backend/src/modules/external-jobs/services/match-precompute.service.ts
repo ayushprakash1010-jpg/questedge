@@ -100,6 +100,31 @@ const TECH_TITLE_PATTERN =
  */
 export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-11-29T06:30:00Z');
 
+interface PrecomputedSkillPattern {
+  raw: string;
+  norm: string;
+  regex: RegExp;
+}
+
+interface PrecomputedCandidateContext {
+  candidateSkills: string[];
+  candidateNormSet: Set<string>;
+  skillPatterns: PrecomputedSkillPattern[];
+  candRoleText: string;
+  candTokens: Set<string>;
+  candWantsExecutive: boolean;
+  candIsNiche: boolean;
+  candTargetsCustomerFacing: boolean;
+  candTargetsNonTechRole: boolean;
+  candidateIsTechnical: boolean;
+  preferredLocationsLower: string[];
+  candCityToken: string;
+  candidateWorkModel: string;
+  candidateExp: number;
+  candidateExpectedCtc: number;
+  noticePeriodDays: number | null | undefined;
+}
+
 /**
  * Pre-computes match scores between candidate profiles and external jobs.
  * Uses the same 100-point scoring system as AiMatchingService:
@@ -273,64 +298,110 @@ export class MatchPrecomputeService {
       }
     }
 
+    const candRoleTextRaw = [candidateRole, ...preferredRoles].join(' ');
+    const candRoleTextLower = candRoleTextRaw.toLowerCase();
     const candidateIsTechnical = this.isTechnicalCandidateProfile(
       candidateRole,
       preferredRoles,
       candidateSkills,
     );
 
-    // Score all jobs
+    const candidateNormSet = new Set(
+      candidateSkills.map((s) => this.normalizeSkill(s)).filter(Boolean),
+    );
+    const skillPatterns: PrecomputedSkillPattern[] = [];
+    for (const rawCandSkill of candidateSkills) {
+      const norm = this.normalizeSkill(rawCandSkill);
+      if (!norm || norm.length < 3 || BROAD_LOW_SIGNAL_SKILLS.has(norm)) {
+        continue;
+      }
+      const escaped = rawCandSkill
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      skillPatterns.push({
+        raw: rawCandSkill,
+        norm,
+        regex: new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i'),
+      });
+    }
+
+    const rawCandTokens = [
+      ...candRoleTextLower.split(/[\s\-_/,&()]+/).filter((t) => t.length >= 2),
+      ...Array.from(candidateNormSet).filter((s) => s.length >= 2),
+    ];
+    const candLocLower = (candidate.currentLocation || '').toLowerCase();
+    const candCtx: PrecomputedCandidateContext = {
+      candidateSkills,
+      candidateNormSet,
+      skillPatterns,
+      candRoleText: candRoleTextLower,
+      candTokens: new Set(this.expandRoleTokens(rawCandTokens)),
+      candWantsExecutive: EXECUTIVE_LEADERSHIP_PATTERN.test(candRoleTextLower),
+      candIsNiche: NICHE_SYSTEMS_PATTERN.test(
+        `${candRoleTextLower} ${candidateSkills.join(' ')}`,
+      ),
+      candTargetsCustomerFacing:
+        Boolean(candidateRole || preferredRoles.length > 0) &&
+        CUSTOMER_FACING_TECH_PATTERN.test(candRoleTextRaw),
+      candTargetsNonTechRole: NON_TECH_TITLE_PATTERN.test(candRoleTextRaw),
+      candidateIsTechnical,
+      preferredLocationsLower: preferredLocations
+        .map((pl) => pl.toLowerCase().trim())
+        .filter(Boolean),
+      candCityToken: candLocLower.split(',')[0].trim(),
+      candidateWorkModel,
+      candidateExp,
+      candidateExpectedCtc,
+      noticePeriodDays: candidate.noticePeriodDays,
+    };
+
+    // Score all jobs using prebuilt candidate match context (avoids per-job regex/token churn)
     const scored = externalJobs.map((job) => {
       const rawJobSkills = this.extractArray(job.extractedSkills);
       const jobTitle = job.title || '';
       const jobIsExplicitlyNonTech =
         NON_TECH_TITLE_PATTERN.test(`${jobTitle} ${job.department || ''}`) &&
         !TECH_TITLE_PATTERN.test(jobTitle);
-      const candTargetsNonTechRole = NON_TECH_TITLE_PATTERN.test(
-        [candidateRole, ...preferredRoles].join(' '),
-      );
 
       const skillsResult = this.evaluateSkillsFit(
-        candidateSkills,
+        candCtx,
         rawJobSkills,
         jobTitle,
         this.extractArray(job.tags),
         job.descriptionSnippet || '',
-        candidateIsTechnical && jobIsExplicitlyNonTech && !candTargetsNonTechRole,
+        candidateIsTechnical &&
+          jobIsExplicitlyNonTech &&
+          !candCtx.candTargetsNonTechRole,
       );
       const experienceResult = this.evaluateExperienceFit(
-        candidateExp,
+        candCtx.candidateExp,
         job.experienceLevel,
         job.requiredExperience,
         jobTitle,
       );
       const rawRoleFitScore = this.evaluateRoleFit(
-        candidateRole,
-        preferredRoles,
+        candCtx,
         jobTitle,
         job.department || '',
-        candidateSkills,
       );
       const roleFitScore =
-        candidateIsTechnical && jobIsExplicitlyNonTech && !candTargetsNonTechRole
+        candidateIsTechnical &&
+        jobIsExplicitlyNonTech &&
+        !candCtx.candTargetsNonTechRole
           ? 0
           : rawRoleFitScore;
       const preferencesScore = this.evaluatePreferencesFit(
-        candidateWorkModel,
+        candCtx,
         job.workplaceType,
-        candidate.currentLocation,
-        preferredLocations,
         job.city || job.location,
-        candidateExpectedCtc,
         job.salaryMin ? Number(job.salaryMin) : 0,
         job.salaryMax ? Number(job.salaryMax) : 0,
-        candidate.noticePeriodDays,
       );
 
       const isCustomerFacingJob =
         Boolean(candidateRole || preferredRoles.length > 0) &&
-        CUSTOMER_FACING_TECH_PATTERN.test(job.title || '') &&
-        !CUSTOMER_FACING_TECH_PATTERN.test([candidateRole, ...preferredRoles].join(' '));
+        CUSTOMER_FACING_TECH_PATTERN.test(jobTitle) &&
+        !candCtx.candTargetsCustomerFacing;
 
       let rawTotal = Math.round(
         skillsResult.score +
@@ -343,7 +414,7 @@ export class MatchPrecomputeService {
       if (
         candidateIsTechnical &&
         jobIsExplicitlyNonTech &&
-        !candTargetsNonTechRole
+        !candCtx.candTargetsNonTechRole
       ) {
         rawTotal = Math.min(rawTotal, 28);
       } else if (skillsResult.score === 0 && roleFitScore === 0) {
@@ -400,16 +471,14 @@ export class MatchPrecomputeService {
   // ── Skills Fit (0-40 pts) ──────────────────────────────────────
 
   private evaluateSkillsFit(
-    candidateSkills: string[],
+    candCtx: PrecomputedCandidateContext,
     rawJobSkills: string[],
     jobTitle: string,
     jobTags: string[],
     jobSnippet: string,
     ignoreBroadBoilerplateTags: boolean,
   ): { score: number; matched: string[]; missing: string[] } {
-    const candidateNormSet = new Set(
-      candidateSkills.map((s) => this.normalizeSkill(s)).filter(Boolean),
-    );
+    const candidateNormSet = candCtx.candidateNormSet;
 
     const jobSkills = ignoreBroadBoilerplateTags
       ? rawJobSkills.filter(
@@ -434,29 +503,14 @@ export class MatchPrecomputeService {
       }
     }
 
-    // Supplement sparse job skill lists using exact non-broad candidate skills mentioned in title/tags
-    if (!ignoreBroadBoilerplateTags) {
+    // Supplement sparse job skill lists using pre-compiled candidate skill regexes
+    if (!ignoreBroadBoilerplateTags && candCtx.skillPatterns.length > 0) {
       const searchableTitleAndTags = `${jobTitle} ${jobTags.join(' ')} ${jobSnippet}`;
-      for (const rawCandSkill of candidateSkills) {
-        const normCand = this.normalizeSkill(rawCandSkill);
-        if (
-          !normCand ||
-          normCand.length < 3 ||
-          BROAD_LOW_SIGNAL_SKILLS.has(normCand) ||
-          matchedNormSet.has(normCand)
-        ) {
-          continue;
-        }
-        const escaped = rawCandSkill
-          .trim()
-          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        if (
-          new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(
-            searchableTitleAndTags,
-          )
-        ) {
-          matchedNormSet.add(normCand);
-          matched.push(rawCandSkill);
+      for (const sp of candCtx.skillPatterns) {
+        if (matchedNormSet.has(sp.norm)) continue;
+        if (sp.regex.test(searchableTitleAndTags)) {
+          matchedNormSet.add(sp.norm);
+          matched.push(sp.raw);
         }
       }
     }
@@ -591,49 +645,33 @@ export class MatchPrecomputeService {
   // ── Role / Domain Fit (0-20 pts) ──────────────────────────────
 
   private evaluateRoleFit(
-    candidateRole: string,
-    preferredRoles: string[],
+    candCtx: PrecomputedCandidateContext,
     jobTitle: string,
     jobDepartment: string,
-    candidateSkills: string[] = [],
   ): number {
     const jobText = `${jobTitle} ${jobDepartment}`.toLowerCase();
     const rawJobTokens = jobText.split(/[\s\-_/,&()]+/).filter((t) => t.length >= 2);
     const jobTokens = new Set(this.expandRoleTokens(rawJobTokens));
 
-    const candRoleText = [candidateRole, ...preferredRoles].join(' ').toLowerCase();
-    const rawCandTokens = [
-      ...candRoleText.split(/[\s\-_/,&()]+/).filter((t) => t.length >= 2),
-      ...candidateSkills
-        .map((s) => this.normalizeSkill(s))
-        .filter((s) => s.length >= 2),
-    ];
-    const candTokens = new Set(this.expandRoleTokens(rawCandTokens));
-
-    const candWantsExecutive = EXECUTIVE_LEADERSHIP_PATTERN.test(candRoleText);
-    const jobIsExecutive = EXECUTIVE_LEADERSHIP_PATTERN.test(jobTitle);
-    if (jobIsExecutive && !candWantsExecutive) {
+    if (EXECUTIVE_LEADERSHIP_PATTERN.test(jobTitle) && !candCtx.candWantsExecutive) {
       return 6;
     }
 
     if (
-      candRoleText.trim() &&
+      candCtx.candRoleText.trim() &&
       CUSTOMER_FACING_TECH_PATTERN.test(jobTitle) &&
-      !CUSTOMER_FACING_TECH_PATTERN.test(candRoleText)
+      !candCtx.candTargetsCustomerFacing
     ) {
       return 2;
     }
 
-    const candIsNiche = NICHE_SYSTEMS_PATTERN.test(
-      `${candRoleText} ${candidateSkills.join(' ')}`,
-    );
-    if (NICHE_SYSTEMS_PATTERN.test(jobTitle) && !candIsNiche) {
+    if (NICHE_SYSTEMS_PATTERN.test(jobTitle) && !candCtx.candIsNiche) {
       return 4;
     }
 
     const specMatches = new Set<string>();
     const genericMatches = new Set<string>();
-    for (const token of candTokens) {
+    for (const token of candCtx.candTokens) {
       if (!jobTokens.has(token)) continue;
       if (SPECIALIZATION_TOKENS.has(token)) {
         specMatches.add(token);
@@ -655,24 +693,21 @@ export class MatchPrecomputeService {
   // ── Preferences Fit (0-15 pts) ────────────────────────────────
 
   private evaluatePreferencesFit(
-    candidateWorkModel: string,
+    candCtx: PrecomputedCandidateContext,
     jobWorkplaceType: string | null,
-    candidateLocation: string | null,
-    preferredLocations: string[],
     jobLocation: string | null,
-    candidateExpectedCtc: number,
     jobSalaryMin: number,
     jobSalaryMax: number,
-    noticePeriodDays: number | null,
   ): number {
     let score = 0;
+    const candidateWorkModel = candCtx.candidateWorkModel;
 
     // Work model fit (max 5 pts)
     const jModel = (jobWorkplaceType || '').toLowerCase();
     if (
       !candidateWorkModel ||
       !jModel ||
-      candidateWorkModel === jModel.toLowerCase() ||
+      candidateWorkModel === jModel ||
       jModel === 'remote' ||
       candidateWorkModel === 'flexible'
     ) {
@@ -688,16 +723,13 @@ export class MatchPrecomputeService {
 
     // Location fit (max 5 pts)
     const jobLoc = (jobLocation || '').toLowerCase();
-    const candLoc = (candidateLocation || '').toLowerCase();
 
     if (!jobLoc || jModel === 'remote') {
       score += 5; // Remote or no location = always match
-    } else if (candLoc && jobLoc.includes(candLoc.split(',')[0].trim())) {
+    } else if (candCtx.candCityToken && jobLoc.includes(candCtx.candCityToken)) {
       score += 5;
     } else if (
-      preferredLocations.some((pl) =>
-        jobLoc.includes(pl.toLowerCase().trim()),
-      )
+      candCtx.preferredLocationsLower.some((pl) => jobLoc.includes(pl))
     ) {
       score += 4;
     } else {
@@ -705,16 +737,16 @@ export class MatchPrecomputeService {
     }
 
     // Salary fit (max 3 pts)
-    if (candidateExpectedCtc > 0 && jobSalaryMax > 0) {
-      if (candidateExpectedCtc <= jobSalaryMax) score += 3;
-      else if (candidateExpectedCtc <= jobSalaryMax * 1.2) score += 2;
+    if (candCtx.candidateExpectedCtc > 0 && jobSalaryMax > 0) {
+      if (candCtx.candidateExpectedCtc <= jobSalaryMax) score += 3;
+      else if (candCtx.candidateExpectedCtc <= jobSalaryMax * 1.2) score += 2;
       else score += 0;
     } else {
       score += 1; // Neutral when salary unknown
     }
 
     // Notice period (max 2 pts)
-    const notice = noticePeriodDays ?? 30;
+    const notice = candCtx.noticePeriodDays ?? 30;
     if (notice <= 30) score += 2;
     else if (notice <= 60) score += 1;
 

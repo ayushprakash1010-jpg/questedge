@@ -733,7 +733,36 @@ export class ExternalJobsService {
     });
   }
 
+  private lastSyncCompletedAtMs = 0;
+
   async getRecommendedJobs(candidateProfileId: string, limit = 20) {
+    const cacheKey = `ext-jobs:rec:${candidateProfileId}:${limit}`;
+    const cached = await this.cache?.get<{
+      items: any[];
+      algoAt: number;
+      candidateUpdatedAtMs: number;
+      cachedAtMs: number;
+    }>(cacheKey);
+
+    if (
+      cached &&
+      cached.algoAt >= MATCH_ALGORITHM_VERSION_AT.getTime() &&
+      cached.cachedAtMs >= this.lastSyncCompletedAtMs
+    ) {
+      const profileMeta = await this.prisma.candidateProfile
+        .findUnique({
+          where: { id: candidateProfileId },
+          select: { updatedAt: true },
+        })
+        .catch(() => null);
+      const profileUpdatedMs = profileMeta?.updatedAt
+        ? new Date(profileMeta.updatedAt).getTime()
+        : 0;
+      if (profileUpdatedMs <= cached.candidateUpdatedAtMs) {
+        return cached.items;
+      }
+    }
+
     const fetchWindow = Math.max(limit * 3, 60);
     let matches = await this.fetchCandidateMatchRows(
       candidateProfileId,
@@ -759,7 +788,7 @@ export class ExternalJobsService {
       limit,
     );
 
-    return selected.map((m) => ({
+    const items = selected.map((m) => ({
       ...m.externalJob,
       matchScore: m.totalScore,
       skillsScore: m.skillsScore,
@@ -769,6 +798,28 @@ export class ExternalJobsService {
       matchedSkills: m.matchedSkills,
       missingSkills: m.missingSkills,
     }));
+
+    const profileMeta = await this.prisma.candidateProfile
+      .findUnique({
+        where: { id: candidateProfileId },
+        select: { updatedAt: true },
+      })
+      .catch(() => null);
+
+    await this.cache?.set?.(
+      cacheKey,
+      {
+        items,
+        algoAt: MATCH_ALGORITHM_VERSION_AT.getTime(),
+        candidateUpdatedAtMs: profileMeta?.updatedAt
+          ? new Date(profileMeta.updatedAt).getTime()
+          : 0,
+        cachedAtMs: Date.now(),
+      },
+      180,
+    );
+
+    return items;
   }
 
   async getStats() {
@@ -820,6 +871,7 @@ export class ExternalJobsService {
         await this.aggregation.syncRemoteSources();
         await this.aggregation.syncAggregatorSources();
         await this.matchPrecompute.computeAllMatches();
+        this.lastSyncCompletedAtMs = Date.now();
         this.logger.log('Manual sync completed successfully!');
         this.manualSyncStatus = {
           ...this.manualSyncStatus,
