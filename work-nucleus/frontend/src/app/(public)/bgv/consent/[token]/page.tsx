@@ -34,11 +34,12 @@ export default function BgvConsentPage() {
   const [signedName, setSignedName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [otpChannel, setOtpChannel] = useState<string>("email");
 
   useEffect(() => {
     fetch(`${API_BASE}/api/v2/public/bgv/consent/${token}`)
       .then(async (r) => {
-        if (!r.ok) throw new Error("Consent record not found or has expired");
+        if (!r.ok) throw new Error(await readResponseError(r, "Consent record not found or has expired"));
         return r.json();
       })
       .then((j) => {
@@ -54,7 +55,9 @@ export default function BgvConsentPage() {
       const res = await fetch(`${API_BASE}/api/v2/public/bgv/consent/${token}/start`, {
         method: "POST",
       });
-      if (!res.ok) throw new Error("Failed to send OTP");
+      if (!res.ok) throw new Error(await readResponseError(res, "Failed to send OTP"));
+      const body = await res.json().catch(() => null);
+      setOtpChannel(body?.channel || "email");
       setStep("otp-sent");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error");
@@ -165,7 +168,7 @@ export default function BgvConsentPage() {
                 </span>
               </label>
               <Button onClick={sendOtp} disabled={!agreed || busy}>
-                Continue — send OTP to {data.candidate.phone ?? data.candidate.email}
+                Continue — send OTP to {data.candidate.email}
               </Button>
             </CardContent>
           </Card>
@@ -175,7 +178,9 @@ export default function BgvConsentPage() {
           <Card>
             <CardContent className="p-6 space-y-3">
               <p className="text-sm text-slate-600">
-                Enter the 6-digit OTP sent to your phone. Then type your full name as a digital signature.
+                Enter the 6-digit OTP sent to{" "}
+                <strong>{otpChannel === "console-dev" ? "the server console" : data.candidate.email}</strong>. Then
+                type your full name as a digital signature.
               </p>
               <Input
                 placeholder="6-digit OTP"
