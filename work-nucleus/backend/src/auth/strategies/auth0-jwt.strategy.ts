@@ -490,19 +490,21 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           if (existingUser.isActive === false) {
             throw new UnauthorizedException('User account is deactivated');
           }
-          const previousSub = existingUser.auth0Sub;
-          resolvedProfile =
-            existingUser.auth0Sub === auth0Sub
-              ? existingUser
-              : await this.prisma.user.update({
-                  where: { id: existingUser.id },
-                  data: { auth0Sub },
-                  include: { organization: true },
-                });
-          if (previousSub && previousSub !== auth0Sub) {
-            Auth0JwtStrategy.invalidateCache(previousSub);
+          if (!existingUser.auth0Sub?.startsWith('unlinked_')) {
+            const previousSub = existingUser.auth0Sub;
+            resolvedProfile =
+              existingUser.auth0Sub === auth0Sub
+                ? existingUser
+                : await this.prisma.user.update({
+                    where: { id: existingUser.id },
+                    data: { auth0Sub },
+                    include: { organization: true },
+                  });
+            if (previousSub && previousSub !== auth0Sub) {
+              Auth0JwtStrategy.invalidateCache(previousSub);
+            }
+            actualUserType = 'COMPANY_USER';
           }
-          actualUserType = 'COMPANY_USER';
         }
       } else if (this.prisma.recruiterProfile) {
         const existingRecruiter = await this.prisma.recruiterProfile.findUnique({
@@ -512,18 +514,20 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           if (existingRecruiter.isActive === false) {
             throw new UnauthorizedException('User account is deactivated');
           }
-          const previousSub = existingRecruiter.auth0Sub;
-          resolvedProfile =
-            existingRecruiter.auth0Sub === auth0Sub
-              ? existingRecruiter
-              : await this.prisma.recruiterProfile.update({
-                  where: { id: existingRecruiter.id },
-                  data: { auth0Sub },
-                });
-          if (previousSub && previousSub !== auth0Sub) {
-            Auth0JwtStrategy.invalidateCache(previousSub);
+          if (!existingRecruiter.auth0Sub?.startsWith('unlinked_')) {
+            const previousSub = existingRecruiter.auth0Sub;
+            resolvedProfile =
+              existingRecruiter.auth0Sub === auth0Sub
+                ? existingRecruiter
+                : await this.prisma.recruiterProfile.update({
+                    where: { id: existingRecruiter.id },
+                    data: { auth0Sub },
+                  });
+            if (previousSub && previousSub !== auth0Sub) {
+              Auth0JwtStrategy.invalidateCache(previousSub);
+            }
+            actualUserType = 'RECRUITER';
           }
-          actualUserType = 'RECRUITER';
         }
       }
     }

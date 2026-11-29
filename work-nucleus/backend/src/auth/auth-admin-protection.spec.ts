@@ -662,4 +662,31 @@ describe('AuthService - Admin Protection and Identity Verification', () => {
       include: { organization: true },
     });
   });
+
+  it('does not auto-resurrect an unlinked recruiter profile after role reset', async () => {
+    prismaMock.candidateProfile = {
+      findUnique: jest.fn().mockResolvedValue(null),
+    };
+    prismaMock.recruiterProfile = {
+      findUnique: jest
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'rec-reset-1',
+          auth0Sub: 'unlinked_1700000000_abc',
+          email: 'switched@suntech.com',
+          isActive: true,
+        }),
+      update: jest.fn(),
+    };
+
+    const result = await authService.getRecruiterMe(
+      'auth0|new-login',
+      'switched@suntech.com',
+      true,
+    );
+
+    expect(result).toBeNull();
+    expect(prismaMock.recruiterProfile.update).not.toHaveBeenCalled();
+  });
 });

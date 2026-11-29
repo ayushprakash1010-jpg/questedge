@@ -424,19 +424,21 @@ export class AuthService {
           if (existingUser.isActive === false) {
             throw new UnauthorizedException('User account is deactivated');
           }
-          if (existingUser.auth0Sub !== auth0Sub) {
-            const previousSub = existingUser.auth0Sub;
-            user = await this.prisma.user.update({
-              where: { id: existingUser.id },
-              data: { auth0Sub },
-              include: { organization: true },
-            });
-            if (previousSub && previousSub !== auth0Sub) {
-              Auth0JwtStrategy.invalidateCache(previousSub);
+          if (!existingUser.auth0Sub?.startsWith('unlinked_')) {
+            if (existingUser.auth0Sub !== auth0Sub) {
+              const previousSub = existingUser.auth0Sub;
+              user = await this.prisma.user.update({
+                where: { id: existingUser.id },
+                data: { auth0Sub },
+                include: { organization: true },
+              });
+              if (previousSub && previousSub !== auth0Sub) {
+                Auth0JwtStrategy.invalidateCache(previousSub);
+              }
+              Auth0JwtStrategy.invalidateCache(auth0Sub);
+            } else {
+              user = existingUser;
             }
-            Auth0JwtStrategy.invalidateCache(auth0Sub);
-          } else {
-            user = existingUser;
           }
         }
       }
@@ -507,15 +509,17 @@ export class AuthService {
           if (existingByEmail.isActive === false) {
             throw new UnauthorizedException('User account is deactivated');
           }
-          const previousSub = existingByEmail.auth0Sub;
-          recruiter = await this.prisma.recruiterProfile.update({
-            where: { id: existingByEmail.id },
-            data: { auth0Sub },
-          });
-          if (previousSub && previousSub !== auth0Sub) {
-            Auth0JwtStrategy.invalidateCache(previousSub);
+          if (!existingByEmail.auth0Sub?.startsWith('unlinked_')) {
+            const previousSub = existingByEmail.auth0Sub;
+            recruiter = await this.prisma.recruiterProfile.update({
+              where: { id: existingByEmail.id },
+              data: { auth0Sub },
+            });
+            if (previousSub && previousSub !== auth0Sub) {
+              Auth0JwtStrategy.invalidateCache(previousSub);
+            }
+            Auth0JwtStrategy.invalidateCache(auth0Sub);
           }
-          Auth0JwtStrategy.invalidateCache(auth0Sub);
         }
       }
     }
