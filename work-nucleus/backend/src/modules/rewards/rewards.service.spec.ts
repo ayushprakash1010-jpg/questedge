@@ -252,7 +252,7 @@ describe('RewardsService', () => {
 
       const res = await disputeService.resolveDispute(
         'rew-123',
-        { userId: 'admin-1', orgId: 'org-111', role: 'ADMIN' },
+        { userId: 'support-1', orgId: 'org-111', role: 'SUPPORT_ADMIN' },
         {
           decision: 'UPHELD' as any,
           resolutionNotes: 'Verified candidate early exit. Reward clawback applied.',
@@ -282,7 +282,7 @@ describe('RewardsService', () => {
 
       await disputeService.resolveDispute(
         'rew-123',
-        { userId: 'admin-1', orgId: 'org-111', role: 'ADMIN' },
+        { userId: 'support-1', orgId: 'org-111', role: 'SUPPORT_ADMIN' },
         {
           decision: 'REJECTED' as any,
           resolutionNotes: 'Ownership verified. Dispute dismissed.',
@@ -311,7 +311,7 @@ describe('RewardsService', () => {
 
       await disputeService.resolveDispute(
         'rew-123',
-        { userId: 'admin-1', orgId: 'org-111', role: 'ADMIN' },
+        { userId: 'support-1', orgId: 'org-111', role: 'SUPPORT_ADMIN' },
         {
           decision: 'SETTLED' as any,
           resolutionNotes: 'Mutual 60% settlement agreed.',
@@ -327,6 +327,44 @@ describe('RewardsService', () => {
           }),
         }),
       );
+    });
+
+    it('should forbid company ADMIN from resolving disputes directly', async () => {
+      await expect(
+        disputeService.resolveDispute(
+          'rew-123',
+          { userId: 'admin-1', orgId: 'org-111', role: 'ADMIN' },
+          {
+            decision: 'UPHELD' as any,
+            resolutionNotes: 'Self-resolution attempt.',
+          },
+        ),
+      ).rejects.toThrow(/Support Admin/i);
+    });
+
+    it('should skip AuditLog write when RECRUITER raises dispute to avoid User FK violation', async () => {
+      mockPrisma.rewardTracking.findUnique.mockResolvedValue({
+        id: 'rew-rec-1',
+        referralId: 'ref-1',
+        recruiterId: 'rec-222',
+        orgId: 'org-111',
+        status: 'ELIGIBLE',
+        notes: null,
+        recruiter: { auth0Sub: 'auth0|rec', name: 'Recruiter' },
+      });
+      mockPrisma.rewardTracking.update.mockResolvedValue({
+        id: 'rew-rec-1',
+        status: 'DISPUTED',
+      });
+
+      await disputeService.raiseDispute(
+        'rew-rec-1',
+        { userId: 'rec-222', userType: 'RECRUITER', auth0Sub: 'auth0|rec' },
+        { reason: 'AMOUNT_MISMATCH' as any, details: 'Reward differs from mandate' },
+      );
+
+      expect(mockAuditService.log).not.toHaveBeenCalled();
+      expect(mockSecurityService.append).toHaveBeenCalled();
     });
 
     it('should get complete cryptographic audit trail with verified SHA-256 chain integrity', async () => {
@@ -409,7 +447,7 @@ describe('RewardsService', () => {
             resolutionNotes: 'Cross-tenant attempt.',
           },
         ),
-      ).rejects.toThrow('Unauthorized');
+      ).rejects.toThrow(/Support Admin/i);
 
       await expect(
         disputeService.getRewardAuditTrail('rew-123', {

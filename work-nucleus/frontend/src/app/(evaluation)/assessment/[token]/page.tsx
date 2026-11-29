@@ -62,6 +62,9 @@ export default function CandidateAssessmentLandingPage() {
         router.push(`/assessment/${token}/quiz`);
       } else if (attempt?.assessment.type === "CODING") {
         router.push(`/assessment/${token}/code`);
+      } else if (attempt?.assessment.type === "VIDEO_INTERVIEW") {
+        setError("Live video interviews use a dedicated room link. Please contact the hiring team for your /interview invite link.");
+        setIsStarting(false);
       } else {
         router.push(`/assessment/${token}/quiz`);
       }

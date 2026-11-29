@@ -8,6 +8,7 @@ import { TopBar } from "@/components/top-bar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { WorkspaceShellProvider, PortalRole } from "@/components/workspace-shell-context";
 import { useProfile } from "@/hooks/use-profile";
+import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import { registerServiceWorker } from "@/lib/pwa";
 import { BrandLoader } from "@/components/ui/brand-loader";
 
@@ -29,6 +30,52 @@ function resolveSidebarUserType(
   if (userType === "RECRUITER") return "recruiter";
   if (userType === "CANDIDATE") return "candidate";
   return "company";
+}
+
+function matchesPrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+function isAllowedCompanyRoute(
+  pathname: string,
+  userType?: string,
+  role?: string,
+): boolean {
+  if (!PORTAL_LAUNCH_FLAGS.company.hiringPlans && matchesPrefix(pathname, "/hiring-plans")) {
+    return false;
+  }
+  if (!PORTAL_LAUNCH_FLAGS.company.training && matchesPrefix(pathname, "/training")) {
+    return false;
+  }
+  if (!PORTAL_LAUNCH_FLAGS.company.appraisals && matchesPrefix(pathname, "/appraisal")) {
+    return false;
+  }
+  if (!PORTAL_LAUNCH_FLAGS.company.compensation && matchesPrefix(pathname, "/compensation")) {
+    return false;
+  }
+  if (!PORTAL_LAUNCH_FLAGS.company.reports && matchesPrefix(pathname, "/admin/reports")) {
+    return false;
+  }
+
+  const effectiveRole = role || (userType === "COMPANY_ADMIN" ? "ADMIN" : undefined);
+  if (!effectiveRole) {
+    return true;
+  }
+
+  if (
+    matchesPrefix(pathname, "/bgv") ||
+    matchesPrefix(pathname, "/company/financials") ||
+    matchesPrefix(pathname, "/admin")
+  ) {
+    return effectiveRole === "ADMIN" || effectiveRole === "HR";
+  }
+  if (matchesPrefix(pathname, "/offers")) {
+    return ["ADMIN", "HR", "HIRING_MANAGER"].includes(effectiveRole);
+  }
+  if (matchesPrefix(pathname, "/assessments") || matchesPrefix(pathname, "/resume-ranker")) {
+    return ["ADMIN", "HR", "HIRING_MANAGER", "INTERVIEWER"].includes(effectiveRole);
+  }
+  return true;
 }
 
 // Helper to identify routes shared across all roles
@@ -170,9 +217,10 @@ export default function ProtectedLayout({
         return;
       }
       if ((uType === "COMPANY_USER" || uType === "COMPANY_ADMIN") && (
-        pathname.startsWith("/recruiter") || 
-        pathname === "/candidate" || 
-        pathname.startsWith("/candidate/")
+        pathname.startsWith("/recruiter") ||
+        pathname === "/candidate" ||
+        pathname.startsWith("/candidate/") ||
+        !isAllowedCompanyRoute(pathname, uType, (profile as any).role)
       )) {
         router.push("/dashboard");
         return;
@@ -224,9 +272,10 @@ export default function ProtectedLayout({
       return <BrandLoader message="Opening Candidate Workspace..." />;
     }
     if ((uType === "COMPANY_USER" || uType === "COMPANY_ADMIN") && (
-      pathname.startsWith("/recruiter") || 
-      pathname === "/candidate" || 
-      pathname.startsWith("/candidate/")
+      pathname.startsWith("/recruiter") ||
+      pathname === "/candidate" ||
+      pathname.startsWith("/candidate/") ||
+      !isAllowedCompanyRoute(pathname, uType, (profile as any).role)
     )) {
       return <BrandLoader message="Opening Company Workspace..." />;
     }

@@ -31,6 +31,7 @@ export class RewardsController {
 
   @Get('company')
   @UserTypes(UserType.COMPANY_ADMIN, UserType.COMPANY_USER)
+  @Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER)
   @ApiOperation({ summary: 'Company: Get pending rewards and payouts' })
   async getCompanyRewards(
     @CurrentUser() user: any,
@@ -39,7 +40,7 @@ export class RewardsController {
   ) {
     return this.rewardsService.getCompanyRewards(
       user.orgId,
-      limit ? parseInt(limit, 10) : 50,
+      limit ? parseInt(limit, 10) : 200,
       offset ? parseInt(offset, 10) : 0,
     );
   }
@@ -126,9 +127,9 @@ export class RewardsController {
   }
 
   @Post(':id/resolve-dispute')
-  @Roles(Role.ADMIN, Role.HR, Role.SUPPORT_ADMIN)
+  @Roles(Role.SUPPORT_ADMIN)
   @ApiOperation({
-    summary: 'Resolve a disputed reward (Company ADMIN/HR or SUPPORT_ADMIN)',
+    summary: 'Resolve a disputed reward (Platform SUPPORT_ADMIN mediation only)',
   })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async resolveDispute(

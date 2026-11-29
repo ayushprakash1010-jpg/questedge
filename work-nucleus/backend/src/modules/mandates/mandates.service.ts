@@ -1442,7 +1442,6 @@ export class MandatesService {
 
     const updateData: any = {
       status: newStatus as any,
-      ...(notes ? { recruiterNote: notes } : {}),
       ...(newStatus === 'ACTIVATED' ? { activatedAt: new Date() } : {}),
     };
 
@@ -1460,27 +1459,68 @@ export class MandatesService {
         actualSalary,
       );
 
-      // Update both referral and reward tracking
-      const [updatedReferral] = await this.prisma.$transaction([
-        this.prisma.referral.update({
-          where: { id: referralId },
-          data: updateData,
-          include: {
-            recruiter: { select: { email: true, name: true, auth0Sub: true } },
-            candidateProfile: { select: { name: true } },
-            mandate: { select: { title: true } },
+      const now = new Date();
+      const updatedReferral = await this.prisma.referral.update({
+        where: { id: referralId },
+        data: updateData,
+        include: {
+          recruiter: { select: { email: true, name: true, auth0Sub: true } },
+          candidateProfile: { select: { name: true } },
+          mandate: { select: { title: true } },
+        },
+      });
+
+      const existingReward = await this.prisma.rewardTracking.findUnique({
+        where: { referralId },
+      });
+
+      if (!existingReward) {
+        await this.prisma.rewardTracking.create({
+          data: {
+            referralId,
+            recruiterId: referral.recruiterId,
+            mandateId,
+            orgId,
+            rewardAmount: calculatedReward,
+            currency: referral.mandate?.currency || 'INR',
+            status: 'PENDING_APPROVAL',
+            eligibleAt: now,
+            ...(newStatus === 'HIRED' ? { hiredAt: now } : {}),
+            ...(notes ? { notes } : {}),
           },
-        }),
-        this.prisma.rewardTracking.updateMany({
-          where: { referralId, status: 'POTENTIAL' },
+        });
+      } else if (
+        ['POTENTIAL', 'PENDING_APPROVAL'].includes(existingReward.status)
+      ) {
+        await this.prisma.rewardTracking.update({
+          where: { id: existingReward.id },
           data: {
             status: 'PENDING_APPROVAL',
             rewardAmount: calculatedReward,
-            eligibleAt: new Date(),
-            ...(newStatus === 'HIRED' ? { hiredAt: new Date() } : {}),
+            eligibleAt: existingReward.eligibleAt || now,
+            ...(newStatus === 'HIRED'
+              ? { hiredAt: existingReward.hiredAt || now }
+              : {}),
+            ...(notes ? { notes } : {}),
           },
-        }),
-      ]);
+        });
+      }
+
+      if (
+        newStatus === 'HIRED' &&
+        referral.mandate &&
+        referral.mandate.status !== MandateStatus.FILLED
+      ) {
+        const hiredCount = await this.prisma.referral.count({
+          where: { mandateId, status: 'HIRED' },
+        });
+        if (hiredCount >= (referral.mandate.numberOfOpenings || 1)) {
+          await this.prisma.mandate.update({
+            where: { id: mandateId },
+            data: { status: MandateStatus.FILLED, filledAt: now },
+          });
+        }
+      }
 
       this.emailService
         .sendReferralStatusUpdate({
@@ -1607,12 +1647,11 @@ export class MandatesService {
     newStatus: string,
   ) {
     try {
+      const { stages } = await this.ensureMandatePipelineSetup(orgId, mandateId);
       const linkedApp = await this.prisma.candidateApplication.findFirst({
         where: { referralId, mandateId },
       });
       if (!linkedApp) return;
-
-      const { stages } = await this.ensureMandatePipelineSetup(orgId, mandateId);
       const targetStage = this.resolveStageForReferralStatus(stages, newStatus);
       const nextAppStatus =
         newStatus === 'SELECTED' || newStatus === 'HIRED'

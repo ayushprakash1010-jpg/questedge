@@ -7,6 +7,7 @@ const ALLOWED_SETTING_KEYS = new Set([
   'defaultPipelineStages',
   'notificationPreferences',
   'approvalWorkflowEnabled',
+  'offerApprovalChain',
   'maxInterviewRounds',
   'autoTriggerBgvOnOfferAccept',
   'bgvProvider',
@@ -37,6 +38,7 @@ const DEFAULT_SETTINGS = {
     planCompleted: true,
   },
   approvalWorkflowEnabled: false,
+  offerApprovalChain: ['HIRING_MANAGER', 'HR'],
   autoTriggerBgvOnOfferAccept: false,
   maxInterviewRounds: 6,
 };

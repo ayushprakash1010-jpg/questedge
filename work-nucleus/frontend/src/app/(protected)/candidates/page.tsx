@@ -45,6 +45,8 @@ interface Application {
   id: string;
   hiringPlanId: string;
   mandateId?: string | null;
+  referralId?: string | null;
+  isApplicationRecord?: boolean;
   status: string;
   isReferral?: boolean;
   offer?: { id: string; status: string } | null;
@@ -229,6 +231,9 @@ export default function CandidatesPage() {
     candidateId: string;
     applicationId: string;
     hiringPlanId: string;
+    mandateId?: string | null;
+    referralId?: string | null;
+    isApplicationRecord?: boolean;
     isReferral?: boolean;
     fromStatus: string;
   } | null>(null);
@@ -240,13 +245,25 @@ export default function CandidatesPage() {
     applicationId: string,
     hiringPlanId: string,
     fromStatus: string,
-    isReferral?: boolean
+    isReferral?: boolean,
+    meta?: {
+      mandateId?: string | null;
+      referralId?: string | null;
+      isApplicationRecord?: boolean;
+    }
   ) => {
-    setDraggedItem({ candidateId, applicationId, hiringPlanId, isReferral, fromStatus });
-    e.dataTransfer.setData(
-      "text/plain",
-      JSON.stringify({ candidateId, applicationId, hiringPlanId, isReferral, fromStatus })
-    );
+    const payload = {
+      candidateId,
+      applicationId,
+      hiringPlanId,
+      isReferral,
+      fromStatus,
+      mandateId: meta?.mandateId,
+      referralId: meta?.referralId,
+      isApplicationRecord: meta?.isApplicationRecord,
+    };
+    setDraggedItem(payload);
+    e.dataTransfer.setData("text/plain", JSON.stringify(payload));
     e.dataTransfer.effectAllowed = "move";
   };
 
@@ -261,7 +278,15 @@ export default function CandidatesPage() {
     setDragOverCol(null);
     if (!draggedItem || draggedItem.fromStatus === targetStatus) return;
 
-    const { candidateId, applicationId, hiringPlanId: planOrMandateId, isReferral } = draggedItem;
+    const {
+      candidateId,
+      applicationId,
+      hiringPlanId: planOrMandateId,
+      mandateId,
+      referralId,
+      isApplicationRecord,
+      isReferral,
+    } = draggedItem;
 
     if (isReferral && targetStatus === "ON_HOLD") {
       toast.info("Referral candidates cannot be moved to On Hold from Kanban; use Mandate Referrals to update stage.");
@@ -290,17 +315,40 @@ export default function CandidatesPage() {
       if (isReferral) {
         const referralStatusMap: Record<KanbanColumnKey, string> = {
           ACTIVE: "UNDER_REVIEW",
-          SELECTED: "HIRED",
+          SELECTED: "SELECTED",
           REJECTED: "REJECTED",
           ON_HOLD: "UNDER_REVIEW",
         };
-        const tokenRes = await fetch("/api/auth/token");
-        const { accessToken } = await tokenRes.json();
-        await apiClient(`/api/v1/mandates/${planOrMandateId}/referrals/${applicationId}/status`, {
-          method: "PATCH",
-          token: accessToken,
-          body: JSON.stringify({ status: referralStatusMap[targetStatus] }),
-        });
+        const resolvedMandateId =
+          mandateId || (!isApplicationRecord ? planOrMandateId : null);
+        const resolvedReferralId =
+          referralId || (!isApplicationRecord ? applicationId : null);
+
+        if (resolvedMandateId && resolvedReferralId) {
+          const tokenRes = await fetch("/api/auth/token");
+          const { accessToken } = await tokenRes.json();
+          await apiClient(
+            `/api/v1/mandates/${resolvedMandateId}/referrals/${resolvedReferralId}/status`,
+            {
+              method: "PATCH",
+              token: accessToken,
+              body: JSON.stringify({ status: referralStatusMap[targetStatus] }),
+            }
+          );
+        } else if (isApplicationRecord) {
+          const res = await fetch(`/api/applications/${applicationId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: targetStatus }),
+          });
+          if (!res.ok) {
+            throw new Error(
+              await readResponseError(res, "Failed to update status on server")
+            );
+          }
+        } else {
+          throw new Error("Missing mandate or referral reference for status update");
+        }
       } else {
         const res = await fetch(`/api/applications/${applicationId}`, {
           method: "PATCH",
@@ -662,7 +710,12 @@ export default function CandidatesPage() {
                               mainApp.id,
                               mainApp.hiringPlanId,
                               mainApp.status || "ACTIVE",
-                              mainApp.isReferral
+                              mainApp.isReferral,
+                              {
+                                mandateId: mainApp.mandateId,
+                                referralId: mainApp.referralId,
+                                isApplicationRecord: mainApp.isApplicationRecord,
+                              }
                             )
                           }
                           className={cn(

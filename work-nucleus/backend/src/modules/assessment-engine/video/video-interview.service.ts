@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { randomUUID, createHash } from 'crypto';
+import { computeVideoInterviewerToken } from './webrtc-signaling.service';
 
 @Injectable()
 export class VideoInterviewService {
@@ -73,6 +74,7 @@ export class VideoInterviewService {
     return {
       ...interview,
       roomUrl: roomName,
+      interviewerSignalToken: computeVideoInterviewerToken(interview.id, roomName),
     };
   }
 
@@ -110,6 +112,10 @@ export class VideoInterviewService {
     return {
       ...interview,
       roomUrl: interview.roomName,
+      interviewerSignalToken: computeVideoInterviewerToken(
+        interview.id,
+        interview.roomName,
+      ),
     };
   }
 

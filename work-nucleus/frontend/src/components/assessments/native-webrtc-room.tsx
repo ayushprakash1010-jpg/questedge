@@ -27,6 +27,7 @@ interface NativeWebRtcRoomProps {
   roomName: string;
   roomUrl?: string;
   candidateJoinUrl?: string;
+  signalToken?: string;
   displayName?: string;
   isAdmin?: boolean;
   onLeave?: () => void;
@@ -69,6 +70,7 @@ const ICE_SERVERS: RTCConfiguration = {
 export function NativeWebRtcRoom({
   roomName,
   candidateJoinUrl,
+  signalToken,
   displayName,
   isAdmin = false,
   onLeave,
@@ -156,18 +158,22 @@ export function NativeWebRtcRoom({
       try {
         await fetch(`/api/v2/assessment-take/video/${cleanRoom}/signal`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(signalToken ? { "x-video-token": signalToken } : {}),
+          },
           body: JSON.stringify({
             sender: senderRole,
             type,
             payload,
+            ...(signalToken ? { roomToken: signalToken } : {}),
           }),
         });
       } catch (err) {
         // Silently retry
       }
     },
-    [cleanRoom, senderRole]
+    [cleanRoom, senderRole, signalToken]
   );
 
   // 2. Create a fresh PeerConnection (called once per negotiation cycle)
@@ -500,7 +506,10 @@ export function NativeWebRtcRoom({
       } else {
         try {
           const res = await fetch(
-            `/api/v2/assessment-take/video/${cleanRoom}/signal?sender=${senderRole}&since=${lastSeqRef.current}`
+            `/api/v2/assessment-take/video/${cleanRoom}/signal?sender=${senderRole}&since=${lastSeqRef.current}`,
+            signalToken
+              ? { headers: { "x-video-token": signalToken } }
+              : undefined
           );
           if (res.status === 429) {
             backoffCount = 2;
@@ -532,7 +541,7 @@ export function NativeWebRtcRoom({
       isCancelled = true;
       if (pollingTimerRef.current) clearTimeout(pollingTimerRef.current);
     };
-  }, [cleanRoom, handleSignalMessage, senderRole]);
+  }, [cleanRoom, handleSignalMessage, senderRole, signalToken]);
 
   // 5. Acquire Local Camera and Mic
   useEffect(() => {

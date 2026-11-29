@@ -558,14 +558,16 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
   const config = roleConfig[effectiveRole] ?? roleConfig.company;
   const { sections: rawSections, homeHref, PortalIcon } = config;
   const sections = useMemo(() => {
-    if (effectiveRole !== "company" || !profile?.role) {
+    if (effectiveRole !== "company") {
       return rawSections;
     }
     return rawSections
       .map((sec) => ({
         ...sec,
         items: sec.items.filter(
-          (item) => !item.roles || item.roles.includes(profile.role!)
+          (item) =>
+            !item.roles ||
+            (Boolean(profile?.role) && item.roles.includes(profile!.role!))
         ),
       }))
       .filter((sec) => sec.items.length > 0);

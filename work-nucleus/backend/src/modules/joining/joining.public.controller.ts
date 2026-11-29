@@ -26,7 +26,11 @@ export class JoiningPublicController {
   }
 
   @Post(':token/upload')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
   @ApiOperation({ summary: 'Upload an onboarding document for a checklist item' })
   upload(
     @Param('token') token: string,

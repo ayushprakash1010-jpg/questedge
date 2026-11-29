@@ -182,6 +182,7 @@ export default function InterviewerVideoRoomPage() {
           <NativeWebRtcRoom
             roomName={interview.roomName}
             roomUrl={interview.roomUrl}
+            signalToken={interview.interviewerSignalToken}
             candidateJoinUrl={
               typeof window !== "undefined" && interview.candidateAccessToken
                 ? `${window.location.origin}/interview/${interview.candidateAccessToken}`

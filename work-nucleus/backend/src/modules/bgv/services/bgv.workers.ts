@@ -28,6 +28,7 @@ export class BgvWorkers implements OnModuleInit {
             this.logger.error(
               `bgv.start failed for ${job.data.profileId}: ${err}`,
             );
+            throw err;
           }
         }
       },
@@ -39,6 +40,7 @@ export class BgvWorkers implements OnModuleInit {
         await this.service.pollOpenChecks();
       } catch (err) {
         this.logger.error(`bgv.poll failed: ${err}`);
+        throw err;
       }
     });
 

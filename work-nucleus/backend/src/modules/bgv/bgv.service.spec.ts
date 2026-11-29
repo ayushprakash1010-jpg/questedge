@@ -238,4 +238,55 @@ describe('BgvService OTP delivery & override finalization', () => {
       }),
     );
   });
+
+  it('stores SHA-256 hashed consent OTP and invalidates after 5 failed verification attempts', async () => {
+    process.env.RESEND_API_KEY = 're_test_key';
+    const { svc, prisma, email } = buildService();
+    const profileBase = {
+      id: 'prof-otp-1',
+      status: BgvProfileStatus.CONSENT_PENDING,
+      candidate: { id: 'c-1', name: 'Asha', email: 'asha@example.com', phone: null },
+      organization: { id: 'org-1', name: 'Acme' },
+      checks: [{ type: BgvCheckType.PAN }],
+    };
+    prisma.bgvProfile.findUnique.mockResolvedValue(profileBase);
+    let storedHash: string | null = null;
+    let storedExp: Date | null = null;
+    prisma.bgvProfile.update.mockImplementation(({ data }: any) => {
+      if (data.consentOtp !== undefined) storedHash = data.consentOtp;
+      if (data.consentOtpExp !== undefined) storedExp = data.consentOtpExp;
+      return Promise.resolve({ ...profileBase, ...data });
+    });
+
+    await svc.startConsent('tok-otp', '127.0.0.1');
+
+    const sentHtml = email.sendEmail.mock.calls[0][2] as string;
+    const match = sentHtml.match(/\b(\d{6})\b/);
+    expect(match).not.toBeNull();
+    const rawOtp = match![1];
+
+    expect(storedHash).toHaveLength(64);
+    expect(storedHash).not.toBe(rawOtp);
+
+    prisma.bgvProfile.findUnique.mockImplementation(() =>
+      Promise.resolve({
+        ...profileBase,
+        consentOtp: storedHash,
+        consentOtpExp: storedExp,
+      }),
+    );
+
+    for (let i = 0; i < 4; i++) {
+      await expect(
+        svc.verifyConsent('tok-otp', '000000', 'Asha', '127.0.0.1'),
+      ).rejects.toThrow('Invalid OTP');
+      expect(storedHash).toHaveLength(64);
+    }
+
+    await expect(
+      svc.verifyConsent('tok-otp', '000000', 'Asha', '127.0.0.1'),
+    ).rejects.toThrow(/Too many failed OTP attempts/i);
+    expect(storedHash).toBeNull();
+    expect(storedExp).toBeNull();
+  });
 });

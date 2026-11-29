@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Copy, Check, Send, X, ExternalLink, Link2, Sparkles, AlertTriangle, RotateCcw, Users, User } from "lucide-react";
-import { sendAssessmentInvite, HiringAssessment } from "@/lib/assessment-api";
+import { Copy, Check, Send, X, ExternalLink, Link2, Sparkles, AlertTriangle, RotateCcw, Users, User, Video } from "lucide-react";
+import { sendAssessmentInvite, scheduleVideoInterview, HiringAssessment } from "@/lib/assessment-api";
 
 interface InviteModalProps {
   assessment: HiringAssessment;
@@ -29,6 +29,7 @@ export function InviteModal({
   const [publicCopied, setPublicCopied] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedLink, setGeneratedLink] = useState<string | null>(null);
+  const [generatedHostUrl, setGeneratedHostUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retakeWarning, setRetakeWarning] = useState<{
     score: number;
@@ -43,6 +44,7 @@ export function InviteModal({
       setCandidateId(defaultCandidateEmail || "");
       setActiveTab("private");
       setGeneratedLink(null);
+      setGeneratedHostUrl(null);
       setError(null);
       setRetakeWarning(null);
       setCopied(false);
@@ -77,6 +79,22 @@ export function InviteModal({
           payload.candidateEmail = trimmed;
         }
       }
+      const isVideoInterview = assessment.type === "VIDEO_INTERVIEW";
+      if (isVideoInterview) {
+        const interview = await scheduleVideoInterview({
+          ...(payload.candidateId ? { candidateId: payload.candidateId } : {}),
+          ...(payload.candidateEmail ? { candidateEmail: payload.candidateEmail } : {}),
+          ...(payload.candidateName ? { candidateName: payload.candidateName } : {}),
+          ...(payload.applicationId ? { applicationId: payload.applicationId } : {}),
+          ...(assessment.mandateId ? { mandateId: assessment.mandateId } : {}),
+          ...(assessment.pipelineStageId ? { pipelineStageId: assessment.pipelineStageId } : {}),
+        });
+        const origin = typeof window !== "undefined" ? window.location.origin : "";
+        setGeneratedLink(`${origin}/interview/${interview.candidateAccessToken}`);
+        setGeneratedHostUrl(`/assessments/video/${interview.id}`);
+        return;
+      }
+
       const attempt = await sendAssessmentInvite(assessment.id, payload);
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       const path = `/assessment/${attempt.accessToken}`;
@@ -133,31 +151,33 @@ export function InviteModal({
           </button>
         </div>
 
-        {/* Tab Switcher */}
-        <div className="flex gap-1 p-1 bg-slate-100 rounded-xl mb-5">
-          <button
-            onClick={() => { setActiveTab("private"); setGeneratedLink(null); setError(null); setRetakeWarning(null); }}
-            className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
-              activeTab === "private"
-                ? "bg-white text-indigo-700 shadow-sm"
-                : "text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            <User className="h-3.5 w-3.5" />
-            Private Invite
-          </button>
-          <button
-            onClick={() => { setActiveTab("public"); setGeneratedLink(null); setError(null); setRetakeWarning(null); }}
-            className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
-              activeTab === "public"
-                ? "bg-white text-emerald-700 shadow-sm"
-                : "text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            <Users className="h-3.5 w-3.5" />
-            Public Share Link
-          </button>
-        </div>
+        {/* Tab Switcher (hidden for live 1-on-1 video interviews) */}
+        {assessment.type !== "VIDEO_INTERVIEW" && (
+          <div className="flex gap-1 p-1 bg-slate-100 rounded-xl mb-5">
+            <button
+              onClick={() => { setActiveTab("private"); setGeneratedLink(null); setGeneratedHostUrl(null); setError(null); setRetakeWarning(null); }}
+              className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+                activeTab === "private"
+                  ? "bg-white text-indigo-700 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              <User className="h-3.5 w-3.5" />
+              Private Invite
+            </button>
+            <button
+              onClick={() => { setActiveTab("public"); setGeneratedLink(null); setGeneratedHostUrl(null); setError(null); setRetakeWarning(null); }}
+              className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+                activeTab === "public"
+                  ? "bg-white text-emerald-700 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              Public Share Link
+            </button>
+          </div>
+        )}
 
         {/* ── Tab 1: Private Invite ── */}
         {activeTab === "private" && (
@@ -251,17 +271,27 @@ export function InviteModal({
               <div className="space-y-4">
                 <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
                   <div className="flex items-center gap-2 text-emerald-800 text-xs font-bold mb-1">
-                    <Sparkles className="h-4 w-4 text-emerald-600" />
-                    Assessment Invite Ready
+                    {assessment.type === "VIDEO_INTERVIEW" ? (
+                      <Video className="h-4 w-4 text-emerald-600" />
+                    ) : (
+                      <Sparkles className="h-4 w-4 text-emerald-600" />
+                    )}
+                    {assessment.type === "VIDEO_INTERVIEW"
+                      ? "Video Interview Room Ready"
+                      : "Assessment Invite Ready"}
                   </div>
                   <p className="text-xs text-emerald-700">
-                    Share this unique link with the candidate. The evaluation will occur entirely within QuestEdge with tab-switch proctoring.
+                    {assessment.type === "VIDEO_INTERVIEW"
+                      ? "Share the candidate join link below and open your interviewer room when ready."
+                      : "Share this unique link with the candidate. The evaluation will occur entirely within QuestEdge with tab-switch proctoring."}
                   </p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Candidate Assessment URL
+                    {assessment.type === "VIDEO_INTERVIEW"
+                      ? "Candidate Video Join URL"
+                      : "Candidate Assessment URL"}
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -282,14 +312,24 @@ export function InviteModal({
                 </div>
 
                 <div className="pt-2 flex justify-between items-center">
-                  <a
-                    href={generatedLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-xs text-indigo-600 hover:underline flex items-center gap-1"
-                  >
-                    Preview candidate page <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <div className="flex items-center gap-3">
+                    {generatedHostUrl && (
+                      <a
+                        href={generatedHostUrl}
+                        className="text-xs font-bold text-sky-600 hover:underline flex items-center gap-1"
+                      >
+                        Open Interviewer Room <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                    <a
+                      href={generatedLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs text-indigo-600 hover:underline flex items-center gap-1"
+                    >
+                      Preview candidate page <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
                   <button
                     type="button"
                     onClick={onClose}

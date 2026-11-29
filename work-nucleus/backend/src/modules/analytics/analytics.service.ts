@@ -411,19 +411,31 @@ export class AnalyticsService {
                 { hiringPlan: { orgId, notes: { startsWith: '[MANDATE_PIPELINE:' } } },
               ],
             };
-        const planFilter = hiringPlanId ? { hiringPlanId } : orgScope;
+        const planFilter = hiringPlanId
+          ? { AND: [orgScope, { hiringPlanId }] }
+          : orgScope;
 
         const stages = await this.prisma.pipelineStage.findMany({
-          where: hiringPlanId ? { hiringPlanId } : orgScope,
+          where: planFilter,
           orderBy: { stageOrder: 'asc' },
           select: { id: true, name: true, stageType: true, stageOrder: true },
         });
 
       if (stages.length === 0) {
-        const referrals = await this.prisma.referral.findMany({
-          where: { mandate: { orgId } },
-          select: { status: true },
-        });
+        const referrals = hiringPlanId
+          ? await this.prisma.referral.findMany({
+              where: {
+                mandate: { orgId },
+                candidateProfile: {
+                  applications: { some: { hiringPlanId } },
+                },
+              },
+              select: { status: true },
+            })
+          : await this.prisma.referral.findMany({
+              where: { mandate: { orgId } },
+              select: { status: true },
+            });
 
         if (referrals.length > 0) {
           const totalReferred = referrals.length;
@@ -470,7 +482,7 @@ export class AnalyticsService {
                 totalReferred > 0
                   ? Math.round((totalConsented / totalReferred) * 100)
                   : 0,
-              avgDays: 1,
+              avgDays: 0,
             },
             {
               id: 'stage-consented',
@@ -488,7 +500,7 @@ export class AnalyticsService {
                 totalConsented > 0
                   ? Math.round((totalScreened / totalConsented) * 100)
                   : 0,
-              avgDays: 2,
+              avgDays: 0,
             },
             {
               id: 'stage-screened',
@@ -506,7 +518,7 @@ export class AnalyticsService {
                 totalScreened > 0
                   ? Math.round((totalInterviewed / totalScreened) * 100)
                   : 0,
-              avgDays: 3,
+              avgDays: 0,
             },
             {
               id: 'stage-interviewed',
@@ -524,7 +536,7 @@ export class AnalyticsService {
                 totalInterviewed > 0
                   ? Math.round((totalHired / totalInterviewed) * 100)
                   : 0,
-              avgDays: 4,
+              avgDays: 0,
             },
             {
               id: 'stage-hired',
@@ -534,12 +546,12 @@ export class AnalyticsService {
               entered: totalHired,
               passed: totalHired,
               rejected: 0,
-              passThroughRate: 100,
+              passThroughRate: totalReferred > 0 ? 100 : 0,
               conversionRate:
                 totalReferred > 0
                   ? Math.round((totalHired / totalReferred) * 100)
                   : 0,
-              avgDays: 2,
+              avgDays: 0,
             },
           ];
         }

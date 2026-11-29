@@ -81,6 +81,7 @@ export class OffersService {
     const offer = await this.prisma.offer.findFirst({
       where: { id, orgId },
       include: {
+        organization: { select: { id: true, name: true } },
         template: true,
         compensation: true,
         application: {

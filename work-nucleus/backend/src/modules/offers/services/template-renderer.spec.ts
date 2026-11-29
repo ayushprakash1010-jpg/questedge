@@ -88,4 +88,34 @@ describe('TemplateRenderer XSS protection & OfferApprovalService RBAC', () => {
     );
     expect(approved.status).toBe(OfferStatus.APPROVED);
   });
+
+  it('defaults approval chain to HIRING_MANAGER and HR without unassignable roles and allows HR to act on legacy FINANCE/FOUNDER steps', async () => {
+    const mockPrisma = {
+      orgSettings: {
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+      offer: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'offer-legacy',
+          orgId: 'org-1',
+          status: OfferStatus.PENDING_APPROVAL,
+          approvalChain: [
+            { role: 'FINANCE', status: 'PENDING' },
+            { role: 'FOUNDER', status: 'PENDING' },
+          ],
+        }),
+        update: jest.fn().mockResolvedValue({
+          id: 'offer-legacy',
+          status: OfferStatus.PENDING_APPROVAL,
+        }),
+      },
+    };
+    const service = new OfferApprovalService(mockPrisma as any);
+
+    const chain = await service.buildChain('org-1');
+    expect(chain.map((s) => s.role)).toEqual(['HIRING_MANAGER', 'HR']);
+
+    await service.act('org-1', 'offer-legacy', 'hr-user-1', 'APPROVED', 'ok', Role.HR);
+    expect(mockPrisma.offer.update).toHaveBeenCalledTimes(1);
+  });
 });

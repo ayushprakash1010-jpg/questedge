@@ -52,6 +52,7 @@ interface OfferDetail {
     retentionBonus: string;
     currency: string;
   } | null;
+  organization?: { id: string; name: string } | null;
   application: {
     id: string;
     candidate: { id: string; name: string; email: string };
@@ -747,10 +748,20 @@ function LetterPreviewColumn({
 
           {/* Header */}
           <header className="mb-8 flex items-center gap-3">
-            <QuestEdgeLogo size="sm" />
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-widest pl-2 border-l border-slate-200">
-              Technologies Pvt. Ltd.
-            </span>
+            {offer.organization?.name ? (
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white">
+                  {offer.organization.name.charAt(0).toUpperCase()}
+                </div>
+                <span className="text-base font-bold tracking-tight text-slate-900">
+                  {offer.organization.name}
+                </span>
+              </div>
+            ) : (
+              <span className="text-base font-bold tracking-tight text-slate-900">
+                Offer of Employment
+              </span>
+            )}
           </header>
 
           {/* Gradient divider */}
@@ -805,10 +816,10 @@ function LetterPreviewColumn({
           ) : (
             <p className="mb-4 text-sm leading-loose text-slate-700">
               We are delighted to extend this offer of employment to you for the
-              position of <strong>{plan.designation}</strong> at QuestEdge
-              Technologies Pvt. Ltd. This offer is contingent upon successful
-              completion of background verification and submission of relevant
-              documents.
+              position of <strong>{plan.designation}</strong> at{' '}
+              {offer.organization?.name || 'our organization'}. This offer is
+              contingent upon successful completion of background verification and
+              submission of relevant documents.
             </p>
           )}
 

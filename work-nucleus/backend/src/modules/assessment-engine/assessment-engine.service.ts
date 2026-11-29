@@ -136,7 +136,12 @@ export class AssessmentEngineService {
   // ── Invite / Token Generation ─────────────────────────────────
 
   async sendInvite(assessmentId: string, dto: SendAssessmentInviteDto, orgId: string) {
-    await this.verifyAssessmentOwnership(assessmentId, orgId);
+    const assessment = await this.verifyAssessmentOwnership(assessmentId, orgId);
+    if (assessment.type === 'VIDEO_INTERVIEW') {
+      throw new BadRequestException(
+        'Video interviews must be scheduled via the Video Room Scheduler instead of assessment invite links.',
+      );
+    }
 
     let candidateId = dto.candidateId;
 
@@ -274,6 +279,11 @@ export class AssessmentEngineService {
       },
     });
     if (!assessment) throw new NotFoundException('Assessment not found');
+    if (assessment.type === 'VIDEO_INTERVIEW') {
+      throw new BadRequestException(
+        'Live video interviews do not support public self-registration links.',
+      );
+    }
     return assessment;
   }
 
@@ -282,9 +292,17 @@ export class AssessmentEngineService {
       where: { id: assessmentId },
     });
     if (!assessment) throw new NotFoundException('Assessment not found');
+    if (assessment.type === 'VIDEO_INTERVIEW') {
+      throw new BadRequestException(
+        'Live video interviews do not support public self-registration.',
+      );
+    }
 
-    const email = dto.email.trim().toLowerCase();
-    const name = dto.name.trim();
+    const email = (dto.email || '').trim().toLowerCase();
+    const name = (dto.name || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new BadRequestException('Please enter a valid email address.');
+    }
 
     // Find or create candidate profile
     let candidate = await this.prisma.candidateProfile.findFirst({
@@ -302,21 +320,21 @@ export class AssessmentEngineService {
       });
     }
 
-    // Check if candidate already has an attempt for this assessment
+    // Check if candidate already has an attempt for this assessment.
+    // Never return an existing accessToken from unverified email input to prevent session hijacking.
     const existing = await this.prisma.assessmentAttempt.findFirst({
       where: { assessmentId, candidateId: candidate.id },
       orderBy: { createdAt: 'desc' },
-      include: {
-        assessment: { select: { id: true, title: true, type: true, durationMinutes: true } },
-      },
+      select: { id: true, status: true },
     });
 
     if (existing) {
       if (existing.status === 'COMPLETED' || existing.status === 'TIMED_OUT') {
         throw new ConflictException('You have already completed this assessment.');
       }
-      // Return existing pending attempt
-      return { accessToken: existing.accessToken };
+      throw new ConflictException(
+        'An assessment session is already registered for this email address. Please open your original invitation link or contact the hiring team.',
+      );
     }
 
     // Create new attempt

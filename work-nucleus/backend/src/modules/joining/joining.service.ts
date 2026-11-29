@@ -100,6 +100,7 @@ export class JoiningService implements OnModuleInit {
             this.logger.error(
               `Auto-create joining failed for offer ${job.data.offerId}: ${err}`,
             );
+            throw err;
           }
         }
       },

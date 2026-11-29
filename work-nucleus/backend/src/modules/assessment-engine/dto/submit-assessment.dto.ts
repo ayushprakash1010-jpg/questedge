@@ -183,6 +183,10 @@ export class SendSignalDto {
 
   @IsNotEmpty()
   payload: any;
+
+  @IsOptional()
+  @IsString()
+  roomToken?: string;
 }
 
 export class PublicSelfRegisterDto {

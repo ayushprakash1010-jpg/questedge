@@ -110,6 +110,7 @@ export interface VideoInterview {
   endedAt?: string;
   status: VideoInterviewStatus;
   candidateAccessToken: string;
+  interviewerSignalToken?: string;
   technicalScore?: number;
   communicationScore?: number;
   cultureFitScore?: number;

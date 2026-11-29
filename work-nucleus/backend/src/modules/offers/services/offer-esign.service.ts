@@ -6,13 +6,14 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { ESignProvider, ESignStatus, OfferStatus } from '@prisma/client';
+import { ESignProvider, ESignStatus, MandateStatus, OfferStatus } from '@prisma/client';
 import { FileUploadService } from '../../file-upload/file-upload.service';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ESignService } from '../../../integrations/esign/esign.service';
 import { BgvService } from '../../bgv/bgv.service';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { calculateReferralReward } from '../../rewards/rewards.service';
 import { OfferRenderService } from './offer-render.service';
 
 const JOINING_AUTO_CREATE_QUEUE = 'joining.auto-create';
@@ -289,7 +290,108 @@ export class OfferESignService {
       this.logger.warn(`Failed to auto-trigger BGV: ${err}`);
     }
 
+    await this.syncAcceptedOfferToHiringState(offer.id, offer.orgId, acceptedAt);
+
     return updated;
+  }
+
+  private async syncAcceptedOfferToHiringState(
+    offerId: string,
+    orgId: string,
+    acceptedAt: Date,
+  ) {
+    try {
+      const fullOffer = await this.prisma.offer.findUnique({
+        where: { id: offerId },
+        include: {
+          compensation: true,
+          application: true,
+        },
+      });
+
+      const app = fullOffer?.application;
+      if (!app) return;
+
+      if (app.status !== 'SELECTED') {
+        await this.prisma.candidateApplication.update({
+          where: { id: app.id },
+          data: {
+            status: 'SELECTED',
+            completedAt: acceptedAt,
+          },
+        });
+      }
+
+      if (!app.referralId) return;
+      const ref = await this.prisma.referral.findUnique({
+        where: { id: app.referralId },
+        include: { mandate: true },
+      });
+      if (!ref) return;
+
+      if (ref.status !== 'HIRED') {
+        await this.prisma.referral.update({
+          where: { id: ref.id },
+          data: { status: 'HIRED' },
+        });
+      }
+
+      const actualSalary = fullOffer.compensation?.fixedAnnual
+        ? Number(fullOffer.compensation.fixedAnnual) +
+          Number(fullOffer.compensation.variableAnnual || 0)
+        : null;
+      const calculatedReward = ref.mandate
+        ? calculateReferralReward(ref.mandate, actualSalary)
+        : 0;
+
+      const existingReward = await this.prisma.rewardTracking.findUnique({
+        where: { referralId: ref.id },
+      });
+
+      if (existingReward) {
+        if (['POTENTIAL', 'PENDING_APPROVAL'].includes(existingReward.status)) {
+          await this.prisma.rewardTracking.update({
+            where: { id: existingReward.id },
+            data: {
+              status: 'PENDING_APPROVAL',
+              rewardAmount: calculatedReward || existingReward.rewardAmount,
+              eligibleAt: existingReward.eligibleAt || acceptedAt,
+              hiredAt: existingReward.hiredAt || acceptedAt,
+            },
+          });
+        }
+      } else if (ref.mandateId) {
+        await this.prisma.rewardTracking.create({
+          data: {
+            referralId: ref.id,
+            recruiterId: ref.recruiterId,
+            mandateId: ref.mandateId,
+            orgId,
+            rewardAmount: calculatedReward,
+            currency: ref.mandate?.currency || 'INR',
+            status: 'PENDING_APPROVAL',
+            eligibleAt: acceptedAt,
+            hiredAt: acceptedAt,
+          },
+        });
+      }
+
+      if (ref.mandateId && ref.mandate && ref.mandate.status !== MandateStatus.FILLED) {
+        const hiredCount = await this.prisma.referral.count({
+          where: { mandateId: ref.mandateId, status: 'HIRED' },
+        });
+        if (hiredCount >= (ref.mandate.numberOfOpenings || 1)) {
+          await this.prisma.mandate.update({
+            where: { id: ref.mandateId },
+            data: { status: MandateStatus.FILLED, filledAt: acceptedAt },
+          });
+        }
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Failed to sync accepted offer ${offerId} to referral/reward state: ${err}`,
+      );
+    }
   }
 
   async refreshStatus(offerId: string) {

@@ -9,13 +9,14 @@ import {
   Param,
   Query,
   Req,
+  Headers,
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
-import { SkipThrottle } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Public } from '../../auth/decorators/public.decorator';
@@ -340,27 +341,41 @@ export class AssessmentTakeController {
 
   @Post('video/:roomId/signal')
   @Public()
+  @Throttle({ default: { limit: 120, ttl: 60000 } })
   @ApiOperation({ summary: 'Send WebRTC signaling message' })
   sendSignal(
     @Param('roomId') roomId: string,
     @Body() body: SendSignalDto,
+    @Headers('x-video-token') headerToken?: string,
   ) {
-    return this.signalingService.sendSignal(roomId, body.sender, body.type, body.payload);
+    return this.signalingService.sendSignal(
+      roomId,
+      body.sender,
+      body.type,
+      body.payload,
+      headerToken || body.roomToken,
+    );
   }
 
-  @SkipThrottle()
+  @Throttle({ default: { limit: 120, ttl: 60000 } })
   @Get('video/:roomId/signal')
   @Public()
   @ApiOperation({ summary: 'Receive WebRTC signaling messages' })
-  getSignals(
+  async getSignals(
     @Param('roomId') roomId: string,
     @Query('sender') sender: string,
     @Query('since') since?: string,
+    @Query('token') queryToken?: string,
+    @Headers('x-video-token') headerToken?: string,
   ) {
     const sinceNum = since ? parseInt(since, 10) : 0;
-    return {
-      messages: this.signalingService.getSignals(roomId, sender, isNaN(sinceNum) ? 0 : sinceNum),
-    };
+    const messages = await this.signalingService.getSignals(
+      roomId,
+      sender,
+      isNaN(sinceNum) ? 0 : sinceNum,
+      headerToken || queryToken,
+    );
+    return { messages };
   }
 
   // ── Public Shareable Assessment Link ──────────────────────────

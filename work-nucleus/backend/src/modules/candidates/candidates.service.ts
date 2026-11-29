@@ -163,6 +163,9 @@ export class CandidatesService {
         applications: (c.applications || []).map((a: any) => ({
           ...a,
           isReferral: Boolean(a.referralId),
+          referralId: a.referralId ?? null,
+          mandateId: a.mandateId ?? null,
+          isApplicationRecord: true,
         })),
         candidateProfileId:
           c.candidateProfileId || appWithProfile?.candidateProfileId || linkedProfile?.id,
@@ -239,7 +242,10 @@ export class CandidatesService {
             {
               id: r.id,
               hiringPlanId: r.mandateId,
+              referralId: r.id,
+              mandateId: r.mandateId,
               isReferral: true,
+              isApplicationRecord: false,
               status:
                 r.status === 'HIRED' || r.status === 'SELECTED'
                   ? 'SELECTED'

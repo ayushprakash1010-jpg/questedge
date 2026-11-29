@@ -15,7 +15,7 @@ import {
   TicketCategory,
   TicketPriority,
 } from '@prisma/client';
-import { createHash, randomBytes, randomInt } from 'crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BgvVendorRouter } from '../../integrations/bgv/bgv.service';
 import { EmailService } from '../email/email.service';
@@ -30,6 +30,26 @@ import { BgvAiService, BgvAiSummary } from './services/bgv-ai.service';
 @Injectable()
 export class BgvService {
   private readonly logger = new Logger(BgvService.name);
+  private readonly otpFailedAttempts = new Map<string, number>();
+
+  private hashConsentOtp(profileId: string, otp: string): string {
+    return createHash('sha256')
+      .update(`bgv-otp:${profileId}:${otp.trim()}`)
+      .digest('hex');
+  }
+
+  private verifyOtpMatch(profileId: string, suppliedOtp: string, storedOtp: string): boolean {
+    const cleanSupplied = (suppliedOtp || '').trim();
+    if (!cleanSupplied || !storedOtp) return false;
+    const candidateValue =
+      storedOtp.length === 64
+        ? this.hashConsentOtp(profileId, cleanSupplied)
+        : cleanSupplied;
+    const bufA = Buffer.from(candidateValue, 'utf8');
+    const bufB = Buffer.from(storedOtp, 'utf8');
+    if (bufA.length !== bufB.length) return false;
+    return timingSafeEqual(bufA, bufB);
+  }
 
   constructor(
     private readonly prisma: PrismaService,
@@ -177,9 +197,10 @@ export class BgvService {
     }
     const otp = randomInt(100000, 999999).toString();
     const exp = new Date(Date.now() + 10 * 60 * 1000);
+    this.otpFailedAttempts.delete(p.id);
     await this.prisma.bgvProfile.update({
       where: { id: p.id },
-      data: { consentOtp: otp, consentOtpExp: exp },
+      data: { consentOtp: this.hashConsentOtp(p.id, otp), consentOtpExp: exp },
     });
 
     const hasEmailChannel =
@@ -234,7 +255,22 @@ export class BgvService {
       throw new BadRequestException('OTP not yet sent');
     if (p.consentOtpExp < new Date())
       throw new BadRequestException('OTP expired — request a new one');
-    if (p.consentOtp !== otp) throw new BadRequestException('Invalid OTP');
+    if (!this.verifyOtpMatch(p.id, otp, p.consentOtp)) {
+      const nextAttempts = (this.otpFailedAttempts.get(p.id) || 0) + 1;
+      if (nextAttempts >= 5) {
+        this.otpFailedAttempts.delete(p.id);
+        await this.prisma.bgvProfile.update({
+          where: { id: p.id },
+          data: { consentOtp: null, consentOtpExp: null },
+        });
+        throw new BadRequestException(
+          'Too many failed OTP attempts. Please request a new OTP.',
+        );
+      }
+      this.otpFailedAttempts.set(p.id, nextAttempts);
+      throw new BadRequestException('Invalid OTP');
+    }
+    this.otpFailedAttempts.delete(p.id);
 
     const ipHash = ipAddress
       ? createHash('sha256').update(ipAddress).digest('hex')

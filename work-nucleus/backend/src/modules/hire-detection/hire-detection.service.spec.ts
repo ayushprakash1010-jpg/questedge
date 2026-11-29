@@ -161,5 +161,68 @@ describe('HireDetectionService', () => {
       );
     });
   });
+
+  describe('confirmReferralStatus', () => {
+    it('syncs HIRED confirmation to RewardTracking, CandidateApplication, and Mandate FILLED status', async () => {
+      prisma.referral.findFirst.mockResolvedValue({
+        id: 'ref-1',
+        recruiterId: 'rec-1',
+        mandateId: 'mandate-1',
+        status: 'SELECTED',
+        recruiter: { name: 'Rec', email: 'rec@test.com', auth0Sub: 'auth0|rec' },
+        candidateProfile: { name: 'Alice', applications: [] },
+        mandate: {
+          id: 'mandate-1',
+          title: 'Senior Engineer',
+          rewardType: 'FIXED',
+          rewardAmount: 50000,
+          currency: 'INR',
+          numberOfOpenings: 1,
+          status: 'ACTIVE',
+        },
+      });
+      prisma.hireBypassFlag.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      prisma.rewardTracking = {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'rew-1' }),
+      };
+      prisma.candidateApplication = {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      };
+      prisma.referral.count = jest.fn().mockResolvedValue(1);
+      prisma.mandate.update = jest.fn().mockResolvedValue({ id: 'mandate-1', status: 'FILLED' });
+
+      const res = await service.confirmReferralStatus(
+        'org-1',
+        'mandate-1',
+        'ref-1',
+        'HIRED',
+        'Candidate joined on Monday',
+      );
+
+      expect(res.success).toBe(true);
+      expect(prisma.rewardTracking.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            referralId: 'ref-1',
+            mandateId: 'mandate-1',
+            recruiterId: 'rec-1',
+            status: 'PENDING_APPROVAL',
+          }),
+        }),
+      );
+      expect(prisma.candidateApplication.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { referralId: 'ref-1', mandateId: 'mandate-1', status: { not: 'SELECTED' } },
+        }),
+      );
+      expect(prisma.mandate.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'mandate-1' },
+          data: expect.objectContaining({ status: 'FILLED' }),
+        }),
+      );
+    });
+  });
 });
 

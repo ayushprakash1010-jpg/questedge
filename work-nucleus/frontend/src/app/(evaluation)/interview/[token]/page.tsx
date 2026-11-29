@@ -145,6 +145,7 @@ export default function CandidateInterviewJoinPage() {
             <NativeWebRtcRoom
               roomName={roomInfo.roomName}
               roomUrl={roomInfo.roomUrl}
+              signalToken={token}
               displayName={candidateName}
               isAdmin={false}
               onLeave={() => setJoined(false)}

@@ -166,8 +166,8 @@ export class RewardsService {
   /**
    * Company Dashboard: Get all rewards for their mandates
    */
-  async getCompanyRewards(orgId: string, limit = 50, offset = 0) {
-    const take = Math.min(Math.max(limit || 50, 1), 100);
+  async getCompanyRewards(orgId: string, limit = 200, offset = 0) {
+    const take = Math.min(Math.max(limit || 200, 1), 500);
     const skip = Math.max(offset || 0, 0);
     return this.prisma.rewardTracking.findMany({
       where: { orgId },
@@ -446,12 +446,12 @@ export class RewardsService {
       },
     });
 
-    // 1. Audit log
-    if (this.auditService && (actor.userId || actor.auth0Sub)) {
+    // 1. Audit log (AuditLog.userId references users.id, so only record Company User IDs here)
+    if (this.auditService && actor.userId && actor.userType !== 'RECRUITER') {
       try {
         await this.auditService.log({
           orgId: reward.orgId,
-          userId: actor.userId || 'system',
+          userId: actor.userId,
           action: 'REWARD_DISPUTED',
           entityType: 'REWARD_TRACKING',
           entityId: reward.id,
@@ -508,6 +508,12 @@ export class RewardsService {
     actor: { userId: string; orgId?: string; role?: string },
     dto: ResolveRewardDisputeDto,
   ) {
+    if (actor.role !== 'SUPPORT_ADMIN') {
+      throw new ForbiddenException(
+        'Only Platform Support Admins can mediate and resolve reward disputes.',
+      );
+    }
+
     const reward = await this.prisma.rewardTracking.findUnique({
       where: { id: rewardId },
       include: {
@@ -520,16 +526,7 @@ export class RewardsService {
       },
     });
 
-
     if (!reward) throw new NotFoundException('Reward not found');
-    if (
-      actor.role !== 'SUPPORT_ADMIN' &&
-      (!actor.orgId || reward.orgId !== actor.orgId)
-    ) {
-      throw new ForbiddenException(
-        'Unauthorized: Reward belongs to a different organisation.',
-      );
-    }
     if (reward.status !== RewardStatus.DISPUTED) {
       throw new BadRequestException(
         'Reward is not currently in dispute status.',

@@ -16,7 +16,7 @@ export interface ApprovalStep {
   actorUserId?: string;
 }
 
-const DEFAULT_CHAIN: string[] = ['HIRING_MANAGER', 'HR', 'FINANCE', 'FOUNDER'];
+const DEFAULT_CHAIN: string[] = ['HIRING_MANAGER', 'HR'];
 
 @Injectable()
 export class OfferApprovalService {
@@ -98,7 +98,7 @@ export class OfferApprovalService {
       const reqRole = (step.role || '').toUpperCase();
       const allowed =
         (reqRole === 'HIRING_MANAGER' && actorRole === Role.HIRING_MANAGER) ||
-        (reqRole === 'HR' && actorRole === Role.HR);
+        (['HR', 'FINANCE', 'FOUNDER'].includes(reqRole) && actorRole === Role.HR);
       if (!allowed) {
         throw new ForbiddenException(
           `Approval step requires ${reqRole || 'ADMIN'} role`,
