@@ -6,6 +6,7 @@ import { useUser } from "@auth0/nextjs-auth0/client";
 import { motion, AnimatePresence } from "framer-motion";
 import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { useProfile } from "@/hooks/use-profile";
 import {
   Building2,
   Target,
@@ -46,8 +47,19 @@ const CANDIDATE_POPULAR_SKILLS = [
   "Machine Learning",
 ];
 
+const IS_MOCK =
+  process.env.NODE_ENV !== "production" &&
+  process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
+
+function resolveDashboardForProfile(userType?: string): string {
+  if (userType === "RECRUITER") return "/recruiter/dashboard";
+  if (userType === "CANDIDATE") return "/candidate/dashboard";
+  return "/dashboard";
+}
+
 function OnboardingContent() {
   const { user } = useUser();
+  const { profile, isLoading: profileLoading } = useProfile();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -85,6 +97,15 @@ function OnboardingContent() {
   useEffect(() => {
     if (user?.name && !name) setName(user.name);
   }, [user, name]);
+
+  // Redirect already-provisioned non-demo users directly to their portal instead of
+  // letting them submit onboarding and hit a 409 Conflict.
+  useEffect(() => {
+    if (IS_MOCK || profileLoading) return;
+    if (profile?.isProvisioned && !profile?.isDemoAccount) {
+      router.replace(resolveDashboardForProfile(profile.userType));
+    }
+  }, [profile, profileLoading, router]);
 
   // Pre-select role card when a role is provided via URL param,
   // but keep step as "role" so every user lands on the Role Selection screen (Image 2)
@@ -196,6 +217,14 @@ function OnboardingContent() {
       setError(err.message || "Something went wrong.");
       setLoading(false);
     }
+  }
+
+  if (!IS_MOCK && profileLoading) {
+    return <BrandLoader message="Preparing your workspace..." />;
+  }
+
+  if (!IS_MOCK && profile?.isProvisioned && !profile?.isDemoAccount) {
+    return <BrandLoader message="Opening your workspace..." />;
   }
 
   return (

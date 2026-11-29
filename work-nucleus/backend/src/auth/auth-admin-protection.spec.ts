@@ -2,7 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Role } from '@prisma/client';
 
 describe('AuthService - Admin Protection and Identity Verification', () => {
@@ -473,5 +477,189 @@ describe('AuthService - Admin Protection and Identity Verification', () => {
     await expect(
       authService.getCandidateMe('auth0|cand-disabled', 'cand@example.com'),
     ).rejects.toThrow(/deactivated/i);
+  });
+
+  it('links existing active company user by verified email in getMe without escalating role', async () => {
+    const existingCompanyAdmin = {
+      id: 'comp-user-1',
+      auth0Sub: 'auth0|old-password-sub',
+      email: 'founder@suntech.com',
+      name: 'Ayush Prakash',
+      role: Role.ADMIN,
+      isActive: true,
+      isDemoAccount: false,
+      orgId: 'org-1',
+      organization: { id: 'org-1', name: 'Sun Tech', industry: 'Software' },
+    };
+
+    prismaMock.user.findFirst.mockResolvedValueOnce(null);
+    prismaMock.user.findUnique
+      .mockResolvedValueOnce(null) // by new google sub
+      .mockResolvedValueOnce({ role: Role.ADMIN, isActive: true }) // email role lookup
+      .mockResolvedValueOnce(existingCompanyAdmin); // full user fetch by email
+
+    prismaMock.user.update.mockResolvedValueOnce({
+      ...existingCompanyAdmin,
+      auth0Sub: 'google-oauth2|new-sub',
+    });
+
+    const result = await authService.getMe(
+      'google-oauth2|new-sub',
+      'founder@suntech.com',
+      true,
+    );
+
+    expect(result).toBeDefined();
+    expect(result?.role).toBe(Role.ADMIN);
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: 'comp-user-1' },
+      data: { auth0Sub: 'google-oauth2|new-sub' },
+      include: { organization: true },
+    });
+  });
+
+  it('refuses to link a deactivated regular user by verified email in getMe', async () => {
+    prismaMock.user.findFirst.mockResolvedValueOnce(null);
+    prismaMock.user.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ role: Role.HR, isActive: false });
+
+    await expect(
+      authService.getMe('google-oauth2|new-sub', 'hr@suntech.com', true),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it('does not link regular company user in getMe when email is unverified', async () => {
+    prismaMock.user.findFirst.mockResolvedValueOnce(null);
+    prismaMock.user.findUnique.mockResolvedValueOnce(null);
+
+    const result = await authService.getMe(
+      'auth0|unverified-new',
+      'founder@suntech.com',
+      false,
+    );
+
+    expect(result).toBeNull();
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it('returns clear conflict in provision when email exists under another login sub', async () => {
+    prismaMock.user.findUnique
+      .mockResolvedValueOnce(null) // by auth0Sub
+      .mockResolvedValueOnce({
+        id: 'existing-u1',
+        auth0Sub: 'auth0|original-sub',
+        email: 'founder@suntech.com',
+        isActive: true,
+      });
+
+    await expect(
+      authService.provision('google-oauth2|other-sub', 'founder@suntech.com', {
+        orgName: 'Sun Tech',
+        name: 'Founder',
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('links existing active recruiter by verified email in getRecruiterMe', async () => {
+    const existingRec = {
+      id: 'rec-2',
+      auth0Sub: 'auth0|old-rec',
+      email: 'recruiter@suntech.com',
+      name: 'Recruiter One',
+      phone: null,
+      headline: null,
+      specializations: [],
+      experienceYears: 4,
+      linkedinUrl: null,
+      isVerified: true,
+      isActive: true,
+      isDemoAccount: false,
+    };
+    prismaMock.candidateProfile = {
+      findUnique: jest.fn().mockResolvedValue(null),
+    };
+    prismaMock.recruiterProfile = {
+      findUnique: jest
+        .fn()
+        .mockResolvedValueOnce(null) // by sub
+        .mockResolvedValueOnce(existingRec), // by email
+      update: jest.fn().mockResolvedValueOnce({
+        ...existingRec,
+        auth0Sub: 'google-oauth2|rec-new',
+      }),
+    };
+
+    const result = await authService.getRecruiterMe(
+      'google-oauth2|rec-new',
+      'recruiter@suntech.com',
+      true,
+    );
+
+    expect(result?.id).toBe('rec-2');
+    expect(prismaMock.recruiterProfile.update).toHaveBeenCalledWith({
+      where: { id: 'rec-2' },
+      data: { auth0Sub: 'google-oauth2|rec-new' },
+    });
+  });
+
+  it('links existing active company user in Auth0JwtStrategy when verified email matches another sub', async () => {
+    const { Auth0JwtStrategy } = await import('./strategies/auth0-jwt.strategy');
+    const existingUser = {
+      id: 'comp-user-2',
+      auth0Sub: 'auth0|old-sub-2',
+      email: 'ceo@suntech.com',
+      name: 'CEO',
+      role: Role.ADMIN,
+      isActive: true,
+      isDemoAccount: false,
+      orgId: 'org-2',
+      organization: { id: 'org-2', name: 'Sun Tech' },
+    };
+    const strategyPrisma: any = {
+      user: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({ role: Role.ADMIN, isActive: true }) // preProvisioned lookup
+          .mockResolvedValueOnce(null) // by new sub
+          .mockResolvedValueOnce(existingUser), // full user by email
+        findFirst: jest.fn().mockResolvedValue(null),
+        update: jest.fn().mockResolvedValue({
+          ...existingUser,
+          auth0Sub: 'google-oauth2|ceo-new',
+        }),
+      },
+      recruiterProfile: { findUnique: jest.fn().mockResolvedValue(null) },
+      candidateProfile: { findUnique: jest.fn().mockResolvedValue(null) },
+    };
+
+    const strategy = new Auth0JwtStrategy(
+      strategyPrisma,
+      {
+        get: jest.fn((key: string) => {
+          if (key === 'AUTH0_DOMAIN') return 'auth.example.com';
+          if (key === 'AUTH0_AUDIENCE') return 'https://api.example.com';
+          return undefined;
+        }),
+      } as any,
+    );
+
+    const validated = await strategy.validate(
+      { headers: {} },
+      {
+        sub: 'google-oauth2|ceo-new',
+        email: 'ceo@suntech.com',
+        email_verified: true,
+      },
+    );
+
+    expect(validated.isProvisioned).toBe(true);
+    expect(validated.userType).toBe('COMPANY_ADMIN');
+    expect(strategyPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'comp-user-2' },
+      data: { auth0Sub: 'google-oauth2|ceo-new' },
+      include: { organization: true },
+    });
   });
 });

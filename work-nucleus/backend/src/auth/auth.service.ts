@@ -28,16 +28,29 @@ export class AuthService {
   }
 
   async provision(auth0Sub: string, email: string, dto: ProvisionDto) {
-    // Check if user is already provisioned
+    // Check if user is already provisioned by auth0Sub or email
     const normalizedEmail = email.toLowerCase().trim();
-    const existing = await this.prisma.user.findFirst({
-      where: {
-        OR: [{ auth0Sub }, { email: normalizedEmail }],
-      },
+    const existingBySub = await this.prisma.user.findUnique({
+      where: { auth0Sub },
     });
 
-    if (existing) {
+    if (existingBySub) {
       throw new ConflictException('User is already provisioned');
+    }
+
+    const existingByEmail = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (existingByEmail) {
+      if (existingByEmail.isActive === false) {
+        throw new ForbiddenException(
+          'This account has been deactivated. Please contact support for assistance.',
+        );
+      }
+      throw new ConflictException(
+        'An account with this email already exists under another login method. Please verify your email or sign in using your original method.',
+      );
     }
 
     const existingRecruiter = await this.prisma.recruiterProfile.findUnique({
@@ -320,6 +333,11 @@ export class AuthService {
         where: { id: user.id },
         data: { email: normalizedCallerEmail },
         include: { organization: true },
+      }).catch((err: any) => {
+        this.logger.warn(
+          `Skipped placeholder email upgrade for user ${user!.id}: ${err?.message || err}`,
+        );
+        return user!;
       });
     }
 
@@ -343,8 +361,10 @@ export class AuthService {
       user = null;
     }
 
-    // 4. Only designated support admins may auto-link an existing record by email
-    // CRITICAL SECURITY GUARD: Unverified emails must NEVER auto-link or escalate to admin
+    // 4. Auto-link an existing User record by Auth0-verified email (supports
+    // support staff pre-provisioning as well as switching Auth0 login methods, e.g.
+    // Email+Password <-> Google OAuth, or accepting an org invite via Google).
+    // CRITICAL SECURITY GUARD: Unverified emails must NEVER auto-link or escalate roles.
     if (!user && normalizedCallerEmail && !normalizedCallerEmail.includes('@placeholder.com')) {
       let isDesignatedAdmin =
         supportAdminSubs.includes(auth0Sub) ||
@@ -352,17 +372,19 @@ export class AuthService {
           supportAdminEmails.includes(normalizedCallerEmail));
 
       let preProvisionedRole: Role | null = null;
+      let existingEmailLookup: { role: Role; isActive: boolean } | null = null;
       if (!isDesignatedAdmin && isEmailVerified === true) {
-        const preProvisioned = await this.prisma.user.findUnique({
+        existingEmailLookup = await this.prisma.user.findUnique({
           where: { email: normalizedCallerEmail },
           select: { role: true, isActive: true },
         });
         if (
-          preProvisioned &&
-          (preProvisioned.role === Role.SUPPORT_ADMIN || preProvisioned.role === Role.SUPPORT_REP)
+          existingEmailLookup &&
+          (existingEmailLookup.role === Role.SUPPORT_ADMIN ||
+            existingEmailLookup.role === Role.SUPPORT_REP)
         ) {
           isDesignatedAdmin = true;
-          preProvisionedRole = preProvisioned.role;
+          preProvisionedRole = existingEmailLookup.role;
         }
       }
 
@@ -376,6 +398,7 @@ export class AuthService {
           if (user.isActive === false) {
             throw new UnauthorizedException('User account is deactivated');
           }
+          const previousSub = user.auth0Sub;
           user = await this.prisma.user.update({
             where: { id: user.id },
             data: {
@@ -384,6 +407,37 @@ export class AuthService {
             },
             include: { organization: true },
           });
+          if (previousSub && previousSub !== auth0Sub) {
+            Auth0JwtStrategy.invalidateCache(previousSub);
+          }
+          Auth0JwtStrategy.invalidateCache(auth0Sub);
+        }
+      } else if (isEmailVerified === true && existingEmailLookup) {
+        if (existingEmailLookup.isActive === false) {
+          throw new UnauthorizedException('User account is deactivated');
+        }
+        const existingUser = await this.prisma.user.findUnique({
+          where: { email: normalizedCallerEmail },
+          include: { organization: true },
+        });
+        if (existingUser) {
+          if (existingUser.isActive === false) {
+            throw new UnauthorizedException('User account is deactivated');
+          }
+          if (existingUser.auth0Sub !== auth0Sub) {
+            const previousSub = existingUser.auth0Sub;
+            user = await this.prisma.user.update({
+              where: { id: existingUser.id },
+              data: { auth0Sub },
+              include: { organization: true },
+            });
+            if (previousSub && previousSub !== auth0Sub) {
+              Auth0JwtStrategy.invalidateCache(previousSub);
+            }
+            Auth0JwtStrategy.invalidateCache(auth0Sub);
+          } else {
+            user = existingUser;
+          }
         }
       }
     }
@@ -425,10 +479,46 @@ export class AuthService {
     };
   }
 
-  async getRecruiterMe(auth0Sub: string, callerEmail?: string) {
-    const recruiter = await this.prisma.recruiterProfile.findUnique({
+  async getRecruiterMe(
+    auth0Sub: string,
+    callerEmail?: string,
+    isEmailVerified = false,
+  ) {
+    let recruiter = await this.prisma.recruiterProfile.findUnique({
       where: { auth0Sub },
     });
+
+    const normalizedCallerEmail = callerEmail?.trim().toLowerCase();
+
+    if (
+      !recruiter &&
+      isEmailVerified === true &&
+      normalizedCallerEmail &&
+      !normalizedCallerEmail.includes('@placeholder.com')
+    ) {
+      const candidateBySub = this.prisma.candidateProfile
+        ? await this.prisma.candidateProfile.findUnique({ where: { auth0Sub } })
+        : null;
+      if (!candidateBySub) {
+        const existingByEmail = await this.prisma.recruiterProfile.findUnique({
+          where: { email: normalizedCallerEmail },
+        });
+        if (existingByEmail) {
+          if (existingByEmail.isActive === false) {
+            throw new UnauthorizedException('User account is deactivated');
+          }
+          const previousSub = existingByEmail.auth0Sub;
+          recruiter = await this.prisma.recruiterProfile.update({
+            where: { id: existingByEmail.id },
+            data: { auth0Sub },
+          });
+          if (previousSub && previousSub !== auth0Sub) {
+            Auth0JwtStrategy.invalidateCache(previousSub);
+          }
+          Auth0JwtStrategy.invalidateCache(auth0Sub);
+        }
+      }
+    }
 
     if (!recruiter) {
       return null;
@@ -438,18 +528,25 @@ export class AuthService {
       throw new UnauthorizedException('User account is deactivated');
     }
 
-    const normalizedCallerEmail = callerEmail?.trim().toLowerCase();
     if (
       normalizedCallerEmail &&
       !normalizedCallerEmail.includes('@placeholder.com') &&
       recruiter.email?.toLowerCase() !== normalizedCallerEmail
     ) {
       // Auto-heal: update placeholder or outdated email to the verified Auth0 email
-      await this.prisma.recruiterProfile.update({
-        where: { id: recruiter.id },
-        data: { email: normalizedCallerEmail },
-      });
-      recruiter.email = normalizedCallerEmail;
+      await this.prisma.recruiterProfile
+        .update({
+          where: { id: recruiter.id },
+          data: { email: normalizedCallerEmail },
+        })
+        .then(() => {
+          recruiter!.email = normalizedCallerEmail;
+        })
+        .catch((err: any) => {
+          this.logger.warn(
+            `Skipped recruiter email auto-heal for ${recruiter!.id}: ${err?.message || err}`,
+          );
+        });
     }
 
     return {
@@ -487,11 +584,19 @@ export class AuthService {
       candidate.email?.toLowerCase() !== normalizedCallerEmail
     ) {
       // Auto-heal: update placeholder or outdated email to the verified Auth0 email
-      await this.prisma.candidateProfile.update({
-        where: { id: candidate.id },
-        data: { email: normalizedCallerEmail },
-      });
-      candidate.email = normalizedCallerEmail;
+      await this.prisma.candidateProfile
+        .update({
+          where: { id: candidate.id },
+          data: { email: normalizedCallerEmail },
+        })
+        .then(() => {
+          candidate.email = normalizedCallerEmail;
+        })
+        .catch((err: any) => {
+          this.logger.warn(
+            `Skipped candidate email auto-heal for ${candidate.id}: ${err?.message || err}`,
+          );
+        });
     }
 
     return {

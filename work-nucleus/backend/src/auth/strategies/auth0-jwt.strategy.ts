@@ -152,16 +152,17 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       supportAdminSubs.includes(auth0Sub) ||
       (Boolean(verifiedEmail) && supportAdminEmails.includes(verifiedEmail));
     let preProvisionedSupportRole: Role | null = null;
+    let emailLookupUser: { role: Role; isActive: boolean } | null = null;
 
     if (!isDesignatedAdmin && verifiedEmail) {
-      const preProvisioned = await this.prisma.user.findUnique({
+      emailLookupUser = await this.prisma.user.findUnique({
         where: { email: verifiedEmail },
         select: { role: true, isActive: true },
       });
-      if (preProvisioned?.role === Role.SUPPORT_ADMIN) {
+      if (emailLookupUser?.role === Role.SUPPORT_ADMIN) {
         isDesignatedAdmin = true;
         preProvisionedSupportRole = Role.SUPPORT_ADMIN;
-      } else if (preProvisioned?.role === Role.SUPPORT_REP) {
+      } else if (emailLookupUser?.role === Role.SUPPORT_REP) {
         preProvisionedSupportRole = Role.SUPPORT_REP;
       }
     }
@@ -287,6 +288,11 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           where: { id: resolvedProfile.id },
           data: { email: rawEmail },
           include: { organization: true },
+        }).catch((err: any) => {
+          this.logger.warn(
+            `Skipped placeholder email upgrade for user ${resolvedProfile.id}: ${err?.message || err}`,
+          );
+          return resolvedProfile;
         });
       }
 
@@ -459,6 +465,67 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         }
       }
       actualUserType = 'COMPANY_USER';
+    }
+
+    // Relink an existing Company user or Recruiter profile when the caller signed in
+    // with a different Auth0 connection/sub sharing the same Auth0-verified email.
+    // Never auto-link CandidateProfile stubs here so new users still choose a portal.
+    if (
+      !resolvedProfile &&
+      !isSupportAdmin &&
+      !preProvisionedSupportRole &&
+      isEmailVerified === true &&
+      verifiedEmail &&
+      !verifiedEmail.includes('@placeholder.com')
+    ) {
+      if (emailLookupUser) {
+        if (emailLookupUser.isActive === false) {
+          throw new UnauthorizedException('User account is deactivated');
+        }
+        const existingUser = await this.prisma.user.findUnique({
+          where: { email: verifiedEmail },
+          include: { organization: true },
+        });
+        if (existingUser) {
+          if (existingUser.isActive === false) {
+            throw new UnauthorizedException('User account is deactivated');
+          }
+          const previousSub = existingUser.auth0Sub;
+          resolvedProfile =
+            existingUser.auth0Sub === auth0Sub
+              ? existingUser
+              : await this.prisma.user.update({
+                  where: { id: existingUser.id },
+                  data: { auth0Sub },
+                  include: { organization: true },
+                });
+          if (previousSub && previousSub !== auth0Sub) {
+            Auth0JwtStrategy.invalidateCache(previousSub);
+          }
+          actualUserType = 'COMPANY_USER';
+        }
+      } else if (this.prisma.recruiterProfile) {
+        const existingRecruiter = await this.prisma.recruiterProfile.findUnique({
+          where: { email: verifiedEmail },
+        });
+        if (existingRecruiter) {
+          if (existingRecruiter.isActive === false) {
+            throw new UnauthorizedException('User account is deactivated');
+          }
+          const previousSub = existingRecruiter.auth0Sub;
+          resolvedProfile =
+            existingRecruiter.auth0Sub === auth0Sub
+              ? existingRecruiter
+              : await this.prisma.recruiterProfile.update({
+                  where: { id: existingRecruiter.id },
+                  data: { auth0Sub },
+                });
+          if (previousSub && previousSub !== auth0Sub) {
+            Auth0JwtStrategy.invalidateCache(previousSub);
+          }
+          actualUserType = 'RECRUITER';
+        }
+      }
     }
 
     if (!resolvedProfile) {

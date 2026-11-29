@@ -138,6 +138,7 @@ export class AuthController {
     const recruiterProfile = await this.authService.getRecruiterMe(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     if (recruiterProfile) {
       return {
