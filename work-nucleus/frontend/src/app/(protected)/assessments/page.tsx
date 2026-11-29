@@ -161,7 +161,9 @@ export default function AssessmentsPage() {
             </div>
           </div>
           <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{assessments.length}</div>
-          <div className="text-xs text-slate-400 mt-1">Quizzes, Coding &amp; Interviews</div>
+          <div className="text-xs text-slate-400 mt-1">
+            {codingEnabled ? "Quizzes, Coding & Interviews" : "Quizzes & Video Interviews"}
+          </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
@@ -193,15 +195,19 @@ export default function AssessmentsPage() {
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Coding &amp; Quizzes
+              {codingEnabled ? "Coding & Quizzes" : "Quiz Modules"}
             </span>
             <div className="h-8 w-8 rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 flex items-center justify-center">
               <Award className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{codingCount + quizCount}</div>
+          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">
+            {codingEnabled ? codingCount + quizCount : quizCount}
+          </div>
           <div className="text-xs text-violet-600 dark:text-violet-400 mt-1">
-            {codingCount} coding · {quizCount} quiz modules
+            {codingEnabled
+              ? `${codingCount} coding · ${quizCount} quiz modules`
+              : `${quizCount} active quiz module${quizCount === 1 ? "" : "s"}`}
           </div>
         </div>
       </div>

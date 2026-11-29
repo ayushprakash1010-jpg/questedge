@@ -127,6 +127,7 @@ export class CandidatesService {
               aiMatchSummary: true,
               appliedAt: true,
               hiringPlan: { select: { id: true, title: true } },
+              mandate: { select: { id: true, title: true } },
               offer: { select: { id: true, status: true } },
               candidateProfile: {
                 select: {
@@ -331,6 +332,7 @@ export class CandidatesService {
       include: {
         candidate: true,
         hiringPlan: { select: { id: true, title: true } },
+        mandate: { select: { id: true, title: true } },
       },
     });
 
@@ -340,11 +342,13 @@ export class CandidatesService {
         {
           id: app.id,
           hiringPlanId: app.hiringPlanId,
+          mandateId: app.mandateId,
           status: app.status,
           aiMatchScore: app.aiMatchScore,
           aiMatchSummary: app.aiMatchSummary,
           appliedAt: app.appliedAt,
           hiringPlan: app.hiringPlan,
+          mandate: app.mandate,
         },
       ],
     }));

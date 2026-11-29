@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 
 describe('AuthService - Admin Protection and Identity Verification', () => {
@@ -14,13 +14,23 @@ describe('AuthService - Admin Protection and Identity Verification', () => {
       user: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
+        count: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
         create: jest.fn(),
       },
       organization: {
         findFirst: jest.fn(),
+        delete: jest.fn(),
         create: jest.fn(),
       },
+      mandate: { count: jest.fn() },
+      hiringAssessment: { count: jest.fn() },
+      offer: { count: jest.fn() },
+      bgvProfile: { count: jest.fn() },
+      rewardTracking: { count: jest.fn() },
+      recruiterProfile: { findUnique: jest.fn() },
+      candidateProfile: { findUnique: jest.fn() },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -234,5 +244,31 @@ describe('AuthService - Admin Protection and Identity Verification', () => {
       },
       include: { organization: true },
     });
+  });
+
+  it('blocks resetRole when caller is the sole active ADMIN of an org with live data', async () => {
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      id: 'sole-admin-1',
+      auth0Sub: 'auth0|sole-admin',
+      email: 'admin@acme.com',
+      role: Role.ADMIN,
+      isActive: true,
+      orgId: 'org-acme',
+      organization: { id: 'org-acme', name: 'Acme' },
+    });
+    prismaMock.user.count
+      .mockResolvedValueOnce(0) // otherActiveAdmins
+      .mockResolvedValueOnce(1); // otherUsers
+    prismaMock.mandate.count.mockResolvedValueOnce(1);
+    prismaMock.hiringAssessment.count.mockResolvedValueOnce(0);
+    prismaMock.offer.count.mockResolvedValueOnce(1);
+    prismaMock.bgvProfile.count.mockResolvedValueOnce(0);
+    prismaMock.rewardTracking.count.mockResolvedValueOnce(0);
+
+    await expect(authService.resetRole('auth0|sole-admin')).rejects.toThrow(
+      ForbiddenException,
+    );
+    expect(prismaMock.user.delete).not.toHaveBeenCalled();
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
 });

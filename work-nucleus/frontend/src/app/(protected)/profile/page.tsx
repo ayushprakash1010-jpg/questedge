@@ -496,7 +496,7 @@ export default function UnifiedProfilePage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {!isDemo && (
+          {!isDemo && !(isCompany && isAdmin && org) && (
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/60">
             <div className="space-y-1">
               <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
@@ -514,6 +514,28 @@ export default function UnifiedProfilePage() {
               onClick={() => setResetOpen(true)}
             >
               Reset Role
+            </Button>
+          </div>
+          )}
+
+          {!isDemo && isCompany && isAdmin && org && (
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/60">
+            <div className="space-y-1">
+              <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <RefreshCw className={`h-4 w-4 ${theme.cardIcon}`} />
+                Organization Administrator Lock
+              </h4>
+              <p className="text-xs text-slate-500 max-w-xl">
+                Organization Admin accounts stay bound to {org.name} so active mandates, offers, and team members cannot be locked out.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs shrink-0"
+              onClick={() => router.push("/admin/users")}
+            >
+              Manage Team
             </Button>
           </div>
           )}

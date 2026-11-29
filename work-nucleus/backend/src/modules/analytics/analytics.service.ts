@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ApplicationStatus, HiringPlanStatus } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 
-const TTL_MS = 5 * 60 * 1000; // 5 minutes
+const TTL_MS = 60 * 1000; // 1 minute
 
 @Injectable()
 export class AnalyticsService {
@@ -17,15 +17,25 @@ export class AnalyticsService {
     @Optional() private readonly aiCost?: AiCostService,
   ) {}
 
-  private async cached<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const entry = this.memCache.get(key);
-    if (entry && entry.expiry > Date.now()) return entry.data as T;
+  private async cached<T>(
+    key: string,
+    fn: () => Promise<T>,
+    bypass = false,
+  ): Promise<T> {
+    if (!bypass) {
+      const entry = this.memCache.get(key);
+      if (entry && entry.expiry > Date.now()) return entry.data as T;
+    }
     const result = await fn();
     this.memCache.set(key, { data: result, expiry: Date.now() + TTL_MS });
     return result;
   }
 
-  async getOverview(orgId: string) {
+  async getOverview(
+    orgId: string,
+    opts: { includeHiringPlans?: boolean; fresh?: boolean } = {},
+  ) {
+    const includeHiringPlans = opts.includeHiringPlans !== false;
     if (!orgId) {
       return {
         activePlans: 0,
@@ -53,124 +63,206 @@ export class AnalyticsService {
         recentActivity: [],
       };
     }
-    return this.cached(`overview:${orgId}`, async () => {
-      const publicPlanExclusion = {
-        OR: [
-          { notes: null },
-          { notes: { not: { startsWith: '[MANDATE_PIPELINE:' } } },
-        ],
-      };
-      const [
-        activePlans,
-        totalRolesAgg,
-        mandateOpeningsAgg,
-        activeMandates,
-        planPipeline,
-        mandateAppPipeline,
-        referralPipeline,
-        planSelected,
-        referralSelected,
-        planRejected,
-        referralRejected,
-      ] = await Promise.all([
-        this.prisma.hiringPlan.count({
-          where: { orgId, status: HiringPlanStatus.ACTIVE, ...publicPlanExclusion },
-        }),
-        this.prisma.hiringPlan.aggregate({
-          where: {
-            orgId,
-            status: {
-              in: [HiringPlanStatus.ACTIVE, HiringPlanStatus.COMPLETED],
+    return this.cached(
+      `overview:${orgId}:${includeHiringPlans ? 'all' : 'mandates'}`,
+      async () => {
+        const publicPlanExclusion = {
+          OR: [
+            { notes: null },
+            { notes: { not: { startsWith: '[MANDATE_PIPELINE:' } } },
+          ],
+        };
+        const mandateAppScope = {
+          OR: [
+            { mandate: { orgId } },
+            { hiringPlan: { orgId, notes: { startsWith: '[MANDATE_PIPELINE:' } } },
+          ],
+        };
+        const [
+          activePlans,
+          totalRolesAgg,
+          mandateOpeningsAgg,
+          filledMandateOpeningsAgg,
+          activeMandates,
+          planPipeline,
+          mandateAppPipeline,
+          referralPipeline,
+          planSelected,
+          mandateDirectSelected,
+          referralSelected,
+          planRejected,
+          mandateDirectRejected,
+          referralRejected,
+        ] = await Promise.all([
+          includeHiringPlans
+            ? this.prisma.hiringPlan.count({
+                where: { orgId, status: HiringPlanStatus.ACTIVE, ...publicPlanExclusion },
+              })
+            : Promise.resolve(0),
+          includeHiringPlans
+            ? this.prisma.hiringPlan.aggregate({
+                where: {
+                  orgId,
+                  status: {
+                    in: [HiringPlanStatus.ACTIVE, HiringPlanStatus.COMPLETED],
+                  },
+                  ...publicPlanExclusion,
+                },
+                _sum: { totalRoles: true, filledRoles: true },
+              })
+            : Promise.resolve({ _sum: { totalRoles: 0, filledRoles: 0 } }),
+          this.prisma.mandate.aggregate({
+            where: { orgId, status: 'ACTIVE' },
+            _sum: { numberOfOpenings: true },
+          }),
+          this.prisma.mandate.aggregate({
+            where: { orgId, status: 'FILLED' },
+            _sum: { numberOfOpenings: true },
+          }),
+          this.prisma.mandate.count({ where: { orgId, status: 'ACTIVE' } }),
+          includeHiringPlans
+            ? this.prisma.candidateApplication.count({
+                where: {
+                  hiringPlan: { orgId, ...publicPlanExclusion },
+                  mandateId: null,
+                  status: ApplicationStatus.ACTIVE,
+                },
+              })
+            : Promise.resolve(0),
+          this.prisma.candidateApplication.count({
+            where: {
+              ...mandateAppScope,
+              referralId: null,
+              status: ApplicationStatus.ACTIVE,
             },
-            ...publicPlanExclusion,
-          },
-          _sum: { totalRoles: true, filledRoles: true },
-        }),
-        this.prisma.mandate.aggregate({
-          where: { orgId, status: 'ACTIVE' },
-          _sum: { numberOfOpenings: true },
-        }),
-        this.prisma.mandate.count({ where: { orgId, status: 'ACTIVE' } }),
-        this.prisma.candidateApplication.count({
-          where: { hiringPlan: { orgId }, mandateId: null, status: ApplicationStatus.ACTIVE },
-        }),
-        this.prisma.candidateApplication.count({
-          where: { mandate: { orgId }, referralId: null, status: ApplicationStatus.ACTIVE },
-        }),
-        this.prisma.referral.count({
-          where: {
-            mandate: { orgId },
-            status: {
-              in: [
-                'PENDING_CONSENT',
-                'CONSENT_REQUESTED',
-                'CANDIDATE_ACCEPTED',
-                'ACTIVATED',
-                'UNDER_REVIEW',
-                'SHORTLISTED',
-                'INTERVIEW',
-              ],
+          }),
+          this.prisma.referral.count({
+            where: {
+              mandate: { orgId },
+              status: {
+                in: [
+                  'PENDING_CONSENT',
+                  'CONSENT_REQUESTED',
+                  'CANDIDATE_ACCEPTED',
+                  'ACTIVATED',
+                  'UNDER_REVIEW',
+                  'SHORTLISTED',
+                  'INTERVIEW',
+                ],
+              },
             },
-          },
-        }),
-        this.prisma.candidateApplication.count({
-          where: { hiringPlan: { orgId }, referralId: null, status: ApplicationStatus.SELECTED },
-        }),
-        this.prisma.referral.count({
-          where: { mandate: { orgId }, status: { in: ['SELECTED', 'HIRED'] } },
-        }),
-        this.prisma.candidateApplication.count({
-          where: { hiringPlan: { orgId }, referralId: null, status: ApplicationStatus.REJECTED },
-        }),
-        this.prisma.referral.count({
-          where: {
-            mandate: { orgId },
-            status: { in: ['REJECTED', 'CANDIDATE_DECLINED', 'WITHDRAWN'] },
-          },
-        }),
-      ]);
+          }),
+          includeHiringPlans
+            ? this.prisma.candidateApplication.count({
+                where: {
+                  hiringPlan: { orgId, ...publicPlanExclusion },
+                  mandateId: null,
+                  referralId: null,
+                  status: ApplicationStatus.SELECTED,
+                },
+              })
+            : Promise.resolve(0),
+          this.prisma.candidateApplication.count({
+            where: {
+              ...mandateAppScope,
+              referralId: null,
+              status: ApplicationStatus.SELECTED,
+            },
+          }),
+          this.prisma.referral.count({
+            where: { mandate: { orgId }, status: { in: ['SELECTED', 'HIRED'] } },
+          }),
+          includeHiringPlans
+            ? this.prisma.candidateApplication.count({
+                where: {
+                  hiringPlan: { orgId, ...publicPlanExclusion },
+                  mandateId: null,
+                  referralId: null,
+                  status: ApplicationStatus.REJECTED,
+                },
+              })
+            : Promise.resolve(0),
+          this.prisma.candidateApplication.count({
+            where: {
+              ...mandateAppScope,
+              referralId: null,
+              status: ApplicationStatus.REJECTED,
+            },
+          }),
+          this.prisma.referral.count({
+            where: {
+              mandate: { orgId },
+              status: { in: ['REJECTED', 'CANDIDATE_DECLINED', 'WITHDRAWN'] },
+            },
+          }),
+        ]);
 
-      const planTotal = totalRolesAgg._sum.totalRoles || 0;
-      const planFilled = totalRolesAgg._sum.filledRoles || 0;
-      const mandateOpenings =
-        mandateOpeningsAgg._sum.numberOfOpenings ||
-        (activeMandates > 0 ? activeMandates : 0);
+        const planTotal = includeHiringPlans ? (totalRolesAgg._sum.totalRoles || 0) : 0;
+        const planFilled = includeHiringPlans ? (totalRolesAgg._sum.filledRoles || 0) : 0;
+        const mandateOpenings =
+          mandateOpeningsAgg._sum.numberOfOpenings ||
+          (activeMandates > 0 ? activeMandates : 0);
+        const mandateFilled = filledMandateOpeningsAgg._sum.numberOfOpenings || 0;
 
-      const totalRoles = planTotal + mandateOpenings;
-      const filledRoles = planFilled;
-      const openRoles = planTotal - planFilled + mandateOpenings;
-      const fillRate =
-        totalRoles > 0 ? Math.round((filledRoles / totalRoles) * 100) : 0;
+        const totalRoles = planTotal + mandateOpenings + mandateFilled;
+        const filledRoles = planFilled + mandateFilled;
+        const openRoles = Math.max(0, planTotal - planFilled) + mandateOpenings;
+        const fillRate =
+          totalRoles > 0 ? Math.round((filledRoles / totalRoles) * 100) : 0;
 
-      const pipelineCandidates =
-        planPipeline + mandateAppPipeline + referralPipeline;
-      const selectedCount = planSelected + referralSelected;
-      const rejectedCount = planRejected + referralRejected;
+        const pipelineCandidates =
+          planPipeline + mandateAppPipeline + referralPipeline;
+        const selectedCount = planSelected + mandateDirectSelected + referralSelected;
+        const rejectedCount = planRejected + mandateDirectRejected + referralRejected;
 
-      // Avg time-to-hire for completed applications
-      const completedApps = await this.prisma.candidateApplication.findMany({
-        where: {
-          hiringPlan: { orgId },
-          status: {
-            in: [ApplicationStatus.SELECTED, ApplicationStatus.REJECTED],
-          },
-          completedAt: { not: null },
-        },
-        select: { appliedAt: true, completedAt: true },
-      });
+        // Avg time-to-hire across selected/hired candidates (excluding rejected apps)
+        const [selectedApps, selectedReferrals] = await Promise.all([
+          this.prisma.candidateApplication.findMany({
+            where: {
+              ...(includeHiringPlans ? { hiringPlan: { orgId } } : mandateAppScope),
+              status: ApplicationStatus.SELECTED,
+              completedAt: { not: null },
+            },
+            select: { appliedAt: true, completedAt: true },
+          }),
+          this.prisma.referral.findMany({
+            where: {
+              mandate: { orgId },
+              status: { in: ['SELECTED', 'HIRED'] },
+            },
+            select: { createdAt: true, updatedAt: true },
+          }),
+        ]);
 
-      let avgTimeToHire = 0;
-      if (completedApps.length > 0) {
-        const totalDays = completedApps.reduce((sum, a) => {
-          const days = Math.ceil(
-            (new Date(a.completedAt!).getTime() -
-              new Date(a.appliedAt).getTime()) /
-              (1000 * 60 * 60 * 24),
-          );
-          return sum + days;
-        }, 0);
-        avgTimeToHire = Math.round(totalDays / completedApps.length);
-      }
+        const hireDurationsDays = [
+          ...selectedApps.map((a) =>
+            Math.max(
+              1,
+              Math.ceil(
+                (new Date(a.completedAt!).getTime() -
+                  new Date(a.appliedAt).getTime()) /
+                  (1000 * 60 * 60 * 24),
+              ),
+            ),
+          ),
+          ...selectedReferrals.map((r) =>
+            Math.max(
+              1,
+              Math.ceil(
+                (new Date(r.updatedAt).getTime() - new Date(r.createdAt).getTime()) /
+                  (1000 * 60 * 60 * 24),
+              ),
+            ),
+          ),
+        ];
+
+        const avgTimeToHire =
+          hireDurationsDays.length > 0
+            ? Math.round(
+                hireDurationsDays.reduce((sum, d) => sum + d, 0) /
+                  hireDurationsDays.length,
+              )
+            : 0;
 
       // 6-month trend (plans created per month)
       const sixMonthsAgo = new Date();
@@ -295,24 +387,37 @@ export class AnalyticsService {
           timestamp: r.createdAt.toISOString(),
         })),
       };
-    });
+    }, opts.fresh === true);
   }
 
-  async getPipelineFunnel(orgId: string, hiringPlanId?: string) {
+  async getPipelineFunnel(
+    orgId: string,
+    hiringPlanId?: string,
+    opts: { includeHiringPlans?: boolean; fresh?: boolean } = {},
+  ) {
+    const includeHiringPlans = opts.includeHiringPlans !== false;
     if (!orgId) return [];
     const cacheKey = hiringPlanId
       ? `funnel:${orgId}:${hiringPlanId}`
-      : `funnel:${orgId}`;
-    return this.cached(cacheKey, async () => {
-      const planFilter = hiringPlanId
-        ? { hiringPlanId }
-        : { hiringPlan: { orgId } };
+      : `funnel:${orgId}:${includeHiringPlans ? 'all' : 'mandates'}`;
+    return this.cached(
+      cacheKey,
+      async () => {
+        const orgScope = includeHiringPlans
+          ? { hiringPlan: { orgId } }
+          : {
+              OR: [
+                { mandate: { orgId } },
+                { hiringPlan: { orgId, notes: { startsWith: '[MANDATE_PIPELINE:' } } },
+              ],
+            };
+        const planFilter = hiringPlanId ? { hiringPlanId } : orgScope;
 
-      const stages = await this.prisma.pipelineStage.findMany({
-        where: hiringPlanId ? { hiringPlanId } : { hiringPlan: { orgId } },
-        orderBy: { stageOrder: 'asc' },
-        select: { id: true, name: true, stageType: true, stageOrder: true },
-      });
+        const stages = await this.prisma.pipelineStage.findMany({
+          where: hiringPlanId ? { hiringPlanId } : orgScope,
+          orderBy: { stageOrder: 'asc' },
+          select: { id: true, name: true, stageType: true, stageOrder: true },
+        });
 
       if (stages.length === 0) {
         const referrals = await this.prisma.referral.findMany({
@@ -505,24 +610,40 @@ export class AnalyticsService {
       );
 
       return stageData;
-    });
+    }, opts.fresh === true);
   }
 
   async getTimeToHire(
     orgId: string,
     groupBy: 'role' | 'department' | 'quarter' = 'department',
+    opts: { includeHiringPlans?: boolean; fresh?: boolean } = {},
   ) {
+    const includeHiringPlans = opts.includeHiringPlans !== false;
     if (!orgId) {
       return { byGroup: [], trend: [] };
     }
-    return this.cached(`tth:${orgId}:${groupBy}`, async () => {
-      const [apps, hiredRefs] = await Promise.all([
-        this.prisma.candidateApplication.findMany({
-          where: {
-            hiringPlan: { orgId },
-            status: ApplicationStatus.SELECTED,
-            completedAt: { not: null },
-          },
+    return this.cached(
+      `tth:${orgId}:${groupBy}:${includeHiringPlans ? 'all' : 'mandates'}`,
+      async () => {
+        const [apps, hiredRefs] = await Promise.all([
+          this.prisma.candidateApplication.findMany({
+            where: {
+              ...(includeHiringPlans
+                ? { hiringPlan: { orgId } }
+                : {
+                    OR: [
+                      { mandate: { orgId } },
+                      {
+                        hiringPlan: {
+                          orgId,
+                          notes: { startsWith: '[MANDATE_PIPELINE:' },
+                        },
+                      },
+                    ],
+                  }),
+              status: ApplicationStatus.SELECTED,
+              completedAt: { not: null },
+            },
           include: {
             hiringPlan: {
               select: {
@@ -655,10 +776,10 @@ export class AnalyticsService {
       }
 
       return { byGroup: result, trend };
-    });
+    }, opts.fresh === true);
   }
 
-  async getCostTracking(orgId: string) {
+  async getCostTracking(orgId: string, opts: { fresh?: boolean } = {}) {
     if (!orgId) return [];
     return this.cached(`cost:${orgId}`, async () => {
       const plans = await this.prisma.hiringPlan.findMany({
@@ -714,14 +835,35 @@ export class AnalyticsService {
       );
 
       return result;
-    });
+    }, opts.fresh === true);
   }
 
-  async getInterviewerStats(orgId: string) {
+  async getInterviewerStats(
+    orgId: string,
+    opts: { includeHiringPlans?: boolean; fresh?: boolean } = {},
+  ) {
+    const includeHiringPlans = opts.includeHiringPlans !== false;
     if (!orgId) return [];
-    return this.cached(`interviewers:${orgId}`, async () => {
-      const feedbacks = await this.prisma.interviewFeedback.findMany({
-        where: { application: { hiringPlan: { orgId } }, isSubmitted: true },
+    return this.cached(
+      `interviewers:${orgId}:${includeHiringPlans ? 'all' : 'mandates'}`,
+      async () => {
+        const feedbacks = await this.prisma.interviewFeedback.findMany({
+          where: {
+            application: includeHiringPlans
+              ? { hiringPlan: { orgId } }
+              : {
+                  OR: [
+                    { mandate: { orgId } },
+                    {
+                      hiringPlan: {
+                        orgId,
+                        notes: { startsWith: '[MANDATE_PIPELINE:' },
+                      },
+                    },
+                  ],
+                },
+            isSubmitted: true,
+          },
         include: {
           interviewer: { select: { id: true, name: true } },
         },
@@ -784,10 +926,10 @@ export class AnalyticsService {
           recommendations: m.recommendations,
         }))
         .sort((a, b) => b.totalInterviews - a.totalInterviews);
-    });
+    }, opts.fresh === true);
   }
 
-  async getHiringProgress(orgId: string) {
+  async getHiringProgress(orgId: string, opts: { fresh?: boolean } = {}) {
     if (!orgId) return [];
     return this.cached(`progress:${orgId}`, async () => {
       const plans = await this.prisma.hiringPlan.findMany({
@@ -830,15 +972,33 @@ export class AnalyticsService {
             : 0,
         status: p.status,
       }));
-    });
+    }, opts.fresh === true);
   }
 
-  async getSourceEffectiveness(orgId: string) {
+  async getSourceEffectiveness(
+    orgId: string,
+    opts: { includeHiringPlans?: boolean; fresh?: boolean } = {},
+  ) {
+    const includeHiringPlans = opts.includeHiringPlans !== false;
     if (!orgId) return [];
-    return this.cached(`sources:${orgId}`, async () => {
-      const apps = await this.prisma.candidateApplication.findMany({
-        where: { hiringPlan: { orgId } },
-        select: {
+    return this.cached(
+      `sources:${orgId}:${includeHiringPlans ? 'all' : 'mandates'}`,
+      async () => {
+        const apps = await this.prisma.candidateApplication.findMany({
+          where: includeHiringPlans
+            ? { hiringPlan: { orgId } }
+            : {
+                OR: [
+                  { mandate: { orgId } },
+                  {
+                    hiringPlan: {
+                      orgId,
+                      notes: { startsWith: '[MANDATE_PIPELINE:' },
+                    },
+                  },
+                ],
+              },
+          select: {
           id: true,
           status: true,
           totalScore: true,
@@ -904,7 +1064,7 @@ export class AnalyticsService {
               : 0,
         }))
         .sort((a, b) => b.candidates - a.candidates);
-    });
+    }, opts.fresh === true);
   }
 
   async getLatestInsights(orgId: string) {

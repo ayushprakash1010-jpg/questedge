@@ -36,8 +36,12 @@ export async function GET(req: NextRequest) {
     // Forward query params
     const hiringPlanId = req.nextUrl.searchParams.get("hiringPlanId");
     const groupBy = req.nextUrl.searchParams.get("groupBy");
+    const includePlans = req.nextUrl.searchParams.get("includePlans");
+    const fresh = req.nextUrl.searchParams.get("fresh");
     if (hiringPlanId) params.set("hiringPlanId", hiringPlanId);
     if (groupBy) params.set("groupBy", groupBy);
+    if (includePlans) params.set("includePlans", includePlans);
+    if (fresh) params.set("fresh", fresh);
 
     const apiUrl = getApiUrl();
     const endpoint = `${apiUrl}/api/v1/analytics/${type}${params.toString() ? `?${params}` : ""}`;

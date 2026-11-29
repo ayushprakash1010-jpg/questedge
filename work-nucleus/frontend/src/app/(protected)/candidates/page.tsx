@@ -44,6 +44,7 @@ import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 interface Application {
   id: string;
   hiringPlanId: string;
+  mandateId?: string | null;
   status: string;
   isReferral?: boolean;
   offer?: { id: string; status: string } | null;
@@ -51,6 +52,23 @@ interface Application {
   aiMatchSummary: string | null;
   appliedAt: string;
   hiringPlan: { id: string; title: string };
+  mandate?: { id: string; title: string } | null;
+}
+
+function getApplicationHref(app: Application): string | null {
+  if (app.isReferral) {
+    return `/mandates/${app.mandateId || app.hiringPlanId}/referrals`;
+  }
+  if (app.mandateId) {
+    return `/mandates/${app.mandateId}`;
+  }
+  if (PORTAL_LAUNCH_FLAGS.company.hiringPlans && app.hiringPlanId) {
+    return `/hiring-plans/${app.hiringPlanId}?appId=${app.id}`;
+  }
+  if (app.offer?.id) {
+    return `/offers/${app.offer.id}`;
+  }
+  return app.status === "SELECTED" ? `/candidates/${app.id}/joining` : null;
 }
 
 interface Candidate {
@@ -303,12 +321,14 @@ export default function CandidatesPage() {
   // Derived: set of normalized names that appear more than once in the current page
   const duplicateNameSet = buildDuplicateNameSet(candidates);
 
-  // Fetch hiring plans & mandates for filter dropdown
+  // Fetch hiring plans (when enabled) & mandates for filter dropdown
   useEffect(() => {
     Promise.all([
-      fetch("/api/hiring-plans?limit=100")
-        .then((r) => (r.ok ? r.json() : {}))
-        .catch(() => ({})),
+      PORTAL_LAUNCH_FLAGS.company.hiringPlans
+        ? fetch("/api/hiring-plans?limit=100")
+            .then((r) => (r.ok ? r.json() : {}))
+            .catch(() => ({}))
+        : Promise.resolve({}),
       fetch("/api/mandates?limit=100")
         .then((r) => (r.ok ? r.json() : {}))
         .catch(() => ({})),
@@ -667,10 +687,10 @@ export default function CandidatesPage() {
                           )}
 
                           {/* Plan / Mandate Title */}
-                          {mainApp?.hiringPlan?.title && (
+                          {(mainApp?.mandate?.title || mainApp?.hiringPlan?.title) && (
                             <div className="mb-2.5">
                               <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 max-w-full truncate">
-                                📋 {mainApp.hiringPlan.title}
+                                📋 {mainApp.mandate?.title || mainApp.hiringPlan.title}
                               </span>
                             </div>
                           )}
@@ -699,17 +719,18 @@ export default function CandidatesPage() {
                                     Joining
                                   </Link>
                                 )}
-                                <Link
-                                  href={
-                                    mainApp.isReferral
-                                      ? `/mandates/${mainApp.hiringPlanId}/referrals`
-                                      : `/hiring-plans/${mainApp.hiringPlanId}?appId=${mainApp.id}`
-                                  }
-                                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-0.5"
-                                >
-                                  View
-                                  <ArrowRight className="h-3 w-3" />
-                                </Link>
+                                {(() => {
+                                  const appHref = getApplicationHref(mainApp);
+                                  return appHref ? (
+                                    <Link
+                                      href={appHref}
+                                      className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-0.5"
+                                    >
+                                      View
+                                      <ArrowRight className="h-3 w-3" />
+                                    </Link>
+                                  ) : null;
+                                })()}
                               </div>
                             ) : (
                               <span className="text-[10px] text-slate-400">
@@ -851,18 +872,27 @@ export default function CandidatesPage() {
                               className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3"
                             >
                               <div className="flex items-center gap-3">
-                                <Link
-                                  href={
-                                    app.isReferral
-                                      ? `/mandates/${app.hiringPlanId}/referrals`
-                                      : `/hiring-plans/${app.hiringPlanId}?appId=${app.id}`
-                                  }
-                                  className="text-sm font-medium text-indigo-600 hover:underline"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  {app.hiringPlan?.title || "View Position"}
-                                  <ExternalLink className="ml-1 inline h-3 w-3" />
-                                </Link>
+                                {(() => {
+                                  const appHref = getApplicationHref(app);
+                                  const title =
+                                    app.mandate?.title ||
+                                    app.hiringPlan?.title ||
+                                    "View Position";
+                                  return appHref ? (
+                                    <Link
+                                      href={appHref}
+                                      className="text-sm font-medium text-indigo-600 hover:underline"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      {title}
+                                      <ExternalLink className="ml-1 inline h-3 w-3" />
+                                    </Link>
+                                  ) : (
+                                    <span className="text-sm font-medium text-slate-800">
+                                      {title}
+                                    </span>
+                                  );
+                                })()}
                                 {!app.isReferral && app.status === "SELECTED" && (
                                   <Link
                                     href={app.offer?.id ? `/offers/${app.offer.id}` : `/candidates/${app.id}/joining`}

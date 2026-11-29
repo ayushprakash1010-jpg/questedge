@@ -272,6 +272,20 @@ export default function BgvListPage() {
   const [packageChecks, setPackageChecks] = useState<string[]>(DEFAULT_PACKAGE_KEYS);
   const [customisingPackage, setCustomisingPackage] = useState(false);
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("questedge_bgv_default_package");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setPackageChecks(parsed.filter((k) => typeof k === "string"));
+        }
+      }
+    } catch {
+      // ignore localStorage errors
+    }
+  }, []);
+
   const [initiateOpen, setInitiateOpen] = useState(false);
   const [candidates, setCandidates] = useState<BgvCandidateOption[]>([]);
   const [loadingCandidates, setLoadingCandidates] = useState(false);
@@ -466,9 +480,13 @@ export default function BgvListPage() {
               >
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", s.dot)} />
                 <span>
-                  <span className="block text-base font-bold text-slate-900">
-                    {counts[s.key] ?? 0}
-                  </span>
+                  {loading ? (
+                    <span className="mt-0.5 mb-1 block h-5 w-6 animate-pulse rounded bg-slate-200" />
+                  ) : (
+                    <span className="block text-base font-bold text-slate-900">
+                      {counts[s.key] ?? 0}
+                    </span>
+                  )}
                   <span className="block text-[11px] text-slate-500">
                     {s.label}
                   </span>
@@ -486,7 +504,20 @@ export default function BgvListPage() {
               <Button
                 variant={customisingPackage ? "default" : "outline"}
                 size="sm"
-                onClick={() => setCustomisingPackage((v) => !v)}
+                onClick={() => {
+                  if (customisingPackage) {
+                    try {
+                      localStorage.setItem(
+                        "questedge_bgv_default_package",
+                        JSON.stringify(packageChecks)
+                      );
+                    } catch {
+                      // ignore localStorage errors
+                    }
+                    toast.success("Default check package saved");
+                  }
+                  setCustomisingPackage((v) => !v);
+                }}
               >
                 {customisingPackage ? "Done" : "Customise"}
               </Button>
@@ -539,8 +570,12 @@ export default function BgvListPage() {
                 <span className="text-xs text-slate-500">Active Vendor:</span>
                 <Select className="w-44 text-xs" value={orgBgvProvider} disabled>
                   <option value="authbridge">AuthBridge</option>
-                  <option value="ongrid">OnGrid</option>
-                  <option value="idfy">IDfy</option>
+                  <option value="ongrid" disabled>
+                    OnGrid (Coming soon)
+                  </option>
+                  <option value="idfy" disabled>
+                    IDfy (Coming soon)
+                  </option>
                 </Select>
                 <Link
                   href="/admin/settings"
@@ -1136,17 +1171,9 @@ function BgvDetailRail({
                   size="sm"
                   className="w-full justify-center text-[11px]"
                 >
-                  Review
+                  Review &amp; Resolve Discrepancy
                 </Button>
               </Link>
-              <Button
-                variant="outline"
-                size="sm"
-                className="flex-1 justify-center text-[11px]"
-                disabled
-              >
-                Request Clarification
-              </Button>
             </div>
           </div>
         </div>

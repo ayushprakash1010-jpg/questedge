@@ -1,6 +1,7 @@
 import {
   Injectable,
   ConflictException,
+  ForbiddenException,
   UnauthorizedException,
   Logger,
 } from '@nestjs/common';
@@ -93,6 +94,53 @@ export class AuthService {
         include: { organization: true },
       });
       if (user) {
+        if (user.role === Role.ADMIN && user.isActive) {
+          const [
+            otherActiveAdmins,
+            otherUsers,
+            mandateCount,
+            assessmentCount,
+            offerCount,
+            bgvCount,
+            rewardCount,
+          ] = await Promise.all([
+            this.prisma.user.count({
+              where: {
+                orgId: user.orgId,
+                role: Role.ADMIN,
+                isActive: true,
+                id: { not: user.id },
+              },
+            }),
+            this.prisma.user.count({
+              where: {
+                orgId: user.orgId,
+                isActive: true,
+                id: { not: user.id },
+              },
+            }),
+            this.prisma.mandate.count({ where: { orgId: user.orgId } }),
+            this.prisma.hiringAssessment.count({ where: { orgId: user.orgId } }),
+            this.prisma.offer.count({ where: { orgId: user.orgId } }),
+            this.prisma.bgvProfile.count({ where: { orgId: user.orgId } }),
+            this.prisma.rewardTracking.count({ where: { orgId: user.orgId } }),
+          ]);
+
+          const hasLiveOrgActivity =
+            otherUsers > 0 ||
+            mandateCount > 0 ||
+            assessmentCount > 0 ||
+            offerCount > 0 ||
+            bgvCount > 0 ||
+            rewardCount > 0;
+
+          if (otherActiveAdmins === 0 && hasLiveOrgActivity) {
+            throw new ForbiddenException(
+              'Cannot reset role while you are the sole active administrator of an organization with active team members or hiring data. Promote another team member to ADMIN first.',
+            );
+          }
+        }
+
         // Delete user record cleanly only if no audit/referential history exists; otherwise unlink both sub & email so re-onboarding doesn't 409 and audit logs remain intact
         await this.prisma.user.delete({ where: { id: user.id } }).catch(async (e) => {
           this.logger.warn(`Could not hard-delete user ${user.id}, unlinking auth0Sub & email: ${e.message}`);
@@ -187,6 +235,9 @@ export class AuthService {
       this.logger.log(`Reset role for auth0Sub: ${auth0Sub}`);
       return { success: true };
     } catch (err) {
+      if (err instanceof ForbiddenException) {
+        throw err;
+      }
       this.logger.error(`Failed to reset role for ${auth0Sub}: ${err.message}`);
       throw new ConflictException(
         'Cannot reset role. Please contact support if the issue persists.',

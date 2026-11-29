@@ -246,7 +246,7 @@ export default function OrgSettingsPage() {
               </div>
               <Select
                 id="bgv-provider"
-                className="w-44 shrink-0"
+                className="w-52 shrink-0"
                 value={settings?.bgvProvider || "authbridge"}
                 onChange={(e) =>
                   setSettings({
@@ -256,8 +256,12 @@ export default function OrgSettingsPage() {
                 }
               >
                 <option value="authbridge">AuthBridge</option>
-                <option value="ongrid">OnGrid</option>
-                <option value="idfy">IDfy</option>
+                <option value="ongrid" disabled>
+                  OnGrid (Coming soon)
+                </option>
+                <option value="idfy" disabled>
+                  IDfy (Coming soon)
+                </option>
               </Select>
             </div>
           </CardContent>

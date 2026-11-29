@@ -382,43 +382,63 @@ function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
     });
   };
 
-  const fetchAll = useCallback(async (isSilent = false) => {
-    if (!isSilent) setLoading(true);
-    setRefreshing(true);
-    try {
-      const [ov, fn, pr, co, iv, sr, tth, savedInsights] = await Promise.all([
-        fetch("/api/analytics?type=overview").then((r) => (r.ok ? r.json() : null)),
-        fetch("/api/analytics?type=funnel").then((r) => (r.ok ? r.json() : [])),
-        fetch("/api/analytics?type=progress").then((r) => (r.ok ? r.json() : [])),
-        fetch("/api/analytics?type=cost").then((r) => (r.ok ? r.json() : [])),
-        fetch("/api/analytics?type=interviewers").then((r) => (r.ok ? r.json() : [])),
-        fetch("/api/analytics?type=sources").then((r) => (r.ok ? r.json() : [])),
-        fetch("/api/analytics?type=time-to-hire").then((r) =>
-          r.ok ? r.json() : { trend: [] }
-        ),
-        fetch("/api/analytics?type=insights").then((r) => (r.ok ? r.json() : null)),
-      ]);
-      setOverview(ov);
-      setFunnel(Array.isArray(fn) ? fn : []);
-      setProgress(Array.isArray(pr) ? pr : []);
-      setCost(Array.isArray(co) ? co : []);
-      setInterviewers(Array.isArray(iv) ? iv : []);
-      setSources(Array.isArray(sr) ? sr : []);
-      setTimeToHire(tth || { trend: [] });
+  const showHiringPlans = PORTAL_LAUNCH_FLAGS.company.hiringPlans;
+  const showReports = PORTAL_LAUNCH_FLAGS.company.reports;
 
-      if (savedInsights?.insights) {
-        setInsights(Array.isArray(savedInsights.insights) ? savedInsights.insights : []);
-        setInsightsGeneratedAt(savedInsights.generatedAt || null);
-        setInsightsGeneratedBy(savedInsights.generatedBy?.name || null);
+  const fetchAll = useCallback(
+    async (isSilent = false, forceFresh = false) => {
+      if (!isSilent) setLoading(true);
+      setRefreshing(true);
+      const planParam = showHiringPlans ? "true" : "false";
+      const freshParam = forceFresh ? "&fresh=1" : "";
+      try {
+        const [ov, fn, pr, co, iv, sr, tth, savedInsights] = await Promise.all([
+          fetch(`/api/analytics?type=overview&includePlans=${planParam}${freshParam}`).then((r) =>
+            r.ok ? r.json() : null
+          ),
+          fetch(`/api/analytics?type=funnel&includePlans=${planParam}${freshParam}`).then((r) =>
+            r.ok ? r.json() : []
+          ),
+          showHiringPlans
+            ? fetch(`/api/analytics?type=progress${freshParam}`).then((r) => (r.ok ? r.json() : []))
+            : Promise.resolve([]),
+          showHiringPlans
+            ? fetch(`/api/analytics?type=cost${freshParam}`).then((r) => (r.ok ? r.json() : []))
+            : Promise.resolve([]),
+          fetch(`/api/analytics?type=interviewers&includePlans=${planParam}${freshParam}`).then((r) =>
+            r.ok ? r.json() : []
+          ),
+          fetch(`/api/analytics?type=sources&includePlans=${planParam}${freshParam}`).then((r) =>
+            r.ok ? r.json() : []
+          ),
+          fetch(`/api/analytics?type=time-to-hire&includePlans=${planParam}${freshParam}`).then((r) =>
+            r.ok ? r.json() : { trend: [] }
+          ),
+          fetch("/api/analytics?type=insights").then((r) => (r.ok ? r.json() : null)),
+        ]);
+        setOverview(ov);
+        setFunnel(Array.isArray(fn) ? fn : []);
+        setProgress(Array.isArray(pr) ? pr : []);
+        setCost(Array.isArray(co) ? co : []);
+        setInterviewers(Array.isArray(iv) ? iv : []);
+        setSources(Array.isArray(sr) ? sr : []);
+        setTimeToHire(tth || { trend: [] });
+
+        if (savedInsights?.insights) {
+          setInsights(Array.isArray(savedInsights.insights) ? savedInsights.insights : []);
+          setInsightsGeneratedAt(savedInsights.generatedAt || null);
+          setInsightsGeneratedBy(savedInsights.generatedBy?.name || null);
+        }
+        setLastRefreshed(new Date());
+      } catch {
+        // ignore transient polling failure
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-      setLastRefreshed(new Date());
-    } catch {
-      // ignore transient polling failure
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+    },
+    [showHiringPlans]
+  );
 
   useEffect(() => {
     fetchAll();
@@ -456,8 +476,6 @@ function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
     return <BrandLoader fullscreen={false} message="Loading metrics & overview..." />;
   }
 
-  const showHiringPlans = PORTAL_LAUNCH_FLAGS.company.hiringPlans;
-  const showReports = PORTAL_LAUNCH_FLAGS.company.reports;
   const avgTtHGood = (overview?.avgTimeToHire ?? 0) < 35;
   const hasFunnelData = funnel.length > 0 && funnel.some((s) => s.entered > 0 || s.passed > 0);
   const hasProgressData = showHiringPlans && progress.length > 0;
@@ -599,7 +617,7 @@ function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
               variant="outline"
               size="sm"
               disabled={refreshing}
-              onClick={() => fetchAll(false)}
+              onClick={() => fetchAll(false, true)}
               className="h-8 gap-1.5 text-xs"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
@@ -699,7 +717,9 @@ function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
           subValue={
             overview?.fillRate && overview.fillRate > 0
               ? `${overview.fillRate}% fill rate · 35d target`
-              : "Awaiting first hire · 35d target"
+              : (overview?.selectedCount ?? 0) > 0
+                ? `${overview?.selectedCount} hired / selected · 35d target`
+                : "Awaiting first hire · 35d target"
           }
           icon={<Clock />}
           accent="emerald"

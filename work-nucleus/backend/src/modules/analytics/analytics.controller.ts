@@ -13,8 +13,15 @@ export class AnalyticsController {
 
   @Get('overview')
   @ApiOperation({ summary: 'Get dashboard overview KPIs' })
-  getOverview(@Req() req: any) {
-    return this.analyticsService.getOverview(req.user.orgId);
+  getOverview(
+    @Req() req: any,
+    @Query('includePlans') includePlans?: string,
+    @Query('fresh') fresh?: string,
+  ) {
+    return this.analyticsService.getOverview(req.user.orgId, {
+      includeHiringPlans: includePlans !== 'false',
+      fresh: fresh === '1' || fresh === 'true',
+    });
   }
 
   @Get('funnel')
@@ -22,10 +29,16 @@ export class AnalyticsController {
   getPipelineFunnel(
     @Req() req: any,
     @Query('hiringPlanId') hiringPlanId?: string,
+    @Query('includePlans') includePlans?: string,
+    @Query('fresh') fresh?: string,
   ) {
     return this.analyticsService.getPipelineFunnel(
       req.user.orgId,
       hiringPlanId,
+      {
+        includeHiringPlans: includePlans !== 'false',
+        fresh: fresh === '1' || fresh === 'true',
+      },
     );
   }
 
@@ -34,32 +47,55 @@ export class AnalyticsController {
   getTimeToHire(
     @Req() req: any,
     @Query('groupBy') groupBy?: 'role' | 'department' | 'quarter',
+    @Query('includePlans') includePlans?: string,
+    @Query('fresh') fresh?: string,
   ) {
-    return this.analyticsService.getTimeToHire(req.user.orgId, groupBy);
+    return this.analyticsService.getTimeToHire(req.user.orgId, groupBy, {
+      includeHiringPlans: includePlans !== 'false',
+      fresh: fresh === '1' || fresh === 'true',
+    });
   }
 
   @Get('cost')
   @ApiOperation({ summary: 'Get cost tracking per plan' })
-  getCostTracking(@Req() req: any) {
-    return this.analyticsService.getCostTracking(req.user.orgId);
+  getCostTracking(@Req() req: any, @Query('fresh') fresh?: string) {
+    return this.analyticsService.getCostTracking(req.user.orgId, {
+      fresh: fresh === '1' || fresh === 'true',
+    });
   }
 
   @Get('interviewers')
   @ApiOperation({ summary: 'Get interviewer performance stats' })
-  getInterviewerStats(@Req() req: any) {
-    return this.analyticsService.getInterviewerStats(req.user.orgId);
+  getInterviewerStats(
+    @Req() req: any,
+    @Query('includePlans') includePlans?: string,
+    @Query('fresh') fresh?: string,
+  ) {
+    return this.analyticsService.getInterviewerStats(req.user.orgId, {
+      includeHiringPlans: includePlans !== 'false',
+      fresh: fresh === '1' || fresh === 'true',
+    });
   }
 
   @Get('progress')
   @ApiOperation({ summary: 'Get hiring progress per plan' })
-  getHiringProgress(@Req() req: any) {
-    return this.analyticsService.getHiringProgress(req.user.orgId);
+  getHiringProgress(@Req() req: any, @Query('fresh') fresh?: string) {
+    return this.analyticsService.getHiringProgress(req.user.orgId, {
+      fresh: fresh === '1' || fresh === 'true',
+    });
   }
 
   @Get('sources')
   @ApiOperation({ summary: 'Get source effectiveness' })
-  getSourceEffectiveness(@Req() req: any) {
-    return this.analyticsService.getSourceEffectiveness(req.user.orgId);
+  getSourceEffectiveness(
+    @Req() req: any,
+    @Query('includePlans') includePlans?: string,
+    @Query('fresh') fresh?: string,
+  ) {
+    return this.analyticsService.getSourceEffectiveness(req.user.orgId, {
+      includeHiringPlans: includePlans !== 'false',
+      fresh: fresh === '1' || fresh === 'true',
+    });
   }
 
   @Get('insights')
