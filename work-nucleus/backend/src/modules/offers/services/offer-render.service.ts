@@ -7,12 +7,11 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { buildOfferHtml, renderTemplate } from './template-renderer';
+import { renderOfferPdfBuffer } from './offer-pdf-renderer';
+import { renderTemplate } from './template-renderer';
 
 /**
- * Renders an offer letter into a versioned S3 artefact. Currently writes HTML;
- * swap-in a puppeteer-based PDF print is gated on chromium availability in the
- * build image (see infra/docker — TODO: add @sparticuz/chromium layer).
+ * Renders an offer letter into a versioned PDF artifact stored in S3 using pure-Node pdfkit.
  */
 @Injectable()
 export class OfferRenderService {
@@ -134,23 +133,39 @@ export class OfferRenderService {
         : '';
       bodyHtml = `${renderedCustom}${compHtml}`;
     }
-    const html = buildOfferHtml({
-      bodyHtml,
-      branding: (offer.template.brandingJson as any) ?? {},
-      candidateName: offer.application.candidate.name,
+    const branding = (offer.template.brandingJson as any) ?? {};
+    const compensation = offer.compensation
+      ? {
+          currency: offer.compensation.currency,
+          fixedAnnual: offer.compensation.fixedAnnual.toString(),
+          variableAnnual: offer.compensation.variableAnnual.toString(),
+          joiningBonus: offer.compensation.joiningBonus.toString(),
+          retentionBonus: offer.compensation.retentionBonus.toString(),
+        }
+      : null;
+
+    const pdfBuffer = await renderOfferPdfBuffer({
       orgName: offer.organization.name,
+      candidateName: offer.application.candidate.name,
+      candidateEmail: offer.application.candidate.email,
+      roleTitle: offer.application.hiringPlan.designation,
+      department: offer.application.hiringPlan.department,
+      expiresAt: offer.expiresAt?.toISOString().slice(0, 10) ?? '',
+      bodyHtml,
+      branding,
+      compensation,
     });
 
     const nextVersion = (offer.docVersions[0]?.version ?? 0) + 1;
-    const ext = 'html'; // becomes 'pdf' once puppeteer is wired
+    const ext = 'pdf';
     const key = `offers/${offer.orgId}/${offer.id}/v${nextVersion}.${ext}`;
 
     await this.s3.send(
       new PutObjectCommand({
         Bucket: this.bucket,
         Key: key,
-        Body: Buffer.from(html, 'utf-8'),
-        ContentType: 'text/html; charset=utf-8',
+        Body: pdfBuffer,
+        ContentType: 'application/pdf',
       }),
     );
 

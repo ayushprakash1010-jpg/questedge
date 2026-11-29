@@ -98,7 +98,7 @@ export class OfferESignService {
     }
 
     let s3Key = offer.docVersions[0]?.s3Key;
-    if (!s3Key) {
+    if (!s3Key || !s3Key.toLowerCase().endsWith('.pdf')) {
       const r = await this.render.render(offerId);
       s3Key = r.s3Key;
     }
