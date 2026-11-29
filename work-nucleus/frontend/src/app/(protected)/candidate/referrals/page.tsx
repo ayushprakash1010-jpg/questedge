@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toaster";
 import { formatDistanceToNow } from "date-fns";
+import { getReferralStatusMeta } from "@/lib/referral-status";
 
 function ReferralProgressBar({ status }: { status: string }) {
   const steps = [
@@ -368,7 +369,7 @@ export default function CandidateReferralsPage() {
 
                 <div className="space-y-4">
                   {acceptedReferrals.map((ref) => {
-                    const statusText = (ref.status || "ACCEPTED").replace(/_/g, " ");
+                    const statusMeta = getReferralStatusMeta(ref.status || "CANDIDATE_ACCEPTED");
                     const isHired = ref.status === "HIRED" || ref.status === "SELECTED";
                     const formattedDate = ref.updatedAt
                       ? formatDistanceToNow(new Date(ref.updatedAt), { addSuffix: true })
@@ -410,13 +411,9 @@ export default function CandidateReferralsPage() {
                                 </div>
                               </div>
                               <span
-                                className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${
-                                  isHired
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                                    : "bg-sky-50 text-sky-700 border-sky-200"
-                                }`}
+                                className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${statusMeta.color}`}
                               >
-                                {isHired ? `✓ ${statusText}` : statusText}
+                                {isHired ? `✓ ${statusMeta.label}` : statusMeta.label}
                               </span>
                             </div>
 

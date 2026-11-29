@@ -167,5 +167,37 @@ describe('RecruiterService', () => {
       expect(prisma.recruiterProfile.update).not.toHaveBeenCalled();
     });
   });
+
+  describe('getLeaderboard', () => {
+    it('excludes demo and inactive recruiter accounts and sorts by earnings then hires', async () => {
+      prisma.recruiterProfile.findMany.mockResolvedValue([
+        {
+          id: 'rec-b',
+          name: 'Beta Recruiter',
+          avatarUrl: null,
+          isVerified: false,
+          _count: { referrals: 2 },
+          rewards: [{ rewardAmount: 10000 }],
+        },
+        {
+          id: 'rec-a',
+          name: 'Alpha Recruiter',
+          avatarUrl: null,
+          isVerified: true,
+          _count: { referrals: 3 },
+          rewards: [{ rewardAmount: 25000 }],
+        },
+      ]);
+
+      const leaderboard = await service.getLeaderboard(10);
+
+      expect(prisma.recruiterProfile.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { isDemoAccount: false, isActive: true },
+        }),
+      );
+      expect(leaderboard.map((r: any) => r.id)).toEqual(['rec-a', 'rec-b']);
+    });
+  });
 });
 

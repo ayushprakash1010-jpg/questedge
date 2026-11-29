@@ -18,6 +18,7 @@ import { formatDistanceToNow } from "date-fns";
 import { CardGridSkeleton } from "@/components/ui/skeleton-states";
 import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
 import { ErrorBanner } from "@/components/ui/error-state";
+import { getApplicationStatusMeta, getReferralStatusMeta } from "@/lib/referral-status";
 
 function ReferralProgressBar({ status }: { status: string }) {
   const steps = [
@@ -179,7 +180,9 @@ export default function CandidateApplicationsPage() {
                   Direct Applications
                 </h2>
                 <div className="space-y-4">
-                  {data.applications.map((app) => (
+                  {data.applications.map((app) => {
+                    const statusMeta = getApplicationStatusMeta(app.status || "ACTIVE");
+                    return (
                     <div
                       key={app.id}
                       className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex items-start gap-4 hover:shadow-sm transition-shadow"
@@ -206,8 +209,8 @@ export default function CandidateApplicationsPage() {
                               )}
                             </div>
                           </div>
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Status: {app.status}
+                          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${statusMeta.color}`}>
+                            {statusMeta.label}
                           </span>
                         </div>
                         <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
@@ -216,7 +219,8 @@ export default function CandidateApplicationsPage() {
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -228,7 +232,9 @@ export default function CandidateApplicationsPage() {
                   Accepted Referrals
                 </h2>
                 <div className="space-y-4">
-                  {data.referrals.map((ref) => (
+                  {data.referrals.map((ref) => {
+                    const statusMeta = getReferralStatusMeta(ref.status || "CANDIDATE_ACCEPTED");
+                    return (
                     <div
                       key={ref.id}
                       className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex items-start gap-4 hover:shadow-sm transition-shadow"
@@ -256,8 +262,8 @@ export default function CandidateApplicationsPage() {
                             </div>
                           </div>
                           <div className="text-right">
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                              Status: {(ref.status || "ACCEPTED").replace(/_/g, " ")}
+                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${statusMeta.color}`}>
+                              {statusMeta.label}
                             </span>
                           </div>
                         </div>
@@ -281,7 +287,8 @@ export default function CandidateApplicationsPage() {
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

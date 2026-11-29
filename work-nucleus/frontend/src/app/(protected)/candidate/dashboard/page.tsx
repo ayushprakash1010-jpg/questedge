@@ -241,22 +241,58 @@ export default function CandidateDashboardPage() {
         {/* Stats row */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 -mt-10 relative z-10">
           {[
-            { title: "Pending Consents", value: consents.length, icon: Bell, color: "amber", sub: consents.length > 0 ? "Action required" : "All clear", href: "/candidate/referrals" },
-            { title: "Active Referrals", value: profile._count?.referrals ?? 0, icon: Users, color: "indigo", sub: "Recruiters working for you", href: "/candidate/applications" },
-            { title: "Saved Jobs", value: savedJobs.length, icon: Bookmark, color: "rose", sub: "Explore when ready", href: "/candidate/jobs?saved=true" },
-            { title: "Applications", value: profile._count?.applications ?? 0, icon: FileText, color: "cyan", sub: "Submitted so far", href: "/candidate/applications" },
-          ].map(({ title, value, icon: Icon, color, sub, href }) => (
+            {
+              title: "Pending Consents",
+              value: consents.length,
+              icon: Bell,
+              glowBg: "bg-amber-200",
+              iconBg: "bg-amber-50",
+              iconText: "text-amber-500",
+              sub: consents.length > 0 ? "Action required" : "All clear",
+              href: "/candidate/referrals",
+            },
+            {
+              title: "Active Referrals",
+              value: profile._count?.referrals ?? 0,
+              icon: Users,
+              glowBg: "bg-indigo-200",
+              iconBg: "bg-indigo-50",
+              iconText: "text-indigo-500",
+              sub: "Recruiters working for you",
+              href: "/candidate/applications",
+            },
+            {
+              title: "Saved Jobs",
+              value: savedJobs.length,
+              icon: Bookmark,
+              glowBg: "bg-rose-200",
+              iconBg: "bg-rose-50",
+              iconText: "text-rose-500",
+              sub: "Explore when ready",
+              href: "/candidate/jobs?saved=true",
+            },
+            {
+              title: "Applications",
+              value: profile._count?.applications ?? 0,
+              icon: FileText,
+              glowBg: "bg-cyan-200",
+              iconBg: "bg-cyan-50",
+              iconText: "text-cyan-500",
+              sub: "Submitted so far",
+              href: "/candidate/applications",
+            },
+          ].map(({ title, value, icon: Icon, glowBg, iconBg, iconText, sub, href }) => (
             <div
               key={title}
               onClick={() => router.push(href)}
               className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-all group relative overflow-hidden cursor-pointer"
             >
-              <div className={`absolute top-0 right-0 w-24 h-24 rounded-full blur-3xl -mr-8 -mt-8 opacity-30 group-hover:opacity-50 transition-opacity bg-${color}-200`} />
+              <div className={`absolute top-0 right-0 w-24 h-24 rounded-full blur-3xl -mr-8 -mt-8 opacity-30 group-hover:opacity-50 transition-opacity ${glowBg}`} />
               <div className="relative">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">{title}</span>
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center bg-${color}-50`}>
-                    <Icon className={`h-4 w-4 text-${color}-500`} />
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${iconBg}`}>
+                    <Icon className={`h-4 w-4 ${iconText}`} />
                   </div>
                 </div>
                 <p className="text-2xl font-bold text-slate-900">{value}</p>

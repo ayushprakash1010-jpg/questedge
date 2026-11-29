@@ -507,9 +507,13 @@ export class RecruiterService {
   async getLeaderboard(limit = 10) {
     const safeLimit = Math.min(Math.max(limit || 10, 1), 50);
 
-    // Fetch up to 100 active recruiters with placement counts and approved rewards
+    // Fetch active, non-demo recruiters with placement counts and approved rewards
     const recruiters = await this.prisma.recruiterProfile.findMany({
-      take: 100,
+      where: {
+        isDemoAccount: false,
+        isActive: true,
+      },
+      take: 500,
       include: {
         _count: {
           select: {
