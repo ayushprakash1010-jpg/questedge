@@ -167,124 +167,9 @@ export class NotificationsService {
       };
     }
 
-    // ── 2. Recruiter Notifications (Live Marketplace Events) ──
+    // ── 2. Recruiter Notifications (Referrals, Rewards, Mandates, Direct Applications) ──
     if (userType === 'RECRUITER') {
-      const recruiterId = user.id;
-      const items: NotificationItem[] = [];
-
-      // Query recruiter's referrals with mandate & candidate profile
-      const referrals = await this.prisma.referral.findMany({
-        where: { recruiterId },
-        include: {
-          mandate: {
-            select: {
-              id: true,
-              title: true,
-              organization: { select: { name: true } },
-            },
-          },
-          candidateProfile: { select: { name: true } },
-          reward: true,
-        },
-        orderBy: { updatedAt: 'desc' },
-        take: 30,
-      });
-
-      for (const ref of referrals) {
-        const cName = ref.candidateProfile?.name || 'Candidate';
-        const mTitle = ref.mandate?.title || 'Mandate';
-        const orgName = ref.mandate?.organization?.name || 'Company';
-
-        if (ref.status === 'ACTIVATED' || ref.status === 'CANDIDATE_ACCEPTED') {
-          items.push({
-            id: `ref-consent-${ref.id}`,
-            type: 'REFERRAL',
-            title: `Candidate Consented: ${cName}`,
-            body: `${cName} accepted your referral invite for ${mTitle} at ${orgName}.`,
-            read: this.readItemIds.has(`ref-consent-${ref.id}`),
-            entityType: 'REFERRAL',
-            entityId: ref.id,
-            actionUrl: '/recruiter/referrals',
-            createdAt: ref.activatedAt || ref.updatedAt,
-          });
-        } else if (ref.status === 'CANDIDATE_DECLINED') {
-          items.push({
-            id: `ref-decline-${ref.id}`,
-            type: 'REFERRAL',
-            title: `Consent Declined: ${cName}`,
-            body: `${cName} declined the referral request for ${mTitle}.`,
-            read: this.readItemIds.has(`ref-decline-${ref.id}`),
-            entityType: 'REFERRAL',
-            entityId: ref.id,
-            actionUrl: '/recruiter/referrals',
-            createdAt: ref.updatedAt,
-          });
-        }
-
-        // Reward tracking events
-        if (ref.reward) {
-          const rStatus = ref.reward.status;
-          const rAmount = ref.reward.rewardAmount
-            ? Number(ref.reward.rewardAmount).toLocaleString('en-IN')
-            : '0';
-          if (
-            rStatus === 'APPROVED' ||
-            rStatus === 'ELIGIBLE' ||
-            rStatus === 'PAID'
-          ) {
-            items.push({
-              id: `rew-${ref.reward.id}`,
-              type: 'REWARD',
-              title: `Reward ${rStatus.replace('_', ' ')}: ₹${rAmount}`,
-              body: `Reward for placing ${cName} on ${mTitle} is now ${rStatus}.`,
-              read: this.readItemIds.has(`rew-${ref.reward.id}`),
-              entityType: 'REWARD',
-              entityId: ref.reward.id,
-              actionUrl: '/recruiter/earnings',
-              createdAt: ref.reward.updatedAt,
-            });
-          }
-        }
-      }
-
-      // Claim scope expiring alerts
-      const expiringScopes = await this.prisma.claimScope.findMany({
-        where: {
-          ownedByRecruiterId: recruiterId,
-          ownershipExpiresAt: { gt: new Date() },
-        },
-        include: {
-          referral: {
-            include: {
-              mandate: { select: { title: true } },
-              candidateProfile: { select: { name: true } },
-            },
-          },
-        },
-        take: 10,
-      });
-
-      for (const scope of expiringScopes) {
-        const hoursLeft = Math.round(
-          (scope.ownershipExpiresAt.getTime() - Date.now()) / (1000 * 60 * 60),
-        );
-        if (hoursLeft <= 12) {
-          const cName = scope.referral?.candidateProfile?.name || 'Candidate';
-          const mTitle = scope.referral?.mandate?.title || 'Mandate';
-          items.push({
-            id: `scope-exp-${scope.id}`,
-            type: 'CLAIM',
-            title: 'Claim Scope Expiring',
-            body: `Exclusivity lock on ${cName} for ${mTitle} expires in ${hoursLeft} hours.`,
-            read: this.readItemIds.has(`scope-exp-${scope.id}`),
-            entityType: 'CLAIM_SCOPE',
-            entityId: scope.id,
-            actionUrl: '/recruiter/referrals',
-            createdAt: scope.createdAt,
-          });
-        }
-      }
-
+      const items = await this.buildRecruiterNotifications(user);
       return this.filterAndPaginateVirtualItems(items, {
         page,
         limit,
@@ -378,14 +263,19 @@ export class NotificationsService {
       .join(' ');
   }
 
-  private async resolveCandidateIdentity(user: any): Promise<{
+  private async resolveCandidateIdentity(
+    user: any,
+    includeUserIdAsCandidate = true,
+  ): Promise<{
     candidateIds: string[];
     candidateEmails: string[];
   }> {
     const idSet = new Set<string>();
     const emailSet = new Set<string>();
 
-    if (user?.id) idSet.add(user.id);
+    if (includeUserIdAsCandidate && user?.id) {
+      idSet.add(user.id);
+    }
     const rawEmail =
       typeof user?.email === 'string' ? user.email.toLowerCase().trim() : '';
     if (rawEmail && !rawEmail.includes('@placeholder.com')) {
@@ -398,7 +288,8 @@ export class NotificationsService {
     );
 
     const orClauses: any[] = [];
-    if (user?.id) orClauses.push({ id: user.id });
+    if (includeUserIdAsCandidate && user?.id) orClauses.push({ id: user.id });
+    if (user?.auth0Sub) orClauses.push({ auth0Sub: user.auth0Sub });
     if (rawEmail && !rawEmail.includes('@placeholder.com')) {
       orClauses.push({ email: { equals: rawEmail, mode: 'insensitive' } });
     }
@@ -426,22 +317,741 @@ export class NotificationsService {
     };
   }
 
-  private async buildCandidateNotifications(user: any): Promise<NotificationItem[]> {
-    const items: NotificationItem[] = [];
-    const { candidateIds, candidateEmails } =
-      await this.resolveCandidateIdentity(user);
+  private createItemPusher(items: NotificationItem[]) {
+    return (item: Omit<NotificationItem, 'read'>) => {
+      items.push({
+        ...item,
+        read: this.readItemIds.has(item.id),
+      });
+    };
+  }
 
+  private buildCandidateAppOrClauses(
+    candidateIds: string[],
+    candidateEmails: string[],
+  ): any[] {
     const appOrClauses: any[] = [];
     if (candidateIds.length > 0) {
       appOrClauses.push({ candidateProfileId: { in: candidateIds } });
     }
-    if (candidateEmails.length > 0) {
-      for (const email of candidateEmails) {
-        appOrClauses.push({
-          candidate: { email: { equals: email, mode: 'insensitive' } },
+    for (const email of candidateEmails) {
+      appOrClauses.push({
+        candidate: { email: { equals: email, mode: 'insensitive' } },
+      });
+    }
+    return appOrClauses;
+  }
+
+  private getApplicationNotificationInclude() {
+    return {
+      mandate: {
+        select: {
+          id: true,
+          title: true,
+          organization: { select: { name: true } },
+        },
+      },
+      hiringPlan: {
+        select: {
+          id: true,
+          title: true,
+          designation: true,
+          organization: { select: { name: true } },
+        },
+      },
+      candidate: {
+        select: {
+          id: true,
+          bgvProfiles: {
+            select: {
+              id: true,
+              status: true,
+              consentToken: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          },
+        },
+      },
+      currentStage: {
+        select: { id: true, name: true, stageType: true, stageOrder: true },
+      },
+      stageHistory: {
+        include: {
+          stage: {
+            select: { id: true, name: true, stageType: true, stageOrder: true },
+          },
+        },
+        orderBy: { enteredAt: 'asc' as const },
+      },
+      decision: {
+        select: {
+          id: true,
+          decision: true,
+          offerDesignation: true,
+          joiningDate: true,
+          createdAt: true,
+        },
+      },
+      offer: {
+        select: {
+          id: true,
+          status: true,
+          candidateToken: true,
+          expiresAt: true,
+          acceptedAt: true,
+          declinedAt: true,
+          createdAt: true,
+          updatedAt: true,
+          joining: {
+            select: {
+              id: true,
+              status: true,
+              candidateToken: true,
+              joinDate: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          },
+          bgvProfile: {
+            select: {
+              id: true,
+              status: true,
+              consentToken: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          },
+        },
+      },
+    };
+  }
+
+  private emitApplicationLifecycleNotifications(
+    applications: any[],
+    pushItem: (item: Omit<NotificationItem, 'read'>) => void,
+    defaultAppsUrl: string,
+    idPrefix: string,
+  ): { coveredReferralIds: Set<string>; applicationIds: string[] } {
+    const coveredReferralIds = new Set<string>();
+    const applicationIds: string[] = [];
+    const seenBgvIds = new Set<string>();
+
+    for (const app of applications || []) {
+      if (app?.id) applicationIds.push(app.id);
+      if (app?.referralId) coveredReferralIds.add(app.referralId);
+
+      const roleTitle =
+        app.mandate?.title ||
+        app.hiringPlan?.designation ||
+        app.hiringPlan?.title ||
+        'Role';
+      const orgName =
+        app.mandate?.organization?.name ||
+        app.hiringPlan?.organization?.name ||
+        'Company';
+
+      const history = Array.isArray(app.stageHistory) ? app.stageHistory : [];
+      if (history.length === 0) {
+        pushItem({
+          id: `${idPrefix}-app-${app.id}`,
+          type: 'PIPELINE',
+          title: app.referralId
+            ? `Referral in Pipeline: ${roleTitle}`
+            : `Application Submitted: ${roleTitle}`,
+          body: `Your application for ${roleTitle} at ${orgName} is active${
+            app.currentStage?.name ? ` in the ${app.currentStage.name} stage` : ''
+          }.`,
+          entityType: 'APPLICATION',
+          entityId: app.id,
+          actionUrl: defaultAppsUrl,
+          createdAt: app.stageEnteredAt || app.appliedAt || new Date(),
+        });
+      } else {
+        history.forEach((hist: any, idx: number) => {
+          const stageName = hist?.stage?.name || 'Next Stage';
+          const stageOrder = hist?.stage?.stageOrder ?? idx + 1;
+          const isInitialStage = idx === 0 && stageOrder <= 1;
+          pushItem({
+            id: `${idPrefix}-stage-${hist.id}`,
+            type: 'PIPELINE',
+            title: isInitialStage
+              ? `Application Entered Pipeline: ${roleTitle}`
+              : `Moved to ${stageName}: ${roleTitle}`,
+            body: isInitialStage
+              ? `Your application for ${roleTitle} at ${orgName} entered the ${stageName} stage.`
+              : `Your application for ${roleTitle} at ${orgName} advanced to ${stageName}.`,
+            entityType: 'APPLICATION',
+            entityId: app.id,
+            actionUrl: defaultAppsUrl,
+            createdAt: hist.enteredAt || app.stageEnteredAt || app.appliedAt,
+          });
+        });
+      }
+
+      const decisionType =
+        app.decision?.decision ||
+        (app.status === 'SELECTED' || app.status === 'REJECTED'
+          ? app.status
+          : null);
+      const decisionAt =
+        app.decision?.createdAt ||
+        app.completedAt ||
+        app.stageEnteredAt ||
+        app.appliedAt;
+
+      if (decisionType === 'SELECTED') {
+        const selectedRole = app.decision?.offerDesignation || roleTitle;
+        pushItem({
+          id: `${idPrefix}-decision-${app.decision?.id || app.id}-selected`,
+          type: 'DECISION',
+          title: `Selected for ${selectedRole}!`,
+          body: `Congratulations! ${orgName} has selected you for ${selectedRole}.${
+            app.offer?.candidateToken
+              ? ' Review your offer details.'
+              : ' Check your applications for next steps.'
+          }`,
+          entityType: 'APPLICATION',
+          entityId: app.id,
+          actionUrl: app.offer?.candidateToken
+            ? `/offer/${app.offer.candidateToken}`
+            : defaultAppsUrl,
+          createdAt: decisionAt,
+        });
+      } else if (decisionType === 'REJECTED') {
+        pushItem({
+          id: `${idPrefix}-decision-${app.decision?.id || app.id}-rejected`,
+          type: 'DECISION',
+          title: `Application Update: ${roleTitle}`,
+          body: `${orgName} is not moving forward with your application for ${roleTitle} at this time.`,
+          entityType: 'APPLICATION',
+          entityId: app.id,
+          actionUrl: defaultAppsUrl,
+          createdAt: decisionAt,
+        });
+      }
+
+      if (
+        app.offer &&
+        ['SENT', 'VIEWED', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'REVOKED'].includes(
+          app.offer.status,
+        )
+      ) {
+        const offer = app.offer;
+        const offerUrl = offer.candidateToken
+          ? `/offer/${offer.candidateToken}`
+          : defaultAppsUrl;
+
+        if (offer.status === 'SENT' || offer.status === 'VIEWED') {
+          pushItem({
+            id: `${idPrefix}-offer-sent-${offer.id}`,
+            type: 'OFFER',
+            title: `Offer Letter Ready: ${roleTitle}`,
+            body: `${orgName} sent you an offer letter for ${roleTitle}. Review compensation details and respond online.`,
+            entityType: 'OFFER',
+            entityId: offer.id,
+            actionUrl: offerUrl,
+            createdAt: offer.updatedAt || offer.createdAt,
+          });
+        } else if (offer.status === 'ACCEPTED') {
+          pushItem({
+            id: `${idPrefix}-offer-accepted-${offer.id}`,
+            type: 'OFFER',
+            title: `Offer Accepted: ${roleTitle}`,
+            body: `You accepted the employment offer for ${roleTitle} at ${orgName}.`,
+            entityType: 'OFFER',
+            entityId: offer.id,
+            actionUrl: offer.joining?.candidateToken
+              ? `/joining/${offer.joining.candidateToken}`
+              : offerUrl,
+            createdAt: offer.acceptedAt || offer.updatedAt || offer.createdAt,
+          });
+        } else if (offer.status === 'DECLINED') {
+          pushItem({
+            id: `${idPrefix}-offer-declined-${offer.id}`,
+            type: 'OFFER',
+            title: `Offer Declined: ${roleTitle}`,
+            body: `You declined the offer for ${roleTitle} at ${orgName}.`,
+            entityType: 'OFFER',
+            entityId: offer.id,
+            actionUrl: defaultAppsUrl,
+            createdAt: offer.declinedAt || offer.updatedAt || offer.createdAt,
+          });
+        } else {
+          const statusWord =
+            offer.status === 'EXPIRED' ? 'Expired' : 'Withdrawn';
+          pushItem({
+            id: `${idPrefix}-offer-${offer.status.toLowerCase()}-${offer.id}`,
+            type: 'OFFER',
+            title: `Offer ${statusWord}: ${roleTitle}`,
+            body: `Your offer for ${roleTitle} at ${orgName} is now ${statusWord.toLowerCase()}.`,
+            entityType: 'OFFER',
+            entityId: offer.id,
+            actionUrl: defaultAppsUrl,
+            createdAt: offer.updatedAt || offer.createdAt,
+          });
+        }
+
+        if (offer.joining && offer.joining.status !== 'CANCELLED') {
+          const j = offer.joining;
+          const isReady =
+            j.status === 'READY_TO_JOIN' || j.status === 'JOINED';
+          pushItem({
+            id: `${idPrefix}-joining-${j.id}-${j.status}`,
+            type: 'JOINING',
+            title:
+              j.status === 'JOINED'
+                ? `Welcome Aboard: ${roleTitle}`
+                : isReady
+                  ? `Onboarding Approved: ${roleTitle}`
+                  : `Joining Checklist Ready: ${roleTitle}`,
+            body:
+              j.status === 'JOINED'
+                ? `Your joining at ${orgName} is marked completed.`
+                : isReady
+                  ? `All onboarding documents for ${roleTitle} at ${orgName} have been verified.`
+                  : `Complete your joining tasks and document uploads for ${roleTitle} at ${orgName}.`,
+            entityType: 'JOINING',
+            entityId: j.id,
+            actionUrl: j.candidateToken
+              ? `/joining/${j.candidateToken}`
+              : defaultAppsUrl,
+            createdAt: j.updatedAt || j.createdAt,
+          });
+        }
+      }
+
+      const bgvProfiles = [
+        ...(app.offer?.bgvProfile ? [app.offer.bgvProfile] : []),
+        ...(Array.isArray(app.candidate?.bgvProfiles)
+          ? app.candidate.bgvProfiles
+          : []),
+      ];
+      for (const bgv of bgvProfiles) {
+        if (!bgv?.id || seenBgvIds.has(bgv.id) || bgv.status === 'NOT_STARTED') {
+          continue;
+        }
+        seenBgvIds.add(bgv.id);
+        const needsConsent = bgv.status === 'CONSENT_PENDING';
+        const statusLabel = this.formatStatusLabel(bgv.status);
+        pushItem({
+          id: `${idPrefix}-bgv-${bgv.id}-${bgv.status}`,
+          type: 'BGV',
+          title: needsConsent
+            ? `Background Verification Consent Needed: ${roleTitle}`
+            : `Background Verification ${statusLabel}: ${roleTitle}`,
+          body: needsConsent
+            ? `${orgName} initiated background verification. Provide consent to proceed.`
+            : `Your background verification for ${orgName} is currently ${statusLabel.toLowerCase()}.`,
+          entityType: 'BGV',
+          entityId: bgv.id,
+          actionUrl:
+            needsConsent && bgv.consentToken
+              ? `/bgv/consent/${bgv.consentToken}`
+              : defaultAppsUrl,
+          createdAt: bgv.updatedAt || bgv.createdAt,
         });
       }
     }
+
+    return { coveredReferralIds, applicationIds };
+  }
+
+  private async emitAssessmentNotifications(
+    candidateIds: string[],
+    applicationIds: string[],
+    pushItem: (item: Omit<NotificationItem, 'read'>) => void,
+    defaultAppsUrl: string,
+    idPrefix: string,
+  ) {
+    const attemptOrClauses: any[] = [];
+    if (candidateIds.length > 0) {
+      attemptOrClauses.push({ candidateId: { in: candidateIds } });
+    }
+    if (applicationIds.length > 0) {
+      attemptOrClauses.push({ applicationId: { in: applicationIds } });
+    }
+    if (attemptOrClauses.length === 0 || !this.prisma.assessmentAttempt?.findMany) {
+      return;
+    }
+
+    const attempts = await this.prisma.assessmentAttempt
+      .findMany({
+        where: { OR: attemptOrClauses },
+        include: {
+          assessment: { select: { id: true, title: true, type: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      })
+      .catch(() => []);
+
+    for (const attempt of attempts || []) {
+      const aTitle = attempt.assessment?.title || 'Hiring Assessment';
+      if (
+        attempt.status === 'NOT_STARTED' ||
+        attempt.status === 'IN_PROGRESS'
+      ) {
+        pushItem({
+          id: `${idPrefix}-assess-invite-${attempt.id}`,
+          type: 'ASSESSMENT',
+          title: `Assessment Assigned: ${aTitle}`,
+          body:
+            attempt.status === 'IN_PROGRESS'
+              ? `Resume your in-progress ${aTitle}.`
+              : `You have been invited to complete ${aTitle}.`,
+          entityType: 'ASSESSMENT',
+          entityId: attempt.id,
+          actionUrl: attempt.accessToken
+            ? `/assessment/${attempt.accessToken}`
+            : defaultAppsUrl,
+          createdAt: attempt.startedAt || attempt.createdAt,
+        });
+      } else if (attempt.status === 'COMPLETED') {
+        pushItem({
+          id: `${idPrefix}-assess-done-${attempt.id}`,
+          type: 'ASSESSMENT',
+          title: `Assessment Submitted: ${aTitle}`,
+          body: `Your submission for ${aTitle} has been recorded (${Math.round(Number(attempt.percentage ?? 0))}% score).`,
+          entityType: 'ASSESSMENT',
+          entityId: attempt.id,
+          actionUrl: defaultAppsUrl,
+          createdAt: attempt.completedAt || attempt.updatedAt,
+        });
+      }
+    }
+  }
+
+  private async buildRecruiterNotifications(user: any): Promise<NotificationItem[]> {
+    const recruiterId = user.id;
+    const items: NotificationItem[] = [];
+    const pushItem = this.createItemPusher(items);
+
+    const { candidateIds, candidateEmails } =
+      await this.resolveCandidateIdentity(user, false);
+    const selfAppOrClauses = this.buildCandidateAppOrClauses(
+      candidateIds,
+      candidateEmails,
+    );
+
+    const [referrals, expiringScopes, participations, selfApplications] =
+      await Promise.all([
+        this.prisma.referral?.findMany
+          ? this.prisma.referral
+              .findMany({
+                where: { recruiterId },
+                include: {
+                  mandate: {
+                    select: {
+                      id: true,
+                      title: true,
+                      organization: { select: { name: true } },
+                    },
+                  },
+                  candidateProfile: { select: { name: true } },
+                  reward: true,
+                  consent: {
+                    select: { status: true, respondedAt: true, requestedAt: true },
+                  },
+                },
+                orderBy: { updatedAt: 'desc' },
+                take: 30,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        this.prisma.claimScope?.findMany
+          ? this.prisma.claimScope
+              .findMany({
+                where: {
+                  ownedByRecruiterId: recruiterId,
+                  ownershipExpiresAt: { gt: new Date() },
+                },
+                include: {
+                  referral: {
+                    include: {
+                      mandate: { select: { title: true } },
+                      candidateProfile: { select: { name: true } },
+                    },
+                  },
+                },
+                take: 10,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        this.prisma.mandateParticipation?.findMany
+          ? this.prisma.mandateParticipation
+              .findMany({
+                where: { recruiterId, status: 'ACTIVE' },
+                include: {
+                  mandate: {
+                    select: {
+                      id: true,
+                      title: true,
+                      organization: { select: { name: true } },
+                    },
+                  },
+                },
+                orderBy: { joinedAt: 'desc' },
+                take: 15,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        selfAppOrClauses.length > 0 && this.prisma.candidateApplication?.findMany
+          ? this.prisma.candidateApplication
+              .findMany({
+                where: {
+                  AND: [{ OR: selfAppOrClauses }, { referralId: null }],
+                },
+                include: this.getApplicationNotificationInclude(),
+                orderBy: { stageEnteredAt: 'desc' },
+                take: 25,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+      ]);
+
+    const refIds = (referrals || []).map((r: any) => r.id).filter(Boolean);
+    const referredApps =
+      refIds.length > 0 && this.prisma.candidateApplication?.findMany
+        ? await this.prisma.candidateApplication
+            .findMany({
+              where: { referralId: { in: refIds } },
+              include: {
+                stageHistory: {
+                  include: {
+                    stage: {
+                      select: { id: true, name: true, stageType: true, stageOrder: true },
+                    },
+                  },
+                  orderBy: { enteredAt: 'asc' },
+                },
+                decision: {
+                  select: { id: true, decision: true, createdAt: true },
+                },
+              },
+            })
+            .catch(() => [])
+        : [];
+    const referredAppByRefId = new Map<string, any>();
+    for (const app of referredApps || []) {
+      if (app?.referralId) referredAppByRefId.set(app.referralId, app);
+    }
+
+    const POST_CONSENT_REFERRAL_STATUSES = new Set([
+      'ACTIVATED',
+      'CANDIDATE_ACCEPTED',
+      'UNDER_REVIEW',
+      'SHORTLISTED',
+      'INTERVIEW',
+      'SELECTED',
+      'HIRED',
+      'REJECTED',
+    ]);
+
+    for (const ref of referrals || []) {
+      const cName = ref.candidateProfile?.name || 'Candidate';
+      const mTitle = ref.mandate?.title || 'Mandate';
+      const orgName = ref.mandate?.organization?.name || 'Company';
+
+      if (
+        ref.status === 'PENDING_CONSENT' ||
+        ref.status === 'CONSENT_REQUESTED'
+      ) {
+        pushItem({
+          id: `ref-pending-${ref.id}`,
+          type: 'REFERRAL',
+          title: `Awaiting Consent: ${cName}`,
+          body: `Referral invitation sent to ${cName} for ${mTitle} at ${orgName}.`,
+          entityType: 'REFERRAL',
+          entityId: ref.id,
+          actionUrl: '/recruiter/referrals',
+          createdAt: ref.consentRequestedAt || ref.createdAt || ref.updatedAt,
+        });
+      } else if (ref.status === 'CANDIDATE_DECLINED') {
+        pushItem({
+          id: `ref-decline-${ref.id}`,
+          type: 'REFERRAL',
+          title: `Consent Declined: ${cName}`,
+          body: `${cName} declined the referral request for ${mTitle}.`,
+          entityType: 'REFERRAL',
+          entityId: ref.id,
+          actionUrl: '/recruiter/referrals',
+          createdAt: ref.updatedAt,
+        });
+      } else if (
+        POST_CONSENT_REFERRAL_STATUSES.has(ref.status) ||
+        ref.consent?.status === 'ACCEPTED'
+      ) {
+        pushItem({
+          id: `ref-consent-${ref.id}`,
+          type: 'REFERRAL',
+          title: `Candidate Consented: ${cName}`,
+          body: `${cName} accepted your referral invite for ${mTitle} at ${orgName}.`,
+          entityType: 'REFERRAL',
+          entityId: ref.id,
+          actionUrl: '/recruiter/referrals',
+          createdAt: ref.activatedAt || ref.consent?.respondedAt || ref.updatedAt,
+        });
+      }
+
+      const linkedApp = referredAppByRefId.get(ref.id);
+      const stageHistories = Array.isArray(linkedApp?.stageHistory)
+        ? linkedApp.stageHistory
+        : [];
+      let emittedStageProgress = false;
+      stageHistories.forEach((hist: any, idx: number) => {
+        const stageName = hist?.stage?.name || 'Next Stage';
+        const stageOrder = hist?.stage?.stageOrder ?? idx + 1;
+        if (idx === 0 && stageOrder <= 1) return;
+        emittedStageProgress = true;
+        pushItem({
+          id: `rec-ref-stage-${hist.id}`,
+          type: 'PIPELINE',
+          title: `Referral Moved to ${stageName}: ${cName}`,
+          body: `${cName} advanced to ${stageName} for ${mTitle} at ${orgName}.`,
+          entityType: 'REFERRAL',
+          entityId: ref.id,
+          actionUrl: '/recruiter/referrals',
+          createdAt: hist.enteredAt || ref.updatedAt,
+        });
+      });
+
+      if (ref.status === 'SELECTED' || ref.status === 'HIRED') {
+        pushItem({
+          id: `rec-ref-selected-${ref.id}`,
+          type: 'DECISION',
+          title: `Referral Selected: ${cName}`,
+          body: `Congratulations! ${cName} was selected for ${mTitle} at ${orgName}.`,
+          entityType: 'REFERRAL',
+          entityId: ref.id,
+          actionUrl: '/recruiter/referrals',
+          createdAt:
+            linkedApp?.decision?.createdAt ||
+            linkedApp?.completedAt ||
+            ref.updatedAt,
+        });
+      } else if (ref.status === 'REJECTED') {
+        pushItem({
+          id: `rec-ref-rejected-${ref.id}`,
+          type: 'DECISION',
+          title: `Referral Not Selected: ${cName}`,
+          body: `${orgName} is not moving forward with ${cName} for ${mTitle}.`,
+          entityType: 'REFERRAL',
+          entityId: ref.id,
+          actionUrl: '/recruiter/referrals',
+          createdAt:
+            linkedApp?.decision?.createdAt ||
+            linkedApp?.completedAt ||
+            ref.updatedAt,
+        });
+      } else if (
+        !emittedStageProgress &&
+        ['UNDER_REVIEW', 'SHORTLISTED', 'INTERVIEW'].includes(ref.status)
+      ) {
+        const statusLabel = this.formatStatusLabel(ref.status);
+        pushItem({
+          id: `rec-ref-status-${ref.id}-${ref.status}`,
+          type: 'PIPELINE',
+          title: `Referral ${statusLabel}: ${cName}`,
+          body: `${cName}'s referral for ${mTitle} at ${orgName} moved to ${statusLabel}.`,
+          entityType: 'REFERRAL',
+          entityId: ref.id,
+          actionUrl: '/recruiter/referrals',
+          createdAt: ref.updatedAt,
+        });
+      }
+
+      if (ref.reward) {
+        const rStatus = ref.reward.status;
+        const rAmount = ref.reward.rewardAmount
+          ? Number(ref.reward.rewardAmount).toLocaleString('en-IN')
+          : '0';
+        if (
+          [
+            'ELIGIBLE',
+            'PENDING_APPROVAL',
+            'APPROVED',
+            'PAID',
+            'DISPUTED',
+          ].includes(rStatus)
+        ) {
+          const readable = rStatus.replace(/_/g, ' ');
+          pushItem({
+            id: `rew-${ref.reward.id}-${rStatus}`,
+            type: 'REWARD',
+            title: `Reward ${readable}: ₹${rAmount}`,
+            body: `Reward for placing ${cName} on ${mTitle} is now ${readable}.`,
+            entityType: 'REWARD',
+            entityId: ref.reward.id,
+            actionUrl: '/recruiter/earnings',
+            createdAt: ref.reward.updatedAt,
+          });
+        }
+      }
+    }
+
+    for (const scope of expiringScopes || []) {
+      const hoursLeft = Math.round(
+        (scope.ownershipExpiresAt.getTime() - Date.now()) / (1000 * 60 * 60),
+      );
+      if (hoursLeft <= 12) {
+        const cName = scope.referral?.candidateProfile?.name || 'Candidate';
+        const mTitle = scope.referral?.mandate?.title || 'Mandate';
+        pushItem({
+          id: `scope-exp-${scope.id}`,
+          type: 'CLAIM',
+          title: 'Claim Scope Expiring',
+          body: `Exclusivity lock on ${cName} for ${mTitle} expires in ${hoursLeft} hours.`,
+          entityType: 'CLAIM_SCOPE',
+          entityId: scope.id,
+          actionUrl: '/recruiter/referrals',
+          createdAt: scope.createdAt,
+        });
+      }
+    }
+
+    for (const p of participations || []) {
+      const mTitle = p.mandate?.title || 'Mandate';
+      const orgName = p.mandate?.organization?.name || 'Company';
+      pushItem({
+        id: `rec-mandate-${p.id}`,
+        type: 'MANDATE',
+        title: `Joined Mandate: ${mTitle}`,
+        body: `You are sourcing candidates for ${mTitle} at ${orgName}.`,
+        entityType: 'MANDATE',
+        entityId: p.mandateId,
+        actionUrl: `/recruiter/mandates/${p.mandateId}`,
+        createdAt: p.joinedAt,
+      });
+    }
+
+    const { applicationIds } = this.emitApplicationLifecycleNotifications(
+      selfApplications || [],
+      pushItem,
+      '/recruiter/applications',
+      'rec-self',
+    );
+    await this.emitAssessmentNotifications(
+      candidateIds,
+      applicationIds,
+      pushItem,
+      '/recruiter/applications',
+      'rec-self',
+    );
+
+    return items;
+  }
+
+  private async buildCandidateNotifications(user: any): Promise<NotificationItem[]> {
+    const items: NotificationItem[] = [];
+    const pushItem = this.createItemPusher(items);
+    const { candidateIds, candidateEmails } =
+      await this.resolveCandidateIdentity(user, true);
+
+    const appOrClauses = this.buildCandidateAppOrClauses(
+      candidateIds,
+      candidateEmails,
+    );
 
     const [consents, applications, referrals] = await Promise.all([
       candidateIds.length > 0 && this.prisma.candidateConsent?.findMany
@@ -470,88 +1080,7 @@ export class NotificationsService {
         ? this.prisma.candidateApplication
             .findMany({
               where: { OR: appOrClauses },
-              include: {
-                mandate: {
-                  select: {
-                    id: true,
-                    title: true,
-                    organization: { select: { name: true } },
-                  },
-                },
-                hiringPlan: {
-                  select: {
-                    id: true,
-                    title: true,
-                    designation: true,
-                    organization: { select: { name: true } },
-                  },
-                },
-                candidate: {
-                  select: {
-                    id: true,
-                    bgvProfiles: {
-                      select: {
-                        id: true,
-                        status: true,
-                        consentToken: true,
-                        createdAt: true,
-                        updatedAt: true,
-                      },
-                    },
-                  },
-                },
-                currentStage: {
-                  select: { id: true, name: true, stageType: true, stageOrder: true },
-                },
-                stageHistory: {
-                  include: {
-                    stage: {
-                      select: { id: true, name: true, stageType: true, stageOrder: true },
-                    },
-                  },
-                  orderBy: { enteredAt: 'asc' },
-                },
-                decision: {
-                  select: {
-                    id: true,
-                    decision: true,
-                    offerDesignation: true,
-                    joiningDate: true,
-                    createdAt: true,
-                  },
-                },
-                offer: {
-                  select: {
-                    id: true,
-                    status: true,
-                    candidateToken: true,
-                    expiresAt: true,
-                    acceptedAt: true,
-                    declinedAt: true,
-                    createdAt: true,
-                    updatedAt: true,
-                    joining: {
-                      select: {
-                        id: true,
-                        status: true,
-                        candidateToken: true,
-                        joinDate: true,
-                        createdAt: true,
-                        updatedAt: true,
-                      },
-                    },
-                    bgvProfile: {
-                      select: {
-                        id: true,
-                        status: true,
-                        consentToken: true,
-                        createdAt: true,
-                        updatedAt: true,
-                      },
-                    },
-                  },
-                },
-              },
+              include: this.getApplicationNotificationInclude(),
               orderBy: { stageEnteredAt: 'desc' },
               take: 30,
             })
@@ -577,13 +1106,6 @@ export class NotificationsService {
             .catch(() => [])
         : Promise.resolve([]),
     ]);
-
-    const pushItem = (item: Omit<NotificationItem, 'read'>) => {
-      items.push({
-        ...item,
-        read: this.readItemIds.has(item.id),
-      });
-    };
 
     for (const c of consents || []) {
       const recName = c.referral?.recruiter?.name || 'A recruiter';
@@ -626,226 +1148,13 @@ export class NotificationsService {
       }
     }
 
-    const coveredReferralIds = new Set<string>();
-    const applicationIds: string[] = [];
-    const seenBgvIds = new Set<string>();
-
-    for (const app of applications || []) {
-      if (app?.id) applicationIds.push(app.id);
-      if (app?.referralId) coveredReferralIds.add(app.referralId);
-
-      const roleTitle =
-        app.mandate?.title ||
-        app.hiringPlan?.designation ||
-        app.hiringPlan?.title ||
-        'Role';
-      const orgName =
-        app.mandate?.organization?.name ||
-        app.hiringPlan?.organization?.name ||
-        'Company';
-
-      const history = Array.isArray(app.stageHistory) ? app.stageHistory : [];
-      if (history.length === 0) {
-        pushItem({
-          id: `cand-app-${app.id}`,
-          type: 'PIPELINE',
-          title: app.referralId
-            ? `Referral in Pipeline: ${roleTitle}`
-            : `Application Submitted: ${roleTitle}`,
-          body: `Your application for ${roleTitle} at ${orgName} is active${
-            app.currentStage?.name ? ` in the ${app.currentStage.name} stage` : ''
-          }.`,
-          entityType: 'APPLICATION',
-          entityId: app.id,
-          actionUrl: '/candidate/applications',
-          createdAt: app.stageEnteredAt || app.appliedAt || new Date(),
-        });
-      } else {
-        history.forEach((hist: any, idx: number) => {
-          const stageName = hist?.stage?.name || 'Next Stage';
-          const stageOrder = hist?.stage?.stageOrder ?? idx + 1;
-          const isInitialStage = idx === 0 && stageOrder <= 1;
-          pushItem({
-            id: `cand-stage-${hist.id}`,
-            type: 'PIPELINE',
-            title: isInitialStage
-              ? `Application Entered Pipeline: ${roleTitle}`
-              : `Moved to ${stageName}: ${roleTitle}`,
-            body: isInitialStage
-              ? `Your application for ${roleTitle} at ${orgName} entered the ${stageName} stage.`
-              : `Your application for ${roleTitle} at ${orgName} advanced to ${stageName}.`,
-            entityType: 'APPLICATION',
-            entityId: app.id,
-            actionUrl: '/candidate/applications',
-            createdAt: hist.enteredAt || app.stageEnteredAt || app.appliedAt,
-          });
-        });
-      }
-
-      const decisionType =
-        app.decision?.decision ||
-        (app.status === 'SELECTED' || app.status === 'REJECTED'
-          ? app.status
-          : null);
-      const decisionAt =
-        app.decision?.createdAt ||
-        app.completedAt ||
-        app.stageEnteredAt ||
-        app.appliedAt;
-
-      if (decisionType === 'SELECTED') {
-        const selectedRole = app.decision?.offerDesignation || roleTitle;
-        pushItem({
-          id: `cand-decision-${app.decision?.id || app.id}-selected`,
-          type: 'DECISION',
-          title: `Selected for ${selectedRole}!`,
-          body: `Congratulations! ${orgName} has selected you for ${selectedRole}.${
-            app.offer?.candidateToken
-              ? ' Review your offer details.'
-              : ' Check your applications for next steps.'
-          }`,
-          entityType: 'APPLICATION',
-          entityId: app.id,
-          actionUrl: app.offer?.candidateToken
-            ? `/offer/${app.offer.candidateToken}`
-            : '/candidate/applications',
-          createdAt: decisionAt,
-        });
-      } else if (decisionType === 'REJECTED') {
-        pushItem({
-          id: `cand-decision-${app.decision?.id || app.id}-rejected`,
-          type: 'DECISION',
-          title: `Application Update: ${roleTitle}`,
-          body: `${orgName} is not moving forward with your application for ${roleTitle} at this time.`,
-          entityType: 'APPLICATION',
-          entityId: app.id,
-          actionUrl: '/candidate/applications',
-          createdAt: decisionAt,
-        });
-      }
-
-      if (
-        app.offer &&
-        ['SENT', 'VIEWED', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'REVOKED'].includes(
-          app.offer.status,
-        )
-      ) {
-        const offer = app.offer;
-        const offerUrl = offer.candidateToken
-          ? `/offer/${offer.candidateToken}`
-          : '/candidate/applications';
-
-        if (offer.status === 'SENT' || offer.status === 'VIEWED') {
-          pushItem({
-            id: `cand-offer-sent-${offer.id}`,
-            type: 'OFFER',
-            title: `Offer Letter Ready: ${roleTitle}`,
-            body: `${orgName} sent you an offer letter for ${roleTitle}. Review compensation details and respond online.`,
-            entityType: 'OFFER',
-            entityId: offer.id,
-            actionUrl: offerUrl,
-            createdAt: offer.updatedAt || offer.createdAt,
-          });
-        } else if (offer.status === 'ACCEPTED') {
-          pushItem({
-            id: `cand-offer-accepted-${offer.id}`,
-            type: 'OFFER',
-            title: `Offer Accepted: ${roleTitle}`,
-            body: `You accepted the employment offer for ${roleTitle} at ${orgName}.`,
-            entityType: 'OFFER',
-            entityId: offer.id,
-            actionUrl: offer.joining?.candidateToken
-              ? `/joining/${offer.joining.candidateToken}`
-              : offerUrl,
-            createdAt: offer.acceptedAt || offer.updatedAt || offer.createdAt,
-          });
-        } else if (offer.status === 'DECLINED') {
-          pushItem({
-            id: `cand-offer-declined-${offer.id}`,
-            type: 'OFFER',
-            title: `Offer Declined: ${roleTitle}`,
-            body: `You declined the offer for ${roleTitle} at ${orgName}.`,
-            entityType: 'OFFER',
-            entityId: offer.id,
-            actionUrl: '/candidate/applications',
-            createdAt: offer.declinedAt || offer.updatedAt || offer.createdAt,
-          });
-        } else {
-          const statusWord =
-            offer.status === 'EXPIRED' ? 'Expired' : 'Withdrawn';
-          pushItem({
-            id: `cand-offer-${offer.status.toLowerCase()}-${offer.id}`,
-            type: 'OFFER',
-            title: `Offer ${statusWord}: ${roleTitle}`,
-            body: `Your offer for ${roleTitle} at ${orgName} is now ${statusWord.toLowerCase()}.`,
-            entityType: 'OFFER',
-            entityId: offer.id,
-            actionUrl: '/candidate/applications',
-            createdAt: offer.updatedAt || offer.createdAt,
-          });
-        }
-
-        if (offer.joining && offer.joining.status !== 'CANCELLED') {
-          const j = offer.joining;
-          const isReady =
-            j.status === 'READY_TO_JOIN' || j.status === 'JOINED';
-          pushItem({
-            id: `cand-joining-${j.id}-${j.status}`,
-            type: 'JOINING',
-            title:
-              j.status === 'JOINED'
-                ? `Welcome Aboard: ${roleTitle}`
-                : isReady
-                  ? `Onboarding Approved: ${roleTitle}`
-                  : `Joining Checklist Ready: ${roleTitle}`,
-            body:
-              j.status === 'JOINED'
-                ? `Your joining at ${orgName} is marked completed.`
-                : isReady
-                  ? `All onboarding documents for ${roleTitle} at ${orgName} have been verified.`
-                  : `Complete your joining tasks and document uploads for ${roleTitle} at ${orgName}.`,
-            entityType: 'JOINING',
-            entityId: j.id,
-            actionUrl: j.candidateToken
-              ? `/joining/${j.candidateToken}`
-              : '/candidate/applications',
-            createdAt: j.updatedAt || j.createdAt,
-          });
-        }
-      }
-
-      const bgvProfiles = [
-        ...(app.offer?.bgvProfile ? [app.offer.bgvProfile] : []),
-        ...(Array.isArray(app.candidate?.bgvProfiles)
-          ? app.candidate.bgvProfiles
-          : []),
-      ];
-      for (const bgv of bgvProfiles) {
-        if (!bgv?.id || seenBgvIds.has(bgv.id) || bgv.status === 'NOT_STARTED') {
-          continue;
-        }
-        seenBgvIds.add(bgv.id);
-        const needsConsent = bgv.status === 'CONSENT_PENDING';
-        const statusLabel = this.formatStatusLabel(bgv.status);
-        pushItem({
-          id: `cand-bgv-${bgv.id}-${bgv.status}`,
-          type: 'BGV',
-          title: needsConsent
-            ? `Background Verification Consent Needed: ${roleTitle}`
-            : `Background Verification ${statusLabel}: ${roleTitle}`,
-          body: needsConsent
-            ? `${orgName} initiated background verification. Provide consent to proceed.`
-            : `Your background verification for ${orgName} is currently ${statusLabel.toLowerCase()}.`,
-          entityType: 'BGV',
-          entityId: bgv.id,
-          actionUrl:
-            needsConsent && bgv.consentToken
-              ? `/bgv/consent/${bgv.consentToken}`
-              : '/candidate/applications',
-          createdAt: bgv.updatedAt || bgv.createdAt,
-        });
-      }
-    }
+    const { coveredReferralIds, applicationIds } =
+      this.emitApplicationLifecycleNotifications(
+        applications || [],
+        pushItem,
+        '/candidate/applications',
+        'cand',
+      );
 
     for (const ref of referrals || []) {
       if (coveredReferralIds.has(ref.id)) continue;
@@ -886,60 +1195,13 @@ export class NotificationsService {
       });
     }
 
-    const attemptOrClauses: any[] = [];
-    if (candidateIds.length > 0) {
-      attemptOrClauses.push({ candidateId: { in: candidateIds } });
-    }
-    if (applicationIds.length > 0) {
-      attemptOrClauses.push({ applicationId: { in: applicationIds } });
-    }
-    if (attemptOrClauses.length > 0 && this.prisma.assessmentAttempt?.findMany) {
-      const attempts = await this.prisma.assessmentAttempt
-        .findMany({
-          where: { OR: attemptOrClauses },
-          include: {
-            assessment: { select: { id: true, title: true, type: true } },
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 20,
-        })
-        .catch(() => []);
-
-      for (const attempt of attempts || []) {
-        const aTitle = attempt.assessment?.title || 'Hiring Assessment';
-        if (
-          attempt.status === 'NOT_STARTED' ||
-          attempt.status === 'IN_PROGRESS'
-        ) {
-          pushItem({
-            id: `cand-assess-invite-${attempt.id}`,
-            type: 'ASSESSMENT',
-            title: `Assessment Assigned: ${aTitle}`,
-            body:
-              attempt.status === 'IN_PROGRESS'
-                ? `Resume your in-progress ${aTitle}.`
-                : `You have been invited to complete ${aTitle}.`,
-            entityType: 'ASSESSMENT',
-            entityId: attempt.id,
-            actionUrl: attempt.accessToken
-              ? `/assessment/${attempt.accessToken}`
-              : '/candidate/applications',
-            createdAt: attempt.startedAt || attempt.createdAt,
-          });
-        } else if (attempt.status === 'COMPLETED') {
-          pushItem({
-            id: `cand-assess-done-${attempt.id}`,
-            type: 'ASSESSMENT',
-            title: `Assessment Submitted: ${aTitle}`,
-            body: `Your submission for ${aTitle} has been recorded (${Math.round(Number(attempt.percentage ?? 0))}% score).`,
-            entityType: 'ASSESSMENT',
-            entityId: attempt.id,
-            actionUrl: '/candidate/applications',
-            createdAt: attempt.completedAt || attempt.updatedAt,
-          });
-        }
-      }
-    }
+    await this.emitAssessmentNotifications(
+      candidateIds,
+      applicationIds,
+      pushItem,
+      '/candidate/applications',
+      'cand',
+    );
 
     return items;
   }

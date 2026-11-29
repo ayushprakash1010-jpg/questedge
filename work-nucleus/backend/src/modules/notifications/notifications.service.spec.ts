@@ -49,6 +49,9 @@ describe('NotificationsService', () => {
       assessmentAttempt: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      mandateParticipation: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       rewardTracking: {
         findMany: jest.fn().mockResolvedValue([]),
       },
@@ -149,6 +152,105 @@ describe('NotificationsService', () => {
       );
       expect(res.data).toHaveLength(1);
       expect(res.data[0].title).toContain('Candidate Consented: Rohan');
+    });
+
+    it('should include referral progressions, selections, rewards, mandates, and self-apply decisions for recruiters', async () => {
+      const t1 = new Date('2026-11-28T09:00:00Z');
+      const t2 = new Date('2026-11-28T10:00:00Z');
+      const t3 = new Date('2026-11-28T11:00:00Z');
+      const t4 = new Date('2026-11-28T12:00:00Z');
+
+      prisma.candidateProfile.findMany.mockResolvedValue([
+        { id: 'cp-rec-1', email: 'recruiter@example.com' },
+      ]);
+      prisma.referral.findMany.mockResolvedValue([
+        {
+          id: 'ref-sel-1',
+          status: 'SELECTED',
+          activatedAt: t1,
+          updatedAt: t3,
+          mandate: { id: 'm-1', title: 'Senior Full Stack Developer', organization: { name: 'roboto' } },
+          candidateProfile: { name: 'Ayush Prakash' },
+          reward: { id: 'rew-1', status: 'PAID', rewardAmount: 25000, updatedAt: t4 },
+          consent: { status: 'ACCEPTED', respondedAt: t1 },
+        },
+      ]);
+      prisma.mandateParticipation.findMany.mockResolvedValue([
+        {
+          id: 'part-1',
+          mandateId: 'm-1',
+          joinedAt: t1,
+          mandate: { id: 'm-1', title: 'Senior Full Stack Developer', organization: { name: 'roboto' } },
+        },
+      ]);
+      prisma.candidateApplication.findMany.mockImplementation(
+        ({ where }: { where?: any } = {}) => {
+          if (where?.referralId) {
+            return Promise.resolve([
+              {
+                id: 'ref-app-1',
+                referralId: 'ref-sel-1',
+                completedAt: t3,
+                stageHistory: [
+                  { id: 'rh-1', enteredAt: t1, stage: { id: 's-src', name: 'Sourced', stageOrder: 1 } },
+                  { id: 'rh-2', enteredAt: t2, stage: { id: 's-scr', name: 'Screening', stageOrder: 2 } },
+                ],
+                decision: { id: 'dec-sel-1', decision: 'SELECTED', createdAt: t3 },
+              },
+            ]);
+          }
+          return Promise.resolve([
+            {
+              id: 'self-app-1',
+              referralId: null,
+              status: 'REJECTED',
+              appliedAt: t1,
+              stageEnteredAt: t3,
+              completedAt: t3,
+              mandate: { id: 'm-1', title: 'Senior Full Stack Developer', organization: { name: 'roboto' } },
+              hiringPlan: null,
+              candidate: { id: 'cand-self', bgvProfiles: [] },
+              currentStage: { id: 's-int', name: 'Interview', stageType: 'HR', stageOrder: 4 },
+              stageHistory: [
+                { id: 'sh-1', enteredAt: t1, stage: { id: 's-src', name: 'Sourced', stageOrder: 1 } },
+                { id: 'sh-2', enteredAt: t2, stage: { id: 's-int', name: 'Interview', stageOrder: 4 } },
+              ],
+              decision: { id: 'dec-rej-1', decision: 'REJECTED', createdAt: t3 },
+              offer: null,
+            },
+          ]);
+        },
+      );
+
+      const recruiter = {
+        id: 'recruiter-uuid-1',
+        auth0Sub: 'google-oauth2|rec1',
+        email: 'recruiter@example.com',
+        userType: 'RECRUITER',
+      };
+
+      const res = await service.findAll(recruiter, { page: 1, limit: 20 });
+      const titles = res.data.map((n) => n.title);
+
+      expect(titles).toContain('Candidate Consented: Ayush Prakash');
+      expect(titles).toContain('Referral Moved to Screening: Ayush Prakash');
+      expect(titles).toContain('Referral Selected: Ayush Prakash');
+      expect(titles).toContain('Reward PAID: ₹25,000');
+      expect(titles).toContain('Joined Mandate: Senior Full Stack Developer');
+      expect(titles).toContain('Moved to Interview: Senior Full Stack Developer');
+      expect(titles).toContain('Application Update: Senior Full Stack Developer');
+
+      const selfDecision = res.data.find((n) => n.id.includes('rec-self-decision'));
+      expect(selfDecision?.actionUrl).toBe('/recruiter/applications');
+
+      const mandateTab = await service.findAll(recruiter, {
+        page: 1,
+        limit: 20,
+        type: 'MANDATES',
+      });
+      expect(mandateTab.data.some((n) => n.type === 'PIPELINE')).toBe(true);
+      expect(mandateTab.data.some((n) => n.type === 'DECISION')).toBe(true);
+      expect(mandateTab.data.some((n) => n.type === 'MANDATE')).toBe(true);
     });
 
     it('should build stage progression, decision, offer, joining, assessment, and consent notifications for candidates', async () => {
