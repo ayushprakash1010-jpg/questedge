@@ -3,13 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ApplicationStatus, HiringPlanStatus } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
+import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 
 const TTL_MS = 60 * 1000; // 1 minute
 
 @Injectable()
 export class AnalyticsService {
   private readonly logger = new Logger(AnalyticsService.name);
-  private memCache = new Map<string, { data: any; expiry: number }>();
+  private memCache = new BoundedTtlMap<string, any>(500, TTL_MS);
 
   constructor(
     private readonly prisma: PrismaService,
@@ -24,10 +25,10 @@ export class AnalyticsService {
   ): Promise<T> {
     if (!bypass) {
       const entry = this.memCache.get(key);
-      if (entry && entry.expiry > Date.now()) return entry.data as T;
+      if (entry !== undefined) return entry as T;
     }
     const result = await fn();
-    this.memCache.set(key, { data: result, expiry: Date.now() + TTL_MS });
+    this.memCache.set(key, result);
     return result;
   }
 

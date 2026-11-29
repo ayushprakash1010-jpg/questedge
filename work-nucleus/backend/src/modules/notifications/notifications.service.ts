@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
+import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 
 const READ_ALL_SENTINEL = '__ALL_BEFORE__';
 
@@ -21,7 +22,10 @@ export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
   // In-memory fallback read tracking when DB read-state table/delegate is unavailable
   private readonly readItemIds = new Set<string>();
-  private readonly readAllBeforeByPrincipal = new Map<string, Date>();
+  private readonly readAllBeforeByPrincipal = new BoundedTtlMap<string, Date>(
+    5000,
+    24 * 60 * 60 * 1000,
+  );
 
   constructor(
     private readonly prisma: PrismaService,

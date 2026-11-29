@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
+import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 import {
   MatchEvaluationResult,
   MatchScoreBreakdown,
@@ -18,16 +19,14 @@ import {
 } from './interfaces/match-result.interface';
 import { PreflightCheckDto } from './dto/preflight-check.dto';
 
-interface CacheEntry {
-  result: MatchEvaluationResult;
-  expiresAt: number;
-}
-
 @Injectable()
 export class AiMatchingService {
   private readonly logger = new Logger(AiMatchingService.name);
-  private readonly cache = new Map<string, CacheEntry>();
   private readonly CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+  private readonly cache = new BoundedTtlMap<string, MatchEvaluationResult>(
+    1000,
+    60 * 60 * 1000,
+  );
   private readonly hasApiKey: boolean;
   private readonly modelName: string;
 
@@ -52,7 +51,7 @@ export class AiMatchingService {
     const cacheKey = `${candidateId}:${mandateId}:${candidate.updatedAt || ''}:${mandate.updatedAt || ''}`;
 
     const cached = this.cache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
+    if (cached) {
       await this.aiCost?.logGeminiCall({
         orgId: mandate?.orgId || mandate?.organization?.id,
         agentName: 'ai_matching.evaluate',
@@ -60,7 +59,7 @@ export class AiMatchingService {
         startedAtMs: Date.now(),
         cacheHit: true,
       });
-      return cached.result;
+      return cached;
     }
 
     // Step 1: Run deterministic heuristic scoring
@@ -84,10 +83,7 @@ export class AiMatchingService {
     }
 
     // Cache the result
-    this.cache.set(cacheKey, {
-      result: finalResult,
-      expiresAt: Date.now() + this.CACHE_TTL_MS,
-    });
+    this.cache.set(cacheKey, finalResult, this.CACHE_TTL_MS);
 
     return finalResult;
   }

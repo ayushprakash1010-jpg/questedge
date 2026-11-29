@@ -26,15 +26,23 @@ import {
   findingFromHits,
 } from './services/discrepancy-detector';
 import { BgvAiService, BgvAiSummary } from './services/bgv-ai.service';
+import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 
 @Injectable()
 export class BgvService {
   private readonly logger = new Logger(BgvService.name);
-  private readonly otpFailedAttempts = new Map<string, number>();
-  private readonly otpLastSentAt = new Map<string, number>();
   private static readonly OTP_RESEND_COOLDOWN_MS = 30_000;
+  private static readonly OTP_STATE_TTL_MS = 24 * 60 * 60 * 1000;
   private static readonly OTP_BATCH_ATTEMPTS = 5;
   private static readonly OTP_MAX_TOTAL_ATTEMPTS = 10;
+  private readonly otpFailedAttempts = new BoundedTtlMap<string, number>(
+    5000,
+    BgvService.OTP_STATE_TTL_MS,
+  );
+  private readonly otpLastSentAt = new BoundedTtlMap<string, number>(
+    5000,
+    BgvService.OTP_RESEND_COOLDOWN_MS,
+  );
 
   private maskEmail(email?: string | null): string {
     if (!email || !email.includes('@')) return '***';

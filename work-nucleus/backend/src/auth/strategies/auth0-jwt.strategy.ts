@@ -10,6 +10,7 @@ import {
   normalizeAuth0Domain,
   resolveTrustedUserInfoOrigin,
 } from '../auth0-domain.util';
+import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 
 interface Auth0JwtPayload {
   sub: string;
@@ -62,7 +63,7 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   }
 
   private static activeInstances = new Set<Auth0JwtStrategy>();
-  private authCache = new Map<string, { profile: any; expiry: number }>();
+  private authCache = new BoundedTtlMap<string, any>(2000, 60_000);
 
   public static invalidateCache(auth0Sub?: string) {
     for (const instance of Auth0JwtStrategy.activeInstances) {
@@ -175,11 +176,11 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     const isSupportStaff = isDesignatedAdmin || preProvisionedSupportRole !== null;
     if (!isDemoAccount && !isSupportStaff) {
       const cached = this.authCache.get(auth0Sub);
-      if (cached && cached.expiry > Date.now()) {
-        if (cached.profile.isActive === false) {
+      if (cached) {
+        if (cached.isActive === false) {
           throw new UnauthorizedException('User account is deactivated');
         }
-        return cached.profile;
+        return cached;
       }
     }
 
@@ -497,10 +498,7 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
     // Cache the resolved profile for 60 seconds (skip demo accounts)
     if (!isDemoAccount && !finalProfile.isDemoAccount) {
-      this.authCache.set(auth0Sub, {
-        profile: finalProfile,
-        expiry: Date.now() + 60000,
-      });
+      this.authCache.set(auth0Sub, finalProfile, 60_000);
     }
 
     return finalProfile;
