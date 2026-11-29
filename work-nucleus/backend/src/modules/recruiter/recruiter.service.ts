@@ -75,23 +75,44 @@ export class RecruiterService {
     auth0Sub: string,
     email: string,
     dto: CreateRecruiterProfileDto,
+    isEmailVerified = false,
   ): Promise<RecruiterProfile> {
-    const cleanEmail = email && !email.includes('@placeholder.com') ? email.toLowerCase().trim() : null;
-    const existing = await this.prisma.recruiterProfile.findFirst({
-      where: {
-        OR: [
-          { auth0Sub },
-          ...(cleanEmail ? [{ email: cleanEmail }] : []),
-        ],
-      },
+    const cleanEmail =
+      email && !email.includes('@placeholder.com')
+        ? email.toLowerCase().trim()
+        : null;
+    const resolvedEmail = cleanEmail || `${auth0Sub}@placeholder.com`;
+
+    let existing = await this.prisma.recruiterProfile.findUnique({
+      where: { auth0Sub },
     });
+
+    if (!existing && cleanEmail) {
+      const existingByEmail = await this.prisma.recruiterProfile.findFirst({
+        where: { email: cleanEmail },
+      });
+      if (existingByEmail) {
+        // Prevent account takeover: only relink an email match when Auth0 confirmed verification.
+        if (!isEmailVerified) {
+          throw new ConflictException(
+            'A recruiter account with this email already exists. Please verify your email or sign in with your original account.',
+          );
+        }
+        existing = existingByEmail;
+      }
+    }
+
     if (existing) {
       // Idempotent upsert: if the profile already exists, update it with the new onboarding details
       return this.prisma.recruiterProfile.update({
         where: { id: existing.id },
         data: {
           auth0Sub,
-          ...(cleanEmail ? { email: cleanEmail } : {}),
+          ...(cleanEmail && existing.email?.includes('@placeholder.com')
+            ? { email: cleanEmail }
+            : cleanEmail && isEmailVerified
+              ? { email: cleanEmail }
+              : {}),
           name: dto.name || existing.name,
           phone: dto.phone ?? existing.phone,
           headline: dto.headline ?? existing.headline,
@@ -126,7 +147,7 @@ export class RecruiterService {
     return this.prisma.recruiterProfile.create({
       data: {
         auth0Sub,
-        email,
+        email: resolvedEmail,
         name: dto.name,
         phone: dto.phone,
         headline: dto.headline,
@@ -688,33 +709,36 @@ export class RecruiterService {
     recruiterId: string,
     dto: CreateVerificationRequestDto,
   ) {
-    await this.findById(recruiterId);
-
-    // Check for existing pending request (using a JSON column pattern on profile)
-    const profile = await this.prisma.recruiterProfile.findUnique({
-      where: { id: recruiterId },
-    });
-    if (!profile) throw new NotFoundException('Recruiter profile not found.');
+    const profile = await this.findById(recruiterId);
 
     if (profile.isVerified) {
       throw new ConflictException('Recruiter is already verified.');
     }
 
-    // Store verification request metadata using a JSON approach on a field
-    // Since we don't have a separate table, we use the profile's bio-adjacent storage
-    // pattern: store in a dedicated JSON field or use an update marker
-    return this.prisma.recruiterProfile.update({
-      where: { id: recruiterId },
+    const updated = await this.prisma.recruiterProfile.update({
+      where: { id: profile.id },
       data: {
-        // Store the verification request as a JSON object
-        // We'll use updatedAt as a marker and store request in a structured way
         portfolioUrl: dto.evidenceUrls?.[0] ?? profile.portfolioUrl,
         linkedinUrl: dto.linkedinUrl ?? profile.linkedinUrl,
-        // Mark as pending verification
+        headline:
+          profile.headline ||
+          (dto.companyName ? `Recruiter at ${dto.companyName.trim()}` : undefined),
+        bio: profile.bio || dto.statement.trim(),
         verifiedAt: null,
         isVerified: false,
       },
     });
+
+    return {
+      ...updated,
+      submittedVerification: {
+        statement: dto.statement.trim(),
+        companyName: dto.companyName?.trim() || null,
+        certifications: dto.certifications ?? [],
+        evidenceUrls: dto.evidenceUrls ?? [],
+        submittedAt: new Date().toISOString(),
+      },
+    };
   }
 
   /**

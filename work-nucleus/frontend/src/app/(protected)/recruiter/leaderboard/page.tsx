@@ -27,7 +27,6 @@ export default function LeaderboardPage() {
       try {
         const tokenRes = await fetch("/api/auth/token");
         const { accessToken } = await tokenRes.json();
-        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
         const data = await apiClient<LeaderboardEntry[]>("/api/v1/recruiter/leaderboard", { token: accessToken });
         setLeaders(data);

@@ -104,4 +104,17 @@ describe('ExternalJobsController', () => {
     expect(res.reported).toBe(true);
     expect(service.reportApplied).toHaveBeenCalledWith('cand-1', 'e528b183-490b-426c-851f-63165da02ff9');
   });
+
+  it('allows recruiter without candidateProfile to open applyUrl without recording cross-user click', async () => {
+    service.resolveCandidateId = jest.fn().mockResolvedValue(null);
+    service.getJobById = jest.fn().mockResolvedValue({ id: 'job-1', applyUrl: 'https://apply.example.com' });
+
+    const res = await controller.recordClick('e528b183-490b-426c-851f-63165da02ff9', {
+      id: 'rec-1',
+      userType: 'RECRUITER',
+    });
+
+    expect(res.applyUrl).toBe('https://apply.example.com');
+    expect(service.recordClick).not.toHaveBeenCalled();
+  });
 });

@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { HotCacheService } from '../cache/cache.service';
 import { AggregationService } from './services/aggregation.service';
 import { MatchPrecomputeService } from './services/match-precompute.service';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
 
 describe('ExternalJobsService', () => {
   let service: ExternalJobsService;
@@ -533,6 +533,54 @@ describe('ExternalJobsService', () => {
       const res = await service.triggerManualSync();
       expect(res.status).toBe('Sync initiated in background');
       expect(res.message).toBeDefined();
+    });
+  });
+
+  describe('recruiter / non-candidate isolation (no cross-user CandidateProfile leak)', () => {
+    it('resolveCandidateId returns null instead of Recruiter user.id when no CandidateProfile exists', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValue(null);
+      prisma.candidateProfile.findFirst.mockResolvedValue(null);
+
+      const resolved = await service.resolveCandidateId({
+        id: 'recruiter-uuid-999',
+        auth0Sub: 'auth0|recruiter-999',
+        email: 'recruiter@example.com',
+        userType: 'RECRUITER',
+      });
+
+      expect(resolved).toBeNull();
+    });
+
+    it('toggleSave rejects with BadRequestException instead of FK crash when candidateProfile does not exist', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.toggleSave('non-existent-recruiter-id', 'job-1'),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.externalSavedJob.create).not.toHaveBeenCalled();
+    });
+
+    it('recordClick and reportApplied reject instead of falling back to another user candidateProfile', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValue(null);
+      prisma.candidateProfile.findFirst.mockResolvedValue({ id: 'victim-cand-id' });
+
+      await expect(
+        service.recordClick('non-existent-recruiter-id', 'job-1'),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.reportApplied('non-existent-recruiter-id', 'job-1'),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.externalJobClick.create).not.toHaveBeenCalled();
+    });
+
+    it('getClickHistory returns empty history instead of reading another user clicks', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValueOnce(null);
+      prisma.candidateProfile.findFirst.mockResolvedValueOnce({ id: 'victim-cand-id' });
+
+      const result = await service.getClickHistory('non-existent-recruiter-id', 1, 20);
+      expect(result.history).toEqual([]);
+      expect(result.pagination.total).toBe(0);
+      expect(prisma.externalJobClick.findMany).not.toHaveBeenCalled();
     });
   });
 });

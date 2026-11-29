@@ -18,6 +18,7 @@ import {
 import { CardGridSkeleton } from "@/components/ui/skeleton-states";
 import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
 import { ErrorBanner } from "@/components/ui/error-state";
+import { toast } from "@/components/ui/toaster";
 
 const WORK_MODELS = ["Remote", "Hybrid", "On-site"];
 const SKILLS_SUGGESTIONS = [
@@ -122,14 +123,17 @@ export default function RecruiterDiscoverPage() {
       const mandate = mandates.find((m) => m.id === mandateId);
       if (mandate?.isJoined) {
         await leaveMandate(accessToken, mandateId);
+        toast.success("Left mandate.");
       } else {
         await joinMandate(accessToken, mandateId);
+        toast.success("Joined mandate!");
       }
       setMandates((prev) =>
         prev.map((m) => (m.id === mandateId ? { ...m, isJoined: !m.isJoined } : m))
       );
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      toast.error(err?.message || "Could not update mandate participation.");
     }
   };
 
@@ -187,9 +191,31 @@ export default function RecruiterDiscoverPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 py-6 flex gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6">
+        <div className="flex items-center justify-between lg:hidden">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowFilters((v) => !v)}
+            className="gap-2"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            {showFilters ? "Hide Filters" : "Show Filters"}
+          </Button>
+          {(search || workModel || location || department || industry || selectedSkills.length > 0 || minReward) && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="text-xs text-red-500 hover:text-red-600 font-medium"
+            >
+              Clear all filters
+            </button>
+          )}
+        </div>
+
         {/* Sidebar filters */}
-        <aside className="w-60 shrink-0 space-y-6">
+        <aside className={cn("w-full lg:w-60 shrink-0 space-y-6", showFilters ? "block" : "hidden lg:block")}>
           <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-5">
             <h3 className="font-semibold text-slate-800 text-sm">Filters</h3>
 
@@ -280,9 +306,10 @@ export default function RecruiterDiscoverPage() {
               />
             </div>
 
-            {(workModel || location || department || industry || selectedSkills.length > 0 || minReward) && (
+            {(search || workModel || location || department || industry || selectedSkills.length > 0 || minReward) && (
               <button
-                onClick={() => { setWorkModel(""); setLocation(""); setDepartment(""); setIndustry(""); setSelectedSkills([]); setMinReward(""); }}
+                type="button"
+                onClick={clearAllFilters}
                 className="text-xs text-red-500 hover:text-red-600 font-medium"
               >
                 Clear all filters

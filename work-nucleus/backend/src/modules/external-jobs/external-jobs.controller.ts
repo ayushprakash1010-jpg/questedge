@@ -6,7 +6,7 @@ import {
   Param,
   Query,
   ParseUUIDPipe,
-  UnauthorizedException,
+  BadRequestException,
 } from '@nestjs/common';
 import { ExternalJobsService } from './external-jobs.service';
 import { SearchExternalJobsDto } from './dto/search-external-jobs.dto';
@@ -22,7 +22,7 @@ export class ExternalJobsController {
     if (this.service.resolveCandidateId) {
       return this.service.resolveCandidateId(user);
     }
-    return user.candidateProfileId || user.id || null;
+    return user.candidateProfileId || null;
   }
 
   @Get()
@@ -124,7 +124,9 @@ export class ExternalJobsController {
   ) {
     const candidateId = await this.getCandidateId(user);
     if (!candidateId) {
-      throw new UnauthorizedException('Candidate profile required');
+      throw new BadRequestException(
+        'Complete your resume profile under Profile to save external jobs.',
+      );
     }
     return this.service.toggleSave(candidateId, id);
   }
@@ -137,7 +139,10 @@ export class ExternalJobsController {
   ) {
     const candidateId = await this.getCandidateId(user);
     if (!candidateId) {
-      throw new UnauthorizedException('Candidate profile required');
+      // Recruiter browsing external jobs without a CandidateProfile can still apply externally
+      // without tracking clicks under another candidate's profile.
+      const job = await this.service.getJobById(id);
+      return { applyUrl: job.applyUrl };
     }
     return this.service.recordClick(candidateId, id);
   }
@@ -150,7 +155,9 @@ export class ExternalJobsController {
   ) {
     const candidateId = await this.getCandidateId(user);
     if (!candidateId) {
-      throw new UnauthorizedException('Candidate profile required');
+      throw new BadRequestException(
+        'Complete your resume profile under Profile to track external applications.',
+      );
     }
     return this.service.reportApplied(candidateId, id);
   }

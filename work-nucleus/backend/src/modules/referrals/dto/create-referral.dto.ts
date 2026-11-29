@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -34,4 +35,14 @@ export class CreateReferralDto {
   @IsString()
   @IsOptional()
   recruiterNote?: string;
+
+  @ApiPropertyOptional({
+    description: 'Uploaded candidate resume S3 key for this referral',
+  })
+  @IsString()
+  @IsOptional()
+  @Matches(/^resumes\/referral-[a-zA-Z0-9_-]+\/[^/]+$/, {
+    message: 'resumeUrl must be a valid uploaded referral resume key',
+  })
+  resumeUrl?: string;
 }

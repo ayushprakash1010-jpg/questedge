@@ -9,6 +9,7 @@ import {
   getRecruiterTalentPoolMatches,
   runPreflightMatchCheck,
   submitReferral,
+  uploadReferralResume,
   parseResumeText,
   applyDirectly,
   getCandidateProfile,
@@ -18,6 +19,7 @@ import {
   CandidateMatchItem,
   MatchEvaluationResult,
 } from "@/lib/marketplace-api";
+import { apiClient } from "@/lib/api";
 import { MandateStatusBadge, RewardBadge, SkillChip } from "@/components/marketplace/MandateCard";
 import {
   Loader2,
@@ -116,6 +118,8 @@ export default function RecruiterMandateDetail() {
   const [candidateHeadline, setCandidateHeadline] = useState<string>("");
   const [isParsingResume, setIsParsingResume] = useState(false);
   const [resumeFileName, setResumeFileName] = useState<string>("");
+  const [referralResumeFile, setReferralResumeFile] = useState<File | null>(null);
+  const [referralResumeUrl, setReferralResumeUrl] = useState<string | null>(null);
 
   // Self-apply state
   const [isSelfApplyModalOpen, setIsSelfApplyModalOpen] = useState(false);
@@ -194,6 +198,9 @@ export default function RecruiterMandateDetail() {
       candidatePhone: "",
       recruiterNote: `Referred based on verified qualifications in ${item.match.matchedSkills.slice(0, 3).join(", ")}. AI Match: ${item.match.matchScore}%.`,
     });
+    setResumeFileName("");
+    setReferralResumeFile(null);
+    setReferralResumeUrl(null);
     setPreflightResult(item.match);
     setIsModalOpen(true);
   };
@@ -203,13 +210,30 @@ export default function RecruiterMandateDetail() {
     if (!file) return;
     setIsParsingResume(true);
     setResumeFileName(file.name);
+    setReferralResumeFile(file);
+    setReferralResumeUrl(null);
 
     try {
       const tokenRes = await fetch("/api/auth/token");
       const { accessToken } = await tokenRes.json();
 
-      const text = await extractTextFromPDF(file);
-      const parsedData = await parseResumeText(accessToken, text);
+      // Upload PDF to S3 in parallel with client-side text extraction
+      const [uploadedResult, textResult] = await Promise.allSettled([
+        uploadReferralResume(accessToken, file),
+        extractTextFromPDF(file).then((text) => parseResumeText(accessToken, text)),
+      ]);
+
+      if (uploadedResult.status === "fulfilled" && uploadedResult.value?.resumeUrl) {
+        setReferralResumeUrl(uploadedResult.value.resumeUrl);
+      } else if (uploadedResult.status === "rejected") {
+        toast.warning(
+          uploadedResult.reason?.message ||
+            "Resume PDF could not be stored yet — will retry on submit.",
+        );
+      }
+
+      const parsedData =
+        textResult.status === "fulfilled" ? textResult.value : null;
 
       if (parsedData) {
         setFormData((prev) => ({
@@ -226,7 +250,7 @@ export default function RecruiterMandateDetail() {
         setCandidateExperience(exp);
         setCandidateHeadline(parsedData.headline || parsedData.currentDesignation || "");
 
-        toast.success(`Resume parsed! Found ${skills.length} skills.`);
+        toast.success(`Resume uploaded & parsed! Found ${skills.length} skills.`);
 
         // Auto-evaluate match against this mandate
         const res = await runPreflightMatchCheck(accessToken, {
@@ -238,6 +262,8 @@ export default function RecruiterMandateDetail() {
           headline: parsedData.headline || parsedData.currentDesignation,
         });
         setPreflightResult(res);
+      } else if (uploadedResult.status === "fulfilled") {
+        toast.success("Resume PDF uploaded and attached.");
       }
     } catch (err: any) {
       console.error(err);
@@ -283,9 +309,17 @@ export default function RecruiterMandateDetail() {
       const tokenRes = await fetch("/api/auth/token");
       const { accessToken } = await tokenRes.json();
 
+      let finalResumeUrl = referralResumeUrl;
+      if (!finalResumeUrl && referralResumeFile) {
+        const uploaded = await uploadReferralResume(accessToken, referralResumeFile);
+        finalResumeUrl = uploaded.resumeUrl;
+        setReferralResumeUrl(finalResumeUrl);
+      }
+
       await submitReferral(accessToken, {
         mandateId: id,
         ...formData,
+        ...(finalResumeUrl ? { resumeUrl: finalResumeUrl } : {}),
       });
 
       setSubmitSuccess(true);
@@ -294,6 +328,12 @@ export default function RecruiterMandateDetail() {
         setIsModalOpen(false);
         setFormData({ candidateName: "", candidateEmail: "", candidatePhone: "", recruiterNote: "" });
         setPreflightResult(null);
+        setResumeFileName("");
+        setReferralResumeFile(null);
+        setReferralResumeUrl(null);
+        setCandidateSkills([]);
+        setCandidateExperience(undefined);
+        setCandidateHeadline("");
         setSubmitSuccess(false);
       }, 2000);
     } catch (err: any) {
@@ -344,20 +384,17 @@ export default function RecruiterMandateDetail() {
     try {
       const tokenRes = await fetch("/api/auth/token");
       const { accessToken } = await tokenRes.json();
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
       const formDataUpload = new FormData();
       formDataUpload.append("resume", file);
-      const uploadRes = await fetch(
-        `${API_URL}/api/v1/candidate/profile/upload-resume`,
+      const uploadData = await apiClient<{ resumeUrl: string }>(
+        "/api/v1/candidate/profile/upload-resume",
         {
           method: "POST",
-          headers: { Authorization: `Bearer ${accessToken}` },
+          token: accessToken,
           body: formDataUpload,
-        }
+        },
       );
-      if (!uploadRes.ok) throw new Error(await uploadRes.text());
-      const uploadData = await uploadRes.json();
 
       const text = await extractTextFromPDF(file);
       const parsedData = await parseResumeText(accessToken, text);
@@ -432,7 +469,28 @@ export default function RecruiterMandateDetail() {
     );
   }
 
-  if (!mandate) return <div>Mandate not found</div>;
+  if (!mandate) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-xs space-y-4">
+          <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+            <Briefcase className="h-6 w-6" />
+          </div>
+          <h2 className="text-lg font-bold text-slate-900">Mandate Not Found</h2>
+          <p className="text-sm text-slate-500">
+            This job mandate may have been closed, removed, or is not available to your account.
+          </p>
+          <Button
+            onClick={() => router.push("/recruiter/discover")}
+            className="bg-sky-600 hover:bg-sky-700 text-white"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Discover Mandates
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const isDeadlinePassed = mandate.applicationDeadline
     ? new Date(mandate.applicationDeadline).getTime() < Date.now()

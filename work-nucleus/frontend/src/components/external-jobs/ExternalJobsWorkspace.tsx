@@ -398,8 +398,8 @@ export function ExternalJobsWorkspace({
         }
         toast.success("Job removed from saved.");
       }
-    } catch {
-      toast.error("Failed to save job.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save job.");
     }
   };
 

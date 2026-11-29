@@ -12,13 +12,18 @@ import {
   Briefcase,
   Sparkles,
   FileText,
+  Send,
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { RewardBadge } from "@/components/marketplace/MandateCard";
 import { TableSkeleton } from "@/components/ui/skeleton-states";
 import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
 import { ErrorBanner } from "@/components/ui/error-state";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { toast } from "@/components/ui/toaster";
 import { apiClient } from "@/lib/api";
+import { resendReferralConsent, withdrawReferral } from "@/lib/marketplace-api";
 import { getReferralStatusMeta } from "@/lib/referral-status";
 
 export default function MyReferralsPage() {
@@ -26,6 +31,9 @@ export default function MyReferralsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openingResumeId, setOpeningResumeId] = useState<string | null>(null);
+  const [resendingId, setResendingId] = useState<string | null>(null);
+  const [withdrawTarget, setWithdrawTarget] = useState<any | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
 
   const handleViewResume = (candidateId: string, candidateName?: string) => {
     const nameParam = encodeURIComponent(candidateName || "Candidate");
@@ -51,6 +59,38 @@ export default function MyReferralsPage() {
   useEffect(() => {
     fetchReferrals();
   }, [fetchReferrals]);
+
+  const handleResendConsent = async (referralId: string) => {
+    try {
+      setResendingId(referralId);
+      const tokenRes = await fetch("/api/auth/token");
+      const { accessToken } = await tokenRes.json();
+      const res = await resendReferralConsent(accessToken, referralId);
+      toast.success(res.message || "Consent request resent to candidate.");
+      await fetchReferrals();
+    } catch (err: any) {
+      toast.error(err?.message || "Could not resend consent request.");
+    } finally {
+      setResendingId(null);
+    }
+  };
+
+  const handleConfirmWithdraw = async () => {
+    if (!withdrawTarget) return;
+    try {
+      setWithdrawing(true);
+      const tokenRes = await fetch("/api/auth/token");
+      const { accessToken } = await tokenRes.json();
+      const res = await withdrawReferral(accessToken, withdrawTarget.id);
+      toast.success(res.message || "Pending referral withdrawn.");
+      setWithdrawTarget(null);
+      await fetchReferrals();
+    } catch (err: any) {
+      toast.error(err?.message || "Could not withdraw referral.");
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   const getStatusBadge = (status: string) => {
     const meta = getReferralStatusMeta(status);
@@ -111,7 +151,8 @@ export default function MyReferralsPage() {
           </div>
         ) : (
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-            <table className="w-full text-left text-sm whitespace-nowrap">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
                   <th className="px-6 py-3 font-semibold">Candidate</th>
@@ -165,7 +206,35 @@ export default function MyReferralsPage() {
                     <td className="px-6 py-4">{getStatusBadge(ref.status)}</td>
 
                     <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-3">
+                      <div className="flex items-center justify-end gap-2">
+                        {(ref.status === "PENDING_CONSENT" ||
+                          ref.status === "CONSENT_REQUESTED") && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleResendConsent(ref.id)}
+                              disabled={resendingId === ref.id}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-md transition-colors disabled:opacity-50"
+                              title="Resend consent link to candidate"
+                            >
+                              {resendingId === ref.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Send className="h-3.5 w-3.5" />
+                              )}
+                              Resend
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setWithdrawTarget(ref)}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 border border-red-200 px-2.5 py-1 rounded-md transition-colors"
+                              title="Withdraw pending referral"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Withdraw
+                            </button>
+                          </>
+                        )}
                         {ref.candidateProfile?.resumeUrl && (
                           <button
                             type="button"
@@ -193,10 +262,26 @@ export default function MyReferralsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(withdrawTarget)}
+        onClose={() => setWithdrawTarget(null)}
+        onConfirm={handleConfirmWithdraw}
+        variant="danger"
+        loading={withdrawing}
+        title="Withdraw pending referral?"
+        description={
+          withdrawTarget
+            ? `Withdraw referral for ${withdrawTarget.candidateProfile?.name || "this candidate"} on ${withdrawTarget.mandate?.title || "this mandate"}? This expires the consent link and releases the candidate claim.`
+            : undefined
+        }
+        confirmLabel="Withdraw Referral"
+      />
     </div>
   );
 }

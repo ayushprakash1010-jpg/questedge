@@ -6,6 +6,7 @@ import {
   Body,
   Query,
   UseGuards,
+  ForbiddenException,
   NotFoundException,
   ParseUUIDPipe,
 } from '@nestjs/common';
@@ -145,13 +146,23 @@ export class AiMatchingController {
 
   @Post('referral/:referralId/sync')
   @UserTypes(UserType.RECRUITER, UserType.COMPANY_ADMIN, UserType.COMPANY_USER)
-  @Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER)
   @ApiOperation({ summary: 'Sync AI match evaluation to a referral record' })
   @ApiParam({ name: 'referralId', description: 'Referral UUID' })
   async syncReferralMatch(
     @CurrentUser() user: any,
     @Param('referralId', ParseUUIDPipe) referralId: string,
   ) {
+    const isCompanyUser =
+      user.userType === UserType.COMPANY_USER ||
+      user.userType === UserType.COMPANY_ADMIN;
+    if (
+      isCompanyUser &&
+      !([Role.ADMIN, Role.HR, Role.HIRING_MANAGER] as Role[]).includes(user.role)
+    ) {
+      throw new ForbiddenException(
+        'Only Company Admin, HR, or Hiring Manager can sync referral AI scores.',
+      );
+    }
     return this.aiMatchingService.syncReferralMatchScore(referralId, {
       orgId: user.orgId,
       userType: user.userType,

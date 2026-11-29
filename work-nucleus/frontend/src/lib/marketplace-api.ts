@@ -569,6 +569,20 @@ export interface CreateReferralPayload {
   candidateEmail: string;
   candidatePhone?: string;
   recruiterNote?: string;
+  resumeUrl?: string;
+}
+
+export async function uploadReferralResume(
+  token: string,
+  file: File,
+): Promise<{ resumeUrl: string }> {
+  const formData = new FormData();
+  formData.append('resume', file);
+  return apiClient<{ resumeUrl: string }>('/api/v1/referrals/upload-resume', {
+    method: 'POST',
+    token,
+    body: formData,
+  });
 }
 
 export async function submitReferral(
@@ -579,5 +593,25 @@ export async function submitReferral(
     method: 'POST',
     token,
     body: JSON.stringify(payload),
+  });
+}
+
+export async function resendReferralConsent(
+  token: string,
+  referralId: string,
+): Promise<{ success: boolean; message: string }> {
+  return apiClient(`/api/v1/referrals/${referralId}/resend-consent`, {
+    method: 'POST',
+    token,
+  });
+}
+
+export async function withdrawReferral(
+  token: string,
+  referralId: string,
+): Promise<{ success: boolean; message: string }> {
+  return apiClient(`/api/v1/referrals/${referralId}/withdraw`, {
+    method: 'POST',
+    token,
   });
 }

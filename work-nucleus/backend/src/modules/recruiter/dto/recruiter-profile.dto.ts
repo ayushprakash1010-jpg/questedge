@@ -9,7 +9,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 
-export class CreateRecruiterProfileDto {
+export class UpdateRecruiterProfileDto {
   @ApiProperty({ example: 'Priya Sharma' })
   @IsString()
   name: string;
@@ -63,4 +63,18 @@ export class CreateRecruiterProfileDto {
   linkedinUrl?: string;
 }
 
-export class UpdateRecruiterProfileDto extends CreateRecruiterProfileDto {}
+export class CreateRecruiterProfileDto extends UpdateRecruiterProfileDto {
+  @ApiPropertyOptional({
+    description: 'Optional fallback email when omitted from access token',
+  })
+  @IsOptional()
+  @IsString()
+  email?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional fallback email alias when omitted from access token',
+  })
+  @IsOptional()
+  @IsString()
+  fallbackEmail?: string;
+}

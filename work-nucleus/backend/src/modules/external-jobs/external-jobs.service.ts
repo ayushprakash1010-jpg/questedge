@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { HotCacheService } from '../cache/cache.service';
 import { AggregationService } from './services/aggregation.service';
@@ -374,9 +374,21 @@ export class ExternalJobsService {
     return { ...job, matchData, isSaved };
   }
 
+  private async assertCandidateProfileExists(candidateProfileId: string): Promise<boolean> {
+    if (!candidateProfileId) return false;
+    if (!this.prisma?.candidateProfile) return true;
+    const directCheck = await this.prisma.candidateProfile.findUnique({
+      where: { id: candidateProfileId },
+      select: { id: true },
+    });
+    return Boolean(directCheck);
+  }
+
   async toggleSave(candidateProfileId: string, externalJobId: string) {
-    if (!candidateProfileId) {
-      throw new NotFoundException('Candidate profile not found');
+    if (!(await this.assertCandidateProfileExists(candidateProfileId))) {
+      throw new BadRequestException(
+        'Complete your resume profile under Profile to save external jobs.',
+      );
     }
 
     const job = await this.prisma.externalJob.findUnique({
@@ -417,45 +429,24 @@ export class ExternalJobsService {
 
     if (!job) throw new NotFoundException('Job not found');
 
-    // Ensure candidateProfileId actually exists in DB
-    let validCandId = candidateProfileId;
-    if (this.prisma?.candidateProfile) {
-      const directCheck = await this.prisma.candidateProfile.findUnique({
-        where: { id: candidateProfileId },
-        select: { id: true },
-      });
-      if (!directCheck) {
-        const fallback = await this.prisma.candidateProfile.findFirst({
-          select: { id: true },
-        });
-        if (fallback) validCandId = fallback.id;
-      }
+    if (!(await this.assertCandidateProfileExists(candidateProfileId))) {
+      throw new NotFoundException('Candidate profile not found');
     }
 
     await this.prisma.externalJobClick.create({
-      data: { candidateProfileId: validCandId, externalJobId },
+      data: { candidateProfileId, externalJobId },
     });
 
     return { applyUrl: job.applyUrl };
   }
 
   async reportApplied(candidateProfileId: string, externalJobId: string) {
-    let validCandId = candidateProfileId;
-    if (this.prisma?.candidateProfile) {
-      const directCheck = await this.prisma.candidateProfile.findUnique({
-        where: { id: candidateProfileId },
-        select: { id: true },
-      });
-      if (!directCheck) {
-        const fallback = await this.prisma.candidateProfile.findFirst({
-          select: { id: true },
-        });
-        if (fallback) validCandId = fallback.id;
-      }
+    if (!(await this.assertCandidateProfileExists(candidateProfileId))) {
+      throw new NotFoundException('Candidate profile not found');
     }
 
     const click = await this.prisma.externalJobClick.findFirst({
-      where: { candidateProfileId: validCandId, externalJobId },
+      where: { candidateProfileId, externalJobId },
       orderBy: { clickedAt: 'desc' },
     });
 
@@ -467,7 +458,7 @@ export class ExternalJobsService {
     } else {
       await this.prisma.externalJobClick.create({
         data: {
-          candidateProfileId: validCandId,
+          candidateProfileId,
           externalJobId,
           selfReportedApplied: true,
           appliedAt: new Date(),
@@ -588,25 +579,18 @@ export class ExternalJobsService {
   }
 
   async getClickHistory(candidateProfileId: string, page = 1, limit = 20) {
-    let validCandId = candidateProfileId;
-    if (this.prisma?.candidateProfile) {
-      const directCheck = await this.prisma.candidateProfile.findUnique({
-        where: { id: candidateProfileId },
-        select: { id: true },
-      });
-      if (!directCheck) {
-        const fallback = await this.prisma.candidateProfile.findFirst({
-          select: { id: true },
-        });
-        if (fallback) validCandId = fallback.id;
-      }
+    if (!(await this.assertCandidateProfileExists(candidateProfileId))) {
+      return {
+        history: [],
+        pagination: { page, limit, total: 0, totalPages: 0 },
+      };
     }
 
     const skip = (page - 1) * limit;
 
     const [clicks, total] = await Promise.all([
       this.prisma.externalJobClick.findMany({
-        where: { candidateProfileId: validCandId },
+        where: { candidateProfileId },
         orderBy: { clickedAt: 'desc' },
         skip,
         take: limit,
@@ -625,7 +609,7 @@ export class ExternalJobsService {
           },
         },
       }),
-      this.prisma.externalJobClick.count({ where: { candidateProfileId: validCandId } }),
+      this.prisma.externalJobClick.count({ where: { candidateProfileId } }),
     ]);
 
     return {
@@ -660,8 +644,8 @@ export class ExternalJobsService {
       if (cand) return cand.id;
     }
 
-    // 3. By email
-    if (user.email) {
+    // 3. By real email (never match synthetic placeholder emails)
+    if (user.email && !user.email.includes('@placeholder.com')) {
       const cleanEmail = user.email.toLowerCase().trim();
       const cand = await this.prisma.candidateProfile.findFirst({
         where: {
@@ -672,7 +656,7 @@ export class ExternalJobsService {
       if (cand) return cand.id;
     }
 
-    // 4. By user.id in candidateProfile table
+    // 4. By user.id only when it matches an actual CandidateProfile row
     if (user.id) {
       const byId = await this.prisma.candidateProfile.findUnique({
         where: { id: user.id },
@@ -695,7 +679,8 @@ export class ExternalJobsService {
       if (demoCand) return demoCand.id;
     }
 
-    return user.id || null;
+    // Do NOT fall back to user.id (which could be RecruiterProfile.id or Company User.id).
+    return null;
   }
 
   private fetchCandidateMatchRows(candidateProfileId: string, take: number) {

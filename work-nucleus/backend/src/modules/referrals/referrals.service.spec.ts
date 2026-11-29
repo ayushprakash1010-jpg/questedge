@@ -1,9 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ReferralStatus, ConsentStatus } from '@prisma/client';
 import { ReferralsService } from './referrals.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { FileUploadService } from '../file-upload/file-upload.service';
 
 describe('ReferralsService', () => {
   let service: ReferralsService;
@@ -17,8 +19,13 @@ describe('ReferralsService', () => {
         update: jest.fn(),
       },
       mandate: { findUnique: jest.fn() },
-      candidateProfile: { findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn() },
-      referral: { create: jest.fn(), findMany: jest.fn() },
+      candidateProfile: { findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+      claimScope: { findUnique: jest.fn(), create: jest.fn(), deleteMany: jest.fn() },
+      referral: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
+      candidateConsent: { create: jest.fn(), update: jest.fn() },
+      mandateParticipation: { findUnique: jest.fn(), upsert: jest.fn() },
+      user: { findMany: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn(async (cb: any) => cb(prisma)),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -38,6 +45,12 @@ describe('ReferralsService', () => {
           provide: NotificationsService,
           useValue: {
             create: jest.fn(),
+          },
+        },
+        {
+          provide: FileUploadService,
+          useValue: {
+            uploadResume: jest.fn().mockResolvedValue('resumes/referral-rec1/123-cv.pdf'),
           },
         },
       ],
@@ -126,5 +139,176 @@ describe('ReferralsService', () => {
         candidateName: 'Ayush',
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('uploads referral resume PDF under recruiter-scoped S3 prefix', async () => {
+    prisma.recruiterProfile.findFirst.mockResolvedValue({
+      id: 'rec-1',
+      auth0Sub: 'auth0|rec-1',
+      email: 'recruiter@example.com',
+    });
+
+    const result = await service.uploadReferralResume('auth0|rec-1', {
+      originalname: 'cv.pdf',
+      mimetype: 'application/pdf',
+    } as any);
+
+    expect(result.resumeUrl).toBe('resumes/referral-rec1/123-cv.pdf');
+  });
+
+  it('attaches valid recruiter-uploaded resumeUrl to newly created candidate profile', async () => {
+    prisma.recruiterProfile.findFirst.mockResolvedValue({
+      id: 'rec-1',
+      auth0Sub: 'auth0|rec-1',
+      email: 'recruiter@example.com',
+      name: 'Recruiter One',
+    });
+    prisma.mandate.findUnique.mockResolvedValue({
+      id: 'mandate-1',
+      orgId: 'org-1',
+      title: 'Backend Engineer',
+      acceptsReferrals: true,
+      status: 'ACTIVE',
+      ownershipPeriodDays: 90,
+      applicationDeadline: null,
+      organization: { name: 'Acme' },
+    });
+    prisma.candidateProfile.findFirst.mockResolvedValue(null);
+    prisma.candidateProfile.create.mockResolvedValue({
+      id: 'cand-new',
+      email: 'jane@example.com',
+      name: 'Jane Doe',
+      resumeUrl: 'resumes/referral-rec-1/123-cv.pdf',
+    });
+    prisma.claimScope.findUnique.mockResolvedValue(null);
+    prisma.referral.create.mockResolvedValue({ id: 'ref-1' });
+
+    const res = await service.createReferral('auth0|rec-1', {
+      mandateId: 'mandate-1',
+      candidateEmail: 'jane@example.com',
+      candidateName: 'Jane Doe',
+      resumeUrl: 'resumes/referral-rec-1/123-cv.pdf',
+    });
+
+    expect(res.success).toBe(true);
+    expect(prisma.candidateProfile.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        resumeUrl: 'resumes/referral-rec-1/123-cv.pdf',
+      }),
+    });
+  });
+
+  it('rejects resumeUrl belonging to another recruiter or arbitrary bucket path', async () => {
+    prisma.recruiterProfile.findFirst.mockResolvedValue({
+      id: 'rec-1',
+      auth0Sub: 'auth0|rec-1',
+      email: 'recruiter@example.com',
+      name: 'Recruiter One',
+    });
+
+    await expect(
+      service.createReferral('auth0|rec-1', {
+        mandateId: 'mandate-1',
+        candidateEmail: 'jane@example.com',
+        candidateName: 'Jane Doe',
+        resumeUrl: 'resumes/referral-other-recruiter/secret.pdf',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('blocks referral submission by uninvited recruiter on INVITE_ONLY mandate', async () => {
+    prisma.recruiterProfile.findFirst.mockResolvedValue({
+      id: 'rec-1',
+      auth0Sub: 'auth0|rec-1',
+      email: 'recruiter@example.com',
+      name: 'Recruiter One',
+    });
+    prisma.mandate.findUnique.mockResolvedValue({
+      id: 'mandate-invite',
+      orgId: 'org-1',
+      title: 'Private Role',
+      acceptsReferrals: true,
+      status: 'ACTIVE',
+      participationType: 'INVITE_ONLY',
+      organization: { name: 'Acme' },
+    });
+    prisma.mandateParticipation.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.createReferral('auth0|rec-1', {
+        mandateId: 'mandate-invite',
+        candidateEmail: 'jane@example.com',
+        candidateName: 'Jane Doe',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(prisma.mandateParticipation.upsert).not.toHaveBeenCalled();
+  });
+
+  it('enforces resendConsent cooldown and resends consent after cooldown', async () => {
+    prisma.recruiterProfile.findFirst.mockResolvedValue({
+      id: 'rec-1',
+      name: 'Recruiter One',
+    });
+    prisma.referral.findFirst.mockResolvedValueOnce({
+      id: 'ref-1',
+      status: ReferralStatus.PENDING_CONSENT,
+      consentRequestedAt: new Date(Date.now() - 60_000),
+      consentToken: 'tok-1',
+      mandate: { title: 'Role', organization: { name: 'Acme' } },
+      candidateProfile: { name: 'Jane', email: 'jane@example.com' },
+      consent: { id: 'con-1', consentToken: 'tok-1' },
+    });
+
+    await expect(service.resendConsent('rec-1', 'ref-1')).rejects.toThrow(
+      BadRequestException,
+    );
+
+    prisma.referral.findFirst.mockResolvedValueOnce({
+      id: 'ref-1',
+      status: ReferralStatus.PENDING_CONSENT,
+      consentRequestedAt: new Date(Date.now() - 10 * 60_000),
+      consentToken: 'tok-1',
+      mandate: { title: 'Role', organization: { name: 'Acme' } },
+      candidateProfile: { name: 'Jane', email: 'jane@example.com' },
+      consent: { id: 'con-1', consentToken: 'tok-1' },
+    });
+
+    const res = await service.resendConsent('rec-1', 'ref-1');
+    expect(res.success).toBe(true);
+    expect(prisma.candidateConsent.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'con-1' },
+        data: expect.objectContaining({ status: ConsentStatus.PENDING }),
+      }),
+    );
+  });
+
+  it('withdraws pending referral and releases unclaimed ClaimScope atomically', async () => {
+    prisma.recruiterProfile.findFirst.mockResolvedValue({ id: 'rec-1' });
+    prisma.referral.findFirst.mockResolvedValueOnce({
+      id: 'ref-1',
+      mandateId: 'mandate-1',
+      candidateProfileId: 'cand-1',
+      status: ReferralStatus.PENDING_CONSENT,
+      consent: { id: 'con-1' },
+    });
+
+    const res = await service.withdrawReferral('rec-1', 'ref-1');
+    expect(res.success).toBe(true);
+    expect(prisma.referral.update).toHaveBeenCalledWith({
+      where: { id: 'ref-1' },
+      data: { status: ReferralStatus.WITHDRAWN },
+    });
+    expect(prisma.candidateConsent.update).toHaveBeenCalledWith({
+      where: { id: 'con-1' },
+      data: { status: ConsentStatus.EXPIRED },
+    });
+    expect(prisma.claimScope.deleteMany).toHaveBeenCalledWith({
+      where: {
+        referralId: 'ref-1',
+        candidateProfileId: 'cand-1',
+        mandateId: 'mandate-1',
+      },
+    });
   });
 });

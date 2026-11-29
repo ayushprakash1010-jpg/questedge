@@ -28,6 +28,12 @@ describe('RecruiterService', () => {
       rewardTracking: {
         findMany: jest.fn(),
       },
+      user: {
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+      candidateProfile: {
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -118,23 +124,43 @@ describe('RecruiterService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('should accept verification request and update recruiter profile', async () => {
+    it('should accept verification request, resolve auth0Sub, persist metadata, and return submittedVerification', async () => {
       prisma.recruiterProfile.findUnique.mockResolvedValue({
         ...mockProfile,
+        bio: null,
+        headline: null,
         isVerified: false,
       });
       prisma.recruiterProfile.update.mockResolvedValue({
         ...mockProfile,
+        bio: '10 years of experience with senior leadership placements',
+        headline: 'Recruiter at Acme Talent',
         isVerified: false,
       });
 
-      const res = await service.submitVerificationRequest('rec-1', {
+      const res = await service.submitVerificationRequest('auth0|rec-1', {
         statement: '10 years of experience with senior leadership placements',
         linkedinUrl: 'https://linkedin.com/in/priya',
+        companyName: 'Acme Talent',
+        certifications: ['AIRS Certified'],
       });
 
-      expect(res).toBeDefined();
-      expect(prisma.recruiterProfile.update).toHaveBeenCalled();
+      expect(res.submittedVerification).toEqual(
+        expect.objectContaining({
+          statement: '10 years of experience with senior leadership placements',
+          companyName: 'Acme Talent',
+          certifications: ['AIRS Certified'],
+        }),
+      );
+      expect(prisma.recruiterProfile.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'rec-1' },
+          data: expect.objectContaining({
+            bio: '10 years of experience with senior leadership placements',
+            headline: 'Recruiter at Acme Talent',
+          }),
+        }),
+      );
     });
 
     it('should approve verification and set isVerified true on admin review', async () => {
@@ -197,6 +223,92 @@ describe('RecruiterService', () => {
         }),
       );
       expect(leaderboard.map((r: any) => r.id)).toEqual(['rec-a', 'rec-b']);
+    });
+  });
+
+  describe('createProfile', () => {
+    it('creates a new recruiter profile when no existing profile conflicts', async () => {
+      prisma.recruiterProfile.findUnique.mockResolvedValue(null);
+      prisma.recruiterProfile.findFirst.mockResolvedValue(null);
+      prisma.recruiterProfile.create.mockResolvedValue({
+        id: 'rec-new',
+        auth0Sub: 'auth0|rec-new',
+        email: 'dhruvin@example.com',
+        name: 'Dhruvin Mehta',
+      });
+
+      const created = await service.createProfile(
+        'auth0|rec-new',
+        'Dhruvin@example.com ',
+        {
+          name: 'Dhruvin Mehta',
+          headline: 'Software engineer',
+          phone: '7739989169',
+          experienceYears: 2,
+          specializations: ['Software Engineering'],
+        },
+        true,
+      );
+
+      expect(created.id).toBe('rec-new');
+      expect(prisma.recruiterProfile.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          auth0Sub: 'auth0|rec-new',
+          email: 'dhruvin@example.com',
+          name: 'Dhruvin Mehta',
+          experienceYears: 2,
+        }),
+      });
+    });
+
+    it('relinks existing recruiter profile by email only when email is verified', async () => {
+      prisma.recruiterProfile.findUnique.mockResolvedValue(null);
+      prisma.recruiterProfile.findFirst.mockResolvedValue({
+        id: 'rec-seeded',
+        auth0Sub: 'seeded|123',
+        email: 'dhruvin@example.com',
+        name: 'Dhruvin',
+        specializations: [],
+      });
+      prisma.recruiterProfile.update.mockResolvedValue({
+        id: 'rec-seeded',
+        auth0Sub: 'auth0|verified',
+        email: 'dhruvin@example.com',
+      });
+
+      await service.createProfile(
+        'auth0|verified',
+        'dhruvin@example.com',
+        { name: 'Dhruvin Mehta' },
+        true,
+      );
+
+      expect(prisma.recruiterProfile.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'rec-seeded' },
+          data: expect.objectContaining({ auth0Sub: 'auth0|verified' }),
+        }),
+      );
+    });
+
+    it('rejects relinking existing email with ConflictException when email is unverified', async () => {
+      prisma.recruiterProfile.findUnique.mockResolvedValue(null);
+      prisma.recruiterProfile.findFirst.mockResolvedValue({
+        id: 'rec-victim',
+        auth0Sub: 'auth0|victim',
+        email: 'victim@example.com',
+      });
+
+      await expect(
+        service.createProfile(
+          'auth0|attacker',
+          'victim@example.com',
+          { name: 'Attacker' },
+          false,
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(prisma.recruiterProfile.update).not.toHaveBeenCalled();
+      expect(prisma.recruiterProfile.create).not.toHaveBeenCalled();
     });
   });
 });

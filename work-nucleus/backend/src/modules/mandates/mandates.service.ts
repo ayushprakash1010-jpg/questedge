@@ -747,6 +747,19 @@ export class MandatesService {
     if (!mandate) throw new NotFoundException('Mandate not found.');
     if (mandate.status !== 'ACTIVE')
       throw new BadRequestException('Can only join ACTIVE mandates.');
+    if (!mandate.acceptsReferrals) {
+      throw new BadRequestException(
+        'This mandate is not currently accepting recruiter referrals.',
+      );
+    }
+    if (
+      mandate.applicationDeadline &&
+      new Date(mandate.applicationDeadline).getTime() < Date.now()
+    ) {
+      throw new BadRequestException(
+        'The application deadline for this mandate has passed.',
+      );
+    }
     if (mandate.participationType === 'INVITE_ONLY') {
       throw new ForbiddenException(
         'This mandate is invite-only. Please contact the company to be invited.',

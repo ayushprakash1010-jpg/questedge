@@ -30,6 +30,12 @@ export async function POST(req: NextRequest) {
     let targetEndpoint = `${apiUrl}/api/v1/auth/provision`;
     let payload: any = {};
 
+      const trimOrUndefined = (val: unknown) => {
+        if (typeof val !== "string") return undefined;
+        const trimmed = val.trim();
+        return trimmed ? trimmed : undefined;
+      };
+
       const expVal =
         body.experienceYears !== undefined &&
         body.experienceYears !== null &&
@@ -39,33 +45,33 @@ export async function POST(req: NextRequest) {
           : undefined;
       if (role === "recruiter") {
         targetEndpoint = `${apiUrl}/api/v1/recruiter/profile`;
+        // Recruiter email is derived server-side from verified Auth0 claims / /userinfo.
         payload = {
-          name: body.name || session.user.name || "Recruiter",
-          email: session.user.email,
-          phone: body.phone || undefined,
-          headline: body.headline || undefined,
-          specializations: body.specializations || [],
+          name: trimOrUndefined(body.name) || session.user.name || "Recruiter",
+          phone: trimOrUndefined(body.phone),
+          headline: trimOrUndefined(body.headline),
+          specializations: Array.isArray(body.specializations) ? body.specializations : [],
           experienceYears: expVal,
-          bio: body.bio || undefined,
-          linkedinUrl: body.linkedinUrl || undefined,
+          bio: trimOrUndefined(body.bio),
+          linkedinUrl: trimOrUndefined(body.linkedinUrl),
         };
       } else if (role === "candidate") {
         targetEndpoint = `${apiUrl}/api/v1/candidate/profile`;
         payload = {
-          name: body.name || session.user.name || "Candidate",
-          headline: body.headline || undefined,
-          currentDesignation: body.currentDesignation || undefined,
+          name: trimOrUndefined(body.name) || session.user.name || "Candidate",
+          headline: trimOrUndefined(body.headline),
+          currentDesignation: trimOrUndefined(body.currentDesignation),
           experienceYears: expVal,
-          skills: body.skills || [],
-          workModel: body.workModel || undefined,
+          skills: Array.isArray(body.skills) ? body.skills : [],
+          workModel: trimOrUndefined(body.workModel),
           fallbackEmail: session.user.email,
         };
       } else {
       // Company provisioning
       payload = {
-        orgName: body.orgName,
-        industry: body.industry,
-        name: body.name || session.user.name,
+        orgName: trimOrUndefined(body.orgName) || "",
+        industry: trimOrUndefined(body.industry),
+        name: trimOrUndefined(body.name) || session.user.name,
         email: session.user.email,
       };
     }
@@ -101,7 +107,9 @@ export async function POST(req: NextRequest) {
 
     if (!res.ok) {
       let errMsg = data?.message || data?.error?.message || data?.error;
-      if (typeof errMsg === "object") {
+      if (Array.isArray(errMsg)) {
+        errMsg = errMsg.filter(Boolean).join(", ");
+      } else if (errMsg && typeof errMsg === "object") {
         errMsg = errMsg.message || JSON.stringify(errMsg);
       }
       return NextResponse.json(

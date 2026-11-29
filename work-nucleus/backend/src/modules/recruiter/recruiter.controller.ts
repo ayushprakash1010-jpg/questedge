@@ -51,7 +51,19 @@ export class RecruiterController {
     @CurrentUser() user: any,
     @Body() dto: CreateRecruiterProfileDto,
   ) {
-    return this.recruiterService.createProfile(user.auth0Sub, user.email, dto);
+    const hasTokenEmail = Boolean(
+      user.email && !user.email.includes('@placeholder.com'),
+    );
+    const emailToUse = hasTokenEmail
+      ? user.email
+      : dto.fallbackEmail || dto.email || user.email;
+    const isEmailVerified = hasTokenEmail && user.emailVerified === true;
+    return this.recruiterService.createProfile(
+      user.auth0Sub,
+      emailToUse,
+      dto,
+      isEmailVerified,
+    );
   }
 
   @Get('profile')

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { CandidatePortalService } from './candidate-portal.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
+import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConsentStatus } from '@prisma/client';
@@ -102,6 +103,7 @@ describe('CandidatePortalService', () => {
       },
       referral: {
         findMany: jest.fn(),
+        update: jest.fn(),
       },
       candidateProfile: {
         findUnique: jest.fn(),
@@ -113,7 +115,15 @@ describe('CandidatePortalService', () => {
         findMany: jest.fn(),
       },
       candidateConsent: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
         updateMany: jest.fn(),
+      },
+      rewardTracking: {
+        create: jest.fn(),
+      },
+      user: {
+        findMany: jest.fn().mockResolvedValue([]),
       },
       $transaction: jest.fn(async (actions: any[]) => Promise.all(actions)),
     };
@@ -128,13 +138,19 @@ describe('CandidatePortalService', () => {
         {
           provide: AiScreeningService,
           useValue: {
-            evaluateReferralFit: jest.fn(),
+            evaluateReferralFit: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
           provide: NotificationsService,
           useValue: {
             create: jest.fn(),
+          },
+        },
+        {
+          provide: EmailService,
+          useValue: {
+            sendReferralStatusUpdate: jest.fn().mockResolvedValue(undefined),
           },
         },
       ],
@@ -283,6 +299,63 @@ describe('CandidatePortalService', () => {
               ],
             },
           },
+        }),
+      );
+    });
+  });
+
+  describe('respondToConsent', () => {
+    it('emails recruiter on accept/decline and runs AI screening once on accept', async () => {
+      const aiScreening = (service as any).aiScreening;
+      const emailService = (service as any).emailService;
+
+      prisma.candidateConsent.findUnique.mockResolvedValueOnce({
+        id: 'con-1',
+        referralId: 'ref-1',
+        status: ConsentStatus.PENDING,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        referral: {
+          id: 'ref-1',
+          recruiterId: 'rec-1',
+          mandate: { id: 'mand-1', orgId: 'org-1', title: 'Fullstack Dev', referralRewardAmount: null },
+          recruiter: { name: 'Bob Recruiter', email: 'bob@example.com', auth0Sub: 'auth0|rec-1' },
+          candidateProfile: { name: 'Jane Doe' },
+        },
+      });
+      prisma.candidateConsent.update.mockResolvedValue({ id: 'con-1', status: ConsentStatus.ACCEPTED });
+
+      await service.respondToConsent('tok-accept', true, '127.0.0.1');
+
+      expect(aiScreening.evaluateReferralFit).toHaveBeenCalledTimes(1);
+      expect(emailService.sendReferralStatusUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          toEmail: 'bob@example.com',
+          newStatus: 'Candidate Accepted Consent',
+        }),
+      );
+
+      prisma.candidateConsent.findUnique.mockResolvedValueOnce({
+        id: 'con-2',
+        referralId: 'ref-2',
+        status: ConsentStatus.PENDING,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        referral: {
+          id: 'ref-2',
+          recruiterId: 'rec-1',
+          mandate: { id: 'mand-1', orgId: 'org-1', title: 'Fullstack Dev', referralRewardAmount: null },
+          recruiter: { name: 'Bob Recruiter', email: 'bob@example.com', auth0Sub: 'auth0|rec-1' },
+          candidateProfile: { name: 'Jane Doe' },
+        },
+      });
+      prisma.candidateConsent.update.mockResolvedValue({ id: 'con-2', status: ConsentStatus.DECLINED });
+
+      await service.respondToConsent('tok-decline', false, '127.0.0.1');
+
+      expect(aiScreening.evaluateReferralFit).toHaveBeenCalledTimes(1);
+      expect(emailService.sendReferralStatusUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          toEmail: 'bob@example.com',
+          newStatus: 'Candidate Declined Consent',
         }),
       );
     });

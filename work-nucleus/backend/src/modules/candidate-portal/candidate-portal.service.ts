@@ -6,10 +6,12 @@ import {
   GoneException,
   ForbiddenException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
+import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CandidateProfile, ConsentStatus, Role } from '@prisma/client';
 import {
@@ -28,6 +30,7 @@ export class CandidatePortalService {
     private readonly prisma: PrismaService,
     private readonly aiScreening: AiScreeningService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly emailService?: EmailService,
   ) {}
 
   // ── Profile ─────────────────────────────────────────────────────
@@ -1065,18 +1068,32 @@ export class CandidatePortalService {
     // Update both consent, referral, and reward atomically
     const [updatedConsent] = await this.prisma.$transaction(txOps);
 
-    // Notify Recruiter (via Email only, since Notification table is for Company Users)
-    if (accepted && consent.referral.recruiter?.auth0Sub) {
-      // Just trigger the AI screening, email can be added later
-      this.aiScreening.evaluateReferralFit(consent.referralId).catch((err) => {
-        // Just log, we don't want to fail the consent API call
-        console.error('Failed to trigger AI scoring for referral:', err);
-      });
+    // Email the referring recruiter on consent accept or decline
+    const recruiterEmail = consent.referral.recruiter?.email;
+    if (
+      this.emailService &&
+      recruiterEmail &&
+      !recruiterEmail.includes('@placeholder.com')
+    ) {
+      this.emailService
+        .sendReferralStatusUpdate({
+          toEmail: recruiterEmail,
+          recruiterName: consent.referral.recruiter?.name || 'Recruiter',
+          candidateName: consent.referral.candidateProfile?.name || 'Candidate',
+          mandateTitle: consent.referral.mandate?.title || 'Mandate',
+          newStatus: accepted ? 'Candidate Accepted Consent' : 'Candidate Declined Consent',
+        })
+        .catch((err) => {
+          console.error('Failed to notify recruiter of consent response:', err);
+        });
     }
 
-    // Also Notify Company (Company Admin)
+    // Notify Company Admins and trigger single AI Screening run when accepted
     if (accepted) {
-      // Find company admins (P2-05 / F-12: Match by role: Role.ADMIN or userType: COMPANY_ADMIN)
+      this.aiScreening.evaluateReferralFit(consent.referralId).catch((err) => {
+        console.error('Failed to trigger AI scoring for referral:', err);
+      });
+
       const admins = await this.prisma.user.findMany({
         where: {
           orgId: consent.referral.mandate.orgId,
@@ -1099,13 +1116,6 @@ export class CandidatePortalService {
             console.error('Failed to create admin notification:', err),
           );
       }
-    }
-
-    if (accepted) {
-      // Trigger AI Screening async (don't block the response)
-      this.aiScreening.evaluateReferralFit(consent.referralId).catch((err) => {
-        console.error('Failed to trigger AI Screening', err);
-      });
     }
 
     return {

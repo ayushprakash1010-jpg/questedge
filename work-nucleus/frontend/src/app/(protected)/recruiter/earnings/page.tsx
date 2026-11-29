@@ -38,7 +38,6 @@ export default function EarningsDashboard() {
       setError(null);
       const tokenRes = await fetch("/api/auth/token");
       const { accessToken } = await tokenRes.json();
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
       const json = await apiClient<any>("/api/v1/rewards/recruiter", { token: accessToken });
       setData(json);
@@ -72,27 +71,43 @@ export default function EarningsDashboard() {
   };
 
 
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
+  const formatCurrency = (val: number, currency = "INR") => {
+    try {
+      return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: currency || "INR",
+        maximumFractionDigits: 0,
+      }).format(val);
+    } catch {
+      return `${currency || "INR"} ${Math.round(val).toLocaleString("en-IN")}`;
+    }
   };
 
   const availableToWithdraw = data?.rewards
     ? data.rewards
         .filter(r => r.status === "APPROVED")
-        .reduce((sum, r) => sum + Number(r.rewardAmount), 0)
+        .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0)
     : 0;
 
   const totalWithdrawn = data?.rewards
     ? data.rewards
         .filter(r => r.status === "PAID")
-        .reduce((sum, r) => sum + Number(r.rewardAmount), 0)
+        .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0)
     : 0;
 
   const totalPending = data?.rewards
     ? data.rewards
         .filter(r => r.status === "ELIGIBLE" || r.status === "PENDING_APPROVAL")
-        .reduce((sum, r) => sum + Number(r.rewardAmount), 0)
+        .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0)
     : 0;
+
+  const potentialRewardsTotal = data?.rewards
+    ? data.rewards
+        .filter(r => r.status === "POTENTIAL")
+        .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0)
+    : 0;
+
+  const totalPipelinePotential = Number(data?.pipelinePotential || 0) + potentialRewardsTotal;
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8 space-y-6">
@@ -164,7 +179,7 @@ export default function EarningsDashboard() {
               <div className="p-2 bg-sky-50 rounded-lg"><TrendingUp className="h-5 w-5" /></div>
               <span className="font-semibold text-sm">Pipeline Potential</span>
             </div>
-            <p className="text-3xl font-bold text-slate-900">{formatCurrency(data?.pipelinePotential || 0)}</p>
+            <p className="text-3xl font-bold text-slate-900">{formatCurrency(totalPipelinePotential)}</p>
           </div>
         </div>
       </div>
@@ -184,7 +199,8 @@ export default function EarningsDashboard() {
             }}
           />
         ) : (
-          <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200">
                 <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Candidate</th>
@@ -216,7 +232,7 @@ export default function EarningsDashboard() {
                     </span>
                   </td>
                   <td className="p-4 font-bold text-slate-700">
-                    {formatCurrency(Number(reward.rewardAmount))}
+                    {formatCurrency(Number(reward.rewardAmount || 0), reward.currency || "INR")}
                   </td>
                   <td className="p-4 text-sm text-slate-500">
                     {(() => {
@@ -281,7 +297,8 @@ export default function EarningsDashboard() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
     </>

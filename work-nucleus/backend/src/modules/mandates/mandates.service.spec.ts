@@ -219,4 +219,39 @@ describe('MandatesService', () => {
     expect(prisma.pipelineStage.createMany).toHaveBeenCalledTimes(1);
     expect(a.stages).toEqual(b.stages);
   });
+
+  it('blocks joinMandate when acceptsReferrals is false or deadline passed or INVITE_ONLY', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.findUnique.mockResolvedValueOnce({
+      id: 'm-no-ref',
+      status: 'ACTIVE',
+      acceptsReferrals: false,
+      participationType: 'OPEN',
+    });
+    await expect(service.joinMandate('rec-1', 'm-no-ref')).rejects.toThrow(
+      /not currently accepting recruiter referrals/i,
+    );
+
+    prisma.mandate.findUnique.mockResolvedValueOnce({
+      id: 'm-expired',
+      status: 'ACTIVE',
+      acceptsReferrals: true,
+      applicationDeadline: new Date(Date.now() - 60_000),
+      participationType: 'OPEN',
+    });
+    await expect(service.joinMandate('rec-1', 'm-expired')).rejects.toThrow(
+      /deadline for this mandate has passed/i,
+    );
+
+    prisma.mandate.findUnique.mockResolvedValueOnce({
+      id: 'm-invite',
+      status: 'ACTIVE',
+      acceptsReferrals: true,
+      applicationDeadline: null,
+      participationType: 'INVITE_ONLY',
+    });
+    await expect(service.joinMandate('rec-1', 'm-invite')).rejects.toThrow(
+      /invite-only/i,
+    );
+  });
 });

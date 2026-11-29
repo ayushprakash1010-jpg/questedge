@@ -2,9 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { getRecruiterRewards } from "@/lib/marketplace-api";
-import { IndianRupee, Loader2, CreditCard, Wallet, Clock, ArrowUpRight, History, AlertTriangle } from "lucide-react";
+import { IndianRupee, Loader2, CreditCard, Wallet, Clock, ArrowUpRight, History, AlertTriangle, TrendingUp } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { cn } from "@/lib/utils";
 
 export default function RecruiterFinancialsPage() {
   const router = useRouter();
@@ -35,22 +34,48 @@ export default function RecruiterFinancialsPage() {
   }
 
   const rewards = data?.rewards || [];
-  const pipelinePotential = data?.pipelinePotential || 0;
+  const potentialFromRewards = rewards
+    .filter((r) => r.status === "POTENTIAL")
+    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
+  const pipelinePotential = Number(data?.pipelinePotential || 0) + potentialFromRewards;
 
-  // Aggregate stats
-  const totalPaid = rewards.filter((r) => r.status === "PAID").reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
-  const totalPending = rewards.filter((r) => r.status !== "PAID" && r.status !== "REJECTED").reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
+  // Aggregate stats matching RewardStatus enum
+  const availableToWithdraw = rewards
+    .filter((r) => r.status === "APPROVED")
+    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
+  const totalPaid = rewards
+    .filter((r) => r.status === "PAID")
+    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
+  const totalPending = rewards
+    .filter((r) => r.status === "ELIGIBLE" || r.status === "PENDING_APPROVAL")
+    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
+
+  const formatCurrency = (val: number, currency = "INR") => {
+    try {
+      return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: currency || "INR",
+        maximumFractionDigits: 0,
+      }).format(val);
+    } catch {
+      return `${currency || "INR"} ${Math.round(val).toLocaleString("en-IN")}`;
+    }
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "PAID":
         return <span className="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-medium border border-emerald-200">Paid Out</span>;
       case "APPROVED":
-        return <span className="bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full text-xs font-medium border border-indigo-200">Processing</span>;
-      case "REJECTED":
-        return <span className="bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full text-xs font-medium border border-red-200">Rejected</span>;
+        return <span className="bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full text-xs font-medium border border-indigo-200">Ready to Withdraw</span>;
+      case "DISPUTED":
+        return <span className="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full text-xs font-medium border border-amber-200">Disputed</span>;
+      case "CANCELLED":
+        return <span className="bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full text-xs font-medium border border-red-200">Cancelled</span>;
+      case "POTENTIAL":
+        return <span className="bg-sky-100 text-sky-700 px-2.5 py-0.5 rounded-full text-xs font-medium border border-sky-200">Potential</span>;
       default:
-        return <span className="bg-amber-100 text-amber-700 px-2.5 py-0.5 rounded-full text-xs font-medium border border-amber-200">Escrow Pending</span>;
+        return <span className="bg-amber-100 text-amber-700 px-2.5 py-0.5 rounded-full text-xs font-medium border border-amber-200">Pending Approval</span>;
     }
   };
 
@@ -95,15 +120,15 @@ export default function RecruiterFinancialsPage() {
             <p className="text-slate-500 font-medium mb-1 flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-emerald-500" /> Available Balance
             </p>
-            <h2 className="text-4xl font-bold text-slate-900">₹{(totalPaid / 1000).toFixed(0)}K</h2>
-            <p className="text-sm text-slate-400 mt-2">Total lifetime paid</p>
+            <h2 className="text-4xl font-bold text-slate-900">{formatCurrency(availableToWithdraw)}</h2>
+            <p className="text-sm text-slate-400 mt-2">Total lifetime paid: {formatCurrency(totalPaid)}</p>
           </div>
 
           <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm relative overflow-hidden">
             <p className="text-slate-500 font-medium mb-1 flex items-center gap-2">
-              <Clock className="h-4 w-4 text-amber-500" /> Pending in Escrow
+              <Clock className="h-4 w-4 text-amber-500" /> Pending Approval
             </p>
-            <h2 className="text-4xl font-bold text-slate-900">₹{(totalPending / 1000).toFixed(0)}K</h2>
+            <h2 className="text-4xl font-bold text-slate-900">{formatCurrency(totalPending)}</h2>
             <p className="text-sm text-slate-400 mt-2">Awaiting company clearance</p>
           </div>
 
@@ -111,7 +136,7 @@ export default function RecruiterFinancialsPage() {
             <p className="text-slate-500 font-medium mb-1 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-sky-500" /> Pipeline Potential
             </p>
-            <h2 className="text-4xl font-bold text-slate-900">₹{(pipelinePotential / 1000).toFixed(0)}K</h2>
+            <h2 className="text-4xl font-bold text-slate-900">{formatCurrency(pipelinePotential)}</h2>
             <p className="text-sm text-slate-400 mt-2">From active referrals not yet hired</p>
           </div>
         </div>
@@ -156,7 +181,7 @@ export default function RecruiterFinancialsPage() {
                         </p>
                       </td>
                       <td className="px-6 py-4 font-bold text-slate-900">
-                        ₹{reward.rewardAmount.toLocaleString()}
+                        {formatCurrency(Number(reward.rewardAmount || 0), reward.currency || "INR")}
                       </td>
                       <td className="px-6 py-4">
                         {getStatusBadge(reward.status)}
@@ -172,6 +197,3 @@ export default function RecruiterFinancialsPage() {
     </div>
   );
 }
-
-// Ensure TrendingUp is imported
-import { TrendingUp } from "lucide-react";

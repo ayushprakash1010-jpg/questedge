@@ -2,10 +2,15 @@ import {
   Injectable,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { FileUploadService } from '../file-upload/file-upload.service';
 import { CreateReferralDto } from './dto/create-referral.dto';
 import { randomBytes, createHash } from 'crypto';
 import {
@@ -21,7 +26,30 @@ export class ReferralsService {
     private prisma: PrismaService,
     private emailService: EmailService,
     private notificationsService: NotificationsService,
+    @Optional() private fileUploadService?: FileUploadService,
   ) {}
+
+  private sanitizeRecruiterPrefix(recruiterId: string): string {
+    return `referral-${recruiterId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  }
+
+  async uploadReferralResume(
+    recruiterIdOrSub: string,
+    file: Express.Multer.File,
+  ): Promise<{ resumeUrl: string }> {
+    if (!this.fileUploadService) {
+      throw new ServiceUnavailableException('File storage service is unavailable');
+    }
+    const recruiter = await this.findRecruiter(recruiterIdOrSub);
+    if (!recruiter) {
+      throw new BadRequestException('Recruiter profile not found');
+    }
+    const resumeUrl = await this.fileUploadService.uploadResume(
+      file,
+      this.sanitizeRecruiterPrefix(recruiter.id),
+    );
+    return { resumeUrl };
+  }
 
   private async findRecruiter(recruiterIdOrAuth0Sub: string) {
     if (!recruiterIdOrAuth0Sub) return null;
@@ -52,6 +80,13 @@ export class ReferralsService {
       throw new BadRequestException('Recruiter profile not found');
     }
 
+    if (dto.resumeUrl) {
+      const expectedPrefix = `resumes/${this.sanitizeRecruiterPrefix(recruiter.id)}/`;
+      if (!dto.resumeUrl.startsWith(expectedPrefix)) {
+        throw new BadRequestException('Invalid referral resume key for this recruiter');
+      }
+    }
+
     // 2. Get mandate
     const mandate = await this.prisma.mandate.findUnique({
       where: { id: dto.mandateId },
@@ -65,6 +100,25 @@ export class ReferralsService {
       throw new BadRequestException(
         'This mandate is not currently accepting referrals',
       );
+    }
+
+    if (
+      mandate.participationType === 'INVITE_ONLY' &&
+      (this.prisma as any).mandateParticipation?.findUnique
+    ) {
+      const participation = await (this.prisma as any).mandateParticipation.findUnique({
+        where: {
+          mandateId_recruiterId: {
+            mandateId: mandate.id,
+            recruiterId: recruiter.id,
+          },
+        },
+      });
+      if (!participation || participation.status !== 'ACTIVE') {
+        throw new ForbiddenException(
+          'This mandate is invite-only. You must be invited before submitting referrals.',
+        );
+      }
     }
 
     if (
@@ -123,14 +177,26 @@ export class ReferralsService {
           emailHash,
           name: dto.candidateName,
           phone: dto.candidatePhone,
+          ...(dto.resumeUrl ? { resumeUrl: dto.resumeUrl } : {}),
           ...(isDemoEmail ? { isDemoAccount: true } : {}),
         },
       });
     } else {
+      const updates: Record<string, any> = {};
       if (!candidate.name && dto.candidateName) {
+        updates.name = dto.candidateName;
+      }
+      if (!candidate.phone && dto.candidatePhone) {
+        updates.phone = dto.candidatePhone;
+      }
+      // Attach referral PDF if candidate has no resume yet, or is still an unverified referral stub.
+      if (dto.resumeUrl && (!candidate.resumeUrl || !candidate.auth0Sub)) {
+        updates.resumeUrl = dto.resumeUrl;
+      }
+      if (Object.keys(updates).length > 0 && this.prisma.candidateProfile.update) {
         candidate = await this.prisma.candidateProfile.update({
           where: { id: candidate.id },
-          data: { name: dto.candidateName },
+          data: updates,
         });
       }
     }
@@ -196,8 +262,11 @@ export class ReferralsService {
         },
       });
 
-      // Ensure the referring recruiter is tracked as an active participant on the mandate
-      if ((tx as any).mandateParticipation?.upsert) {
+      // Ensure the referring recruiter is tracked as an active participant on non-invite-only mandates
+      if (
+        mandate.participationType !== 'INVITE_ONLY' &&
+        (tx as any).mandateParticipation?.upsert
+      ) {
         await (tx as any).mandateParticipation.upsert({
           where: {
             mandateId_recruiterId: {
@@ -314,5 +383,135 @@ export class ReferralsService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async resendConsent(recruiterIdOrSub: string, referralId: string) {
+    const recruiter = await this.findRecruiter(recruiterIdOrSub);
+    if (!recruiter) {
+      throw new BadRequestException('Recruiter profile not found');
+    }
+
+    const referral = await this.prisma.referral.findFirst({
+      where: { id: referralId, recruiterId: recruiter.id },
+      include: {
+        mandate: { include: { organization: true } },
+        candidateProfile: true,
+        consent: true,
+      },
+    });
+    if (!referral) {
+      throw new NotFoundException('Referral not found');
+    }
+
+    if (
+      referral.status !== ReferralStatus.PENDING_CONSENT &&
+      referral.status !== ReferralStatus.CONSENT_REQUESTED
+    ) {
+      throw new BadRequestException(
+        'Can only resend consent requests while waiting for candidate response.',
+      );
+    }
+
+    if (
+      referral.consentRequestedAt &&
+      Date.now() - new Date(referral.consentRequestedAt).getTime() < 5 * 60 * 1000
+    ) {
+      throw new BadRequestException(
+        'Consent email was already sent recently. Please wait a few minutes before resending.',
+      );
+    }
+
+    const consentToken = referral.consent?.consentToken || referral.consentToken;
+    if (!consentToken) {
+      throw new BadRequestException('No consent token exists for this referral');
+    }
+
+    const nextExpiresAt = new Date();
+    nextExpiresAt.setDate(nextExpiresAt.getDate() + 7);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.referral.update({
+        where: { id: referral.id },
+        data: { consentRequestedAt: new Date() },
+      });
+      if (referral.consent && tx.candidateConsent?.update) {
+        await tx.candidateConsent.update({
+          where: { id: referral.consent.id },
+          data: {
+            status: ConsentStatus.PENDING,
+            expiresAt: nextExpiresAt,
+          },
+        });
+      }
+    });
+
+    await this.emailService
+      .sendConsentRequest({
+        toEmail: referral.candidateProfile.email,
+        candidateName: referral.candidateProfile.name,
+        recruiterName: recruiter.name,
+        companyName: referral.mandate.organization.name,
+        mandateTitle: referral.mandate.title,
+        consentToken,
+      })
+      .catch((e) => console.error('Resend consent email failed:', e));
+
+    return {
+      success: true,
+      message: 'Consent request resent to candidate.',
+    };
+  }
+
+  async withdrawReferral(recruiterIdOrSub: string, referralId: string) {
+    const recruiter = await this.findRecruiter(recruiterIdOrSub);
+    if (!recruiter) {
+      throw new BadRequestException('Recruiter profile not found');
+    }
+
+    const referral = await this.prisma.referral.findFirst({
+      where: { id: referralId, recruiterId: recruiter.id },
+      include: { consent: true },
+    });
+    if (!referral) {
+      throw new NotFoundException('Referral not found');
+    }
+
+    if (
+      referral.status !== ReferralStatus.PENDING_CONSENT &&
+      referral.status !== ReferralStatus.CONSENT_REQUESTED
+    ) {
+      throw new BadRequestException(
+        'Cannot withdraw a referral once the candidate has already responded.',
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.referral.update({
+        where: { id: referral.id },
+        data: { status: ReferralStatus.WITHDRAWN },
+      });
+
+      if (referral.consent && tx.candidateConsent?.update) {
+        await tx.candidateConsent.update({
+          where: { id: referral.consent.id },
+          data: { status: ConsentStatus.EXPIRED },
+        });
+      }
+
+      if (tx.claimScope?.deleteMany) {
+        await tx.claimScope.deleteMany({
+          where: {
+            referralId: referral.id,
+            candidateProfileId: referral.candidateProfileId,
+            mandateId: referral.mandateId,
+          },
+        });
+      }
+    });
+
+    return {
+      success: true,
+      message: 'Pending referral withdrawn.',
+    };
   }
 }

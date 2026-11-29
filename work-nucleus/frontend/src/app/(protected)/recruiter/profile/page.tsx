@@ -10,7 +10,7 @@ import {
   upsertCandidateProfile,
   parseResumeText,
 } from "@/lib/marketplace-api";
-import { getClientApiUrl, getDemoRole } from "@/lib/api";
+import { apiClient } from "@/lib/api";
 import {
   User,
   Briefcase,
@@ -109,6 +109,7 @@ export default function RecruiterProfilePage() {
 
   // Candidate / Resume Profile state for self-application
   const [resumeUrl, setResumeUrl] = useState<string | null>(null);
+  const [pendingResumeFile, setPendingResumeFile] = useState<File | null>(null);
   const [candidateSkills, setCandidateSkills] = useState<string[]>([]);
   const [newSkillInput, setNewSkillInput] = useState("");
   const [currentDesignation, setCurrentDesignation] = useState("");
@@ -181,32 +182,34 @@ export default function RecruiterProfilePage() {
 
     try {
       setIsUploadingResume(true);
-      toast.info("Extracting resume text and uploading...");
+      toast.info(
+        isNew
+          ? "Parsing resume to pre-fill your profile..."
+          : "Extracting resume text and uploading...",
+      );
       const tokenRes = await fetch("/api/auth/token");
       const { accessToken } = await tokenRes.json();
-      const API_URL = getClientApiUrl();
-      const demoRole = getDemoRole();
 
-      // 1. Upload to storage
-      const formData = new FormData();
-      formData.append("resume", file);
-      const uploadRes = await fetch(
-        `${API_URL}/api/v1/candidate/profile/upload-resume`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            ...(demoRole ? { "X-Demo-Role": demoRole } : {}),
+      // Defer candidate profile resume upload when isNew=true so creating the RecruiterProfile
+      // first is not blocked by an early CandidateProfile conflict.
+      if (!isNew) {
+        const formData = new FormData();
+        formData.append("resume", file);
+        const uploadData = await apiClient<{ resumeUrl: string }>(
+          "/api/v1/candidate/profile/upload-resume",
+          {
+            method: "POST",
+            token: accessToken,
+            body: formData,
           },
-          body: formData,
-        }
-      );
+        );
+        setResumeUrl(uploadData.resumeUrl);
+        setPendingResumeFile(null);
+      } else {
+        setPendingResumeFile(file);
+      }
 
-      if (!uploadRes.ok) throw new Error(await uploadRes.text());
-      const uploadData = await uploadRes.json();
-      setResumeUrl(uploadData.resumeUrl);
-
-      // 2. Extract text client side and parse with Gemini AI
+      // 2. Extract text client side and parse with QuestEdge AI
       const text = await extractTextFromPDF(file);
       const parsedData = await parseResumeText(accessToken, text);
 
@@ -217,21 +220,23 @@ export default function RecruiterProfilePage() {
           setCurrentDesignation(parsedData.currentDesignation);
         }
 
-        // Also save to candidate profile
-        await upsertCandidateProfile(accessToken, {
-          name: parsedData.name || form.name || "User",
-          phone: parsedData.phone || form.phone || undefined,
-          currentDesignation: parsedData.currentDesignation || undefined,
-          currentCompany: parsedData.currentCompany || undefined,
-          experienceYears:
-            parsedData.experienceYears !== undefined && parsedData.experienceYears !== null
-              ? Number(parsedData.experienceYears)
-              : form.experienceYears ? Number(form.experienceYears) : undefined,
-          skills: skills.map((s) => (typeof s === "string" ? s : (s as any)?.name || "")).filter(Boolean),
-          headline: parsedData.headline || form.headline || undefined,
-        }).catch((err) => {
-          console.warn("Failed to sync candidate profile from recruiter:", err);
-        });
+        if (!isNew) {
+          // Also sync candidate profile once recruiter profile exists
+          await upsertCandidateProfile(accessToken, {
+            name: parsedData.name || form.name || "User",
+            phone: parsedData.phone || form.phone || undefined,
+            currentDesignation: parsedData.currentDesignation || undefined,
+            currentCompany: parsedData.currentCompany || undefined,
+            experienceYears:
+              parsedData.experienceYears !== undefined && parsedData.experienceYears !== null
+                ? Number(parsedData.experienceYears)
+                : form.experienceYears ? Number(form.experienceYears) : undefined,
+            skills: skills.map((s) => (typeof s === "string" ? s : (s as any)?.name || "")).filter(Boolean),
+            headline: parsedData.headline || form.headline || undefined,
+          }).catch((err) => {
+            console.warn("Failed to sync candidate profile from recruiter:", err);
+          });
+        }
 
         // Auto-fill recruiter form fields from the parsed resume (preferring extracted resume data)
         setForm((prev) => ({
@@ -252,9 +257,17 @@ export default function RecruiterProfilePage() {
           portfolioUrl: parsedData.portfolio || parsedData.github || prev.portfolioUrl,
         }));
 
-        toast.success(`Resume uploaded and parsed! Auto-filled profile and found ${skills.length} skills.`);
+        toast.success(
+          isNew
+            ? `Resume parsed (${skills.length} skills found)! Click "Create Profile" below to save your account and attach the resume.`
+            : `Resume uploaded and parsed! Auto-filled profile and found ${skills.length} skills.`,
+        );
       } else {
-        toast.success("Resume uploaded successfully!");
+        toast.success(
+          isNew
+            ? 'Resume ready! Click "Create Profile" below to save your account and upload it.'
+            : "Resume uploaded successfully!",
+        );
       }
     } catch (err: any) {
       console.error("Resume upload error:", err);
@@ -300,6 +313,8 @@ export default function RecruiterProfilePage() {
       toast.error("Name is required");
       return;
     }
+    const wasNew = isNew;
+    const queuedResumeFile = pendingResumeFile;
     setSaving(true);
     try {
       const tokenRes = await fetch("/api/auth/token");
@@ -318,14 +333,30 @@ export default function RecruiterProfilePage() {
           : undefined,
       };
 
-      if (isNew) {
+      if (wasNew) {
         await createRecruiterProfile(accessToken, payload);
+        setIsNew(false);
       } else {
         await updateRecruiterProfile(accessToken, payload);
       }
 
-      // Also sync candidate profile skills & details
-      if (candidateSkills.length > 0 || currentDesignation) {
+      if (queuedResumeFile) {
+        const resumeFormData = new FormData();
+        resumeFormData.append("resume", queuedResumeFile);
+        const uploadData = await apiClient<{ resumeUrl: string }>(
+          "/api/v1/candidate/profile/upload-resume",
+          {
+            method: "POST",
+            token: accessToken,
+            body: resumeFormData,
+          },
+        );
+        setResumeUrl(uploadData.resumeUrl);
+        setPendingResumeFile(null);
+      }
+
+      // Also sync candidate profile skills & details once RecruiterProfile exists
+      if (candidateSkills.length > 0 || currentDesignation || queuedResumeFile) {
         await upsertCandidateProfile(accessToken, {
           name: form.name.trim(),
           phone: form.phone.trim() || undefined,
@@ -339,9 +370,9 @@ export default function RecruiterProfilePage() {
       }
 
       toast.success(
-        isNew ? "Profile created! Welcome aboard 🎉" : "Profile updated!"
+        wasNew ? "Profile created! Welcome aboard 🎉" : "Profile updated!"
       );
-      if (isNew) window.location.href = "/recruiter/dashboard";
+      if (wasNew) window.location.href = "/recruiter/dashboard";
     } catch (err: any) {
       console.error("Save profile error:", err);
       toast.error(err.message || "Failed to save profile. Please try again.");
@@ -397,11 +428,15 @@ export default function RecruiterProfilePage() {
                 Upload your resume to apply for mandates directly and get instant AI job matching.
               </p>
             </div>
-            {resumeUrl && (
+            {resumeUrl ? (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
                 <Check className="h-3.5 w-3.5" /> Resume Active
               </span>
-            )}
+            ) : pendingResumeFile ? (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full border border-sky-200">
+                <FileText className="h-3.5 w-3.5" /> Ready to upload on Save
+              </span>
+            ) : null}
           </div>
 
           <div
