@@ -121,53 +121,17 @@ export class NotificationsService {
     const userType =
       user?.userType || (user?.orgId ? 'COMPANY_USER' : 'RECRUITER');
 
-    // ── 1. Company User Notifications (from Database) ─────────
+    // ── 1. Company User Notifications (DB rows + Live Org Hiring/Reward Activity) ──
     if (userType === 'COMPANY_USER' || userType === 'COMPANY_ADMIN') {
-      const where: any = { userId: user.id };
-      if (user.orgId) where.orgId = user.orgId;
-      if (unreadOnly) where.read = false;
-
-      if (type && type !== 'ALL') {
-        const cat = type.toUpperCase();
-        if (cat === 'REFERRALS' || cat === 'REFERRAL' || cat === 'CONSENTS' || cat === 'CONSENT') {
-          where.OR = [
-            { type: { contains: 'REFERRAL', mode: 'insensitive' } },
-            { type: { contains: 'CONSENT', mode: 'insensitive' } },
-            { entityType: 'REFERRAL' },
-          ];
-        } else if (cat === 'MANDATES' || cat === 'MANDATE' || cat === 'PIPELINE') {
-          where.OR = [
-            { type: { contains: 'MANDATE', mode: 'insensitive' } },
-            { type: { contains: 'PIPELINE', mode: 'insensitive' } },
-            { type: { contains: 'DECISION', mode: 'insensitive' } },
-            { type: { contains: 'OFFER', mode: 'insensitive' } },
-            { entityType: 'MANDATE' },
-            { entityType: 'APPLICATION' },
-          ];
-        } else if (cat === 'REWARDS' || cat === 'REWARD') {
-          where.OR = [
-            { type: { contains: 'REWARD', mode: 'insensitive' } },
-            { entityType: 'REWARD' },
-          ];
-        } else {
-          where.type = { contains: type, mode: 'insensitive' };
-        }
-      }
-
-      const [data, total] = await Promise.all([
-        this.prisma.notification.findMany({
-          where,
-          skip: (page - 1) * limit,
-          take: limit,
-          orderBy: { createdAt: 'desc' },
-        }),
-        this.prisma.notification.count({ where }),
-      ]);
-
-      return {
-        data,
-        meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
-      };
+      const principalKey = this.resolveVirtualPrincipalKey(user, userType);
+      const rawItems = await this.buildCompanyNotifications(user);
+      const items = await this.applyVirtualReadState(principalKey, rawItems);
+      return this.filterAndPaginateVirtualItems(items, {
+        page,
+        limit,
+        unreadOnly,
+        type,
+      });
     }
 
     // ── 2. Recruiter Notifications (Referrals, Rewards, Mandates, Direct Applications) ──
@@ -210,7 +174,13 @@ export class NotificationsService {
       cat === 'CONSENTS' ||
       cat === 'CONSENT'
     ) {
-      return t.includes('REFERRAL') || t.includes('CONSENT') || t === 'CLAIM';
+      return (
+        t.includes('REFERRAL') ||
+        t.includes('CONSENT') ||
+        t === 'CLAIM' ||
+        t.includes('BYPASS') ||
+        t.includes('HIRE_CONFIRMATION')
+      );
     }
     if (cat === 'MANDATES' || cat === 'MANDATE' || cat === 'PIPELINE') {
       return [
@@ -222,10 +192,14 @@ export class NotificationsService {
         'ASSESSMENT',
         'JOINING',
         'BGV',
+        'APPLICATION',
+        'FEEDBACK',
+        'VIDEO',
+        'HIRING_PLAN',
       ].some((kw) => t.includes(kw));
     }
     if (cat === 'REWARDS' || cat === 'REWARD') {
-      return t.includes('REWARD');
+      return t.includes('REWARD') || t.includes('ESCROW');
     }
     return t === cat || t.includes(cat);
   }
@@ -325,13 +299,14 @@ export class NotificationsService {
   }
 
   private resolveVirtualPrincipalKey(user: any, userType?: string): string {
-    const role = (
+    const rawRole = (
       userType ||
       user?.userType ||
       (user?.orgId ? 'COMPANY_USER' : 'RECRUITER')
     )
       .toString()
       .toUpperCase();
+    const role = rawRole.startsWith('COMPANY') ? 'COMPANY' : rawRole;
     const rawEmail =
       typeof user?.email === 'string' && !user.email.includes('@placeholder.com')
         ? user.email.toLowerCase().trim()
@@ -1279,6 +1254,782 @@ export class NotificationsService {
     return items;
   }
 
+  private async buildCompanyNotifications(user: any): Promise<NotificationItem[]> {
+    const items: NotificationItem[] = [];
+    const orgId = user?.orgId;
+    const role = (user?.role || '').toString().toUpperCase();
+    const isAdminOrHr =
+      !role ||
+      role === 'ADMIN' ||
+      role === 'HR' ||
+      user?.userType === 'COMPANY_ADMIN' ||
+      Boolean(user?.isDemoAccount);
+    const isOpsOrManager = isAdminOrHr || role === 'HIRING_MANAGER';
+
+    const dbWhere: any = { userId: user?.id };
+    if (orgId) dbWhere.orgId = orgId;
+
+    const dbRowsPromise =
+      user?.id && this.prisma.notification?.findMany
+        ? this.prisma.notification
+            .findMany({
+              where: dbWhere,
+              orderBy: { createdAt: 'desc' },
+              take: 50,
+            })
+            .catch(() => [])
+        : Promise.resolve([]);
+
+    if (!orgId) {
+      const rows = await dbRowsPromise;
+      return (rows || []).map((row: any) => ({
+        id: row.id,
+        type: row.type,
+        title: row.title,
+        body: row.body,
+        read: Boolean(row.read),
+        entityType: row.entityType,
+        entityId: row.entityId,
+        actionUrl: row.actionUrl,
+        createdAt: row.createdAt,
+      }));
+    }
+
+    const [
+      dbRows,
+      referrals,
+      mandates,
+      participations,
+      applications,
+      completedAttempts,
+      completedVideos,
+      bgvProfiles,
+      rewards,
+      bypassFlags,
+    ] = await Promise.all([
+      dbRowsPromise,
+      this.prisma.referral?.findMany
+        ? this.prisma.referral
+            .findMany({
+              where: { mandate: { orgId } },
+              include: {
+                mandate: { select: { id: true, title: true } },
+                recruiter: { select: { name: true } },
+                candidateProfile: { select: { name: true } },
+                consent: {
+                  select: { status: true, requestedAt: true, respondedAt: true },
+                },
+              },
+              orderBy: { updatedAt: 'desc' },
+              take: 30,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      this.prisma.mandate?.findMany
+        ? this.prisma.mandate
+            .findMany({
+              where: {
+                orgId,
+                status: { in: ['ACTIVE', 'FILLED', 'PAUSED', 'CLOSED'] },
+              },
+              select: {
+                id: true,
+                title: true,
+                status: true,
+                numberOfOpenings: true,
+                referralRewardAmount: true,
+                publishedAt: true,
+                filledAt: true,
+                createdAt: true,
+                updatedAt: true,
+              },
+              orderBy: { updatedAt: 'desc' },
+              take: 20,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      this.prisma.mandateParticipation?.findMany
+        ? this.prisma.mandateParticipation
+            .findMany({
+              where: { status: 'ACTIVE', mandate: { orgId } },
+              include: {
+                mandate: { select: { id: true, title: true } },
+                recruiter: { select: { name: true } },
+              },
+              orderBy: { joinedAt: 'desc' },
+              take: 20,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      this.prisma.candidateApplication?.findMany
+        ? this.prisma.candidateApplication
+            .findMany({
+              where: {
+                OR: [{ mandate: { orgId } }, { hiringPlan: { orgId } }],
+              },
+              include: {
+                candidate: { select: { id: true, name: true } },
+                mandate: { select: { id: true, title: true } },
+                hiringPlan: {
+                  select: { id: true, title: true, designation: true },
+                },
+                feedbacks: {
+                  where: { isSubmitted: true },
+                  select: {
+                    id: true,
+                    overallRating: true,
+                    recommendation: true,
+                    submittedAt: true,
+                    updatedAt: true,
+                    stage: { select: { name: true } },
+                    interviewer: { select: { name: true } },
+                  },
+                },
+                decision: {
+                  select: {
+                    id: true,
+                    decision: true,
+                    offerDesignation: true,
+                    createdAt: true,
+                  },
+                },
+                offer: {
+                  select: {
+                    id: true,
+                    status: true,
+                    firstViewedAt: true,
+                    acceptedAt: true,
+                    declinedAt: true,
+                    declineReason: true,
+                    createdAt: true,
+                    updatedAt: true,
+                    joining: {
+                      select: {
+                        id: true,
+                        status: true,
+                        joinDate: true,
+                        createdAt: true,
+                        updatedAt: true,
+                      },
+                    },
+                  },
+                },
+              },
+              orderBy: { stageEnteredAt: 'desc' },
+              take: 30,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      (this.prisma as any).assessmentAttempt?.findMany
+        ? (this.prisma as any).assessmentAttempt
+            .findMany({
+              where: { status: 'COMPLETED', assessment: { orgId } },
+              include: {
+                assessment: { select: { id: true, title: true } },
+                candidateProfile: { select: { name: true } },
+                application: {
+                  select: { candidate: { select: { name: true } } },
+                },
+              },
+              orderBy: { completedAt: 'desc' },
+              take: 20,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      (this.prisma as any).videoInterview?.findMany
+        ? (this.prisma as any).videoInterview
+            .findMany({
+              where: { orgId, status: 'COMPLETED' },
+              include: {
+                candidateProfile: { select: { name: true } },
+                application: {
+                  select: { candidate: { select: { name: true } } },
+                },
+                mandate: { select: { title: true } },
+                interviewer: { select: { name: true } },
+              },
+              orderBy: { updatedAt: 'desc' },
+              take: 15,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      isAdminOrHr && (this.prisma as any).bgvProfile?.findMany
+        ? (this.prisma as any).bgvProfile
+            .findMany({
+              where: { orgId, status: { not: 'NOT_STARTED' } },
+              include: { candidate: { select: { id: true, name: true } } },
+              orderBy: { updatedAt: 'desc' },
+              take: 20,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      isAdminOrHr && this.prisma.rewardTracking?.findMany
+        ? this.prisma.rewardTracking
+            .findMany({
+              where: {
+                orgId,
+                status: {
+                  in: [
+                    'ELIGIBLE',
+                    'PENDING_APPROVAL',
+                    'APPROVED',
+                    'PAID',
+                    'DISPUTED',
+                  ],
+                },
+              },
+              include: {
+                recruiter: { select: { name: true } },
+                referral: {
+                  select: {
+                    candidateProfile: { select: { name: true } },
+                    mandate: { select: { title: true } },
+                  },
+                },
+              },
+              orderBy: { updatedAt: 'desc' },
+              take: 25,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      isAdminOrHr && (this.prisma as any).hireBypassFlag?.findMany
+        ? (this.prisma as any).hireBypassFlag
+            .findMany({
+              where: { orgId, isResolved: false },
+              orderBy: { createdAt: 'desc' },
+              take: 10,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+    ]);
+
+    this.emitCompanyReferralNotifications(items, dbRows || [], referrals || []);
+    this.emitCompanyMandateNotifications(items, mandates || [], participations || []);
+    this.emitCompanyApplicationNotifications(items, applications || [], isOpsOrManager);
+    this.emitCompanyOpsAndRewardNotifications(
+      items,
+      completedAttempts || [],
+      completedVideos || [],
+      bgvProfiles || [],
+      rewards || [],
+      bypassFlags || [],
+    );
+
+    return items;
+  }
+
+  private emitCompanyReferralNotifications(
+    items: NotificationItem[],
+    dbRows: any[],
+    referrals: any[],
+  ) {
+    const legacyReferralDbRowsByRefId = new Map<string, any[]>();
+    for (const row of dbRows) {
+      if (
+        row?.entityId &&
+        (row.type === 'REFERRAL_SUBMITTED' || row.type === 'NEW_REFERRAL')
+      ) {
+        const list = legacyReferralDbRowsByRefId.get(row.entityId) || [];
+        list.push(row);
+        legacyReferralDbRowsByRefId.set(row.entityId, list);
+      }
+    }
+
+    const coveredReferralIds = new Set<string>();
+    const POST_CONSENT_REF_STATUSES = new Set([
+      'CANDIDATE_ACCEPTED',
+      'ACTIVATED',
+      'UNDER_REVIEW',
+      'SHORTLISTED',
+      'INTERVIEW',
+      'SELECTED',
+      'HIRED',
+      'REJECTED',
+    ]);
+
+    for (const ref of referrals) {
+      coveredReferralIds.add(ref.id);
+      const cName = ref.candidateProfile?.name || 'Candidate';
+      const rName = ref.recruiter?.name || 'Recruiter';
+      const mTitle = ref.mandate?.title || 'Mandate';
+      const actionUrl = `/mandates/${ref.mandateId}/referrals`;
+      const legacyRows = legacyReferralDbRowsByRefId.get(ref.id) || [];
+      const inheritedRead =
+        legacyRows.length > 0 && legacyRows.every((r) => Boolean(r.read));
+
+      if (
+        ref.status === 'PENDING_CONSENT' ||
+        ref.status === 'CONSENT_REQUESTED'
+      ) {
+        items.push({
+          id: `comp-ref-pending-${ref.id}`,
+          type: 'REFERRAL',
+          title: `Referral Awaiting Consent: ${cName}`,
+          body: `${rName} referred ${cName} for ${mTitle}. Waiting for candidate consent.`,
+          read: inheritedRead,
+          entityType: 'REFERRAL',
+          entityId: ref.id,
+          actionUrl,
+          createdAt: ref.consentRequestedAt || ref.createdAt || ref.updatedAt,
+        });
+      } else if (ref.status === 'CANDIDATE_DECLINED') {
+        items.push({
+          id: `comp-ref-declined-${ref.id}`,
+          type: 'REFERRAL',
+          title: `Referral Consent Declined: ${cName}`,
+          body: `${cName} declined ${rName}'s referral invitation for ${mTitle}.`,
+          read: inheritedRead,
+          entityType: 'REFERRAL',
+          entityId: ref.id,
+          actionUrl,
+          createdAt: ref.consent?.respondedAt || ref.updatedAt,
+        });
+      } else if (
+        POST_CONSENT_REF_STATUSES.has(ref.status) ||
+        ref.consent?.status === 'ACCEPTED'
+      ) {
+        const hasScore =
+          ref.aiMatchScore !== null &&
+          ref.aiMatchScore !== undefined &&
+          Number.isFinite(Number(ref.aiMatchScore));
+        const scoreSuffix = hasScore
+          ? ` (AI match: ${Math.round(Number(ref.aiMatchScore))}%)`
+          : '';
+        items.push({
+          id: `comp-ref-active-${ref.id}`,
+          type: 'REFERRAL',
+          title: `New Verified Referral: ${cName}`,
+          body: `${cName} accepted ${rName}'s referral for ${mTitle}${scoreSuffix}.`,
+          read: inheritedRead,
+          entityType: 'REFERRAL',
+          entityId: ref.id,
+          actionUrl,
+          createdAt:
+            ref.activatedAt ||
+            ref.consent?.respondedAt ||
+            ref.createdAt ||
+            ref.updatedAt,
+        });
+      }
+    }
+
+    // Preserve non-duplicated DB rows (e.g. hire confirmation checks or custom notices)
+    for (const row of dbRows) {
+      const isReplacedReferralRow =
+        row?.entityId &&
+        coveredReferralIds.has(row.entityId) &&
+        (row.type === 'REFERRAL_SUBMITTED' || row.type === 'NEW_REFERRAL');
+      if (isReplacedReferralRow) continue;
+
+      items.push({
+        id: row.id,
+        type: row.type,
+        title: row.title,
+        body: row.body,
+        read: Boolean(row.read),
+        entityType: row.entityType,
+        entityId: row.entityId,
+        actionUrl: row.actionUrl,
+        createdAt: row.createdAt,
+      });
+    }
+  }
+
+  private emitCompanyMandateNotifications(
+    items: NotificationItem[],
+    mandates: any[],
+    participations: any[],
+  ) {
+    for (const m of mandates) {
+      const actionUrl = `/mandates/${m.id}`;
+      if (m.status === 'ACTIVE') {
+        const openings = Number(m.numberOfOpenings) || 1;
+        const hasBounty =
+          m.referralRewardAmount !== null &&
+          m.referralRewardAmount !== undefined &&
+          Number(m.referralRewardAmount) > 0;
+        items.push({
+          id: `comp-mandate-active-${m.id}`,
+          type: 'MANDATE',
+          title: `Mandate Live: ${m.title}`,
+          body: `${m.title} is published with ${openings} ${
+            openings === 1 ? 'opening' : 'openings'
+          }${
+            hasBounty
+              ? ` and ₹${Number(m.referralRewardAmount).toLocaleString('en-IN')} referral bounty`
+              : ''
+          }.`,
+          read: false,
+          entityType: 'MANDATE',
+          entityId: m.id,
+          actionUrl,
+          createdAt: m.publishedAt || m.createdAt,
+        });
+      } else {
+        const label =
+          m.status === 'FILLED' ? 'Filled' : this.formatStatusLabel(m.status);
+        items.push({
+          id: `comp-mandate-${m.status.toLowerCase()}-${m.id}`,
+          type: 'MANDATE',
+          title: `Mandate ${label}: ${m.title}`,
+          body: `${m.title} ${
+            m.status === 'FILLED'
+              ? 'has been marked as filled.'
+              : `is now ${label.toLowerCase()}.`
+          }`,
+          read: false,
+          entityType: 'MANDATE',
+          entityId: m.id,
+          actionUrl,
+          createdAt: (m.status === 'FILLED' ? m.filledAt : null) || m.updatedAt,
+        });
+      }
+    }
+
+    for (const p of participations) {
+      const rName = p.recruiter?.name || 'A recruiter';
+      const mTitle = p.mandate?.title || 'Mandate';
+      items.push({
+        id: `comp-rec-joined-${p.id}`,
+        type: 'MANDATE',
+        title: `Recruiter Joined Mandate: ${rName}`,
+        body: `${rName} joined ${mTitle} to source candidates.`,
+        read: false,
+        entityType: 'MANDATE',
+        entityId: p.mandateId,
+        actionUrl: `/mandates/${p.mandateId}`,
+        createdAt: p.joinedAt,
+      });
+    }
+  }
+
+  private emitCompanyApplicationNotifications(
+    items: NotificationItem[],
+    applications: any[],
+    isOpsOrManager: boolean,
+  ) {
+    const offerMetaByStatus: Record<
+      string,
+      {
+        slug: string;
+        titlePrefix: string;
+        bodyFn: (cName: string, roleTitle: string, offer: any) => string;
+        atFn: (offer: any) => Date;
+      }
+    > = {
+      PENDING_APPROVAL: {
+        slug: 'pending',
+        titlePrefix: 'Offer Approval Needed',
+        bodyFn: (cName, roleTitle) =>
+          `Offer letter for ${cName} (${roleTitle}) is awaiting approval.`,
+        atFn: (o) => o.updatedAt || o.createdAt,
+      },
+      SENT: {
+        slug: 'sent',
+        titlePrefix: 'Offer Sent',
+        bodyFn: (cName, roleTitle) =>
+          `Offer letter for ${roleTitle} was sent to ${cName}.`,
+        atFn: (o) => o.updatedAt || o.createdAt,
+      },
+      VIEWED: {
+        slug: 'viewed',
+        titlePrefix: 'Offer Viewed',
+        bodyFn: (cName, roleTitle) =>
+          `${cName} opened the offer letter for ${roleTitle}.`,
+        atFn: (o) => o.firstViewedAt || o.updatedAt || o.createdAt,
+      },
+      ACCEPTED: {
+        slug: 'accepted',
+        titlePrefix: 'Offer Accepted',
+        bodyFn: (cName, roleTitle) =>
+          `${cName} accepted the employment offer for ${roleTitle}!`,
+        atFn: (o) => o.acceptedAt || o.updatedAt || o.createdAt,
+      },
+      DECLINED: {
+        slug: 'declined',
+        titlePrefix: 'Offer Declined',
+        bodyFn: (cName, roleTitle, o) =>
+          `${cName} declined the offer for ${roleTitle}${
+            o.declineReason ? ` (${o.declineReason})` : ''
+          }.`,
+        atFn: (o) => o.declinedAt || o.updatedAt || o.createdAt,
+      },
+      EXPIRED: {
+        slug: 'expired',
+        titlePrefix: 'Offer Expired',
+        bodyFn: (cName, roleTitle) =>
+          `The offer extended to ${cName} for ${roleTitle} has expired.`,
+        atFn: (o) => o.updatedAt || o.createdAt,
+      },
+    };
+
+    for (const app of applications) {
+      const cName = app.candidate?.name || 'Candidate';
+      const roleTitle =
+        app.mandate?.title ||
+        app.hiringPlan?.designation ||
+        app.hiringPlan?.title ||
+        'Open Role';
+      const appUrl = app.mandateId
+        ? `/mandates/${app.mandateId}/referrals`
+        : '/candidates';
+
+      if (!app.referralId) {
+        const hasAi =
+          app.aiMatchScore !== null &&
+          app.aiMatchScore !== undefined &&
+          Number.isFinite(Number(app.aiMatchScore));
+        items.push({
+          id: `comp-direct-app-${app.id}`,
+          type: 'PIPELINE',
+          title: `New Application: ${cName}`,
+          body: `${cName} applied for ${roleTitle}${
+            hasAi ? ` (AI match: ${Math.round(Number(app.aiMatchScore))}%)` : ''
+          }.`,
+          read: false,
+          entityType: 'APPLICATION',
+          entityId: app.id,
+          actionUrl: appUrl,
+          createdAt: app.appliedAt,
+        });
+      }
+
+      for (const fb of app.feedbacks || []) {
+        const stageName = fb.stage?.name || 'Interview';
+        const interviewerName = fb.interviewer?.name || 'Interviewer';
+        const recLabel = this.formatStatusLabel(fb.recommendation);
+        items.push({
+          id: `comp-feedback-${fb.id}`,
+          type: 'PIPELINE',
+          title: `Interview Feedback Submitted: ${cName}`,
+          body: `${interviewerName} submitted ${stageName} feedback for ${cName} (${roleTitle}) — ${recLabel} (${fb.overallRating}/5).`,
+          read: false,
+          entityType: 'APPLICATION',
+          entityId: app.id,
+          actionUrl: '/candidates',
+          createdAt: fb.submittedAt || fb.updatedAt,
+        });
+      }
+
+      if (!isOpsOrManager) continue;
+
+      if (app.decision?.decision === 'SELECTED' || app.status === 'SELECTED') {
+        const selRole = app.decision?.offerDesignation || roleTitle;
+        items.push({
+          id: `comp-decision-sel-${app.decision?.id || app.id}`,
+          type: 'DECISION',
+          title: `Candidate Selected: ${cName}`,
+          body: `${cName} was selected for ${selRole}.${
+            app.offer ? '' : ' Ready to generate an offer letter.'
+          }`,
+          read: false,
+          entityType: 'APPLICATION',
+          entityId: app.id,
+          actionUrl: app.offer ? `/offers/${app.offer.id}` : '/offers',
+          createdAt:
+            app.decision?.createdAt || app.completedAt || app.stageEnteredAt,
+        });
+      }
+
+      const offer = app.offer;
+      const offerMeta = offer ? offerMetaByStatus[offer.status] : undefined;
+      if (offer && offerMeta) {
+        items.push({
+          id: `comp-offer-${offerMeta.slug}-${offer.id}`,
+          type: 'OFFER',
+          title: `${offerMeta.titlePrefix}: ${cName}`,
+          body: offerMeta.bodyFn(cName, roleTitle, offer),
+          read: false,
+          entityType: 'OFFER',
+          entityId: offer.id,
+          actionUrl: `/offers/${offer.id}`,
+          createdAt: offerMeta.atFn(offer),
+        });
+      }
+
+      const joining = offer?.joining;
+      if (
+        joining &&
+        (joining.status === 'READY_TO_JOIN' || joining.status === 'JOINED')
+      ) {
+        items.push({
+          id: `comp-joining-${joining.id}-${joining.status}`,
+          type: 'JOINING',
+          title:
+            joining.status === 'JOINED'
+              ? `Candidate Joined: ${cName}`
+              : `Onboarding Ready: ${cName}`,
+          body:
+            joining.status === 'JOINED'
+              ? `${cName} has completed joining for ${roleTitle}.`
+              : `${cName} completed onboarding tasks and is ready to join (${roleTitle}).`,
+          read: false,
+          entityType: 'JOINING',
+          entityId: joining.id,
+          actionUrl: `/candidates/${app.candidateId}/joining`,
+          createdAt: joining.updatedAt || joining.createdAt,
+        });
+      }
+    }
+  }
+
+  private emitCompanyOpsAndRewardNotifications(
+    items: NotificationItem[],
+    completedAttempts: any[],
+    completedVideos: any[],
+    bgvProfiles: any[],
+    rewards: any[],
+    bypassFlags: any[],
+  ) {
+    for (const attempt of completedAttempts) {
+      const aTitle = attempt.assessment?.title || 'Hiring Assessment';
+      const cName =
+        attempt.candidateProfile?.name ||
+        attempt.application?.candidate?.name ||
+        'Candidate';
+      const pct = Math.round(Number(attempt.percentage ?? 0));
+      items.push({
+        id: `comp-assess-done-${attempt.id}`,
+        type: 'ASSESSMENT',
+        title: `Assessment Completed: ${cName}`,
+        body: `${cName} submitted ${aTitle} (${pct}% score — ${
+          attempt.passed ? 'Passed' : 'Below cutoff'
+        }).`,
+        read: false,
+        entityType: 'ASSESSMENT',
+        entityId: attempt.assessmentId,
+        actionUrl: `/assessments/${attempt.assessmentId}`,
+        createdAt: attempt.completedAt || attempt.updatedAt,
+      });
+    }
+
+    for (const vi of completedVideos) {
+      const cName =
+        vi.candidateProfile?.name ||
+        vi.application?.candidate?.name ||
+        'Candidate';
+      const mTitle = vi.mandate?.title || 'Mandate';
+      const interviewerName = vi.interviewer?.name || 'Interviewer';
+      items.push({
+        id: `comp-video-done-${vi.id}`,
+        type: 'PIPELINE',
+        title: `Video Interview Completed: ${cName}`,
+        body: `${interviewerName} completed the video interview with ${cName} for ${mTitle}${
+          vi.recommendation
+            ? ` (${this.formatStatusLabel(vi.recommendation)})`
+            : ''
+        }.`,
+        read: false,
+        entityType: 'VIDEO',
+        entityId: vi.id,
+        actionUrl: `/assessments/video/${vi.id}`,
+        createdAt: vi.endedAt || vi.updatedAt || vi.scheduledAt,
+      });
+    }
+
+    const bgvMetaByStatus: Record<
+      string,
+      {
+        slug: string;
+        titleFn: (cName: string, risk: string) => string;
+        bodyFn: (cName: string, risk: string) => string;
+        atFn: (bgv: any) => Date;
+      }
+    > = {
+      IN_PROGRESS: {
+        slug: 'progress',
+        titleFn: (cName) => `BGV Checks Running: ${cName}`,
+        bodyFn: (cName) =>
+          `${cName} granted background verification consent. Checks are in progress.`,
+        atFn: (b) => b.consentedAt || b.updatedAt || b.createdAt,
+      },
+      NEEDS_REVIEW: {
+        slug: 'review',
+        titleFn: (cName) => `BGV Review Needed: ${cName}`,
+        bodyFn: (cName) =>
+          `Background verification for ${cName} flagged an item requiring HR review.`,
+        atFn: (b) => b.updatedAt || b.createdAt,
+      },
+      COMPLETED: {
+        slug: 'done',
+        titleFn: (cName, risk) => `BGV Completed (${risk}): ${cName}`,
+        bodyFn: (cName, risk) =>
+          `Background verification report for ${cName} is finalized with risk rating ${risk}.`,
+        atFn: (b) => b.completedAt || b.updatedAt || b.createdAt,
+      },
+    };
+
+    for (const bgv of bgvProfiles) {
+      const meta = bgvMetaByStatus[bgv.status];
+      if (!meta) continue;
+      const cName = bgv.candidate?.name || 'Candidate';
+      const risk = bgv.riskScore || 'GREEN';
+      items.push({
+        id: `comp-bgv-${meta.slug}-${bgv.id}`,
+        type: 'BGV',
+        title: meta.titleFn(cName, risk),
+        body: meta.bodyFn(cName, risk),
+        read: false,
+        entityType: 'BGV',
+        entityId: bgv.id,
+        actionUrl: `/bgv/${bgv.id}`,
+        createdAt: meta.atFn(bgv),
+      });
+    }
+
+    for (const rew of rewards) {
+      const rStatus = rew.status;
+      const rAmount = rew.rewardAmount
+        ? Number(rew.rewardAmount).toLocaleString('en-IN')
+        : '0';
+      const rName = rew.recruiter?.name || 'Recruiter';
+      const cName = rew.referral?.candidateProfile?.name || 'Candidate';
+      const mTitle = rew.referral?.mandate?.title || 'Mandate';
+
+      const rewardTitle =
+        rStatus === 'PENDING_APPROVAL' || rStatus === 'ELIGIBLE'
+          ? `Bounty Approval Needed: ₹${rAmount}`
+          : rStatus === 'APPROVED'
+            ? `Reward Approved: ₹${rAmount}`
+            : rStatus === 'PAID'
+              ? `Reward Disbursed: ₹${rAmount}`
+              : `Reward Disputed: ₹${rAmount}`;
+
+      items.push({
+        id: `comp-rew-${rew.id}-${rStatus}`,
+        type: 'REWARD',
+        title: rewardTitle,
+        body:
+          rStatus === 'PAID'
+            ? `Disbursed ₹${rAmount} referral bounty to ${rName} for placing ${cName} (${mTitle}).`
+            : rStatus === 'DISPUTED'
+              ? `Dispute flagged on ₹${rAmount} bounty for ${cName} (${mTitle}). Review required.`
+              : `₹${rAmount} referral reward for ${rName} (placing ${cName} on ${mTitle}) is ${this.formatStatusLabel(
+                  rStatus,
+                ).toLowerCase()}.`,
+        read: false,
+        entityType: 'REWARD',
+        entityId: rew.id,
+        actionUrl: '/mandates/rewards',
+        createdAt: rew.paidAt || rew.approvedAt || rew.eligibleAt || rew.updatedAt,
+      });
+    }
+
+    for (const flag of bypassFlags) {
+      items.push({
+        id: `comp-bypass-${flag.id}`,
+        type: 'BYPASS_ALERT',
+        title: `Hire Verification Alert (${flag.riskLevel})`,
+        body: flag.description,
+        read: false,
+        entityType: 'REFERRAL',
+        entityId: flag.id,
+        actionUrl: `/mandates/${flag.mandateId}/referrals`,
+        createdAt: flag.createdAt,
+      });
+    }
+  }
+
   async getUnreadCount(user: any) {
     const res = await this.findAll(user, { unreadOnly: true, limit: 1 });
     return { unreadCount: res.meta.total };
@@ -1288,17 +2039,20 @@ export class NotificationsService {
     const userType =
       user?.userType || (user?.orgId ? 'COMPANY_USER' : 'RECRUITER');
 
-    if ((userType === 'COMPANY_USER' || userType === 'COMPANY_ADMIN') && user?.id) {
-      await this.prisma.notification.updateMany({
-        where: { id: { in: ids }, userId: user.id },
-        data: { read: true },
-      });
+    const cleanIds = ids
+      .filter((id) => typeof id === 'string' && id.trim().length > 0)
+      .slice(0, 100);
+    if (cleanIds.length === 0) {
       return { success: true };
     }
 
-    const cleanIds = ids.filter((id) => typeof id === 'string' && id.trim().length > 0).slice(0, 100);
-    if (cleanIds.length === 0) {
-      return { success: true };
+    if ((userType === 'COMPANY_USER' || userType === 'COMPANY_ADMIN') && user?.id) {
+      await this.prisma.notification
+        .updateMany({
+          where: { id: { in: cleanIds }, userId: user.id },
+          data: { read: true },
+        })
+        .catch(() => null);
     }
 
     const principalKey = this.resolveVirtualPrincipalKey(user, userType);
@@ -1339,20 +2093,23 @@ export class NotificationsService {
       user?.userType || (user?.orgId ? 'COMPANY_USER' : 'RECRUITER');
 
     if ((userType === 'COMPANY_USER' || userType === 'COMPANY_ADMIN') && user?.id) {
-      await this.prisma.notification.updateMany({
-        where: { userId: user.id, read: false },
-        data: { read: true },
-      });
-      return { success: true };
+      await this.prisma.notification
+        .updateMany({
+          where: { userId: user.id, read: false },
+          data: { read: true },
+        })
+        .catch(() => null);
     }
 
     const principalKey = this.resolveVirtualPrincipalKey(user, userType);
     const items =
-      userType === 'RECRUITER'
-        ? await this.buildRecruiterNotifications(user)
-        : userType === 'CANDIDATE'
-          ? await this.buildCandidateNotifications(user)
-          : [];
+      userType === 'COMPANY_USER' || userType === 'COMPANY_ADMIN'
+        ? await this.buildCompanyNotifications(user)
+        : userType === 'RECRUITER'
+          ? await this.buildRecruiterNotifications(user)
+          : userType === 'CANDIDATE'
+            ? await this.buildCandidateNotifications(user)
+            : [];
 
     const maxItemMs = items.reduce((max, item) => {
       const ts = new Date(item.createdAt).getTime();

@@ -272,6 +272,14 @@ export default function NotificationsPage() {
         iconBg: "bg-amber-100 text-amber-600",
       };
     }
+    if (t.includes("BYPASS") || t.includes("HIRE")) {
+      return {
+        label: "Hire Check",
+        icon: ShieldCheck,
+        badgeBg: "bg-amber-50 text-amber-700 border-amber-200",
+        iconBg: "bg-amber-100 text-amber-600",
+      };
+    }
     return {
       label: "System",
       icon: Bell,
@@ -314,7 +322,9 @@ export default function NotificationsPage() {
               <p className="text-sm text-slate-500">
                 {isCandidatePortal
                   ? "Live activity feed for referral invitations, pipeline stages, assessments, and offers."
-                  : "Live activity feed for mandates, candidate referral consents, and bounty rewards."}
+                  : shell?.userType === "company"
+                    ? "Live activity feed for candidate referrals, pipeline stages, offers, BGV, and rewards."
+                    : "Live activity feed for mandates, candidate referral consents, and bounty rewards."}
               </p>
             </div>
           </div>

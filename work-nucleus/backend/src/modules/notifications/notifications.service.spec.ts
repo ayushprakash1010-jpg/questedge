@@ -49,10 +49,22 @@ describe('NotificationsService', () => {
       assessmentAttempt: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      mandate: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       mandateParticipation: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      videoInterview: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      bgvProfile: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       rewardTracking: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      hireBypassFlag: {
         findMany: jest.fn().mockResolvedValue([]),
       },
       notificationReadState: {
@@ -383,6 +395,230 @@ describe('NotificationsService', () => {
       expect(refRes.data).toHaveLength(1);
       expect(refRes.data[0].type).toBe('REFERRAL');
     });
+
+    it('should synthesize comprehensive deduplicated notifications across referrals, pipeline, offers, BGV, assessments, and rewards for company admins', async () => {
+      const t1 = new Date('2026-11-27T16:38:00Z');
+      const t2 = new Date('2026-11-27T16:39:00Z');
+      const t3 = new Date('2026-11-28T09:00:00Z');
+      const t4 = new Date('2026-11-28T11:00:00Z');
+      const t5 = new Date('2026-11-28T13:00:00Z');
+
+      // Overlapping legacy referral DB rows + standalone confirmation alert
+      prisma.notification.findMany.mockResolvedValue([
+        {
+          id: 'legacy-1',
+          type: 'REFERRAL_SUBMITTED',
+          title: 'New Candidate Referral',
+          body: 'Ayush Prakash referred Ayush Prakash',
+          read: false,
+          entityType: 'REFERRAL',
+          entityId: 'ref-1',
+          actionUrl: '/mandates/m-1/referrals',
+          createdAt: t1,
+        },
+        {
+          id: 'legacy-2',
+          type: 'NEW_REFERRAL',
+          title: 'New Candidate Referral!',
+          body: 'AI Scoring is in progress.',
+          read: false,
+          entityType: 'REFERRAL',
+          entityId: 'ref-1',
+          actionUrl: '/mandates/m-1',
+          createdAt: t2,
+        },
+        {
+          id: 'custom-check-1',
+          type: 'HIRE_CONFIRMATION_REQUEST',
+          title: 'Candidate Status Update Required',
+          body: 'Please confirm hiring status.',
+          read: false,
+          entityType: 'REFERRAL',
+          entityId: 'ref-other',
+          actionUrl: '/mandates/m-1/referrals',
+          createdAt: t3,
+        },
+      ]);
+
+      prisma.referral.findMany.mockResolvedValue([
+        {
+          id: 'ref-1',
+          mandateId: 'm-1',
+          status: 'ACTIVATED',
+          aiMatchScore: 91,
+          activatedAt: t2,
+          createdAt: t1,
+          updatedAt: t2,
+          mandate: { id: 'm-1', title: 'Senior Full Stack Developer' },
+          recruiter: { name: 'Riya' },
+          candidateProfile: { name: 'Ayush Prakash' },
+          consent: { status: 'ACCEPTED', respondedAt: t2 },
+        },
+      ]);
+      prisma.mandate.findMany.mockResolvedValue([
+        {
+          id: 'm-1',
+          title: 'Senior Full Stack Developer',
+          status: 'ACTIVE',
+          numberOfOpenings: 2,
+          referralRewardAmount: 25000,
+          publishedAt: t1,
+          createdAt: t1,
+          updatedAt: t1,
+        },
+      ]);
+      prisma.mandateParticipation.findMany.mockResolvedValue([
+        {
+          id: 'part-1',
+          mandateId: 'm-1',
+          joinedAt: t1,
+          mandate: { id: 'm-1', title: 'Senior Full Stack Developer' },
+          recruiter: { name: 'Riya' },
+        },
+      ]);
+      prisma.candidateApplication.findMany.mockResolvedValue([
+        {
+          id: 'app-direct-1',
+          candidateId: 'cand-1',
+          mandateId: 'm-1',
+          referralId: null,
+          status: 'SELECTED',
+          appliedAt: t2,
+          stageEnteredAt: t4,
+          completedAt: t4,
+          aiMatchScore: 88,
+          candidate: { id: 'cand-1', name: 'Kabir Mehta' },
+          mandate: { id: 'm-1', title: 'Senior Full Stack Developer' },
+          hiringPlan: null,
+          feedbacks: [
+            {
+              id: 'fb-1',
+              overallRating: 5,
+              recommendation: 'STRONG_YES',
+              submittedAt: t3,
+              updatedAt: t3,
+              stage: { name: 'Technical' },
+              interviewer: { name: 'Ananya' },
+            },
+          ],
+          decision: {
+            id: 'dec-1',
+            decision: 'SELECTED',
+            offerDesignation: 'Senior Full Stack Developer',
+            createdAt: t4,
+          },
+          offer: {
+            id: 'off-1',
+            status: 'ACCEPTED',
+            acceptedAt: t5,
+            createdAt: t4,
+            updatedAt: t5,
+            joining: {
+              id: 'join-1',
+              status: 'READY_TO_JOIN',
+              createdAt: t5,
+              updatedAt: t5,
+            },
+          },
+        },
+      ]);
+      prisma.assessmentAttempt.findMany.mockResolvedValue([
+        {
+          id: 'att-1',
+          assessmentId: 'ass-1',
+          status: 'COMPLETED',
+          percentage: 86,
+          passed: true,
+          completedAt: t3,
+          assessment: { id: 'ass-1', title: 'System Design Screen' },
+          candidateProfile: { name: 'Kabir Mehta' },
+          application: null,
+        },
+      ]);
+      prisma.bgvProfile.findMany.mockResolvedValue([
+        {
+          id: 'bgv-1',
+          status: 'NEEDS_REVIEW',
+          createdAt: t4,
+          updatedAt: t5,
+          candidate: { id: 'cand-1', name: 'Kabir Mehta' },
+        },
+      ]);
+      prisma.rewardTracking.findMany.mockResolvedValue([
+        {
+          id: 'rew-1',
+          mandateId: 'm-1',
+          rewardAmount: 25000,
+          status: 'PENDING_APPROVAL',
+          eligibleAt: t5,
+          updatedAt: t5,
+          recruiter: { name: 'Riya' },
+          referral: {
+            candidateProfile: { name: 'Ayush Prakash' },
+            mandate: { title: 'Senior Full Stack Developer' },
+          },
+        },
+      ]);
+
+      const companyAdmin = {
+        id: 'admin-1',
+        orgId: 'org-1',
+        role: 'ADMIN',
+        userType: 'COMPANY_ADMIN',
+      };
+
+      const allRes = await service.findAll(companyAdmin, { page: 1, limit: 30 });
+      const titles = allRes.data.map((n) => n.title);
+
+      // Deduplicated canonical referral event instead of two conflicting referral rows
+      expect(titles).toContain('New Verified Referral: Ayush Prakash');
+      expect(titles).not.toContain('New Candidate Referral!');
+      expect(titles).not.toContain('New Candidate Referral');
+      expect(titles).toContain('Candidate Status Update Required');
+
+      expect(titles).toContain('Mandate Live: Senior Full Stack Developer');
+      expect(titles).toContain('Recruiter Joined Mandate: Riya');
+      expect(titles).toContain('New Application: Kabir Mehta');
+      expect(titles).toContain('Interview Feedback Submitted: Kabir Mehta');
+      expect(titles).toContain('Candidate Selected: Kabir Mehta');
+      expect(titles).toContain('Offer Accepted: Kabir Mehta');
+      expect(titles).toContain('Onboarding Ready: Kabir Mehta');
+      expect(titles).toContain('Assessment Completed: Kabir Mehta');
+      expect(titles).toContain('BGV Review Needed: Kabir Mehta');
+      expect(titles).toContain('Bounty Approval Needed: ₹25,000');
+
+      const rewardTab = await service.findAll(companyAdmin, {
+        page: 1,
+        limit: 10,
+        type: 'REWARDS',
+      });
+      expect(rewardTab.data).toHaveLength(1);
+      expect(rewardTab.data[0].actionUrl).toBe('/mandates/rewards');
+
+      const pipelineTab = await service.findAll(companyAdmin, {
+        page: 1,
+        limit: 20,
+        type: 'MANDATES',
+      });
+      expect(pipelineTab.data.some((n) => n.type === 'OFFER')).toBe(true);
+      expect(pipelineTab.data.some((n) => n.type === 'BGV')).toBe(true);
+      expect(pipelineTab.data.some((n) => n.type === 'ASSESSMENT')).toBe(true);
+
+      // Interviewers see pipeline/feedback/assessments but not private financial/BGV/offer alerts
+      const interviewer = {
+        id: 'int-1',
+        orgId: 'org-1',
+        role: 'INTERVIEWER',
+        userType: 'COMPANY_USER',
+      };
+      const intRes = await service.findAll(interviewer, { page: 1, limit: 30 });
+      const intTitles = intRes.data.map((n) => n.title);
+      expect(intTitles).toContain('Interview Feedback Submitted: Kabir Mehta');
+      expect(intTitles).toContain('Assessment Completed: Kabir Mehta');
+      expect(intTitles).not.toContain('Bounty Approval Needed: ₹25,000');
+      expect(intTitles).not.toContain('BGV Review Needed: Kabir Mehta');
+      expect(intTitles).not.toContain('Offer Accepted: Kabir Mehta');
+    });
   });
 
   describe('markAsRead & markAllRead', () => {
@@ -500,6 +736,43 @@ describe('NotificationsService', () => {
 
       const afterSingleRead = await thirdService.getUnreadCount(recruiter);
       expect(afterSingleRead.unreadCount).toBe(0);
+
+      // Verify Company markAllRead persists across restarts while inheriting read state on legacy referral rows
+      const pastRefDate = new Date('2026-11-28T01:00:00Z');
+      prisma.referral.findMany.mockResolvedValue([
+        {
+          id: 'ref-old-1',
+          mandateId: 'm-1',
+          status: 'ACTIVATED',
+          activatedAt: pastRefDate,
+          createdAt: pastRefDate,
+          updatedAt: pastRefDate,
+          mandate: { id: 'm-1', title: 'Backend Lead' },
+          recruiter: { name: 'Riya' },
+          candidateProfile: { name: 'Meera' },
+          consent: { status: 'ACCEPTED', respondedAt: pastRefDate },
+        },
+      ]);
+      const companyAdmin = {
+        id: 'comp-persist-1',
+        orgId: 'org-persist-1',
+        role: 'ADMIN',
+        userType: 'COMPANY_ADMIN',
+      };
+      await thirdService.markAllRead(companyAdmin);
+
+      const fourthModule: TestingModule = await Test.createTestingModule({
+        providers: [
+          NotificationsService,
+          { provide: PrismaService, useValue: prisma },
+          { provide: EmailService, useValue: emailService },
+        ],
+      }).compile();
+      const fourthService =
+        fourthModule.get<NotificationsService>(NotificationsService);
+
+      const compAfterRestart = await fourthService.getUnreadCount(companyAdmin);
+      expect(compAfterRestart.unreadCount).toBe(0);
     });
   });
 });
