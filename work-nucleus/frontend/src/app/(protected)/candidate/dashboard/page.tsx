@@ -24,7 +24,7 @@ import {
   FileText,
   MapPin,
   RefreshCw,
-  ShieldCheck,
+  Sparkles,
   TrendingUp,
   UserCircle,
   Users,
@@ -147,6 +147,7 @@ export default function CandidateDashboardPage() {
   const [savedJobs, setSavedJobs] = useState<any[]>([]);
   const [applications, setApplications] = useState<any[]>([]);
   const [referrals, setReferrals] = useState<any[]>([]);
+  const [appsLoaded, setAppsLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
@@ -190,6 +191,7 @@ export default function CandidateDashboardPage() {
         setReferrals(
           Array.isArray(appsData.value.referrals) ? appsData.value.referrals : [],
         );
+        setAppsLoaded(true);
       }
     } catch {
       setError(true);
@@ -247,8 +249,12 @@ export default function CandidateDashboardPage() {
 
   const profileCompletion = calculateCompletion(profile);
   const missingFields = getMissingFields(profile);
-  const activeReferralsCount = referrals.length || profile._count?.referrals || 0;
-  const applicationsCount = applications.length || profile._count?.applications || 0;
+  const activeReferralsCount = appsLoaded
+    ? referrals.length
+    : (profile._count?.referrals ?? 0);
+  const applicationsCount = appsLoaded
+    ? applications.length
+    : (profile._count?.applications ?? 0);
 
   const pipelineItems = [
     ...referrals.map((ref) => ({
@@ -322,96 +328,121 @@ export default function CandidateDashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 pb-12">
-      {/* Clean Minimal Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Welcome back, {profile.name} 👋
-          </h1>
-          <p className="text-sm text-slate-500">
-            {profile.headline ||
-              "Track recruiter referrals, direct applications, and open roles."}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void loadDashboard(true)}
-            disabled={refreshing}
-          >
-            <RefreshCw
-              className={cn("mr-1.5 h-3.5 w-3.5", refreshing && "animate-spin")}
-            />
-            Refresh
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => router.push("/candidate/jobs")}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white"
-          >
-            <Compass className="mr-1.5 h-3.5 w-3.5" />
-            Browse Jobs
-          </Button>
-        </div>
-      </div>
+      {/* Dark Emerald Hero Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-slate-900 px-6 pt-7 pb-12 md:pt-9 md:pb-14 shadow-md">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-emerald-500/20 via-slate-900 to-slate-900" />
+        <div className="absolute -left-20 -top-20 h-[260px] w-[260px] rounded-full bg-emerald-500/10 blur-[80px]" />
+        <div className="absolute right-0 bottom-0 h-[180px] w-[180px] rounded-full bg-teal-500/10 blur-[60px]" />
 
-      {/* Compact Profile Strength Bar */}
-      <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-            <ShieldCheck className="h-4 w-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="text-sm font-semibold text-slate-900">
-                Profile Strength {profileCompletion}%
-              </span>
-              <span
-                className={cn(
-                  "rounded-full border px-2 py-0.5 text-[11px] font-medium",
-                  profileCompletion >= 80
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : profileCompletion >= 50
-                      ? "border-amber-200 bg-amber-50 text-amber-700"
-                      : "border-rose-200 bg-rose-50 text-rose-700",
-                )}
-              >
-                {profileCompletion >= 100
-                  ? "Complete"
-                  : `${missingFields.length} left`}
-              </span>
-              {missingFields.length > 0 && (
-                <span className="text-xs text-slate-400 truncate">
-                  Add {missingFields.slice(0, 2).join(", ")}
+        <div className="relative">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30">
+                  <Sparkles className="h-3.5 w-3.5" />
+                </div>
+                <span className="text-emerald-400 text-xs font-bold uppercase tracking-wider">
+                  Candidate Portal
                 </span>
-              )}
+              </div>
+              <div>
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+                  Welcome back,{" "}
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">
+                    {profile.name}
+                  </span>{" "}
+                  👋
+                </h1>
+                <p className="mt-1 text-slate-400 text-sm max-w-xl">
+                  {profile.headline ||
+                    "Track recruiter referrals, direct applications, and open roles."}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => router.push("/candidate/jobs")}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
+                >
+                  <Compass className="h-3.5 w-3.5" />
+                  Browse Jobs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void loadDashboard(true)}
+                  disabled={refreshing}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw
+                    className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+                  />
+                  Refresh
+                </button>
+              </div>
             </div>
-            <div className="mt-1.5 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                style={{ width: `${profileCompletion}%` }}
-              />
+
+            {/* Glassmorphic Profile Strength Card */}
+            <div className="w-full md:w-auto">
+              <div className="relative group">
+                <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-emerald-500/30 to-teal-500/30 blur opacity-40 group-hover:opacity-70 transition duration-500" />
+                <div className="relative rounded-xl bg-slate-900/85 backdrop-blur-md ring-1 ring-white/10 p-4 min-w-[230px]">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <span className="text-xs font-medium text-slate-400">
+                      Profile Strength
+                    </span>
+                    <span
+                      className={cn(
+                        "text-sm font-bold",
+                        profileCompletion >= 80
+                          ? "text-emerald-400"
+                          : profileCompletion >= 50
+                            ? "text-amber-400"
+                            : "text-rose-400",
+                      )}
+                    >
+                      {profileCompletion}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2 bg-slate-700/80 rounded-full overflow-hidden">
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-all duration-700",
+                        profileCompletion >= 80
+                          ? "bg-gradient-to-r from-emerald-500 to-teal-400"
+                          : profileCompletion >= 50
+                            ? "bg-gradient-to-r from-amber-500 to-yellow-400"
+                            : "bg-gradient-to-r from-rose-500 to-orange-400",
+                      )}
+                      style={{ width: `${profileCompletion}%` }}
+                    />
+                  </div>
+                  {missingFields.length > 0 && (
+                    <p className="mt-2 text-[11px] text-slate-400 truncate max-w-[220px]">
+                      Add {missingFields.slice(0, 2).join(", ")}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => router.push("/candidate/profile")}
+                    className="mt-2.5 text-xs text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 font-medium cursor-pointer"
+                  >
+                    {profileCompletion < 100 ? "Complete profile" : "Edit profile"}{" "}
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => router.push("/candidate/profile")}
-          className="shrink-0 h-8 text-xs"
-        >
-          {profileCompletion < 100 ? "Complete Profile" : "Edit Profile"}
-        </Button>
       </div>
 
       {/* 4 Clean KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="relative z-10 -mt-10 grid grid-cols-2 gap-4 px-2 sm:px-4 lg:grid-cols-4">
         {kpiCards.map(({ title, value, icon: Icon, topBorder, iconBg, iconText, sub, href }) => (
           <Card
             key={title}
             onClick={() => router.push(href)}
-            className={`cursor-pointer border-t-2 ${topBorder} transition-all hover:shadow-md`}
+            className={`cursor-pointer border-t-2 ${topBorder} shadow-sm transition-all hover:shadow-md`}
           >
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-2">
