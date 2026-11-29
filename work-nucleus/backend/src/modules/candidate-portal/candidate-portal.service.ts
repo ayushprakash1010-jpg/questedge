@@ -575,13 +575,26 @@ export class CandidatePortalService {
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
 
-    const where: any = { status: 'ACTIVE' };
+    const now = new Date();
+    const where: any = {
+      status: 'ACTIVE',
+      AND: [
+        {
+          OR: [
+            { applicationDeadline: null },
+            { applicationDeadline: { gte: now } },
+          ],
+        },
+      ],
+    };
 
     if (filter.q) {
-      where.OR = [
-        { title: { contains: filter.q, mode: 'insensitive' } },
-        { description: { contains: filter.q, mode: 'insensitive' } },
-      ];
+      where.AND.push({
+        OR: [
+          { title: { contains: filter.q, mode: 'insensitive' } },
+          { description: { contains: filter.q, mode: 'insensitive' } },
+        ],
+      });
     }
     if (filter.location)
       where.location = { contains: filter.location, mode: 'insensitive' };
@@ -870,7 +883,17 @@ export class CandidatePortalService {
         orderBy: { appliedAt: 'desc' },
       }),
       this.prisma.referral.findMany({
-        where: { candidateProfileId: { in: candidateIds } },
+        where: {
+          candidateProfileId: { in: candidateIds },
+          status: {
+            notIn: [
+              'PENDING_CONSENT',
+              'CONSENT_REQUESTED',
+              'CANDIDATE_DECLINED',
+              'WITHDRAWN',
+            ],
+          },
+        },
         include: {
           mandate: {
             select: {

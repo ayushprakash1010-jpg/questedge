@@ -93,9 +93,15 @@ describe('CandidatePortalService', () => {
     prisma = {
       mandate: {
         findUnique: jest.fn(),
+        findMany: jest.fn(),
+        count: jest.fn(),
       },
       candidateApplication: {
         findFirst: jest.fn(),
+        findMany: jest.fn(),
+      },
+      referral: {
+        findMany: jest.fn(),
       },
       candidateProfile: {
         findUnique: jest.fn(),
@@ -104,6 +110,7 @@ describe('CandidatePortalService', () => {
       },
       savedJob: {
         deleteMany: jest.fn(),
+        findMany: jest.fn(),
       },
       candidateConsent: {
         updateMany: jest.fn(),
@@ -221,6 +228,63 @@ describe('CandidatePortalService', () => {
       await expect(
         service.applyDirectly('profile-uuid-1', 'mandate-1', {} as any, true),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('discoverJobs', () => {
+    it('filters out expired deadlines while preserving search query inside AND', async () => {
+      prisma.mandate.findMany.mockResolvedValue([
+        { id: 'mandate-1', title: 'Backend Engineer' },
+      ]);
+      prisma.mandate.count.mockResolvedValue(1);
+      prisma.savedJob.findMany.mockResolvedValue([{ mandateId: 'mandate-1' }]);
+
+      const result = await service.discoverJobs('profile-uuid-1', {
+        q: 'Backend',
+        page: 1,
+        limit: 12,
+      });
+
+      expect(result.data).toEqual([
+        { id: 'mandate-1', title: 'Backend Engineer', isSaved: true },
+      ]);
+      const callArg = prisma.mandate.findMany.mock.calls[0][0];
+      expect(callArg.where.status).toBe('ACTIVE');
+      expect(callArg.where.AND).toHaveLength(2);
+      expect(callArg.where.AND[0].OR).toEqual([
+        { applicationDeadline: null },
+        { applicationDeadline: { gte: expect.any(Date) } },
+      ]);
+      expect(callArg.where.AND[1].OR).toEqual([
+        { title: { contains: 'Backend', mode: 'insensitive' } },
+        { description: { contains: 'Backend', mode: 'insensitive' } },
+      ]);
+    });
+  });
+
+  describe('getMyApplications', () => {
+    it('excludes pending, declined, and withdrawn referrals from active referrals', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValue(null);
+      prisma.candidateApplication.findMany.mockResolvedValue([]);
+      prisma.referral.findMany.mockResolvedValue([]);
+
+      await service.getMyApplications('profile-uuid-1');
+
+      expect(prisma.referral.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            candidateProfileId: { in: ['profile-uuid-1'] },
+            status: {
+              notIn: [
+                'PENDING_CONSENT',
+                'CONSENT_REQUESTED',
+                'CANDIDATE_DECLINED',
+                'WITHDRAWN',
+              ],
+            },
+          },
+        }),
+      );
     });
   });
 });

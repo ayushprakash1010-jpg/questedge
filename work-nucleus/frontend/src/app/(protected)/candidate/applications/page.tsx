@@ -19,74 +19,7 @@ import { CardGridSkeleton } from "@/components/ui/skeleton-states";
 import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
 import { ErrorBanner } from "@/components/ui/error-state";
 import { getApplicationStatusMeta, getReferralStatusMeta } from "@/lib/referral-status";
-
-function ReferralProgressBar({ status }: { status: string }) {
-  const steps = [
-    { label: "Accepted", states: ["CANDIDATE_ACCEPTED", "ACTIVATED"] },
-    { label: "Under Review", states: ["UNDER_REVIEW", "SHORTLISTED"] },
-    { label: "Interview", states: ["INTERVIEW"] },
-    { label: "Selected", states: ["SELECTED", "HIRED"] },
-  ];
-
-  let currentIndex = 0;
-  if (steps[3].states.includes(status) || status === "REJECTED") currentIndex = 3;
-  else if (steps[2].states.includes(status)) currentIndex = 2;
-  else if (steps[1].states.includes(status)) currentIndex = 1;
-
-  const isRejected = status === "REJECTED";
-
-  return (
-    <div className="w-full mt-4">
-      <div className="flex items-center justify-between relative">
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 h-1 w-full bg-slate-100 rounded-full" />
-        <div
-          className={`absolute left-0 top-1/2 -translate-y-1/2 h-1 rounded-full transition-all ${
-            isRejected ? "bg-red-400" : "bg-emerald-500"
-          }`}
-          style={{ width: `${(currentIndex / (steps.length - 1)) * 100}%` }}
-        />
-
-        {steps.map((step, idx) => {
-          const isCompleted = idx <= currentIndex;
-          const isCurrent = idx === currentIndex;
-
-          let circleColor = "bg-slate-200 border-slate-300";
-          if (isCompleted)
-            circleColor =
-              isRejected && isCurrent
-                ? "bg-red-500 border-red-500"
-                : "bg-emerald-500 border-emerald-500";
-          if (isCurrent && !isRejected)
-            circleColor = "bg-white border-emerald-500 ring-2 ring-emerald-100";
-
-          return (
-            <div
-              key={step.label}
-              className="relative z-10 flex flex-col items-center gap-1.5"
-            >
-              <div
-                className={`w-4 h-4 rounded-full border-2 ${circleColor} transition-colors`}
-              />
-              <span
-                className={`text-[11px] font-medium ${
-                  isCurrent
-                    ? isRejected
-                      ? "text-red-600"
-                      : "text-emerald-700 font-bold"
-                    : isCompleted
-                    ? "text-slate-700"
-                    : "text-slate-400"
-                }`}
-              >
-                {isRejected && isCurrent ? "Rejected" : step.label}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+import { ReferralProgressBar } from "@/components/marketplace/referral-progress-bar";
 
 export default function CandidateApplicationsPage() {
   const router = useRouter();

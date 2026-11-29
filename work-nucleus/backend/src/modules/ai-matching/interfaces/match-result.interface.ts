@@ -32,6 +32,8 @@ export interface MandateMatchItem {
     referralRewardAmount: number | null;
     currency: string;
     status?: string;
+    acceptsDirectApply?: boolean;
+    applicationDeadline?: Date | string | null;
     organization: {
       id: string;
       name: string;

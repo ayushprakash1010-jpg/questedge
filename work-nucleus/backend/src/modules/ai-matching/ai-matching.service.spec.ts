@@ -175,7 +175,11 @@ describe('AiMatchingService', () => {
     it('should return active mandates ranked by match score', async () => {
       prisma.candidateProfile.findUnique.mockResolvedValue(mockCandidate);
       prisma.mandate.findMany.mockResolvedValue([
-        mockMandate,
+        {
+          ...mockMandate,
+          acceptsDirectApply: false,
+          applicationDeadline: new Date('2027-01-15T23:59:59.999Z'),
+        },
         {
           ...mockMandate,
           id: 'mandate-unrelated',
@@ -184,6 +188,8 @@ describe('AiMatchingService', () => {
           mandatorySkills: ['Figma', 'Photoshop'],
           preferredSkills: [],
           requiredExperience: '2 years',
+          acceptsDirectApply: true,
+          applicationDeadline: null,
           updatedAt: new Date('2026-01-01'),
         },
       ]);
@@ -195,6 +201,10 @@ describe('AiMatchingService', () => {
 
       expect(recommendations.length).toBe(2);
       expect(recommendations[0].mandate.id).toBe('mandate-uuid-1');
+      expect(recommendations[0].mandate.acceptsDirectApply).toBe(false);
+      expect(recommendations[0].mandate.applicationDeadline).toEqual(
+        new Date('2027-01-15T23:59:59.999Z'),
+      );
       expect(recommendations[0].match.matchScore).toBeGreaterThan(
         recommendations[1].match.matchScore,
       );

@@ -474,7 +474,7 @@ export default function CandidateProfilePage() {
       await eraseCandidateData(accessToken);
       toast.success("Personal data has been securely scrubbed.");
       setConfirmEraseOpen(false);
-      router.push("/auth/logout");
+      window.location.href = "/auth/logout";
     } catch (err: any) {
       toast.error(err?.message || "Failed to erase data");
     } finally {

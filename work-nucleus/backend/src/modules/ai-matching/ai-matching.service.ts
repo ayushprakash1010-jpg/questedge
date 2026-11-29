@@ -176,6 +176,8 @@ export class AiMatchingService {
             location: mandate.location,
             workModel: mandate.workModel,
             status: mandate.status,
+            acceptsDirectApply: mandate.acceptsDirectApply,
+            applicationDeadline: mandate.applicationDeadline ?? null,
             mandatorySkills: Array.isArray(mandate.mandatorySkills)
               ? (mandate.mandatorySkills as string[])
               : [],

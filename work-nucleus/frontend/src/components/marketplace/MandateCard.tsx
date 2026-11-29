@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { getCandidateApplyState, getMandateDeadlineState } from "@/lib/mandate-utils";
 import { cn } from "@/lib/utils";
 import {
   MapPin,
@@ -194,24 +195,15 @@ export function MandateCard({
     ? new Date(publishedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })
     : null;
 
-  let isDeadlinePassed = false;
-  let deadlineText: string | null = null;
-  if (applicationDeadline) {
-    const deadlineDate = new Date(applicationDeadline);
-    const isMidnight = deadlineDate.getUTCHours() === 0 && deadlineDate.getUTCMinutes() === 0;
-    const effectiveDeadlineMs = isMidnight
-      ? new Date(deadlineDate.getFullYear(), deadlineDate.getMonth(), deadlineDate.getDate(), 23, 59, 59, 999).getTime()
-      : deadlineDate.getTime();
-
-    isDeadlinePassed = effectiveDeadlineMs < Date.now();
-    const formattedDeadline = deadlineDate.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
-
-    if (isDeadlinePassed) {
-      deadlineText = `Deadline passed (${formattedDeadline})`;
-    } else {
-      deadlineText = `Deadline: ${formattedDeadline}`;
-    }
-  }
+  const { isDeadlinePassed, deadlineText } = getMandateDeadlineState(applicationDeadline);
+  const candidateApplyState = getCandidateApplyState({
+    status,
+    applicationDeadline,
+    acceptsDirectApply,
+    isApplied,
+    appliedLabel: "Applied ✓",
+    defaultLabel: "Apply Now",
+  });
 
   return (
     <Card
@@ -356,7 +348,7 @@ export function MandateCard({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={isApplied || isDeadlinePassed}
+                  disabled={isApplied || candidateApplyState.isClosed}
                   className={cn(
                     "h-7 px-2.5 text-xs font-semibold transition-all",
                     isApplied
@@ -365,7 +357,7 @@ export function MandateCard({
                   )}
                   onClick={() => onApply?.(id)}
                 >
-                  {isApplied ? "Applied ✓" : "Apply"}
+                  {isApplied ? "Applied ✓" : candidateApplyState.isClosed ? "Closed" : "Apply"}
                 </Button>
               )}
               <Button
@@ -407,16 +399,17 @@ export function MandateCard({
               </Button>
               <Button
                 size="sm"
-                disabled={isApplied || isDeadlinePassed}
+                disabled={candidateApplyState.disabled}
+                title={candidateApplyState.title}
                 className={cn(
                   "h-7 px-3 text-xs font-semibold shadow-xs transition-all",
-                  isApplied
+                  candidateApplyState.disabled
                     ? "bg-slate-100 border border-slate-200 text-slate-500 cursor-default"
                     : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-100"
                 )}
                 onClick={() => onApply?.(id)}
               >
-                {isApplied ? "Applied ✓" : isDeadlinePassed ? "Closed" : "Apply Now"}
+                {candidateApplyState.label}
               </Button>
             </div>
           )}

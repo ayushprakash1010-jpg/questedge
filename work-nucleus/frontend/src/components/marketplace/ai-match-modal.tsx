@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { getCandidateApplyState } from "@/lib/mandate-utils";
 
 interface AiMatchModalProps {
   isOpen: boolean;
@@ -86,6 +87,15 @@ export function AiMatchModal({
   }, [isOpen, mandate?.id, preloadedMatch]);
 
   if (!isOpen || !mandate) return null;
+
+  const applyState = getCandidateApplyState({
+    status: mandate.status,
+    applicationDeadline: mandate.applicationDeadline,
+    acceptsDirectApply: mandate.acceptsDirectApply,
+    isApplied,
+    appliedLabel: "Already Applied",
+    defaultLabel: "Apply to Role",
+  });
 
   const score = match?.matchScore ?? 0;
   const verdict = match?.verdict ?? "POTENTIAL_MATCH";
@@ -462,12 +472,17 @@ export function AiMatchModal({
             {onApply && (
               <Button
                 size="sm"
-                disabled={isApplied}
+                disabled={applyState.disabled}
+                title={applyState.title}
                 onClick={() => onApply(mandate.id)}
-                className={isApplied ? "bg-slate-100 text-slate-500 border border-slate-200 cursor-default" : "bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs"}
+                className={
+                  applyState.disabled
+                    ? "bg-slate-100 text-slate-500 border border-slate-200 cursor-default"
+                    : "bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs"
+                }
               >
                 <CheckCircle2 className="h-4 w-4 mr-1.5" />
-                {isApplied ? "Already Applied" : "Apply to Role"}
+                {applyState.label}
               </Button>
             )}
           </div>

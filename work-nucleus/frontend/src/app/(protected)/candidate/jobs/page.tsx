@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "@/components/ui/toaster";
+import { getCandidateApplyState } from "@/lib/mandate-utils";
 
 interface EnhancedMandate extends Mandate {
   aiMatchScore?: number;
@@ -161,6 +162,9 @@ export default function CandidateJobsPage() {
           prev.map((j) => (j.id === mandateId ? { ...j, isSaved: saved } : j)),
         );
       }
+      setSelectedMandate((prev) =>
+        prev?.id === mandateId ? { ...prev, isSaved: saved } : prev,
+      );
     } catch (err) {
       console.error(err);
     }
@@ -172,6 +176,16 @@ export default function CandidateJobsPage() {
   };
 
   const handleOpenApply = (job: EnhancedMandate) => {
+    const state = getCandidateApplyState({
+      status: job.status,
+      applicationDeadline: job.applicationDeadline,
+      acceptsDirectApply: job.acceptsDirectApply,
+      isApplied: appliedJobIds.has(job.id),
+    });
+    if (state.disabled) {
+      if (state.title) toast.error(state.title);
+      return;
+    }
     setApplyModalJob(job);
     setCoverLetter("");
   };
