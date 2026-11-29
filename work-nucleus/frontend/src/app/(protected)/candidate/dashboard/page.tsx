@@ -464,60 +464,45 @@ export default function CandidateDashboardPage() {
         ))}
       </div>
 
-      {/* Main Workspace Grid */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Consents + Active Pipeline (7 cols) */}
-        <div className="space-y-5 lg:col-span-7">
-          {consents.length > 0 ? (
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <div className="flex items-center gap-2">
-                  <div className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
-                  <CardTitle className="text-base">Pending Consent Requests</CardTitle>
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
-                    {consents.length}
-                  </span>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {consents.map((consent) => (
-                  <ConsentCard
-                    key={consent.id}
-                    consent={consent}
-                    busy={respondingTo === consent.consentToken}
-                    onRespond={handleConsentResponse}
-                  />
-                ))}
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                  <CheckCircle2 className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-800">
-                    All caught up on consents
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    No pending recruiter referral requests right now.
-                  </p>
-                </div>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => router.push("/candidate/referrals")}
-                className="h-8 text-xs text-emerald-600"
-              >
-                Referrals <ArrowRight className="ml-1 h-3 w-3" />
-              </Button>
+      {/* Pending Consents (only rendered when action is required) */}
+      {consents.length > 0 && (
+        <Card className="border-amber-200/80">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <div className="flex items-center gap-2">
+              <div className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+              <CardTitle className="text-base">Pending Consent Requests</CardTitle>
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
+                {consents.length}
+              </span>
             </div>
-          )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push("/candidate/referrals")}
+              className="h-8 text-xs text-emerald-600"
+            >
+              View all <ArrowRight className="ml-1 h-3 w-3" />
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {consents.map((consent) => (
+              <ConsentCard
+                key={consent.id}
+                consent={consent}
+                busy={respondingTo === consent.consentToken}
+                onRespond={handleConsentResponse}
+              />
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
+      {/* Main Workspace Grid (Symmetric Left & Right) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
+        {/* Left: Applications & Referrals + Saved Jobs (7 cols) */}
+        <div className="flex flex-col gap-5 lg:col-span-7">
           {/* Active Applications & Referrals */}
-          <Card>
+          <Card className="flex-1">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-base">Applications & Referrals</CardTitle>
               <Button
@@ -531,8 +516,8 @@ export default function CandidateDashboardPage() {
             </CardHeader>
             <CardContent>
               {pipelineItems.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-8 text-center">
-                  <Briefcase className="h-7 w-7 text-slate-300 mb-2" />
+                <div className="flex flex-col items-center justify-center py-6 text-center">
+                  <Briefcase className="h-6 w-6 text-slate-300 mb-2" />
                   <p className="text-sm font-medium text-slate-800">
                     No active applications yet
                   </p>
@@ -587,10 +572,8 @@ export default function CandidateDashboardPage() {
               )}
             </CardContent>
           </Card>
-        </div>
 
-        {/* Right: Saved Jobs + Profile Snapshot (5 cols) */}
-        <div className="space-y-5 lg:col-span-5">
+          {/* Saved Jobs */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-base">Saved Jobs</CardTitle>
@@ -605,7 +588,7 @@ export default function CandidateDashboardPage() {
             </CardHeader>
             <CardContent>
               {savedJobs.length === 0 ? (
-                <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-200 px-3 py-4">
+                <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-200 px-3 py-3.5">
                   <div className="flex items-center gap-2.5">
                     <Bookmark className="h-4 w-4 text-slate-300 shrink-0" />
                     <span className="text-xs text-slate-500">
@@ -630,8 +613,11 @@ export default function CandidateDashboardPage() {
               )}
             </CardContent>
           </Card>
+        </div>
 
-          <Card>
+        {/* Right: Profile Snapshot (5 cols, full column height) */}
+        <div className="lg:col-span-5">
+          <Card className="flex h-full flex-col">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-base">Your Profile</CardTitle>
               <Button
