@@ -174,7 +174,7 @@ export const roleConfig = {
   recruiter: {
     sections: recruiterNavSections,
     homeHref: "/recruiter/dashboard",
-    portalHref: "/recruiter/profile",
+    portalHref: "/profile",
     portalShortLabel: "Recruiter",
     portalTitle: "Recruiter Portal",
     portalSubtitle: "Sourcing & Direct Apply",
@@ -197,7 +197,7 @@ export const roleConfig = {
   candidate: {
     sections: candidateNavSections,
     homeHref: "/candidate/dashboard",
-    portalHref: "/candidate/profile",
+    portalHref: "/profile",
     portalShortLabel: "Candidate",
     portalTitle: "Candidate Portal",
     portalSubtitle: "Applications & Matches",

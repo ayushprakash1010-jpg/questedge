@@ -6,7 +6,7 @@ import { extractApiErrorMessage } from "@/lib/api";
 
 export interface UserProfile {
   isProvisioned: boolean;
-  userType?: "COMPANY_USER" | "RECRUITER" | "CANDIDATE";
+  userType?: "COMPANY_USER" | "COMPANY_ADMIN" | "PLATFORM_ADMIN" | "RECRUITER" | "CANDIDATE";
   id?: string;
   email: string;
   name?: string;
@@ -19,10 +19,16 @@ export interface UserProfile {
   };
   phone?: string;
   headline?: string;
+  currentDesignation?: string;
+  skills?: any[];
+  workModel?: string;
+  isProfileComplete?: boolean;
   specializations?: string[];
   experienceYears?: number;
   linkedinUrl?: string;
   isVerified?: boolean;
+  isActive?: boolean;
+  isDemoAccount?: boolean;
 }
 
 const IS_MOCK =

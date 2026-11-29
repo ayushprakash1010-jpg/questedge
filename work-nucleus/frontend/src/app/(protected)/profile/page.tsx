@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@auth0/nextjs-auth0/client";
 import { useProfile } from "@/hooks/use-profile";
+import { useOptionalWorkspaceShell } from "@/components/workspace-shell-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,9 @@ import {
   Mail,
   Fingerprint,
   RefreshCw,
-  Clock,
+  Compass,
+  UserCircle,
+  FileText,
   Sparkles,
 } from "lucide-react";
 
@@ -31,19 +34,9 @@ export default function UnifiedProfilePage() {
   const router = useRouter();
   const { user } = useUser();
   const { profile, isLoading } = useProfile();
+  const shell = useOptionalWorkspaceShell();
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
-
-  // Role-based auto-redirection for Candidate and Recruiter personas
-  useEffect(() => {
-    if (!profile || isLoading) return;
-    const uType = (profile as any).userType;
-    if (uType === "CANDIDATE") {
-      router.replace("/candidate/profile");
-    } else if (uType === "RECRUITER") {
-      router.replace("/recruiter/profile");
-    }
-  }, [profile, isLoading, router]);
 
   if (isLoading) {
     return (
@@ -53,16 +46,27 @@ export default function UnifiedProfilePage() {
     );
   }
 
-  const uType = (profile as any)?.userType || "COMPANY_USER";
-  const role = profile?.role || "USER";
+  const rawUserType = profile?.userType;
+  const activeRole =
+    rawUserType === "RECRUITER" || shell?.userType === "recruiter"
+      ? "RECRUITER"
+      : rawUserType === "CANDIDATE" || shell?.userType === "candidate"
+        ? "CANDIDATE"
+        : rawUserType || "COMPANY_USER";
+
+  const isRecruiter = activeRole === "RECRUITER";
+  const isCandidate = activeRole === "CANDIDATE";
+  const isCompany = !isRecruiter && !isCandidate;
+
+  const role = profile?.role || (isRecruiter ? "RECRUITER" : isCandidate ? "CANDIDATE" : "USER");
   const org = profile?.organization;
-  const isSuperAdmin = role === "SUPPORT_ADMIN" || uType === "PLATFORM_ADMIN";
+  const isSuperAdmin = role === "SUPPORT_ADMIN" || activeRole === "PLATFORM_ADMIN";
   const isAdmin = role === "ADMIN" || isSuperAdmin;
-  const isDemo = Boolean((profile as any)?.isDemoAccount);
+  const isDemo = Boolean(profile?.isDemoAccount);
 
   const displayName = profile?.name || user?.name || "User";
   const displayEmail = profile?.email || user?.email || "";
-  const displayPicture = (profile as any)?.avatarUrl || user?.picture || undefined;
+  const displayPicture = profile?.avatarUrl || user?.picture || undefined;
 
   const initials = displayName
     .split(" ")
@@ -74,28 +78,78 @@ export default function UnifiedProfilePage() {
   const supportAdminUrl =
     process.env.NEXT_PUBLIC_SUPPORT_ADMIN_URL || "https://admin.questedge.in";
 
+  const theme = isRecruiter
+    ? {
+        heroBg: "from-slate-900 to-sky-950",
+        avatarBorder: "border-sky-400/40",
+        avatarFallback: "bg-sky-600",
+        roleBadge: "bg-sky-500/20 text-sky-300 border-sky-400/30",
+        iconAccent: "text-sky-400",
+        cardIcon: "text-sky-600",
+        secondaryHref: "/recruiter/profile",
+        secondaryLabel: "Edit Profile & Resume",
+        dashboardHref: "/recruiter/dashboard",
+        dashboardLabel: "Recruiter Dashboard",
+      }
+    : isCandidate
+      ? {
+          heroBg: "from-slate-900 to-emerald-950",
+          avatarBorder: "border-emerald-400/40",
+          avatarFallback: "bg-emerald-600",
+          roleBadge: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30",
+          iconAccent: "text-emerald-400",
+          cardIcon: "text-emerald-600",
+          secondaryHref: "/candidate/profile",
+          secondaryLabel: "Edit Profile & Resume",
+          dashboardHref: "/candidate/dashboard",
+          dashboardLabel: "Candidate Dashboard",
+        }
+      : {
+          heroBg: "from-slate-900 to-indigo-950",
+          avatarBorder: "border-indigo-400/40",
+          avatarFallback: "bg-indigo-600",
+          roleBadge: "bg-indigo-500/20 text-indigo-300 border-indigo-400/30",
+          iconAccent: "text-indigo-400",
+          cardIcon: "text-indigo-600",
+          secondaryHref: null,
+          secondaryLabel: null,
+          dashboardHref: "/dashboard",
+          dashboardLabel: "Company Dashboard",
+        };
+
+  const specializations = Array.isArray(profile?.specializations)
+    ? profile.specializations.filter((s): s is string => typeof s === "string" && s.length > 0)
+    : [];
+  const candidateSkillCount = Array.isArray(profile?.skills) ? profile.skills.length : 0;
+
   return (
     <div className="space-y-6 max-w-5xl">
       <PageHeader
         title="Account & Profile"
-        subtitle="Manage your personal credentials, organizational profile, and security preferences."
+        subtitle={
+          isRecruiter
+            ? "Manage your Auth0 account credentials, recruiter workspace, and security preferences."
+            : isCandidate
+              ? "Manage your Auth0 account credentials, candidate workspace, and security preferences."
+              : "Manage your personal credentials, organizational profile, and security preferences."
+        }
       />
 
       {/* User Hero Banner */}
-      <Card className="border-slate-200/80 bg-gradient-to-r from-slate-900 to-indigo-950 text-white overflow-hidden shadow-sm">
+      <Card className={`border-slate-200/80 bg-gradient-to-r ${theme.heroBg} text-white overflow-hidden shadow-sm`}>
         <CardContent className="p-6 sm:p-8">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="flex items-center gap-5">
-              <Avatar className="h-20 w-20 border-2 border-indigo-400/40 shadow-md">
+              <Avatar className={`h-20 w-20 border-2 ${theme.avatarBorder} shadow-md`}>
                 <AvatarImage src={displayPicture} />
-                <AvatarFallback className="bg-indigo-600 text-white font-bold text-xl">
+                <AvatarFallback className={`${theme.avatarFallback} text-white font-bold text-xl`}>
                   {initials}
                 </AvatarFallback>
               </Avatar>
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-2xl font-bold tracking-tight text-white">{displayName}</h2>
-                  <Badge className="bg-indigo-500/20 text-indigo-300 border-indigo-400/30 text-xs font-semibold">
+                  <Badge className={`${theme.roleBadge} text-xs font-semibold`}>
                     {role.replace(/_/g, " ")}
                   </Badge>
                   {isSuperAdmin && (
@@ -103,15 +157,47 @@ export default function UnifiedProfilePage() {
                       Super Admin
                     </Badge>
                   )}
+                  {isRecruiter && (
+                    <Badge
+                      className={
+                        profile?.isVerified
+                          ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/30 text-xs font-semibold"
+                          : "bg-white/10 text-slate-300 border-white/20 text-xs font-semibold"
+                      }
+                    >
+                      {profile?.isVerified ? "Verified Partner" : "Unverified Tier"}
+                    </Badge>
+                  )}
+                  {isCandidate && (
+                    <Badge
+                      className={
+                        profile?.isProfileComplete
+                          ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/30 text-xs font-semibold"
+                          : "bg-amber-500/20 text-amber-200 border-amber-400/30 text-xs font-semibold"
+                      }
+                    >
+                      {profile?.isProfileComplete ? "Profile Complete" : "Profile Incomplete"}
+                    </Badge>
+                  )}
                 </div>
                 <p className="text-slate-300 text-sm flex items-center gap-2">
-                  <Mail className="h-3.5 w-3.5 text-indigo-400" />
+                  <Mail className={`h-3.5 w-3.5 ${theme.iconAccent}`} />
                   {displayEmail}
                 </p>
-                {org && (
+                {isCompany && org && (
                   <p className="text-slate-400 text-xs flex items-center gap-1.5 pt-0.5">
                     <Building2 className="h-3 w-3 text-slate-400" />
                     {org.name} {org.industry ? `• ${org.industry}` : ""}
+                  </p>
+                )}
+                {(isRecruiter || isCandidate) && profile?.headline && (
+                  <p className="text-slate-400 text-xs flex items-center gap-1.5 pt-0.5">
+                    {isRecruiter ? (
+                      <Compass className="h-3 w-3 text-slate-400" />
+                    ) : (
+                      <Sparkles className="h-3 w-3 text-slate-400" />
+                    )}
+                    {profile.headline}
                   </p>
                 )}
               </div>
@@ -119,6 +205,17 @@ export default function UnifiedProfilePage() {
 
             {/* Quick Actions in Hero */}
             <div className="flex flex-wrap sm:flex-col gap-2 w-full sm:w-auto">
+              {theme.secondaryHref && theme.secondaryLabel && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => router.push(theme.secondaryHref!)}
+                  className="bg-white/10 border-white/20 text-white hover:bg-white/20"
+                >
+                  <FileText className={`h-3.5 w-3.5 mr-1.5 ${theme.iconAccent}`} />
+                  {theme.secondaryLabel}
+                </Button>
+              )}
               {isSuperAdmin && (
                 <Button
                   variant="outline"
@@ -150,7 +247,7 @@ export default function UnifiedProfilePage() {
         <Card className="border-slate-200/80 shadow-sm">
           <CardHeader>
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <User className="h-4 w-4 text-indigo-600" />
+              <User className={`h-4 w-4 ${theme.cardIcon}`} />
               Personal Credentials
             </CardTitle>
             <CardDescription className="text-xs">
@@ -172,7 +269,7 @@ export default function UnifiedProfilePage() {
             <div className="flex justify-between py-2 border-b border-slate-100">
               <span className="text-slate-500">Account Type</span>
               <Badge variant="outline" className="font-mono text-xs">
-                {uType}
+                {activeRole}
               </Badge>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-100">
@@ -194,80 +291,204 @@ export default function UnifiedProfilePage() {
           </CardContent>
         </Card>
 
-        {/* Organization Info */}
-        <Card className="border-slate-200/80 shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-indigo-600" />
-              Active Organization
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Tenant workspace and company associations
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            {org ? (
-              <>
-                <div className="flex justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-500">Company Name</span>
-                  <span className="font-medium text-slate-900">{org.name}</span>
-                </div>
-                <div className="flex justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-500">Industry</span>
-                  <span className="font-medium text-slate-900">{org.industry || "General"}</span>
-                </div>
-                <div className="flex justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-500">Tenant ID</span>
-                  <span className="font-mono text-xs text-slate-600 max-w-[200px] truncate" title={org.id}>
-                    {org.id}
-                  </span>
-                </div>
-                {isAdmin ? (
-                  <div className="pt-2 flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full text-xs"
-                      onClick={() => router.push("/admin/settings")}
-                    >
-                      Organization Settings
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full text-xs"
-                      onClick={() => router.push("/admin/users")}
-                    >
-                      Manage Team
-                    </Button>
-                  </div>
-                ) : (
-                  <p className="pt-2 text-xs text-slate-400">
-                    Contact your workspace admin to change team or org settings.
-                  </p>
-                )}
-              </>
-            ) : (
-              <div className="py-8 text-center text-slate-500 text-sm">
-                <p>No organization assigned yet.</p>
-                <Button
-                  size="sm"
-                  className="mt-3 bg-indigo-600 text-white"
-                  onClick={() => router.push("/onboarding")}
+        {/* Role-aware Workspace / Organization Card */}
+        {isRecruiter ? (
+          <Card className="border-slate-200/80 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Compass className="h-4 w-4 text-sky-600" />
+                Recruiter Workspace
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Sourcing status, specializations, and resume profile overview
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Headline / Title</span>
+                <span className="font-medium text-slate-900 text-right">
+                  {profile?.headline || "Not set"}
+                </span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Verification Status</span>
+                <Badge
+                  className={
+                    profile?.isVerified
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200 text-xs"
+                      : "bg-slate-100 text-slate-700 border-slate-200 text-xs"
+                  }
                 >
-                  Complete Onboarding
+                  {profile?.isVerified ? "Verified Partner" : "Unverified Tier"}
+                </Badge>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Experience</span>
+                <span className="font-medium text-slate-900">
+                  {profile?.experienceYears !== undefined && profile?.experienceYears !== null
+                    ? `${profile.experienceYears} yrs`
+                    : "Not specified"}
+                </span>
+              </div>
+              <div className="flex justify-between items-center py-2 border-b border-slate-100 gap-2">
+                <span className="text-slate-500 shrink-0">Specializations</span>
+                <span className="font-medium text-slate-900 text-right truncate">
+                  {specializations.length > 0 ? specializations.slice(0, 3).join(", ") : "None added"}
+                </span>
+              </div>
+              <div className="pt-2 flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-xs"
+                  onClick={() => router.push("/recruiter/profile")}
+                >
+                  Profile &amp; Resume
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-xs"
+                  onClick={() => router.push("/recruiter/dashboard")}
+                >
+                  Trust &amp; Dashboard
                 </Button>
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        ) : isCandidate ? (
+          <Card className="border-slate-200/80 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <UserCircle className="h-4 w-4 text-emerald-600" />
+                Candidate Workspace
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Profile visibility, job matching inputs, and preferences overview
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Headline / Role</span>
+                <span className="font-medium text-slate-900 text-right max-w-[230px] truncate" title={profile?.headline || profile?.currentDesignation || ""}>
+                  {profile?.headline || profile?.currentDesignation || "Not set"}
+                </span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Preferred Work Model</span>
+                <span className="font-medium text-slate-900">
+                  {profile?.workModel || "Flexible"}
+                </span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Experience</span>
+                <span className="font-medium text-slate-900">
+                  {profile?.experienceYears !== undefined && profile?.experienceYears !== null
+                    ? `${profile.experienceYears} yrs`
+                    : "Not specified"}
+                </span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Indexed Skills</span>
+                <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
+                  {candidateSkillCount} skill{candidateSkillCount === 1 ? "" : "s"}
+                </Badge>
+              </div>
+              <div className="pt-2 flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-xs"
+                  onClick={() => router.push("/candidate/profile")}
+                >
+                  Edit Profile &amp; Resume
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-xs"
+                  onClick={() => router.push("/candidate/external-jobs?tab=recommended")}
+                >
+                  For You AI Matches
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="border-slate-200/80 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-indigo-600" />
+                Active Organization
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Tenant workspace and company associations
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              {org ? (
+                <>
+                  <div className="flex justify-between py-2 border-b border-slate-100">
+                    <span className="text-slate-500">Company Name</span>
+                    <span className="font-medium text-slate-900">{org.name}</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-slate-100">
+                    <span className="text-slate-500">Industry</span>
+                    <span className="font-medium text-slate-900">{org.industry || "General"}</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-slate-100">
+                    <span className="text-slate-500">Tenant ID</span>
+                    <span className="font-mono text-xs text-slate-600 max-w-[200px] truncate" title={org.id}>
+                      {org.id}
+                    </span>
+                  </div>
+                  {isAdmin ? (
+                    <div className="pt-2 flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full text-xs"
+                        onClick={() => router.push("/admin/settings")}
+                      >
+                        Organization Settings
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full text-xs"
+                        onClick={() => router.push("/admin/users")}
+                      >
+                        Manage Team
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="pt-2 text-xs text-slate-400">
+                      Contact your workspace admin to change team or org settings.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <div className="py-8 text-center text-slate-500 text-sm">
+                  <p>No organization assigned yet.</p>
+                  <Button
+                    size="sm"
+                    className="mt-3 bg-indigo-600 text-white"
+                    onClick={() => router.push("/onboarding")}
+                  >
+                    Complete Onboarding
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Security & Access Management */}
       <Card className="border-slate-200/80 shadow-sm">
         <CardHeader>
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <Shield className="h-4 w-4 text-indigo-600" />
+            <Shield className={`h-4 w-4 ${theme.cardIcon}`} />
             Security & Identity Preferences
           </CardTitle>
           <CardDescription className="text-xs">
@@ -279,7 +500,7 @@ export default function UnifiedProfilePage() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/60">
             <div className="space-y-1">
               <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                <RefreshCw className="h-4 w-4 text-indigo-600" />
+                <RefreshCw className={`h-4 w-4 ${theme.cardIcon}`} />
                 Change Account Persona / Role
               </h4>
               <p className="text-xs text-slate-500 max-w-xl">
@@ -300,7 +521,7 @@ export default function UnifiedProfilePage() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/40">
             <div className="space-y-1">
               <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Key className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                <Key className={`h-4 w-4 ${theme.cardIcon}`} />
                 Authentication Provider
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl">

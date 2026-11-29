@@ -268,6 +268,11 @@ export function TopBar() {
             <DropdownMenuItem onClick={() => (window.location.href = profileHref)}>
               <User className="h-4 w-4" /> Profile
             </DropdownMenuItem>
+            {profileHref !== "/profile" && (
+              <DropdownMenuItem onClick={() => (window.location.href = "/profile")}>
+                <Shield className="h-4 w-4" /> Account &amp; Security
+              </DropdownMenuItem>
+            )}
             {isCompanyAdmin && (
               <DropdownMenuItem onClick={() => (window.location.href = "/admin")}>
                 <Settings className="h-4 w-4" /> Admin
