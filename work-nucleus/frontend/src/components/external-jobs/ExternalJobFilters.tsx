@@ -16,6 +16,8 @@ interface ExternalJobFiltersProps {
   };
   onFilterChange: (key: string, value: string) => void;
   onClearAll: () => void;
+  sortBy?: string;
+  onSortChange?: (value: string) => void;
 }
 
 const workplaceOptions = [
@@ -76,6 +78,8 @@ export function ExternalJobFilters({
   filters,
   onFilterChange,
   onClearAll,
+  sortBy,
+  onSortChange,
 }: ExternalJobFiltersProps) {
   const [showFilters, setShowFilters] = useState(false);
   const activeCount = Object.values(filters).filter(Boolean).length;
@@ -83,8 +87,8 @@ export function ExternalJobFilters({
   return (
     <div className="space-y-3">
       {/* Search Bar */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[220px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
             value={search}
@@ -101,6 +105,19 @@ export function ExternalJobFilters({
             </button>
           )}
         </div>
+        {onSortChange && (
+          <select
+            aria-label="Sort external jobs"
+            value={sortBy ?? ""}
+            onChange={(e) => onSortChange(e.target.value)}
+            className="px-3.5 py-2.5 text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          >
+            <option value="">Sort: Default (Smart)</option>
+            <option value="match">Best Match (AI)</option>
+            <option value="newest">Newest First</option>
+            <option value="salary">Highest Salary</option>
+          </select>
+        )}
         <button
           onClick={() => setShowFilters((v) => !v)}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-all ${

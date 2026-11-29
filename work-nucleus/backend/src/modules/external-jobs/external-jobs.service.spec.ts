@@ -142,19 +142,42 @@ describe('ExternalJobsService', () => {
       expect(prisma.externalJob.findMany).toHaveBeenCalled();
     });
 
-    it('should apply search keyword to title, company, description', async () => {
+    it('should apply search keyword to title, company, department, skills, and description', async () => {
       await service.searchJobs({ search: 'engineer' });
       expect(prisma.externalJob.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            OR: [
+            OR: expect.arrayContaining([
               { title: { contains: 'engineer', mode: 'insensitive' } },
               { companyName: { contains: 'engineer', mode: 'insensitive' } },
               { descriptionSnippet: { contains: 'engineer', mode: 'insensitive' } },
-            ],
+              { department: { contains: 'engineer', mode: 'insensitive' } },
+              { descriptionPlain: { contains: 'engineer', mode: 'insensitive' } },
+              { extractedSkills: { array_contains: ['Engineer'] } },
+            ]),
           }),
         }),
       );
+    });
+
+    it('should rank jobs by Best Match / relevance when sortBy=match', async () => {
+      prisma.externalJob.findMany.mockResolvedValueOnce([
+        { ...mockJob, id: 'low', title: 'QA Tester', extractedSkills: ['jira'] },
+        { ...mockJob, id: 'high', title: 'React TypeScript Engineer', extractedSkills: ['react', 'typescript'] },
+      ]);
+      prisma.externalJobMatch.findMany
+        .mockResolvedValueOnce([{ computedAt: new Date('2026-11-29T06:00:00Z') }])
+        .mockResolvedValueOnce([
+          { externalJobId: 'low', totalScore: 30, matchedSkills: [] },
+          { externalJobId: 'high', totalScore: 90, matchedSkills: ['react', 'typescript'] },
+        ]);
+
+      const result = await service.searchJobs(
+        { search: 'React', sortBy: 'match' },
+        'cand-1',
+      );
+      expect(result.jobs[0].id).toBe('high');
+      expect(result.jobs[1].id).toBe('low');
     });
 
     it('should apply location filter', async () => {

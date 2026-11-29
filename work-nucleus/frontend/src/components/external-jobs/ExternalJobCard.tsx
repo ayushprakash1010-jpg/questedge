@@ -94,9 +94,25 @@ function formatPostingFreshness(dateStr?: string | null): string {
   return `Posted ${dateLabel}`;
 }
 
+function repairMojibake(text: string): string {
+  if (!/[Ãâð]/.test(text)) return text;
+  try {
+    const bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      if (code > 255) return text;
+      bytes[i] = code;
+    }
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return decoded;
+  } catch {
+    return text;
+  }
+}
+
 function cleanSnippetText(text?: string | null): string {
   if (!text) return "";
-  return text
+  return repairMojibake(text)
     .replace(/<[^>]*>|<[^>]*$/g, "")
     .replace(/&[a-z0-9#]+;?/gi, " ")
     .replace(/\s+/g, " ")

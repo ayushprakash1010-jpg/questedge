@@ -201,7 +201,7 @@ describe('MatchPrecomputeService', () => {
       mockPrisma.externalJobMatch.createMany.mockResolvedValue({ count: 1 });
 
       const candidate = makeCandidate();
-      const jobs = [makeJob({ experienceLevel: null })];
+      const jobs = [makeJob({ title: 'Full Stack Developer', experienceLevel: null })];
 
       await service.computeMatchesForCandidate(candidate, jobs);
 
@@ -294,6 +294,59 @@ describe('MatchPrecomputeService', () => {
       expect(payrollMatch.totalScore).toBeLessThanOrEqual(30);
       expect(payrollMatch.skillsScore).toBe(0);
       expect(dealMatch.totalScore).toBeLessThanOrEqual(30);
+    });
+
+    it('should rank early-career full-stack jobs well above 15+ yr Director and Linux Kernel roles', async () => {
+      mockPrisma.externalJobMatch.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrisma.externalJobMatch.createMany.mockResolvedValue({ count: 3 });
+
+      const undergradCand = makeCandidate({
+        skills: ['React', 'Next.js', 'TypeScript', 'Node.js', 'Python'],
+        experienceYears: 1,
+        preferredRoles: ['Full-Stack Developer', 'AI Engineer'],
+        headline: 'Full-Stack & AI Developer',
+      });
+
+      const juniorFullStack = makeJob({
+        id: 'fs-entry',
+        title: 'Full Stack Web Developer',
+        department: 'Engineering',
+        workplaceType: 'Remote',
+        experienceLevel: 'Fresher',
+        requiredExperience: '0-2 years',
+        extractedSkills: ['React', 'TypeScript', 'Node.js', 'Python'],
+      });
+      const linuxKernel = makeJob({
+        id: 'kernel-1',
+        title: 'Junior Linux Kernel Engineer - Ubuntu',
+        department: 'Engineering',
+        workplaceType: 'Remote',
+        experienceLevel: 'Fresher',
+        extractedSkills: ['Python', 'Rust', 'Git', 'Linux', 'Bash'],
+      });
+      const engDirector = makeJob({
+        id: 'dir-1',
+        title: 'Software Engineering Director',
+        department: 'Engineering',
+        workplaceType: 'Remote',
+        experienceLevel: 'Lead',
+        requiredExperience: '15+ years',
+        extractedSkills: ['Python', 'Rust', 'Git', 'Linux', 'Bash'],
+      });
+
+      await service.computeMatchesForCandidate(undergradCand, [
+        engDirector,
+        linuxKernel,
+        juniorFullStack,
+      ]);
+
+      const rows = mockPrisma.externalJobMatch.createMany.mock.calls[0][0].data;
+      expect(rows[0].externalJobId).toBe('fs-entry');
+      expect(rows[0].totalScore).toBeGreaterThanOrEqual(85);
+      const kernelRow = rows.find((r: any) => r.externalJobId === 'kernel-1');
+      const directorRow = rows.find((r: any) => r.externalJobId === 'dir-1');
+      expect(kernelRow.totalScore).toBeLessThan(65);
+      expect(directorRow.totalScore).toBeLessThan(50);
     });
   });
 

@@ -37,13 +37,53 @@ const BROAD_LOW_SIGNAL_SKILLS = new Set([
   'css',
 ]);
 
-const ROLE_SYNONYM_GROUPS: string[][] = [
-  ['developer', 'engineer', 'programmer', 'sde', 'swe', 'software'],
-  ['fullstack', 'frontend', 'backend', 'web'],
-  ['ai', 'ml', 'machine', 'learning', 'genai', 'llm', 'data'],
-  ['devops', 'sre', 'cloud', 'platform', 'infrastructure'],
-  ['mobile', 'ios', 'android', 'flutter'],
-];
+const SPECIALIZATION_TOKENS = new Set([
+  'fullstack',
+  'full',
+  'stack',
+  'frontend',
+  'front',
+  'backend',
+  'back',
+  'web',
+  'ai',
+  'ml',
+  'machine',
+  'learning',
+  'genai',
+  'llm',
+  'data',
+  'devops',
+  'sre',
+  'cloud',
+  'platform',
+  'infrastructure',
+  'mobile',
+  'ios',
+  'android',
+  'flutter',
+  'software',
+  'security',
+  'react',
+  'typescript',
+  'javascript',
+  'python',
+  'node',
+]);
+
+const GENERIC_ENGINEERING_TOKENS = new Set([
+  'developer',
+  'engineer',
+  'programmer',
+  'sde',
+  'swe',
+]);
+
+const NICHE_SYSTEMS_PATTERN =
+  /\b(kernel|firmware|embedded|linux|ubuntu|hardware|asic|fpga|driver|robotics|sales engineer|solutions engineer|business systems)\b/i;
+
+const EXECUTIVE_LEADERSHIP_PATTERN =
+  /\b(director|vp|vice president|head of|chief technology|cto)\b/i;
 
 const NON_TECH_TITLE_PATTERN =
   /\b(payroll|account executive|sales|deal desk|business development|bdr|sdr|recruiter|talent acquisition|people ops|human resources|\bhr\b|legal|counsel|attorney|accountant|accounting|bookkeeper|customer success|support specialist|content moderator|annotator|rater|product matching|product designer|graphic designer|marketing|copywriter)\b/i;
@@ -55,7 +95,7 @@ const TECH_TITLE_PATTERN =
  * Bump whenever scoring logic changes materially so stale ExternalJobMatch rows
  * auto-recompute on next recommendation request.
  */
-export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-11-29T05:26:00Z');
+export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-11-29T05:35:00Z');
 
 /**
  * Pre-computes match scores between candidate profiles and external jobs.
@@ -110,6 +150,7 @@ export class MatchPrecomputeService {
         title: true,
         extractedSkills: true,
         experienceLevel: true,
+        requiredExperience: true,
         location: true,
         city: true,
         workplaceType: true,
@@ -169,6 +210,7 @@ export class MatchPrecomputeService {
           title: true,
           extractedSkills: true,
           experienceLevel: true,
+          requiredExperience: true,
           location: true,
           city: true,
           workplaceType: true,
@@ -249,15 +291,18 @@ export class MatchPrecomputeService {
         job.descriptionSnippet || '',
         candidateIsTechnical && jobIsExplicitlyNonTech,
       );
-      const experienceScore = this.evaluateExperienceFit(
+      const experienceResult = this.evaluateExperienceFit(
         candidateExp,
         job.experienceLevel,
+        job.requiredExperience,
+        job.title || '',
       );
       const roleFitScore = this.evaluateRoleFit(
         candidateRole,
         preferredRoles,
         job.title || '',
         job.department || '',
+        candidateSkills,
       );
       const preferencesScore = this.evaluatePreferencesFit(
         candidateWorkModel,
@@ -273,9 +318,10 @@ export class MatchPrecomputeService {
 
       let rawTotal = Math.round(
         skillsResult.score +
-          experienceScore +
+          experienceResult.score +
           roleFitScore +
-          preferencesScore,
+          preferencesScore -
+          experienceResult.seniorityPenalty,
       );
 
       if (
@@ -294,7 +340,7 @@ export class MatchPrecomputeService {
         externalJobId: job.id,
         totalScore,
         skillsScore: skillsResult.score,
-        experienceScore,
+        experienceScore: experienceResult.score,
         roleFitScore,
         preferencesScore,
         matchedSkills: skillsResult.matched,
@@ -423,13 +469,55 @@ export class MatchPrecomputeService {
 
   // ── Experience Fit (0-25 pts) ──────────────────────────────────
 
+  private parseRequiredMinYears(
+    requiredExperience?: string | null,
+  ): number | null {
+    if (!requiredExperience) return null;
+    const match = requiredExperience.match(/(\d{1,2})\s*(?:\+|-|–|—|to)?/i);
+    if (!match) return null;
+    const years = parseInt(match[1], 10);
+    return Number.isFinite(years) ? years : null;
+  }
+
   private evaluateExperienceFit(
     candidateYears: number,
     experienceLevel?: string | null,
-  ): number {
-    if (!experienceLevel) return 10; // Neutral score when requirement not specified
+    requiredExperience?: string | null,
+    jobTitle = '',
+  ): { score: number; seniorityPenalty: number } {
+    const parsedReqMin = this.parseRequiredMinYears(requiredExperience);
+    const titleLower = jobTitle.toLowerCase();
 
-    const level = experienceLevel.toLowerCase();
+    let titleMinExp: number | null = null;
+    let titleMaxExp = 99;
+    const isExecutiveTitle = EXECUTIVE_LEADERSHIP_PATTERN.test(titleLower);
+    const isStaffPrincipalTitle =
+      /\b(staff|principal|distinguished|fellow)\b/i.test(titleLower);
+    if (isExecutiveTitle) {
+      titleMinExp = 10;
+      titleMaxExp = 25;
+    } else if (isStaffPrincipalTitle) {
+      titleMinExp = 7;
+      titleMaxExp = 18;
+    } else if (!experienceLevel && /\b(senior|sr\.?|lead)\b/i.test(titleLower)) {
+      titleMinExp = 5;
+      titleMaxExp = 15;
+    } else if (!experienceLevel && /\b(intern|internship)\b/i.test(titleLower)) {
+      titleMinExp = 0;
+      titleMaxExp = 1;
+    } else if (
+      !experienceLevel &&
+      /\b(fresher|entry.?level|graduate|junior|jr\.?)\b/i.test(titleLower)
+    ) {
+      titleMinExp = 0;
+      titleMaxExp = 3;
+    }
+
+    if (!experienceLevel && parsedReqMin === null && titleMinExp === null) {
+      return { score: 10, seniorityPenalty: 0 };
+    }
+
+    const level = (experienceLevel || '').toLowerCase();
     let minExp = 0;
     let maxExp = 99;
 
@@ -453,10 +541,32 @@ export class MatchPrecomputeService {
       maxExp = 20;
     }
 
-    if (candidateYears >= minExp && candidateYears <= maxExp) return 25;
-    if (candidateYears >= minExp - 1 && candidateYears <= maxExp + 2) return 18;
-    if (candidateYears >= minExp - 2) return 12;
-    return 5;
+    if (parsedReqMin !== null) {
+      minExp = Math.max(minExp, parsedReqMin);
+      maxExp = Math.max(maxExp, parsedReqMin + 5);
+    }
+    if (titleMinExp !== null) {
+      minExp = Math.max(minExp, titleMinExp);
+      if (maxExp === 99) maxExp = titleMaxExp;
+    }
+
+    const shortfall = minExp - candidateYears;
+    if (candidateYears >= minExp && candidateYears <= maxExp) {
+      return { score: 25, seniorityPenalty: 0 };
+    }
+    if (candidateYears >= minExp - 1 && candidateYears <= maxExp + 2) {
+      return { score: 18, seniorityPenalty: 0 };
+    }
+    if (shortfall <= 2) {
+      return { score: 12, seniorityPenalty: 0 };
+    }
+    if (shortfall >= 8) {
+      return { score: 0, seniorityPenalty: 18 };
+    }
+    if (shortfall >= 5) {
+      return { score: 2, seniorityPenalty: 10 };
+    }
+    return { score: 5, seniorityPenalty: 4 };
   }
 
   // ── Role / Domain Fit (0-20 pts) ──────────────────────────────
@@ -466,39 +576,52 @@ export class MatchPrecomputeService {
     preferredRoles: string[],
     jobTitle: string,
     jobDepartment: string,
+    candidateSkills: string[] = [],
   ): number {
     const jobText = `${jobTitle} ${jobDepartment}`.toLowerCase();
-    const jobTokens = new Set(
-      this.expandRoleTokens(
-        jobText.split(/[\s\-_/,&]+/).filter((t) => t.length >= 2),
-      ),
-    );
+    const rawJobTokens = jobText.split(/[\s\-_/,&()]+/).filter((t) => t.length >= 2);
+    const jobTokens = new Set(this.expandRoleTokens(rawJobTokens));
 
-    for (const role of preferredRoles) {
-      const roleTokens = this.expandRoleTokens(
-        role
-          .toLowerCase()
-          .split(/[\s\-_/,&]+/)
-          .filter((t) => t.length >= 2),
-      );
-      const overlap = roleTokens.filter((t) => jobTokens.has(t));
-      if (overlap.length >= 1) return 20;
+    const candRoleText = [candidateRole, ...preferredRoles].join(' ').toLowerCase();
+    const rawCandTokens = [
+      ...candRoleText.split(/[\s\-_/,&()]+/).filter((t) => t.length >= 2),
+      ...candidateSkills
+        .map((s) => this.normalizeSkill(s))
+        .filter((s) => s.length >= 2),
+    ];
+    const candTokens = new Set(this.expandRoleTokens(rawCandTokens));
+
+    const candWantsExecutive = EXECUTIVE_LEADERSHIP_PATTERN.test(candRoleText);
+    const jobIsExecutive = EXECUTIVE_LEADERSHIP_PATTERN.test(jobTitle);
+    if (jobIsExecutive && !candWantsExecutive) {
+      return 6;
     }
 
-    const cTokens = this.expandRoleTokens(
-      candidateRole
-        .toLowerCase()
-        .split(/[\s\-_/,&]+/)
-        .filter((t) => t.length >= 2),
+    const candIsNiche = NICHE_SYSTEMS_PATTERN.test(
+      `${candRoleText} ${candidateSkills.join(' ')}`,
     );
-
-    const matchedTokens = new Set<string>();
-    for (const token of cTokens) {
-      if (jobTokens.has(token)) matchedTokens.add(token);
+    if (NICHE_SYSTEMS_PATTERN.test(jobTitle) && !candIsNiche) {
+      return 4;
     }
 
-    if (matchedTokens.size >= 2) return 20;
-    if (matchedTokens.size === 1) return 15;
+    const specMatches = new Set<string>();
+    const genericMatches = new Set<string>();
+    for (const token of candTokens) {
+      if (!jobTokens.has(token)) continue;
+      if (SPECIALIZATION_TOKENS.has(token)) {
+        specMatches.add(token);
+      } else if (GENERIC_ENGINEERING_TOKENS.has(token)) {
+        genericMatches.add(token);
+      } else {
+        specMatches.add(token);
+      }
+    }
+
+    if (specMatches.size >= 2) return 20;
+    if (specMatches.size === 1) {
+      return genericMatches.size > 0 ? 20 : 18;
+    }
+    if (genericMatches.size > 0) return 10;
     return 0;
   }
 
@@ -588,7 +711,18 @@ export class MatchPrecomputeService {
 
   private expandRoleTokens(tokens: string[]): string[] {
     const expanded = new Set(tokens);
-    for (const group of ROLE_SYNONYM_GROUPS) {
+    if (tokens.some((t) => GENERIC_ENGINEERING_TOKENS.has(t))) {
+      for (const member of GENERIC_ENGINEERING_TOKENS) {
+        expanded.add(member);
+      }
+    }
+    const ROLE_FAMILIES: string[][] = [
+      ['fullstack', 'web'],
+      ['ai', 'ml', 'machine', 'learning', 'genai', 'llm'],
+      ['devops', 'sre', 'cloud'],
+      ['mobile', 'ios', 'android', 'flutter'],
+    ];
+    for (const group of ROLE_FAMILIES) {
       if (group.some((member) => expanded.has(member))) {
         for (const member of group) expanded.add(member);
       }

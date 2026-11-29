@@ -31,18 +31,120 @@ export class ExternalJobsService {
     private readonly matchPrecompute: MatchPrecomputeService,
   ) {}
 
+  private buildSearchTermClauses(
+    term: string,
+  ): Prisma.ExternalJobWhereInput[] {
+    const clean = term.trim();
+    const lower = clean.toLowerCase();
+    const titleCase = lower
+      .split(/\s+/)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+    const skillVariants = Array.from(new Set([clean, lower, titleCase]));
+
+    return [
+      { title: { contains: clean, mode: 'insensitive' } },
+      { companyName: { contains: clean, mode: 'insensitive' } },
+      { descriptionSnippet: { contains: clean, mode: 'insensitive' } },
+      { department: { contains: clean, mode: 'insensitive' } },
+      { descriptionPlain: { contains: clean, mode: 'insensitive' } },
+      ...skillVariants.map((variant) => ({
+        extractedSkills: { array_contains: [variant] } as any,
+      })),
+    ];
+  }
+
+  private async ensureFreshCandidateMatches(
+    candidateProfileId: string,
+    preloadedMatches?: Array<{ computedAt?: Date | string | null }>,
+  ) {
+    const [existingSample, candidate] = await Promise.all([
+      preloadedMatches !== undefined
+        ? Promise.resolve(preloadedMatches)
+        : this.prisma.externalJobMatch.findMany({
+            where: { candidateProfileId },
+            orderBy: { computedAt: 'desc' },
+            take: 1,
+            select: { computedAt: true },
+          }),
+      this.prisma.candidateProfile.findUnique({
+        where: { id: candidateProfileId },
+      }),
+    ]);
+
+    const latestComputedAt = existingSample[0]?.computedAt
+      ? new Date(existingSample[0].computedAt)
+      : null;
+    const isStaleVersion = Boolean(
+      latestComputedAt && latestComputedAt < MATCH_ALGORITHM_VERSION_AT,
+    );
+    const isStaleForProfile = Boolean(
+      latestComputedAt &&
+        candidate?.updatedAt &&
+        latestComputedAt < new Date(candidate.updatedAt),
+    );
+
+    if (
+      candidate &&
+      typeof this.matchPrecompute?.computeMatchesForCandidate === 'function' &&
+      (existingSample.length === 0 || isStaleVersion || isStaleForProfile)
+    ) {
+      await this.matchPrecompute.computeMatchesForCandidate(candidate);
+      return true;
+    }
+    return false;
+  }
+
+  private computeSearchRelevanceRank(
+    job: any,
+    searchQuery: string,
+    matchScore: number | null,
+    prioritizeMatchScore: boolean,
+  ): number {
+    if (prioritizeMatchScore && !searchQuery.trim()) {
+      return matchScore ?? 0;
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    const title = (job.title || '').toLowerCase();
+    const dept = (job.department || '').toLowerCase();
+    const skills = Array.isArray(job.extractedSkills)
+      ? job.extractedSkills.map((s: any) => String(s).toLowerCase())
+      : [];
+
+    let relevance = 0;
+    if (q) {
+      if (title.includes(q)) relevance += 45;
+      const terms = q.split(/\s+/).filter(Boolean).slice(0, 4);
+      for (const term of terms) {
+        if (title.includes(term)) relevance += 18;
+        if (skills.some((s: string) => s === term || s.includes(term))) {
+          relevance += 14;
+        }
+        if (dept.includes(term)) relevance += 8;
+      }
+    }
+
+    const scoreWeight = prioritizeMatchScore ? 1.0 : 0.45;
+    return relevance + (matchScore ?? 0) * scoreWeight;
+  }
+
   async searchJobs(dto: SearchExternalJobsDto, candidateProfileId?: string) {
     const { limit = 20, page = 1 } = dto;
     const skip = (page - 1) * limit;
 
     const where: Prisma.ExternalJobWhereInput = { isActive: true };
+    const andClauses: Prisma.ExternalJobWhereInput[] = [];
 
-    if (dto.search) {
-      where.OR = [
-        { title: { contains: dto.search, mode: 'insensitive' } },
-        { companyName: { contains: dto.search, mode: 'insensitive' } },
-        { descriptionSnippet: { contains: dto.search, mode: 'insensitive' } },
-      ];
+    if (dto.search?.trim()) {
+      const terms = dto.search.trim().split(/\s+/).filter(Boolean).slice(0, 4);
+      if (terms.length === 1) {
+        where.OR = this.buildSearchTermClauses(terms[0]);
+      } else {
+        for (const term of terms) {
+          andClauses.push({ OR: this.buildSearchTermClauses(term) });
+        }
+      }
     }
 
     if (dto.location) {
@@ -52,12 +154,17 @@ export class ExternalJobsService {
         { location: { contains: dto.location, mode: 'insensitive' as const } },
       ];
       if (where.OR) {
-        // Both search + location: wrap in AND
-        where.AND = [{ OR: where.OR }, { OR: locFilter }];
+        andClauses.push({ OR: where.OR }, { OR: locFilter });
         delete where.OR;
+      } else if (andClauses.length > 0) {
+        andClauses.push({ OR: locFilter });
       } else {
         where.OR = locFilter;
       }
+    }
+
+    if (andClauses.length > 0) {
+      where.AND = andClauses;
     }
 
     if (dto.workplaceType) where.workplaceType = dto.workplaceType;
@@ -80,17 +187,26 @@ export class ExternalJobsService {
       where.postedAt = { gte: cutoff };
     }
 
-    let orderBy: Prisma.ExternalJobOrderByWithRelationInput = {
-      postedAt: 'desc',
-    };
-    if (dto.sortBy === 'salary') orderBy = { salaryMax: 'desc' };
+    const useMatchRanking =
+      dto.sortBy === 'match' || dto.sortBy === 'relevance';
+    const orderBy: Prisma.ExternalJobOrderByWithRelationInput =
+      dto.sortBy === 'salary' ? { salaryMax: 'desc' } : { postedAt: 'desc' };
+
+    if (candidateProfileId && useMatchRanking) {
+      await this.ensureFreshCandidateMatches(candidateProfileId);
+    }
+
+    const dbSkip = useMatchRanking ? 0 : skip;
+    const dbTake = useMatchRanking
+      ? Math.min(400, Math.max(skip + limit + 60, 200))
+      : limit;
 
     const [jobs, total] = await Promise.all([
       this.prisma.externalJob.findMany({
         where,
         orderBy,
-        skip,
-        take: limit,
+        skip: dbSkip,
+        take: dbTake,
         select: {
           id: true,
           sourceName: true,
@@ -146,6 +262,32 @@ export class ExternalJobsService {
         matchScore: matchMap.get(job.id)?.totalScore || null,
         matchedSkills: matchMap.get(job.id)?.matchedSkills || null,
       }));
+    }
+
+    if (useMatchRanking) {
+      const prioritizeMatch = dto.sortBy === 'match';
+      const searchStr = dto.search || '';
+      jobsWithScores = [...jobsWithScores]
+        .sort((a, b) => {
+          const rankDiff =
+            this.computeSearchRelevanceRank(
+              b,
+              searchStr,
+              b.matchScore ?? null,
+              prioritizeMatch,
+            ) -
+            this.computeSearchRelevanceRank(
+              a,
+              searchStr,
+              a.matchScore ?? null,
+              prioritizeMatch,
+            );
+          if (Math.abs(rankDiff) > 0.01) return rankDiff;
+          const timeA = a.postedAt ? new Date(a.postedAt).getTime() : 0;
+          const timeB = b.postedAt ? new Date(b.postedAt).getTime() : 0;
+          return timeB - timeA;
+        })
+        .slice(skip, skip + limit);
     }
 
     return {
@@ -559,32 +701,16 @@ export class ExternalJobsService {
 
   async getRecommendedJobs(candidateProfileId: string, limit = 20) {
     const fetchWindow = Math.max(limit * 3, 60);
-    const [initialMatches, candidate] = await Promise.all([
-      this.fetchCandidateMatchRows(candidateProfileId, fetchWindow),
-      this.prisma.candidateProfile.findUnique({
-        where: { id: candidateProfileId },
-      }),
-    ]);
-
-    let matches = initialMatches;
-    const latestComputedAt = matches[0]?.computedAt
-      ? new Date(matches[0].computedAt)
-      : null;
-    const isStaleVersion = Boolean(
-      latestComputedAt && latestComputedAt < MATCH_ALGORITHM_VERSION_AT,
-    );
-    const isStaleForProfile = Boolean(
-      latestComputedAt &&
-        candidate?.updatedAt &&
-        latestComputedAt < new Date(candidate.updatedAt),
+    let matches = await this.fetchCandidateMatchRows(
+      candidateProfileId,
+      fetchWindow,
     );
 
-    if (
-      candidate &&
-      typeof this.matchPrecompute?.computeMatchesForCandidate === 'function' &&
-      (matches.length === 0 || isStaleVersion || isStaleForProfile)
-    ) {
-      await this.matchPrecompute.computeMatchesForCandidate(candidate);
+    const refreshed = await this.ensureFreshCandidateMatches(
+      candidateProfileId,
+      matches,
+    );
+    if (refreshed) {
       matches = await this.fetchCandidateMatchRows(
         candidateProfileId,
         fetchWindow,

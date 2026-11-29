@@ -59,6 +59,7 @@ export default function ExternalJobsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
+  const [sortBy, setSortBy] = useState<string>("");
 
   // Filters
   const [filters, setFilters] = useState({
@@ -105,6 +106,7 @@ export default function ExternalJobsPage() {
           page,
           limit: 15,
           search: search || undefined,
+          sortBy: sortBy || (search.trim() ? "relevance" : undefined),
           ...Object.fromEntries(
             Object.entries(filters).filter(([, v]) => v !== "")
           ),
@@ -122,7 +124,7 @@ export default function ExternalJobsPage() {
     } finally {
       setLoading(false);
     }
-  }, [viewMode, page, search, filters]);
+  }, [viewMode, page, search, filters, sortBy]);
 
   useEffect(() => {
     if (viewMode === "browse") {
@@ -395,7 +397,15 @@ export default function ExternalJobsPage() {
               }}
               filters={filters}
               onFilterChange={handleFilterChange}
-              onClearAll={handleClearFilters}
+              onClearAll={() => {
+                handleClearFilters();
+                setSortBy("");
+              }}
+              sortBy={sortBy}
+              onSortChange={(v) => {
+                setSortBy(v);
+                setPage(1);
+              }}
             />
           </div>
         )}

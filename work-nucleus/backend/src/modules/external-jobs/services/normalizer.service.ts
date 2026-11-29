@@ -396,8 +396,19 @@ export class NormalizerService {
     return 'OnSite';
   }
 
+  private repairMojibake(text: string): string {
+    if (!/[Ãâð]/.test(text)) return text;
+    try {
+      const decoded = Buffer.from(text, 'latin1').toString('utf8');
+      if (!decoded.includes('\uFFFD')) return decoded;
+    } catch {
+      // Fall back to original string on decode edge cases
+    }
+    return text;
+  }
+
   private stripHtml(html: string): string {
-    let text = html
+    let text = this.repairMojibake(html)
       .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
       .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
       .replace(/<[^>]+>/g, ' ');
