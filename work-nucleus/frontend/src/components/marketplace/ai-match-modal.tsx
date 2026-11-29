@@ -159,7 +159,7 @@ export function AiMatchModal({
                 AI Role Match Analysis
               </span>
               <span className="text-xs text-slate-400">
-                {match?.isAiGenerated ? "Google Gemini 2.5 AI" : "Semantic Match Engine"}
+                {match?.isAiGenerated ? "Google Gemini AI" : "Semantic Match Engine"}
               </span>
             </div>
             <h2 id="ai-match-modal-title" className="text-xl font-bold tracking-tight text-white">

@@ -566,7 +566,7 @@ export default function RecruiterMandateDetail() {
                     AI Talent Matcher for this Mandate
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Candidates from your talent network evaluated by Google Gemini 2.5
+                    Candidates from your talent network evaluated by Google Gemini AI
                   </p>
                 </div>
               </div>

@@ -256,9 +256,6 @@ export default function CandidateJobsPage() {
                 >
                   <Sparkles className="h-4 w-4 text-emerald-400" />
                   AI Recommended
-                  <span className="bg-indigo-500/40 text-indigo-200 text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-                    Gemini 2.5
-                  </span>
                 </button>
 
                 <button
@@ -352,7 +349,7 @@ export default function CandidateJobsPage() {
               <Loader2 className="h-8 w-8 animate-spin text-emerald-500 mx-auto mb-3" />
               <p className="text-sm text-slate-500">
                 {viewMode === "ai"
-                  ? "Evaluating talent pool with Google Gemini 2.5 AI..."
+                  ? "Evaluating matching opportunities with Google Gemini AI..."
                   : "Searching for the best opportunities..."}
               </p>
             </div>
