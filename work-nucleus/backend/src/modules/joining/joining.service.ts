@@ -178,7 +178,13 @@ export class JoiningService implements OnModuleInit {
         joinDate,
         status: JoiningStatus.IN_PROGRESS,
         candidateToken: randomBytes(24).toString('hex'),
-        submissions: {},
+        submissions: {
+          offer_signed: {
+            status: 'COMPLETED',
+            reviewStatus: 'APPROVED',
+            completedAt: (offer.acceptedAt ?? new Date()).toISOString(),
+          },
+        } as any,
       },
     });
   }
@@ -299,6 +305,13 @@ export class JoiningService implements OnModuleInit {
       reviewedAt: new Date().toISOString(),
       reviewerNotes: dto.notes,
     };
+    if (!submissions.offer_signed && j.offer?.status === OfferStatus.ACCEPTED) {
+      submissions.offer_signed = {
+        status: 'COMPLETED',
+        reviewStatus: 'APPROVED',
+        completedAt: (j.offer.acceptedAt ?? new Date()).toISOString(),
+      };
+    }
     const allDone = this.computeAllDone(
       j.checklist.items as any[],
       submissions,

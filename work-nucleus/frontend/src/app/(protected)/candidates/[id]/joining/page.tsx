@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { ArrowLeft, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Copy, ExternalLink, XCircle } from "lucide-react";
 
 interface ChecklistItem {
   key: string;
@@ -22,11 +22,16 @@ interface Joining {
   id: string;
   status: string;
   joinDate: string;
+  candidateToken?: string;
   submissions: Record<string, { status?: string; fileUrl?: string; reviewStatus?: string; reviewerNotes?: string }>;
   checklist: { id: string; name: string; items: ChecklistItem[] };
   offer: {
     id: string;
-    application: { candidate: { id: string; name: string }; hiringPlan: { designation: string } };
+    application: {
+      mandateId?: string | null;
+      candidate: { id: string; name: string };
+      hiringPlan: { designation: string };
+    };
   };
 }
 
@@ -147,18 +152,54 @@ export default function HRCandidateJoiningPage() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <Link href="/candidates" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-indigo-600 mb-3">
+      <Link
+        href={
+          data.offer.application.mandateId
+            ? `/mandates/${data.offer.application.mandateId}`
+            : "/candidates"
+        }
+        className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-indigo-600 mb-3"
+      >
         <ArrowLeft className="h-4 w-4" />
-        Back to Candidates
+        {data.offer.application.mandateId ? "Back to Mandate Pipeline" : "Back to Candidates"}
       </Link>
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold">
-          Joining: {data.offer.application.candidate.name}
-        </h1>
-        <p className="text-sm text-slate-500">
-          {data.offer.application.hiringPlan.designation} · Join date {new Date(data.joinDate).toLocaleDateString()}
-        </p>
-        <Badge className="mt-2">{data.status}</Badge>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">
+            Joining: {data.offer.application.candidate.name}
+          </h1>
+          <p className="text-sm text-slate-500">
+            {data.offer.application.hiringPlan.designation} · Join date {new Date(data.joinDate).toLocaleDateString()}
+          </p>
+          <Badge className="mt-2">{data.status}</Badge>
+        </div>
+        {data.candidateToken && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const url = `${window.location.origin}/joining/${data.candidateToken}`;
+                navigator.clipboard.writeText(url);
+                toast.success("Candidate onboarding link copied");
+              }}
+            >
+              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              Copy Onboarding Link
+            </Button>
+            <Link
+              href={`/joining/${data.candidateToken}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Button type="button" size="sm">
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                Open Candidate Portal
+              </Button>
+            </Link>
+          </div>
+        )}
       </header>
 
       <Card>
