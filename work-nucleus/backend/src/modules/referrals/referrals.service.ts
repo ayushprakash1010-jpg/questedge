@@ -67,8 +67,27 @@ export class ReferralsService {
       );
     }
 
+    if (
+      mandate.applicationDeadline &&
+      new Date(mandate.applicationDeadline).getTime() < Date.now()
+    ) {
+      throw new BadRequestException(
+        'The application deadline for this mandate has passed.',
+      );
+    }
+
     // 3. Resolve candidate profile (Unified Identity by SHA-256)
     const cleanEmail = dto.candidateEmail.toLowerCase().trim();
+    const recruiterEmail = recruiter.email?.toLowerCase().trim();
+    const isPlaceholderRecruiterEmail =
+      !recruiterEmail || recruiterEmail.includes('@placeholder.com');
+
+    if (!isPlaceholderRecruiterEmail && cleanEmail === recruiterEmail) {
+      throw new BadRequestException(
+        'You cannot refer yourself for a mandate. Use "Apply for Myself" to apply directly.',
+      );
+    }
+
     const emailHash = createHash('sha256')
       .update(cleanEmail)
       .digest('hex');
@@ -86,6 +105,16 @@ export class ReferralsService {
       },
       orderBy: { auth0Sub: 'desc' },
     });
+
+    if (
+      candidate &&
+      recruiter.auth0Sub &&
+      candidate.auth0Sub === recruiter.auth0Sub
+    ) {
+      throw new BadRequestException(
+        'You cannot refer yourself for a mandate. Use "Apply for Myself" to apply directly.',
+      );
+    }
 
     if (!candidate) {
       candidate = await this.prisma.candidateProfile.create({

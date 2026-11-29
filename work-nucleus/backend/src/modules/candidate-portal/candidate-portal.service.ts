@@ -690,6 +690,13 @@ export class CandidatePortalService {
       throw new BadRequestException(
         'This mandate is no longer accepting applications.',
       );
+    if (
+      mandate.applicationDeadline &&
+      new Date(mandate.applicationDeadline).getTime() < Date.now()
+    )
+      throw new BadRequestException(
+        'The application deadline for this mandate has passed.',
+      );
     if (!mandate.acceptsDirectApply)
       throw new BadRequestException(
         'This mandate only accepts recruiter referrals.',

@@ -19,6 +19,7 @@ import { TableSkeleton } from "@/components/ui/skeleton-states";
 import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
 import { ErrorBanner } from "@/components/ui/error-state";
 import { apiClient } from "@/lib/api";
+import { getReferralStatusMeta } from "@/lib/referral-status";
 
 export default function MyReferralsPage() {
   const [referrals, setReferrals] = useState<any[]>([]);
@@ -52,34 +53,19 @@ export default function MyReferralsPage() {
   }, [fetchReferrals]);
 
   const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "PENDING_CONSENT":
-      case "CONSENT_REQUESTED":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-            <Clock className="h-3 w-3" /> Awaiting Consent
-          </span>
-        );
-      case "ACTIVATED":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-            <CheckCircle2 className="h-3 w-3" /> Active in Pipeline
-          </span>
-        );
-      case "CANDIDATE_DECLINED":
-      case "WITHDRAWN":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800">
-            <XCircle className="h-3 w-3" /> Declined
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-800">
-            {status.replace("_", " ")}
-          </span>
-        );
-    }
+    const meta = getReferralStatusMeta(status);
+    const isPending = status === "PENDING_CONSENT" || status === "CONSENT_REQUESTED";
+    const isNegative =
+      status === "CANDIDATE_DECLINED" || status === "WITHDRAWN" || status === "REJECTED";
+    const Icon = isPending ? Clock : isNegative ? XCircle : CheckCircle2;
+
+    return (
+      <span
+        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border ${meta.color}`}
+      >
+        <Icon className="h-3 w-3" /> {meta.label}
+      </span>
+    );
   };
 
   return (

@@ -113,6 +113,7 @@ export default function RecruiterProfilePage() {
   const [newSkillInput, setNewSkillInput] = useState("");
   const [currentDesignation, setCurrentDesignation] = useState("");
   const [isUploadingResume, setIsUploadingResume] = useState(false);
+  const [isDraggingResume, setIsDraggingResume] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -170,9 +171,13 @@ export default function RecruiterProfilePage() {
     }));
   };
 
-  const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const processResumeFile = async (file: File) => {
+    const isPdf =
+      file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    if (!isPdf) {
+      toast.error("Please upload a PDF resume (.pdf).");
+      return;
+    }
 
     try {
       setIsUploadingResume(true);
@@ -257,6 +262,23 @@ export default function RecruiterProfilePage() {
     } finally {
       setIsUploadingResume(false);
     }
+  };
+
+  const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await processResumeFile(file);
+  };
+
+  const handleResumeDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingResume(false);
+    if (isUploadingResume) return;
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    await processResumeFile(file);
   };
 
   const handleAddSkill = () => {
@@ -382,11 +404,28 @@ export default function RecruiterProfilePage() {
             )}
           </div>
 
-          <div className="border-2 border-dashed border-sky-200 hover:border-sky-400 bg-white/80 rounded-xl p-5 text-center transition-colors">
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!isUploadingResume) setIsDraggingResume(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsDraggingResume(false);
+            }}
+            onDrop={handleResumeDrop}
+            className={`border-2 border-dashed rounded-xl p-5 text-center transition-colors ${
+              isDraggingResume
+                ? "border-sky-500 bg-sky-50/70"
+                : "border-sky-200 hover:border-sky-400 bg-white/80"
+            }`}
+          >
             <input
               type="file"
               id="recruiter-resume-upload"
-              accept=".pdf,.docx,.txt"
+              accept=".pdf"
               className="hidden"
               onChange={handleResumeUpload}
               disabled={isUploadingResume}
@@ -410,8 +449,8 @@ export default function RecruiterProfilePage() {
                   <div>
                     <p className="text-xs font-semibold text-slate-800">
                       {resumeUrl
-                        ? "Upload a new resume to update your parsed profile"
-                        : "Click or drag & drop to upload your resume (PDF/DOCX)"}
+                        ? "Click or drag & drop a new PDF resume to update your parsed profile"
+                        : "Click or drag & drop to upload your resume (PDF)"}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-0.5">
                       AI will automatically extract your technical skills, experience, and designation.

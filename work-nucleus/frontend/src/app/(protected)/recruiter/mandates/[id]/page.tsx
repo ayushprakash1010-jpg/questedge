@@ -590,10 +590,12 @@ export default function RecruiterMandateDetail() {
                 <Button
                   size="sm"
                   variant="outline"
+                  disabled={mandate.status !== "ACTIVE" || isDeadlinePassed}
                   onClick={() => setIsModalOpen(true)}
-                  className="text-xs text-indigo-600 border-indigo-200 hover:bg-indigo-50"
+                  className="text-xs text-indigo-600 border-indigo-200 hover:bg-indigo-50 disabled:opacity-50"
                 >
-                  <UserPlus className="h-3.5 w-3.5 mr-1" /> Refer Candidate Directly
+                  <UserPlus className="h-3.5 w-3.5 mr-1" />
+                  {isDeadlinePassed ? "Deadline Passed" : mandate.status !== "ACTIVE" ? "Mandate Closed" : "Refer Candidate Directly"}
                 </Button>
               </div>
             ) : (
@@ -644,10 +646,11 @@ export default function RecruiterMandateDetail() {
                       </span>
                       <Button
                         size="sm"
+                        disabled={mandate.status !== "ACTIVE" || isDeadlinePassed}
                         onClick={() => handleQuickRefer(item)}
-                        className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
+                        className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-medium"
                       >
-                        Refer Candidate
+                        {isDeadlinePassed ? "Deadline Passed" : mandate.status !== "ACTIVE" ? "Closed" : "Refer Candidate"}
                       </Button>
                     </div>
                   </div>

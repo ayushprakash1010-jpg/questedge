@@ -3,7 +3,7 @@ import { CandidatePortalService } from './candidate-portal.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConsentStatus } from '@prisma/client';
 
 describe('CandidatePortalService', () => {
@@ -91,6 +91,12 @@ describe('CandidatePortalService', () => {
 
   beforeEach(async () => {
     prisma = {
+      mandate: {
+        findUnique: jest.fn(),
+      },
+      candidateApplication: {
+        findFirst: jest.fn(),
+      },
       candidateProfile: {
         findUnique: jest.fn(),
         create: jest.fn(),
@@ -197,6 +203,24 @@ describe('CandidatePortalService', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('applyDirectly', () => {
+    it('blocks direct application when mandate applicationDeadline has passed', async () => {
+      prisma.mandate.findUnique.mockResolvedValue({
+        id: 'mandate-1',
+        status: 'ACTIVE',
+        acceptsDirectApply: true,
+        applicationDeadline: new Date(Date.now() - 60_000),
+        organization: { name: 'Acme' },
+      });
+      prisma.candidateProfile.findUnique.mockResolvedValue(mockProfile);
+      prisma.candidateApplication.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.applyDirectly('profile-uuid-1', 'mandate-1', {} as any, true),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

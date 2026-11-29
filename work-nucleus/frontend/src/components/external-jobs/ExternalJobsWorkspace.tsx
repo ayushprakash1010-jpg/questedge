@@ -8,8 +8,6 @@ import {
   toggleExternalJobSave,
   recordExternalJobClick,
   getExternalJobById,
-  triggerExternalJobsSync,
-  getExternalJobsSyncStatus,
   ExternalJob,
   ExternalJobSearchParams,
 } from "@/lib/external-jobs-api";
@@ -146,7 +144,6 @@ export function ExternalJobsWorkspace({
 
   const [selectedJob, setSelectedJob] = useState<ExternalJob | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [syncing, setSyncing] = useState(false);
 
   // Client token, tab cache, and deduped recommendation prefetcher for 0ms tab switching
   const tokenCacheRef = useRef<{ token: string; expiresAt: number } | null>(null);
@@ -434,46 +431,16 @@ export function ExternalJobsWorkspace({
     }
   };
 
-  const handleTriggerSync = async () => {
-    try {
-      setSyncing(true);
-      toast.info(
-        "Connecting to Greenhouse, Lever, Ashby, Remotive, RemoteOK, Careerjet, JSearch... Ingesting live jobs.",
-      );
-      const token = await getToken();
-      await triggerExternalJobsSync(token);
-
-      const maxWaitMs = 3 * 60 * 1000;
-      const pollIntervalMs = 3000;
-      const startedAt = Date.now();
-      let status = await getExternalJobsSyncStatus(await getToken());
-
-      while (
-        status.status === "running" &&
-        Date.now() - startedAt < maxWaitMs
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-        status = await getExternalJobsSyncStatus(await getToken());
-      }
-
-      if (status.status === "completed") {
-        recommendedCacheRef.current = null;
-        defaultBrowseCacheRef.current = null;
-        await fetchJobs();
-        toast.success("Market sync completed. Job listings have been refreshed.");
-      } else if (status.status === "failed") {
-        toast.error("Market sync failed. Please try again later.");
-      } else {
-        toast.info(
-          "Market sync is still running. Refresh the listings in a moment.",
-        );
-      }
-    } catch {
-      toast.error("Failed to initiate sync. Please try again.");
-    } finally {
-      setSyncing(false);
-    }
+  const handleRefreshListings = () => {
+    defaultBrowseCacheRef.current = null;
+    recommendedCacheRef.current = null;
+    void fetchJobs();
   };
+
+  const hasActiveSearchOrFilters =
+    search.trim().length > 0 ||
+    sortBy !== "" ||
+    Object.values(filters).some((v) => v !== "");
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -611,15 +578,15 @@ export function ExternalJobsWorkspace({
                   </div>
                 )}
                 <button
-                  onClick={handleTriggerSync}
-                  disabled={syncing}
+                  onClick={handleRefreshListings}
+                  disabled={loading}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ring-1 transition-all disabled:opacity-50 cursor-pointer ${theme.syncBtn}`}
-                  title="Fetch fresh jobs from live ATS boards and aggregators"
+                  title="Refresh aggregated job listings"
                 >
                   <RefreshCw
-                    className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
+                    className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
                   />
-                  {syncing ? "Syncing..." : "Sync Market"}
+                  {loading ? "Refreshing..." : "Refresh"}
                 </button>
               </div>
             )}
@@ -691,22 +658,34 @@ export function ExternalJobsWorkspace({
                 : "Try adjusting your search query or filters."}
             </p>
             {viewMode === "browse" ? (
-              <button
-                onClick={handleTriggerSync}
-                disabled={syncing}
-                className={`inline-flex items-center gap-2 bg-gradient-to-r text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg disabled:opacity-50 cursor-pointer ${theme.ctaBtn}`}
-              >
-                {syncing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Ingesting Live
-                    Jobs...
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="h-4 w-4" /> Fetch Live Market Jobs
-                  </>
-                )}
-              </button>
+              hasActiveSearchOrFilters ? (
+                <button
+                  onClick={() => {
+                    setSearch("");
+                    setSortBy("");
+                    handleClearFilters();
+                  }}
+                  className={`inline-flex items-center gap-2 bg-gradient-to-r text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg cursor-pointer ${theme.ctaBtn}`}
+                >
+                  <Search className="h-4 w-4" /> Clear Search & Filters
+                </button>
+              ) : (
+                <button
+                  onClick={handleRefreshListings}
+                  disabled={loading}
+                  className={`inline-flex items-center gap-2 bg-gradient-to-r text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg disabled:opacity-50 cursor-pointer ${theme.ctaBtn}`}
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Refreshing Listings...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4" /> Refresh Listings
+                    </>
+                  )}
+                </button>
+              )
             ) : (
               <button
                 onClick={() => handleTabChange("browse")}
