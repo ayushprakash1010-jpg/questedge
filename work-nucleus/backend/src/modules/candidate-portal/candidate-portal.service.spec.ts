@@ -205,11 +205,11 @@ describe('CandidatePortalService', () => {
       expect(result.message).toContain('anonymized');
 
       expect(prisma.savedJob.deleteMany).toHaveBeenCalledWith({
-        where: { candidateProfileId: 'profile-uuid-1' },
+        where: { candidateProfileId: { in: ['profile-uuid-1'] } },
       });
       expect(prisma.candidateConsent.updateMany).toHaveBeenCalledWith({
         where: {
-          candidateProfileId: 'profile-uuid-1',
+          candidateProfileId: { in: ['profile-uuid-1'] },
           status: ConsentStatus.PENDING,
         },
         data: { status: ConsentStatus.EXPIRED },
@@ -612,6 +612,136 @@ describe('CandidatePortalService', () => {
       await expect(
         service.getMyProfile('auth0|impersonator', 'referred@test.com', false),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('re-apply, expired claim release, and consent hardening', () => {
+    it('allows re-applying after WITHDRAWN and releases expired 7-day PENDING_CONSENT claims on applyDirectly', async () => {
+      prisma.mandate.findUnique.mockResolvedValue({
+        id: 'mandate-1',
+        orgId: 'org-1',
+        title: 'Backend Engineer',
+        status: 'ACTIVE',
+        acceptsDirectApply: true,
+        applicationDeadline: null,
+        ownershipPeriodDays: 90,
+        organization: { name: 'Acme Corp' },
+      });
+      prisma.candidateProfile.findUnique.mockResolvedValue(mockProfile);
+      prisma.candidateApplication.findFirst.mockResolvedValue(null);
+      prisma.candidateApplication.create = jest.fn().mockResolvedValue({
+        id: 'app-reapply-1',
+        mandateId: 'mandate-1',
+        status: 'ACTIVE',
+      });
+      prisma.claimScope = {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'claim-1',
+          status: 'ACTIVE',
+          sourceType: 'RECRUITER_REFERRAL',
+          ownershipExpiresAt: new Date(Date.now() + 86_400_000),
+          referral: {
+            id: 'ref-exp-1',
+            status: 'PENDING_CONSENT',
+            consent: {
+              id: 'consent-exp-1',
+              status: 'PENDING',
+              expiresAt: new Date(Date.now() - 60_000),
+            },
+          },
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        upsert: jest.fn().mockResolvedValue({ id: 'claim-1' }),
+      };
+      prisma.candidate = {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'legacy-cand-1',
+          resumeUrl: 'resumes/jane.pdf',
+          source: 'DIRECT',
+          currentRole: 'Lead Dev',
+          currentCompany: 'Tech Corp',
+          experienceYears: 7.5,
+        }),
+      };
+      prisma.hiringPlan = { findFirst: jest.fn().mockResolvedValue({ id: 'hp-1' }) };
+      prisma.pipelineStage = { findFirst: jest.fn().mockResolvedValue({ id: 'stage-1' }) };
+      prisma.candidateStageHistory = { create: jest.fn().mockResolvedValue({ id: 'hist-1' }) };
+
+      const result = await service.applyDirectly('profile-uuid-1', 'mandate-1', {
+        coverLetter: 'Excited to apply again',
+      });
+
+      expect(result.id).toBe('app-reapply-1');
+      expect(prisma.candidateApplication.findFirst).toHaveBeenCalledWith({
+        where: {
+          candidateProfileId: 'profile-uuid-1',
+          mandateId: 'mandate-1',
+          status: { not: 'WITHDRAWN' },
+        },
+      });
+      expect(prisma.candidateConsent.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'consent-exp-1' },
+          data: { status: ConsentStatus.EXPIRED },
+        }),
+      );
+      expect(prisma.referral.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'ref-exp-1' },
+          data: { status: 'WITHDRAWN' },
+        }),
+      );
+    });
+
+    it('blocks consent acceptance on closed mandates and upserts RewardTracking to avoid P2002 collisions', async () => {
+      prisma.candidateConsent.findUnique.mockResolvedValueOnce({
+        id: 'consent-closed',
+        status: ConsentStatus.PENDING,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        referralId: 'ref-closed',
+        referral: {
+          mandate: { id: 'm-closed', status: 'CLOSED', applicationDeadline: null },
+        },
+      });
+
+      await expect(
+        service.respondToConsent('tok-closed', true, '127.0.0.1'),
+      ).rejects.toThrow(BadRequestException);
+
+      prisma.rewardTracking.upsert = jest.fn().mockResolvedValue({ id: 'rew-1' });
+      prisma.candidateConsent.findUnique.mockResolvedValueOnce({
+        id: 'consent-ok',
+        status: ConsentStatus.PENDING,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        referralId: 'ref-reaccept',
+        referral: {
+          id: 'ref-reaccept',
+          recruiterId: 'rec-1',
+          mandate: {
+            id: 'm-active',
+            orgId: 'org-1',
+            title: 'Staff Engineer',
+            status: 'ACTIVE',
+            applicationDeadline: null,
+            referralRewardAmount: 50000,
+            referralRewardType: 'FIXED',
+            currency: 'INR',
+          },
+          recruiter: { id: 'rec-1', name: 'Bob', email: 'bob@example.com' },
+          candidateProfile: { id: 'profile-uuid-1', name: 'Jane Doe' },
+        },
+      });
+      prisma.candidateConsent.update.mockResolvedValue({ id: 'consent-ok', status: ConsentStatus.ACCEPTED });
+      prisma.referral.update.mockResolvedValue({ id: 'ref-reaccept', status: 'CANDIDATE_ACCEPTED' });
+
+      await service.respondToConsent('tok-ok', true, '127.0.0.1');
+
+      expect(prisma.rewardTracking.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { referralId: 'ref-reaccept' },
+          create: expect.objectContaining({ referralId: 'ref-reaccept', status: 'POTENTIAL' }),
+        }),
+      );
     });
   });
 });

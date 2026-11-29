@@ -15,6 +15,7 @@ import { BgvService } from '../../bgv/bgv.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { calculateReferralReward } from '../../rewards/rewards.service';
 import { OfferRenderService } from './offer-render.service';
+import { assertOfferCanRespond } from '../offer-status.util';
 
 const JOINING_AUTO_CREATE_QUEUE = 'joining.auto-create';
 
@@ -213,14 +214,7 @@ export class OfferESignService {
     });
     if (!offer) throw new NotFoundException('Offer not found');
 
-    if (
-      offer.status !== OfferStatus.SENT &&
-      offer.status !== OfferStatus.VIEWED
-    ) {
-      throw new BadRequestException(
-        `Offer cannot be accepted in status ${offer.status}`,
-      );
-    }
+    await assertOfferCanRespond(this.prisma, offer, 'accepted');
 
     const acceptedAt = new Date();
     const log = (offer.negotiationLog as unknown as any[]) ?? [];

@@ -84,10 +84,17 @@ export default function CandidateJobsPage() {
         .then((appsData) => {
           const ids = new Set<string>();
           (appsData?.applications || []).forEach((a: any) => {
+            if (a.status === "WITHDRAWN") return;
             if (a.mandateId) ids.add(a.mandateId);
             if (a.mandate?.id) ids.add(a.mandate.id);
           });
           (appsData?.referrals || []).forEach((r: any) => {
+            if (
+              r.status === "CANDIDATE_DECLINED" ||
+              r.status === "WITHDRAWN" ||
+              r.status === "EXPIRED"
+            )
+              return;
             if (r.mandateId) ids.add(r.mandateId);
             if (r.mandate?.id) ids.add(r.mandate.id);
           });

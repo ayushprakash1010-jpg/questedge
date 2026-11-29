@@ -664,5 +664,31 @@ describe('ResumeRankingService', () => {
       );
       expect(extracted).toContain('Ananya Iyer');
     });
+
+    it('rejects SSRF URLs, relative paths, and out-of-scope or traversal storage keys in extractSingleResume', async () => {
+      const mockFileUpload = {
+        getFileBuffer: jest.fn(),
+      };
+      const serviceWithStorage = new ResumeRankingService(
+        prisma,
+        config,
+        undefined,
+        mockFileUpload as any,
+      );
+
+      await expect(
+        (serviceWithStorage as any).extractSingleResume('offers/org-1/secret.pdf', 'org-1'),
+      ).rejects.toThrow(/Invalid resume storage key/i);
+      await expect(
+        (serviceWithStorage as any).extractSingleResume('resumes/org-1/../other/cv.pdf', 'org-1'),
+      ).rejects.toThrow(/Invalid resume storage key/i);
+      await expect(
+        (serviceWithStorage as any).extractSingleResume('/local/path/cv.pdf', 'org-1'),
+      ).rejects.toThrow(/Invalid resume storage key|Invalid resume URL/i);
+      await expect(
+        (serviceWithStorage as any).extractSingleResume('http://127.0.0.1:8080/secret.pdf', 'org-1'),
+      ).rejects.toThrow(/Failed to download resume/i);
+      expect(mockFileUpload.getFileBuffer).not.toHaveBeenCalled();
+    });
   });
 });

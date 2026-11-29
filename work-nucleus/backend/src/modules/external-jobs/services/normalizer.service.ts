@@ -141,6 +141,8 @@ export class NormalizerService {
       raw.isRemote,
       descriptionPlain,
     );
+    const safeApplyUrl = this.sanitizeHttpUrl(raw.applyUrl);
+    const safeLogoUrl = this.sanitizeHttpUrl(raw.companyLogoUrl);
 
     return {
       sourceName,
@@ -148,7 +150,7 @@ export class NormalizerService {
       sourceCompanySlug: raw.companySlug,
       title,
       companyName,
-      companyLogoUrl: raw.companyLogoUrl,
+      companyLogoUrl: safeLogoUrl,
       location,
       city,
       state,
@@ -170,14 +172,28 @@ export class NormalizerService {
       tags: raw.tags || [],
       experienceLevel,
       requiredExperience,
-      applyUrl: raw.applyUrl,
+      applyUrl: safeApplyUrl || '',
       applyType: 'redirect',
       contentHash: this.computeContentHash(title, companyName, location || ''),
-      urlHash: this.computeUrlHash(raw.applyUrl),
-      isActive: true,
+      urlHash: this.computeUrlHash(safeApplyUrl || raw.applyUrl),
+      isActive: Boolean(safeApplyUrl),
       postedAt: this.parsePostedAt(raw.postedAt),
       expiresAt: raw.expiresAt ? new Date(raw.expiresAt) : undefined,
     };
+  }
+
+  private sanitizeHttpUrl(url?: string): string | undefined {
+    if (!url || typeof url !== 'string') return undefined;
+    const trimmed = url.trim();
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return undefined;
+      }
+      return parsed.toString();
+    } catch {
+      return undefined;
+    }
   }
 
   private parsePostedAt(value?: string): Date | undefined {

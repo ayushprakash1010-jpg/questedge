@@ -289,4 +289,93 @@ describe('BgvService OTP delivery & override finalization', () => {
     expect(storedHash).toBeNull();
     expect(storedExp).toBeNull();
   });
+
+  it('minimizes PII returned by findByConsentToken and preserves failed OTP counters across resends with cooldown', async () => {
+    process.env.RESEND_API_KEY = 're_test_key';
+    const { svc, prisma, email } = buildService();
+    const profileBase = {
+      id: 'prof-hardened-1',
+      orgId: 'org-1',
+      candidateId: 'c-1',
+      status: BgvProfileStatus.CONSENT_PENDING,
+      retentionDays: 90,
+      vendor: 'MANUAL',
+      consentOtp: 'secret-otp-hash',
+      consentOtpExp: new Date(),
+      consentIpHash: 'secret-ip-hash',
+      vendorRefId: 'vendor-secret',
+      summaryJson: { raw: 'pii' },
+      candidate: {
+        id: 'c-1',
+        name: 'Asha',
+        email: 'asha.sharma@example.com',
+        phone: '+919876543210',
+      },
+      organization: { id: 'org-1', name: 'Acme' },
+      checks: [{ type: BgvCheckType.PAN }],
+    };
+
+    prisma.bgvProfile.findUnique.mockResolvedValue(profileBase);
+    const sanitized = await svc.findByConsentToken('tok-public');
+    expect((sanitized as any).consentOtp).toBeUndefined();
+    expect((sanitized as any).consentIpHash).toBeUndefined();
+    expect((sanitized as any).vendorRefId).toBeUndefined();
+    expect((sanitized as any).candidate?.phone).toBeUndefined();
+    expect(sanitized.candidate?.email).toBe('as***@example.com');
+
+    let storedHash: string | null = null;
+    let storedExp: Date | null = null;
+    prisma.bgvProfile.update.mockImplementation(({ data }: any) => {
+      if (data.consentOtp !== undefined) storedHash = data.consentOtp;
+      if (data.consentOtpExp !== undefined) storedExp = data.consentOtpExp;
+      return Promise.resolve({ ...profileBase, ...data });
+    });
+
+    let now = Date.now();
+    const nowSpy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      await svc.startConsent('tok-public', '127.0.0.1');
+      await expect(
+        svc.startConsent('tok-public', '127.0.0.1'),
+      ).rejects.toThrow(/Please wait before requesting another OTP/i);
+
+      prisma.bgvProfile.findUnique.mockImplementation(() =>
+        Promise.resolve({
+          ...profileBase,
+          consentOtp: storedHash,
+          consentOtpExp: storedExp,
+        }),
+      );
+
+      for (let i = 0; i < 4; i++) {
+        await expect(
+          svc.verifyConsent('tok-public', '000000', 'Asha', '127.0.0.1'),
+        ).rejects.toThrow('Invalid OTP');
+      }
+      await expect(
+        svc.verifyConsent('tok-public', '000000', 'Asha', '127.0.0.1'),
+      ).rejects.toThrow(/Too many failed OTP attempts/i);
+
+      // Even after waiting cooldown and resending OTP, cumulative failure count (5) is NOT wiped
+      now += 35_000;
+      await svc.startConsent('tok-public', '127.0.0.1');
+      expect(email.sendEmail).toHaveBeenCalledTimes(2);
+
+      for (let i = 0; i < 4; i++) {
+        await expect(
+          svc.verifyConsent('tok-public', '000000', 'Asha', '127.0.0.1'),
+        ).rejects.toThrow('Invalid OTP');
+      }
+      await expect(
+        svc.verifyConsent('tok-public', '000000', 'Asha', '127.0.0.1'),
+      ).rejects.toThrow(/re-issue/i);
+
+      now += 35_000;
+      await expect(
+        svc.startConsent('tok-public', '127.0.0.1'),
+      ).rejects.toThrow(/re-issue/i);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
 });

@@ -334,7 +334,7 @@ export async function publicDiscoverMandates(filters?: MandateFilters): Promise<
   }
   // Public endpoint — no token required
   const base =
-    process.env.NEXT_PUBLIC_API_URL ??
+    process.env.NEXT_PUBLIC_API_URL ||
     (process.env.NODE_ENV === "production"
       ? "https://questedge.onrender.com"
       : "http://localhost:3000");

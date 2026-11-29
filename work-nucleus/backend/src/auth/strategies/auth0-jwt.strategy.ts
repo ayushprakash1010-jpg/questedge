@@ -483,8 +483,8 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       'role' in resolvedProfile && resolvedProfile.role === Role.SUPPORT_ADMIN
         ? 'PLATFORM_ADMIN'
         : actualUserType === 'COMPANY_USER' &&
-            'role' in resolvedProfile &&
-            resolvedProfile.role === Role.ADMIN
+          'role' in resolvedProfile &&
+          resolvedProfile.role === Role.ADMIN
           ? 'COMPANY_ADMIN'
           : actualUserType;
 

@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { CandidatesService } from './candidates.service';
 
 describe('CandidatesService', () => {
@@ -83,5 +84,52 @@ describe('CandidatesService', () => {
         isApplicationRecord: false,
       }),
     );
+  });
+
+  it('rejects private SSRF resumeUrl values and cross-org storage keys on create and update', async () => {
+    const mockPrisma: any = {
+      candidate: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'cand-1',
+          orgId: 'org-1',
+          resumeUrl: 'resumes/org-1/existing.pdf',
+          applications: [],
+        }),
+        create: jest.fn().mockResolvedValue({ id: 'cand-new' }),
+        update: jest.fn().mockResolvedValue({ id: 'cand-1' }),
+      },
+    };
+    const service = new CandidatesService(mockPrisma);
+
+    await expect(
+      service.create('org-1', {
+        name: 'Bad Actor',
+        email: 'bad@example.com',
+        resumeUrl: 'http://127.0.0.1:8000/internal.pdf',
+      } as any),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.create('org-1', {
+        name: 'Bad Actor',
+        email: 'bad@example.com',
+        resumeUrl: 'resumes/other-org/stolen.pdf',
+      } as any),
+    ).rejects.toThrow(BadRequestException);
+
+    await service.create('org-1', {
+      name: 'Good Candidate',
+      email: 'good@example.com',
+      resumeUrl: 'resumes/org-1/valid-cv.pdf',
+    } as any);
+    expect(mockPrisma.candidate.create).toHaveBeenCalledTimes(1);
+
+    await expect(
+      service.update('org-1', 'cand-1', {
+        resumeUrl: 'http://169.254.169.254/latest/meta-data',
+      } as any),
+    ).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.candidate.update).not.toHaveBeenCalled();
   });
 });

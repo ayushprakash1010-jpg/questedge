@@ -10,7 +10,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { Mandate, MandateStatus, Prisma } from '@prisma/client';
 import { CreateMandateDto } from './dto/create-mandate.dto';
 import { UpdateMandateDto } from './dto/update-mandate.dto';
-import { FilterMandateDto } from './dto/filter-mandate.dto';
+import {
+  FilterMandateDto,
+  MANDATE_SORT_FIELDS,
+} from './dto/filter-mandate.dto';
+import { UPDATABLE_REFERRAL_STATUSES } from './dto/update-referral-status.dto';
 import { calculateReferralReward } from '../rewards/rewards.service';
 
 // ── Shared response shapes ───────────────────────────────────────
@@ -56,6 +60,22 @@ export class MandatesService {
     Promise<{ mandate: Mandate; backingPlanId: string; stages: any[] }>
   >();
   private readonly pipelineSyncLocks = new Map<string, Promise<any[]>>();
+  private lastGlobalAutoCloseMs = 0;
+  private static readonly GLOBAL_AUTO_CLOSE_INTERVAL_MS = 60_000;
+
+  private resolveOrderBy(
+    sortBy?: string,
+    sortOrder?: string,
+    fallbackField: (typeof MANDATE_SORT_FIELDS)[number] = 'publishedAt',
+  ): Prisma.MandateOrderByWithRelationInput {
+    const normalized =
+      sortBy === 'rewardAmount' ? 'referralRewardAmount' : sortBy;
+    const allowedSet = new Set<string>(MANDATE_SORT_FIELDS);
+    const field =
+      normalized && allowedSet.has(normalized) ? normalized : fallbackField;
+    const order: 'asc' | 'desc' = sortOrder === 'asc' ? 'asc' : 'desc';
+    return { [field]: order } as Prisma.MandateOrderByWithRelationInput;
+  }
 
   constructor(
     private readonly prisma: PrismaService,
@@ -69,6 +89,16 @@ export class MandatesService {
    * Auto-close mandates whose application deadline has passed.
    */
   async autoCloseExpiredMandates(orgId?: string): Promise<void> {
+    if (!orgId) {
+      const now = Date.now();
+      if (
+        now - this.lastGlobalAutoCloseMs <
+        MandatesService.GLOBAL_AUTO_CLOSE_INTERVAL_MS
+      ) {
+        return;
+      }
+      this.lastGlobalAutoCloseMs = now;
+    }
     try {
       await this.prisma.mandate.updateMany({
         where: {
@@ -371,7 +401,7 @@ export class MandatesService {
         where,
         skip,
         take: limit,
-        orderBy: { [filter.sortBy ?? 'createdAt']: filter.sortOrder ?? 'desc' },
+        orderBy: this.resolveOrderBy(filter.sortBy, filter.sortOrder, 'createdAt'),
         include: {
           organization: { select: { id: true, name: true } },
           _count: {
@@ -631,9 +661,7 @@ export class MandatesService {
         where,
         skip,
         take: limit,
-        orderBy: {
-          [filter.sortBy ?? 'publishedAt']: filter.sortOrder ?? 'desc',
-        },
+        orderBy: this.resolveOrderBy(filter.sortBy, filter.sortOrder, 'publishedAt'),
         include: {
           organization: { select: { id: true, name: true } },
           _count: { select: { referrals: true, participations: true } },
@@ -673,9 +701,7 @@ export class MandatesService {
         where,
         skip,
         take: limit,
-        orderBy: {
-          [filter.sortBy ?? 'publishedAt']: filter.sortOrder ?? 'desc',
-        },
+        orderBy: this.resolveOrderBy(filter.sortBy, filter.sortOrder, 'publishedAt'),
         include: {
           organization: { select: { id: true, name: true } },
           _count: { select: { referrals: true, participations: true } },
@@ -1417,15 +1443,7 @@ export class MandatesService {
     }
 
     // Only allow progressing a referral that the candidate has already accepted
-    const allowedStatuses = [
-      'ACTIVATED',
-      'UNDER_REVIEW',
-      'SHORTLISTED',
-      'INTERVIEW',
-      'SELECTED',
-      'REJECTED',
-      'HIRED',
-    ];
+    const allowedStatuses: readonly string[] = UPDATABLE_REFERRAL_STATUSES;
 
     if (!allowedStatuses.includes(newStatus)) {
       throw new BadRequestException(

@@ -28,6 +28,7 @@ import {
 import { FilterMandateDto } from '../mandates/dto/filter-mandate.dto';
 import { PaginatedResult } from '../mandates/mandates.service';
 import { calculateReferralReward } from '../rewards/rewards.service';
+import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
 
 @Injectable()
 export class CandidatePortalService {
@@ -783,7 +784,11 @@ export class CandidatePortalService {
         where: { id: candidateProfileId },
       }),
       this.prisma.candidateApplication.findFirst({
-        where: { candidateProfileId, mandateId },
+        where: {
+          candidateProfileId,
+          mandateId,
+          status: { not: 'WITHDRAWN' },
+        },
       }),
     ]);
 
@@ -811,7 +816,15 @@ export class CandidatePortalService {
     if ((this.prisma as any).claimScope?.findFirst) {
       const existingClaim = await (this.prisma as any).claimScope.findFirst({
         where: { candidateProfileId, mandateId },
-        include: { referral: { select: { status: true } } },
+        include: {
+          referral: {
+            select: {
+              id: true,
+              status: true,
+              consent: { select: { id: true, status: true, expiresAt: true } },
+            },
+          },
+        },
       });
       if (
         existingClaim &&
@@ -819,9 +832,36 @@ export class CandidatePortalService {
         new Date(existingClaim.ownershipExpiresAt).getTime() > Date.now()
       ) {
         const refStatus = existingClaim.referral?.status;
+        const consent = existingClaim.referral?.consent;
+        const isExpiredConsent =
+          refStatus === 'PENDING_CONSENT' &&
+          consent?.status === 'PENDING' &&
+          consent?.expiresAt &&
+          new Date(consent.expiresAt).getTime() < Date.now();
+        if (isExpiredConsent) {
+          await this.prisma.candidateConsent
+            ?.update?.({
+              where: { id: consent.id },
+              data: { status: ConsentStatus.EXPIRED },
+            })
+            ?.catch?.(() => undefined);
+          await this.prisma.referral
+            ?.update?.({
+              where: { id: existingClaim.referral.id },
+              data: { status: 'WITHDRAWN' },
+            })
+            ?.catch?.(() => undefined);
+          await (this.prisma as any).claimScope
+            ?.updateMany?.({
+              where: { referralId: existingClaim.referral.id, status: OwnershipStatus.ACTIVE },
+              data: { status: OwnershipStatus.EXPIRED, ownershipExpiresAt: new Date() },
+            })
+            ?.catch?.(() => undefined);
+        }
         const isReferralInactive =
-          refStatus &&
-          ['CANDIDATE_DECLINED', 'WITHDRAWN', 'EXPIRED'].includes(refStatus);
+          Boolean(isExpiredConsent) ||
+          (refStatus &&
+            ['CANDIDATE_DECLINED', 'WITHDRAWN'].includes(refStatus));
         if (!isReferralInactive) {
           if (
             existingClaim.sourceType === SourceType.DIRECT_APPLICATION ||
@@ -1172,6 +1212,23 @@ export class CandidatePortalService {
       );
     }
 
+    if (accepted) {
+      const mandate = consent.referral?.mandate;
+      if (mandate?.status && mandate.status !== 'ACTIVE') {
+        throw new BadRequestException(
+          'This mandate is no longer accepting referral acceptances.',
+        );
+      }
+      if (
+        mandate?.applicationDeadline &&
+        new Date(mandate.applicationDeadline).getTime() < Date.now()
+      ) {
+        throw new BadRequestException(
+          'The application deadline for this mandate has passed.',
+        );
+      }
+    }
+
     const newConsentStatus: ConsentStatus = accepted ? 'ACCEPTED' : 'DECLINED';
     const newReferralStatus = accepted
       ? 'CANDIDATE_ACCEPTED'
@@ -1196,24 +1253,40 @@ export class CandidatePortalService {
       }),
     ];
 
-    // If accepted and the mandate has a reward, create a RewardTracking record
+    // If accepted and the mandate has a reward, upsert RewardTracking so re-accepted referrals never collide on referralId
     if (accepted && consent.referral.mandate.referralRewardAmount) {
       const calculatedReward = calculateReferralReward(
         consent.referral.mandate,
       );
-      txOps.push(
-        this.prisma.rewardTracking.create({
-          data: {
-            referralId: consent.referralId,
-            mandateId: consent.referral.mandate.id,
-            orgId: consent.referral.mandate.orgId,
-            recruiterId: consent.referral.recruiterId,
-            rewardAmount: calculatedReward,
-            currency: consent.referral.mandate.currency,
-            status: 'POTENTIAL',
-          },
-        }),
-      );
+      const rewardDelegate: any = this.prisma.rewardTracking;
+      const rewardData = {
+        referralId: consent.referralId,
+        mandateId: consent.referral.mandate.id,
+        orgId: consent.referral.mandate.orgId,
+        recruiterId: consent.referral.recruiterId,
+        rewardAmount: calculatedReward,
+        currency: consent.referral.mandate.currency,
+        status: 'POTENTIAL',
+      };
+      if (typeof rewardDelegate?.upsert === 'function') {
+        txOps.push(
+          rewardDelegate.upsert({
+            where: { referralId: consent.referralId },
+            update: {
+              mandateId: rewardData.mandateId,
+              orgId: rewardData.orgId,
+              recruiterId: rewardData.recruiterId,
+              rewardAmount: rewardData.rewardAmount,
+              currency: rewardData.currency,
+              status: 'POTENTIAL',
+              notes: null,
+            },
+            create: rewardData,
+          }),
+        );
+      } else {
+        txOps.push(rewardDelegate.create({ data: rewardData }));
+      }
     }
 
     if (!accepted && (this.prisma as any).claimScope?.updateMany) {
@@ -1434,15 +1507,31 @@ export class CandidatePortalService {
       throw new NotFoundException('Candidate profile not found');
     }
 
-    if (
-      profile.resumeUrl &&
-      profile.resumeUrl.startsWith('resumes/') &&
-      !profile.resumeUrl.includes('..')
-    ) {
-      await this.fileUpload?.deleteFile(profile.resumeUrl).catch(() => undefined);
+    const originalEmail = profile.email;
+    const duplicateFilters: any[] = [];
+    if (profile.auth0Sub) duplicateFilters.push({ auth0Sub: profile.auth0Sub });
+    if (profile.emailHash) duplicateFilters.push({ emailHash: profile.emailHash });
+    if (originalEmail && !originalEmail.endsWith('@deleted.questedge.local')) {
+      duplicateFilters.push({ email: { equals: originalEmail, mode: 'insensitive' } });
+    }
+    const duplicateProfiles: CandidateProfile[] =
+      duplicateFilters.length > 0 && (this.prisma.candidateProfile as any).findMany
+        ? await this.prisma.candidateProfile.findMany({
+            where: { id: { not: profileId }, OR: duplicateFilters },
+          })
+        : [];
+    const allProfileIds = [profileId, ...duplicateProfiles.map((d) => d.id)];
+
+    for (const target of [profile, ...duplicateProfiles]) {
+      if (
+        target.resumeUrl &&
+        target.resumeUrl.startsWith('resumes/') &&
+        !target.resumeUrl.includes('..')
+      ) {
+        await this.fileUpload?.deleteFile(target.resumeUrl).catch(() => undefined);
+      }
     }
 
-    const originalEmail = profile.email;
     const anonymizedEmail = `erased-${profile.id.slice(0, 8)}@deleted.questedge.local`;
     const anonymizedEmailHash = crypto
       .createHash('sha256')
@@ -1452,28 +1541,28 @@ export class CandidatePortalService {
     const txOps: any[] = [
       // 1. Remove saved jobs
       this.prisma.savedJob.deleteMany({
-        where: { candidateProfileId: profileId },
+        where: { candidateProfileId: { in: allProfileIds } },
       }),
     ];
 
     if ((this.prisma as any).externalSavedJob?.deleteMany) {
       txOps.push(
         (this.prisma as any).externalSavedJob.deleteMany({
-          where: { candidateProfileId: profileId },
+          where: { candidateProfileId: { in: allProfileIds } },
         }),
       );
     }
     if ((this.prisma as any).externalJobClick?.deleteMany) {
       txOps.push(
         (this.prisma as any).externalJobClick.deleteMany({
-          where: { candidateProfileId: profileId },
+          where: { candidateProfileId: { in: allProfileIds } },
         }),
       );
     }
     if ((this.prisma as any).externalJobMatch?.deleteMany) {
       txOps.push(
         (this.prisma as any).externalJobMatch.deleteMany({
-          where: { candidateProfileId: profileId },
+          where: { candidateProfileId: { in: allProfileIds } },
         }),
       );
     }
@@ -1481,7 +1570,7 @@ export class CandidatePortalService {
     // 2. Expire any pending consents & active ownership claims
     txOps.push(
       this.prisma.candidateConsent.updateMany({
-        where: { candidateProfileId: profileId, status: ConsentStatus.PENDING },
+        where: { candidateProfileId: { in: allProfileIds }, status: ConsentStatus.PENDING },
         data: { status: ConsentStatus.EXPIRED },
       }),
     );
@@ -1490,7 +1579,7 @@ export class CandidatePortalService {
       txOps.push(
         (this.prisma as any).claimScope.updateMany({
           where: {
-            candidateProfileId: profileId,
+            candidateProfileId: { in: allProfileIds },
             status: OwnershipStatus.ACTIVE,
           },
           data: {
@@ -1523,37 +1612,65 @@ export class CandidatePortalService {
       );
     }
 
-    // 4. Anonymize the candidate profile PII
+    // 4. Anonymize primary + any unmerged duplicate CandidateProfile PII
+    const anonymizedFields = {
+      name: 'Deleted Candidate',
+      phone: null,
+      phoneHash: null,
+      auth0Sub: null,
+      headline: null,
+      currentCompany: null,
+      currentDesignation: null,
+      currentLocation: null,
+      resumeUrl: null,
+      skills: [],
+      education: [],
+      certifications: [],
+      projects: [],
+      preferredLocations: [],
+      preferredRoles: [],
+      preferredIndustries: [],
+      profileLinks: {},
+      isProfileComplete: false,
+      isActive: false,
+    };
     txOps.push(
       this.prisma.candidateProfile.update({
         where: { id: profileId },
         data: {
-          name: 'Deleted Candidate',
+          ...anonymizedFields,
           email: anonymizedEmail,
           emailHash: anonymizedEmailHash,
-          phone: null,
-          phoneHash: null,
-          auth0Sub: null,
-          headline: null,
-          currentCompany: null,
-          currentDesignation: null,
-          currentLocation: null,
-          resumeUrl: null,
-          skills: [],
-          education: [],
-          certifications: [],
-          projects: [],
-          preferredLocations: [],
-          preferredRoles: [],
-          preferredIndustries: [],
-          profileLinks: {},
-          isProfileComplete: false,
-          isActive: false,
         },
       }),
     );
+    for (const dup of duplicateProfiles) {
+      const dupAnonEmail = `erased-${dup.id.slice(0, 8)}@deleted.questedge.local`;
+      const dupAnonHash = crypto
+        .createHash('sha256')
+        .update(dupAnonEmail)
+        .digest('hex');
+      txOps.push(
+        this.prisma.candidateProfile.update({
+          where: { id: dup.id },
+          data: {
+            ...anonymizedFields,
+            email: dupAnonEmail,
+            emailHash: dupAnonHash,
+          },
+        }),
+      );
+    }
 
     await this.prisma.$transaction(txOps);
+    if (profile.auth0Sub) {
+      Auth0JwtStrategy.invalidateCache(profile.auth0Sub);
+    }
+    for (const dup of duplicateProfiles) {
+      if (dup.auth0Sub) {
+        Auth0JwtStrategy.invalidateCache(dup.auth0Sub);
+      }
+    }
 
     this.logger.log(
       `Candidate profile ${profileId} personal data successfully scrubbed and anonymized.`,

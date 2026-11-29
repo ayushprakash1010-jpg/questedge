@@ -14,6 +14,7 @@ import { RankingResponse } from './interfaces/ranking-result.interface';
 import { Prisma } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
+import { buildSsrfSafeAxiosConfig } from '../external-jobs/services/url-safety.util';
 
 /** Default scoring dimensions and weights */
 const DEFAULT_DIMENSION_WEIGHTS: Record<string, number> = {
@@ -1059,31 +1060,33 @@ export class ResumeRankingService {
       throw new Error(`Invalid resume URL: ${resumeUrl}`);
     }
 
-    const isHttpOrRelative =
-      normalizedUrl.startsWith('http://') ||
-      normalizedUrl.startsWith('https://') ||
-      normalizedUrl.startsWith('/');
-    const isStorageKey = !normalizedUrl.includes('://') && !normalizedUrl.startsWith('/');
+    const isHttpUrl =
+      normalizedUrl.startsWith('http://') || normalizedUrl.startsWith('https://');
+    const isStorageKey =
+      !normalizedUrl.includes('://') && !normalizedUrl.startsWith('/');
 
     let buffer: Buffer;
-    if (isHttpOrRelative) {
-      // Download the resume file via HTTP with timeout
-      let fileResponse: Response;
+    if (isHttpUrl) {
+      // Download external resume via SSRF-hardened HTTP client with redirect + size limits
       try {
-        fileResponse = await fetch(normalizedUrl, {
-          signal: AbortSignal.timeout(15_000),
+        const axios = require('axios');
+        const ssrfConfig = await buildSsrfSafeAxiosConfig(normalizedUrl, 3);
+        const fileResponse = await axios.get(normalizedUrl, {
+          ...ssrfConfig,
+          timeout: 15_000,
+          responseType: 'arraybuffer',
+          maxContentLength: 10 * 1024 * 1024,
+          maxBodyLength: 10 * 1024 * 1024,
         });
+        buffer = Buffer.from(fileResponse.data);
       } catch (err: any) {
         throw new Error(`Failed to download resume: ${err.message}`);
       }
-
-      if (!fileResponse.ok) {
-        throw new Error(`Failed to download resume: HTTP ${fileResponse.status}`);
-      }
-
-      const fileBuffer = await fileResponse.arrayBuffer();
-      buffer = Buffer.from(fileBuffer);
     } else if (isStorageKey) {
+      // Strictly allow scoped S3 resume keys — block cross-entity keys (offers/joining) & traversal
+      if (!/^resumes\/[^/\s]+\/[^/\s]+$/.test(normalizedUrl) || normalizedUrl.includes('..')) {
+        throw new Error(`Invalid resume storage key: ${normalizedUrl}`);
+      }
       if (!this.fileUpload) {
         throw new Error('Storage service unavailable for resume download');
       }

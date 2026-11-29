@@ -201,17 +201,41 @@ export class QuizService {
         include: { assessment: { include: { questions: true } } },
       });
       if (completed) {
+        const show = completed.assessment?.showResults !== false;
         return {
           attemptId: completed.id,
-          score: completed.score,
+          score: show ? completed.score : null,
           totalPoints: completed.assessment?.totalPoints ?? 100,
-          percentage: Number(completed.percentage).toFixed(1),
-          passed: completed.passed ?? false,
+          percentage: show ? Number(completed.percentage).toFixed(1) : null,
+          passed: show ? (completed.passed ?? false) : null,
           totalQuestions: completed.assessment?.questions?.length ?? 0,
-          correctAnswers: 0,
+          correctAnswers: null,
+          resultsHidden: !show,
         };
       }
       throw new BadRequestException('No active attempt found');
+    }
+
+    if (attempt.expiresAt && new Date(attempt.expiresAt).getTime() < Date.now()) {
+      await this.prisma.assessmentAttempt.update({
+        where: { id: attempt.id },
+        data: { status: 'TIMED_OUT', completedAt: new Date() },
+      });
+      throw new BadRequestException('Assessment link has expired');
+    }
+    if (
+      attempt.startedAt &&
+      attempt.assessment?.durationMinutes &&
+      Date.now() >
+        new Date(attempt.startedAt).getTime() +
+          attempt.assessment.durationMinutes * 60_000 +
+          60_000
+    ) {
+      await this.prisma.assessmentAttempt.update({
+        where: { id: attempt.id },
+        data: { status: 'TIMED_OUT', completedAt: new Date() },
+      });
+      throw new BadRequestException('Assessment time limit exceeded');
     }
 
     const questions = attempt.assessment.questions;
@@ -324,14 +348,16 @@ export class QuizService {
       });
     });
 
+    const showResults = attempt.assessment.showResults !== false;
     return {
       attemptId: attempt.id,
-      score: totalScore,
+      score: showResults ? totalScore : null,
       totalPoints: totalPossiblePoints,
-      percentage: percentage.toFixed(1),
-      passed,
+      percentage: showResults ? percentage.toFixed(1) : null,
+      passed: showResults ? passed : null,
       totalQuestions: questions.length,
-      correctAnswers: responseData.filter((r) => r.isCorrect).length,
+      correctAnswers: showResults ? responseData.filter((r) => r.isCorrect).length : null,
+      resultsHidden: !showResults,
     };
   }
 }

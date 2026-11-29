@@ -329,3 +329,27 @@ export function createSsrfSafeAgent() {
 
   return { httpAgent, httpsAgent };
 }
+
+/**
+ * Validates initial URL + returns pinned socket agents and redirect guard for Axios external fetches.
+ */
+export async function buildSsrfSafeAxiosConfig(urlStr: string, maxRedirects = 3) {
+  const safe = await isSafePublicUrlAsync(urlStr);
+  if (!safe) {
+    throw new Error(`SSRF Prevention: Blocked unsafe URL ${urlStr}`);
+  }
+  const { httpAgent, httpsAgent } = createSsrfSafeAgent();
+  return {
+    httpAgent,
+    httpsAgent,
+    maxRedirects,
+    beforeRedirect: (options: any) => {
+      const redirectUrl =
+        options.href ||
+        `${options.protocol || 'http:'}//${options.host}${options.path || ''}`;
+      if (!isSafePublicUrl(redirectUrl)) {
+        throw new Error(`SSRF Prevention: Blocked redirect to ${redirectUrl}`);
+      }
+    },
+  };
+}

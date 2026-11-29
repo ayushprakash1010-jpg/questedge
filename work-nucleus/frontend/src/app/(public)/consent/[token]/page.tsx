@@ -249,29 +249,48 @@ export default function ConsentPage() {
               </div>
             )}
 
-            {/* CTA buttons */}
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <button
-                onClick={() => handleRespond(false)}
-                disabled={responding}
-                className="py-3 rounded-xl border-2 border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50"
-              >
-                {responding ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : "❌ No, Thanks"}
-              </button>
-              <button
-                onClick={() => handleRespond(true)}
-                disabled={responding}
-                className="py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-semibold hover:from-indigo-700 hover:to-violet-700 shadow-md hover:shadow-lg transition-all disabled:opacity-50"
-              >
-                {responding ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : "✅ I Accept — Let's Go!"}
-              </button>
-            </div>
+            {consent && consent.status !== "PENDING" ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-center space-y-1.5">
+                <p className="text-sm font-semibold text-slate-800">
+                  {consent.status === "ACCEPTED"
+                    ? "You have already accepted this referral."
+                    : consent.status === "DECLINED"
+                      ? "You have already declined this referral."
+                      : "This referral consent link has expired."}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {consent.status === "EXPIRED"
+                    ? "Ask the recruiter to resend a fresh referral link, or apply directly on the job board."
+                    : "No further action is required."}
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* CTA buttons */}
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <button
+                    onClick={() => handleRespond(false)}
+                    disabled={responding}
+                    className="py-3 rounded-xl border-2 border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50 transition-colors disabled:opacity-50"
+                  >
+                    {responding ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : "❌ No, Thanks"}
+                  </button>
+                  <button
+                    onClick={() => handleRespond(true)}
+                    disabled={responding}
+                    className="py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-semibold hover:from-indigo-700 hover:to-violet-700 shadow-md hover:shadow-lg transition-all disabled:opacity-50"
+                  >
+                    {responding ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : "✅ I Accept — Let's Go!"}
+                  </button>
+                </div>
 
-            <p className="text-xs text-slate-400 text-center">
-              By clicking &quot;I Accept&quot;, you agree to our{" "}
-              <a href="/privacy-policy" className="underline text-indigo-500">Privacy Policy</a> and{" "}
-              <a href="/terms-of-service" className="underline text-indigo-500">Terms of Service</a>
-            </p>
+                <p className="text-xs text-slate-400 text-center">
+                  By clicking &quot;I Accept&quot;, you agree to our{" "}
+                  <a href="/privacy-policy" className="underline text-indigo-500">Privacy Policy</a> and{" "}
+                  <a href="/terms-of-service" className="underline text-indigo-500">Terms of Service</a>
+                </p>
+              </>
+            )}
           </div>
         </div>
 

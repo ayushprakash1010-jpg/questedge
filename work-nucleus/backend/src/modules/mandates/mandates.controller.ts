@@ -25,6 +25,8 @@ import { MandatesService } from './mandates.service';
 import { CreateMandateDto } from './dto/create-mandate.dto';
 import { UpdateMandateDto } from './dto/update-mandate.dto';
 import { FilterMandateDto } from './dto/filter-mandate.dto';
+import { GenerateMandateDto } from './dto/generate-mandate.dto';
+import { UpdateReferralStatusDto } from './dto/update-referral-status.dto';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserTypes } from '../../auth/decorators/user-types.decorator';
@@ -67,12 +69,9 @@ export class MandatesController {
   @UserTypes(UserType.COMPANY_ADMIN, UserType.COMPANY_USER)
   @Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER)
   @ApiOperation({ summary: 'Company: Generate a mandate using AI' })
-  async generateMandate(@Body() body: { prompt: string }) {
+  async generateMandate(@Body() body: GenerateMandateDto) {
     if (typeof body?.prompt !== 'string' || body.prompt.trim().length === 0) {
       throw new BadRequestException('Prompt is required');
-    }
-    if (body.prompt.length > 50_000) {
-      throw new BadRequestException('Prompt must be 50,000 characters or fewer');
     }
     return this.aiScreening.generateMandate(body.prompt);
   }
@@ -413,7 +412,7 @@ export class MandatesController {
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('referralId', ParseUUIDPipe) referralId: string,
-    @Body() body: { status: string; notes?: string },
+    @Body() body: UpdateReferralStatusDto,
   ) {
     return this.mandatesService.updateReferralStatus(
       user.orgId,

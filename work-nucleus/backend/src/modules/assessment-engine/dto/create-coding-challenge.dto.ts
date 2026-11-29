@@ -8,7 +8,7 @@ import {
   MinLength,
   IsObject,
 } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Difficulty } from '@prisma/client';
 
 export class CreateCodingChallengeDto {
@@ -91,4 +91,6 @@ export class CreateCodingChallengeDto {
   @IsOptional()
   orderIndex?: number;
 }
+
+export class UpdateCodingChallengeDto extends PartialType(CreateCodingChallengeDto) {}
 

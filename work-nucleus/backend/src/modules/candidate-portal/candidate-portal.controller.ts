@@ -402,8 +402,8 @@ export class CandidatePortalController {
     @Body() dto: ConsentResponseDto,
     @Req() req: Request,
   ) {
-    const ipAddress =
-      (req.headers['x-forwarded-for'] as string) || req.ip || 'unknown';
+    // Express `trust proxy = 1` resolves req.ip cleanly without trusting spoofable forwarded headers.
+    const ipAddress = req.ip || 'unknown';
     return this.candidatePortalService.respondToConsent(
       token,
       dto.accepted,

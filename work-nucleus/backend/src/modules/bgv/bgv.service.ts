@@ -31,6 +31,17 @@ import { BgvAiService, BgvAiSummary } from './services/bgv-ai.service';
 export class BgvService {
   private readonly logger = new Logger(BgvService.name);
   private readonly otpFailedAttempts = new Map<string, number>();
+  private readonly otpLastSentAt = new Map<string, number>();
+  private static readonly OTP_RESEND_COOLDOWN_MS = 30_000;
+  private static readonly OTP_BATCH_ATTEMPTS = 5;
+  private static readonly OTP_MAX_TOTAL_ATTEMPTS = 10;
+
+  private maskEmail(email?: string | null): string {
+    if (!email || !email.includes('@')) return '***';
+    const [local, domain] = email.split('@');
+    const prefix = local.slice(0, Math.min(2, local.length));
+    return `${prefix}***@${domain}`;
+  }
 
   private hashConsentOtp(profileId: string, otp: string): string {
     return createHash('sha256')
@@ -175,7 +186,7 @@ export class BgvService {
 
   // ── Consent flow (token-gated) ────────────────────────────────
 
-  async findByConsentToken(token: string) {
+  private async findRawByConsentToken(token: string) {
     const p = await this.prisma.bgvProfile.findUnique({
       where: { consentToken: token },
       include: {
@@ -190,18 +201,50 @@ export class BgvService {
     return p;
   }
 
+  async findByConsentToken(token: string) {
+    const p = await this.findRawByConsentToken(token);
+    return {
+      id: p.id,
+      status: p.status,
+      retentionDays: p.retentionDays,
+      vendor: p.vendor,
+      organization: p.organization ? { name: p.organization.name } : undefined,
+      candidate: p.candidate
+        ? {
+            name: p.candidate.name,
+            email: this.maskEmail(p.candidate.email),
+          }
+        : undefined,
+      checks: (p.checks ?? []).map((c: any) => ({ type: c.type })),
+    };
+  }
+
   async startConsent(token: string, ipAddress: string | undefined) {
-    const p = await this.findByConsentToken(token);
+    const p = await this.findRawByConsentToken(token);
     if (p.status !== BgvProfileStatus.CONSENT_PENDING) {
       throw new BadRequestException(`Consent already ${p.status}`);
     }
+    if (
+      (this.otpFailedAttempts.get(p.id) || 0) >=
+      BgvService.OTP_MAX_TOTAL_ATTEMPTS
+    ) {
+      throw new BadRequestException(
+        'Too many failed OTP attempts. Please ask HR to re-issue your BGV consent link.',
+      );
+    }
+    const lastSent = this.otpLastSentAt.get(p.id) || 0;
+    if (lastSent > 0 && Date.now() - lastSent < BgvService.OTP_RESEND_COOLDOWN_MS) {
+      throw new BadRequestException(
+        'Please wait before requesting another OTP.',
+      );
+    }
     const otp = randomInt(100000, 999999).toString();
     const exp = new Date(Date.now() + 10 * 60 * 1000);
-    this.otpFailedAttempts.delete(p.id);
     await this.prisma.bgvProfile.update({
       where: { id: p.id },
       data: { consentOtp: this.hashConsentOtp(p.id, otp), consentOtpExp: exp },
     });
+    this.otpLastSentAt.set(p.id, Date.now());
 
     const hasEmailChannel =
       Boolean(
@@ -247,9 +290,17 @@ export class BgvService {
     signedName: string,
     ipAddress: string | undefined,
   ) {
-    const p = await this.findByConsentToken(token);
+    const p = await this.findRawByConsentToken(token);
     if (p.status !== BgvProfileStatus.CONSENT_PENDING) {
       throw new BadRequestException(`Consent already ${p.status}`);
+    }
+    if (
+      (this.otpFailedAttempts.get(p.id) || 0) >=
+      BgvService.OTP_MAX_TOTAL_ATTEMPTS
+    ) {
+      throw new BadRequestException(
+        'Too many failed OTP attempts. Please ask HR to re-issue your BGV consent link.',
+      );
     }
     if (!p.consentOtp || !p.consentOtpExp)
       throw new BadRequestException('OTP not yet sent');
@@ -257,20 +308,22 @@ export class BgvService {
       throw new BadRequestException('OTP expired — request a new one');
     if (!this.verifyOtpMatch(p.id, otp, p.consentOtp)) {
       const nextAttempts = (this.otpFailedAttempts.get(p.id) || 0) + 1;
-      if (nextAttempts >= 5) {
-        this.otpFailedAttempts.delete(p.id);
+      this.otpFailedAttempts.set(p.id, nextAttempts);
+      if (nextAttempts % BgvService.OTP_BATCH_ATTEMPTS === 0) {
         await this.prisma.bgvProfile.update({
           where: { id: p.id },
           data: { consentOtp: null, consentOtpExp: null },
         });
         throw new BadRequestException(
-          'Too many failed OTP attempts. Please request a new OTP.',
+          nextAttempts >= BgvService.OTP_MAX_TOTAL_ATTEMPTS
+            ? 'Too many failed OTP attempts. Please ask HR to re-issue your BGV consent link.'
+            : 'Too many failed OTP attempts. Please request a new OTP.',
         );
       }
-      this.otpFailedAttempts.set(p.id, nextAttempts);
       throw new BadRequestException('Invalid OTP');
     }
     this.otpFailedAttempts.delete(p.id);
+    this.otpLastSentAt.delete(p.id);
 
     const ipHash = ipAddress
       ? createHash('sha256').update(ipAddress).digest('hex')

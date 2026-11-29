@@ -1,5 +1,6 @@
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -9,6 +10,17 @@ import {
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { MandateStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
+
+export const MANDATE_SORT_FIELDS = [
+  'publishedAt',
+  'createdAt',
+  'updatedAt',
+  'referralRewardAmount',
+  'compensationMin',
+  'compensationMax',
+  'applicationDeadline',
+  'title',
+] as const;
 
 export class FilterMandateDto {
   @ApiPropertyOptional({
@@ -82,13 +94,19 @@ export class FilterMandateDto {
   @Type(() => Number)
   limit?: number = 20;
 
-  @ApiPropertyOptional({ description: 'Sort field', example: 'createdAt' })
+  @ApiPropertyOptional({
+    description: 'Sort field',
+    example: 'createdAt',
+    enum: [...MANDATE_SORT_FIELDS, 'rewardAmount'],
+  })
   @IsOptional()
   @IsString()
+  @IsIn([...MANDATE_SORT_FIELDS, 'rewardAmount'])
   sortBy?: string = 'publishedAt';
 
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
   @IsOptional()
   @IsString()
+  @IsIn(['asc', 'desc'])
   sortOrder?: 'asc' | 'desc' = 'desc';
 }

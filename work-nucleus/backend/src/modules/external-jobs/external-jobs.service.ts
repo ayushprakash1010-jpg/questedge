@@ -479,13 +479,15 @@ export class ExternalJobsService {
       throw new NotFoundException('External job not found');
     }
 
-    // Trigger an immediate URL verification probe on this job
+    // Trigger an immediate URL verification probe on this job with SSRF protection
     let confirmedDead = false;
     try {
       const axios = require('axios');
+      const { buildSsrfSafeAxiosConfig } = await import('./services/url-safety.util');
+      const ssrfConfig = await buildSsrfSafeAxiosConfig(job.applyUrl, 5);
       const response = await axios.get(job.applyUrl, {
+        ...ssrfConfig,
         timeout: 5000,
-        maxRedirects: 5,
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',

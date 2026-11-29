@@ -15,6 +15,7 @@ import { Roles } from '../../auth/decorators/roles.decorator';
 import { AuditService } from '../audit/audit.service';
 import { ApproveOfferDto } from './dto/approve-offer.dto';
 import { CreateOfferDto } from './dto/create-offer.dto';
+import { DraftOfferBodyDto, RenderOfferDto } from './dto/render-offer.dto';
 import { OfferAiService } from './services/offer-ai.service';
 import { OfferApprovalService } from './services/offer-approval.service';
 import { OfferESignService } from './services/offer-esign.service';
@@ -142,7 +143,7 @@ export class OffersController {
   async renderDoc(
     @CurrentUser('orgId') orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body?: { customBody?: string },
+    @Body() body?: RenderOfferDto,
   ) {
     await this.service.findOne(orgId, id);
     return this.render.render(id, body?.customBody);
@@ -169,7 +170,7 @@ export class OffersController {
   async draftBody(
     @CurrentUser('orgId') orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: { tone?: string },
+    @Body() body: DraftOfferBodyDto,
   ) {
     await this.service.findOne(orgId, id);
     return this.ai.draftOfferBody(id, body?.tone);

@@ -210,18 +210,48 @@ export class ReferralsService {
         },
       },
     });
-    const existingReferral = await this.prisma.referral.findFirst({
+    let existingReferral = await this.prisma.referral.findFirst({
       where: {
         mandateId: mandate.id,
         candidateProfileId: candidate.id,
       },
+      include: { consent: true },
     });
 
-    const isReferralInactive =
+    // Release unanswered expired 7-day consent invitations so candidates are not locked for 180 days
+    if (
       existingReferral &&
-      ['CANDIDATE_DECLINED', 'WITHDRAWN', 'EXPIRED'].includes(
-        String(existingReferral.status),
-      );
+      existingReferral.status === ReferralStatus.PENDING_CONSENT &&
+      existingReferral.consent?.status === ConsentStatus.PENDING &&
+      new Date(existingReferral.consent.expiresAt).getTime() < Date.now()
+    ) {
+      const now = new Date();
+      await this.prisma.candidateConsent
+        ?.update?.({
+          where: { id: existingReferral.consent.id },
+          data: { status: ConsentStatus.EXPIRED },
+        })
+        ?.catch?.(() => undefined);
+      await this.prisma.referral
+        ?.update?.({
+          where: { id: existingReferral.id },
+          data: { status: ReferralStatus.WITHDRAWN },
+        })
+        ?.catch?.(() => undefined);
+      await this.prisma.claimScope
+        ?.updateMany?.({
+          where: { referralId: existingReferral.id, status: OwnershipStatus.ACTIVE },
+          data: { status: OwnershipStatus.EXPIRED, ownershipExpiresAt: now },
+        })
+        ?.catch?.(() => undefined);
+      existingReferral = { ...existingReferral, status: ReferralStatus.WITHDRAWN };
+    }
+
+    const isReferralInactive = Boolean(
+      existingReferral &&
+        (existingReferral.status === ReferralStatus.CANDIDATE_DECLINED ||
+          existingReferral.status === ReferralStatus.WITHDRAWN),
+    );
 
     if (existingReferral && !isReferralInactive) {
       throw new ConflictException(
@@ -229,15 +259,39 @@ export class ReferralsService {
       );
     }
 
+    const isPriorClaimFromThisInactiveReferral =
+      Boolean(isReferralInactive && existingClaim) &&
+      (existingClaim!.sourceType === SourceType.RECRUITER_REFERRAL ||
+        existingClaim!.sourceType === SourceType.EMPLOYEE_REFERRAL) &&
+      (!existingClaim!.referralId ||
+        existingClaim!.referralId === existingReferral?.id);
+
     if (
       existingClaim &&
       existingClaim.status === OwnershipStatus.ACTIVE &&
       new Date(existingClaim.ownershipExpiresAt) > new Date() &&
-      !isReferralInactive
+      !isPriorClaimFromThisInactiveReferral
     ) {
       throw new ConflictException(
         'This candidate is already locked by another recruiter or direct application for this mandate.',
       );
+    }
+
+    if ((this.prisma as any).candidateApplication?.findFirst) {
+      const activeDirectApp = await (this.prisma as any).candidateApplication.findFirst({
+        where: {
+          candidateProfileId: candidate.id,
+          mandateId: mandate.id,
+          referralId: null,
+          status: { notIn: ['WITHDRAWN', 'REJECTED'] },
+        },
+        select: { id: true },
+      });
+      if (activeDirectApp) {
+        throw new ConflictException(
+          'This candidate already has an active direct application for this mandate.',
+        );
+      }
     }
 
     // 5. Generate secure consent token

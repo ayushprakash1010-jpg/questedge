@@ -147,8 +147,10 @@ export class CodingService {
     }
     const attempt = await this.prisma.assessmentAttempt.findFirst({
       where: { accessToken: token, status: { in: ['NOT_STARTED', 'IN_PROGRESS'] } },
+      include: { assessment: { select: { durationMinutes: true } } },
     });
     if (!attempt) throw new BadRequestException('No active attempt found');
+    await this.assertAttemptWithinWindow(attempt);
     if (attempt.status === 'NOT_STARTED') {
       await this.prisma.assessmentAttempt.update({
         where: { id: attempt.id },
@@ -207,8 +209,10 @@ export class CodingService {
     }
     const attempt = await this.prisma.assessmentAttempt.findFirst({
       where: { accessToken: token, status: { in: ['NOT_STARTED', 'IN_PROGRESS'] } },
+      include: { assessment: { select: { durationMinutes: true } } },
     });
     if (!attempt) throw new BadRequestException('No active attempt found');
+    await this.assertAttemptWithinWindow(attempt);
     if (attempt.status === 'NOT_STARTED') {
       await this.prisma.assessmentAttempt.update({
         where: { id: attempt.id },
@@ -311,11 +315,12 @@ export class CodingService {
       include: { assessment: true },
     });
     if (!attempt) throw new BadRequestException('No active attempt found');
+    await this.assertAttemptWithinWindow(attempt);
 
     const percentage = Number(attempt.percentage);
     const passed = percentage >= attempt.assessment.passingPercentage;
 
-    return this.prisma.assessmentAttempt.update({
+    const updated = await this.prisma.assessmentAttempt.update({
       where: { id: attempt.id },
       data: {
         status: 'COMPLETED',
@@ -324,6 +329,46 @@ export class CodingService {
         passed,
       },
     });
+
+    if (attempt.assessment.showResults === false) {
+      return {
+        ...updated,
+        score: null,
+        percentage: null,
+        passed: null,
+      };
+    }
+    return updated;
+  }
+
+  private async assertAttemptWithinWindow(attempt: {
+    id: string;
+    expiresAt?: Date | null;
+    startedAt?: Date | null;
+    assessment?: { durationMinutes?: number | null } | null;
+  }): Promise<void> {
+    const now = Date.now();
+    if (attempt.expiresAt && new Date(attempt.expiresAt).getTime() < now) {
+      await this.prisma.assessmentAttempt.update({
+        where: { id: attempt.id },
+        data: { status: 'TIMED_OUT', completedAt: new Date() },
+      });
+      throw new BadRequestException('Assessment link has expired');
+    }
+    if (
+      attempt.startedAt &&
+      attempt.assessment?.durationMinutes &&
+      now >
+        new Date(attempt.startedAt).getTime() +
+          attempt.assessment.durationMinutes * 60_000 +
+          60_000
+    ) {
+      await this.prisma.assessmentAttempt.update({
+        where: { id: attempt.id },
+        data: { status: 'TIMED_OUT', completedAt: new Date() },
+      });
+      throw new BadRequestException('Assessment time limit exceeded');
+    }
   }
 
   // ── Judge0 API Integration ────────────────────────────────────

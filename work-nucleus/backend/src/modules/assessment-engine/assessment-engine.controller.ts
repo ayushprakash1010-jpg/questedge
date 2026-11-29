@@ -29,9 +29,11 @@ import {
   CreateAssessmentDto,
   UpdateAssessmentDto,
   CreateQuestionDto,
+  UpdateQuestionDto,
   GenerateAiQuestionsDto,
   BatchCreateQuestionsDto,
   CreateCodingChallengeDto,
+  UpdateCodingChallengeDto,
   SubmitQuizDto,
   RunCodeDto,
   SubmitCodeDto,
@@ -221,7 +223,7 @@ export class AssessmentEngineController {
   updateQuestion(
     @Param('id', ParseUUIDPipe) assessmentId: string,
     @Param('questionId', ParseUUIDPipe) questionId: string,
-    @Body() dto: Partial<CreateQuestionDto>,
+    @Body() dto: UpdateQuestionDto,
     @CurrentUser('orgId') orgId: string,
   ) {
     return this.quizService.updateQuestion(assessmentId, questionId, dto, orgId);
@@ -275,7 +277,7 @@ export class AssessmentEngineController {
   updateChallenge(
     @Param('id', ParseUUIDPipe) assessmentId: string,
     @Param('challengeId', ParseUUIDPipe) challengeId: string,
-    @Body() dto: Partial<CreateCodingChallengeDto>,
+    @Body() dto: UpdateCodingChallengeDto,
     @CurrentUser('orgId') orgId: string,
   ) {
     return this.codingService.updateChallenge(assessmentId, challengeId, dto, orgId);

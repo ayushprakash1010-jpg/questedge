@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, MinLength } from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class StartConsentDto {}
 
@@ -23,4 +23,12 @@ export class OverrideFindingDto {
   @IsString()
   @MinLength(5)
   justification!: string;
+}
+
+export class CancelBgvDto {
+  @ApiProperty({ description: 'Reason for cancelling BGV profile' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  reason!: string;
 }

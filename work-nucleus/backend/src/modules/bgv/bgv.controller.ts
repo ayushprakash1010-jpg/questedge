@@ -14,7 +14,7 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { AuditService } from '../audit/audit.service';
 import { BgvService } from './bgv.service';
-import { OverrideFindingDto } from './dto/consent.dto';
+import { CancelBgvDto, OverrideFindingDto } from './dto/consent.dto';
 import { InitiateBgvDto } from './dto/initiate-bgv.dto';
 
 @ApiTags('BGV (v2)')
@@ -91,7 +91,7 @@ export class BgvController {
     @CurrentUser('orgId') orgId: string,
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: { reason: string },
+    @Body() body: CancelBgvDto,
   ) {
     const result = await this.service.cancelProfile(orgId, id, body.reason);
     await this.audit?.logSafe({

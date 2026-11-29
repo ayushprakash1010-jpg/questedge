@@ -2,18 +2,46 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateCandidateDto } from './dto/create-candidate.dto';
 import { UpdateCandidateDto } from './dto/update-candidate.dto';
 import { QueryCandidatesDto } from './dto/query-candidates.dto';
 import { Prisma } from '@prisma/client';
+import { isSafePublicUrlAsync } from '../external-jobs/services/url-safety.util';
 
 @Injectable()
 export class CandidatesService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async validateResumeUrl(
+    orgId: string,
+    resumeUrl?: string,
+    existingResumeUrl?: string | null,
+  ): Promise<void> {
+    if (!resumeUrl) return;
+    const trimmed = resumeUrl.trim();
+    if (!trimmed) return;
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      const safe = await isSafePublicUrlAsync(trimmed);
+      if (!safe) {
+        throw new BadRequestException('Invalid or unsafe resume URL');
+      }
+      return;
+    }
+    if (existingResumeUrl && trimmed === existingResumeUrl) {
+      return;
+    }
+    if (!trimmed.startsWith(`resumes/${orgId}/`) || trimmed.includes('..')) {
+      throw new BadRequestException(
+        'Resume storage key must be an HTTPS URL or belong to your organization',
+      );
+    }
+  }
+
   async create(orgId: string, dto: CreateCandidateDto) {
+    await this.validateResumeUrl(orgId, dto.resumeUrl);
     const existing = await this.prisma.candidate.findUnique({
       where: { orgId_email: { orgId, email: dto.email } },
     });
@@ -386,7 +414,8 @@ export class CandidatesService {
   }
 
   async update(orgId: string, id: string, dto: UpdateCandidateDto) {
-    await this.findOne(orgId, id);
+    const existing = await this.findOne(orgId, id);
+    await this.validateResumeUrl(orgId, dto.resumeUrl, existing.resumeUrl);
     return this.prisma.candidate.update({
       where: { id },
       data: {

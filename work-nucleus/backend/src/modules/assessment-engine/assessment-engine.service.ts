@@ -265,7 +265,7 @@ export class AssessmentEngineService {
 
   async getPublicAssessmentInfo(assessmentId: string) {
     const assessment = await this.prisma.hiringAssessment.findFirst({
-      where: { id: assessmentId },
+      where: { id: assessmentId, isActive: true },
       select: {
         id: true,
         title: true,
@@ -289,7 +289,7 @@ export class AssessmentEngineService {
 
   async publicSelfRegister(assessmentId: string, dto: { name: string; email: string }) {
     const assessment = await this.prisma.hiringAssessment.findFirst({
-      where: { id: assessmentId },
+      where: { id: assessmentId, isActive: true },
     });
     if (!assessment) throw new NotFoundException('Assessment not found');
     if (assessment.type === 'VIDEO_INTERVIEW') {
@@ -304,10 +304,19 @@ export class AssessmentEngineService {
       throw new BadRequestException('Please enter a valid email address.');
     }
 
-    // Find or create candidate profile
+    // Never allow unauthenticated self-registration to attach attempts onto an existing authenticated account
     let candidate = await this.prisma.candidateProfile.findFirst({
       where: { email },
     });
+    if (
+      candidate &&
+      candidate.auth0Sub &&
+      !candidate.auth0Sub.startsWith('guest_')
+    ) {
+      throw new ConflictException(
+        'An account with this email already exists. Please use your invited assessment link or contact the hiring team.',
+      );
+    }
     if (!candidate) {
       candidate = await this.prisma.candidateProfile.create({
         data: {
@@ -420,6 +429,9 @@ export class AssessmentEngineService {
 
     return {
       ...attempt,
+      ...(attempt.assessment?.showResults === false
+        ? { score: null, percentage: null, passed: null }
+        : {}),
       assessment: sanitizedAssessment,
     };
   }
@@ -539,10 +551,23 @@ export class AssessmentEngineService {
       where: { accessToken: token },
     });
     if (!attempt) throw new NotFoundException('Assessment attempt not found');
+    if (attempt.expiresAt && new Date() > new Date(attempt.expiresAt)) {
+      throw new BadRequestException('Assessment link has expired');
+    }
 
     if (attempt.status === 'COMPLETED' || attempt.status === 'TIMED_OUT') {
       return { id: attempt.id, tabSwitchCount: attempt.tabSwitchCount, fullscreenExits: attempt.fullscreenExits };
     }
+
+    // Anti-cheat counters are monotonic — never let clients reset or decrease counts
+    const nextTabSwitches =
+      typeof data.tabSwitchCount === 'number'
+        ? Math.max(attempt.tabSwitchCount ?? 0, Math.max(0, data.tabSwitchCount))
+        : undefined;
+    const nextFullscreenExits =
+      typeof data.fullscreenExits === 'number'
+        ? Math.max(attempt.fullscreenExits ?? 0, Math.max(0, data.fullscreenExits))
+        : undefined;
 
     return this.prisma.assessmentAttempt.update({
       where: { id: attempt.id },
@@ -551,8 +576,8 @@ export class AssessmentEngineService {
           status: 'IN_PROGRESS',
           startedAt: attempt.startedAt || new Date(),
         }),
-        ...(data.tabSwitchCount !== undefined && { tabSwitchCount: data.tabSwitchCount }),
-        ...(data.fullscreenExits !== undefined && { fullscreenExits: data.fullscreenExits }),
+        ...(nextTabSwitches !== undefined && { tabSwitchCount: nextTabSwitches }),
+        ...(nextFullscreenExits !== undefined && { fullscreenExits: nextFullscreenExits }),
       },
       select: { id: true, tabSwitchCount: true, fullscreenExits: true },
     });

@@ -1,4 +1,19 @@
-import { IsString, IsOptional, IsInt, IsUUID, IsArray, IsObject, IsBoolean, IsNumber, Min, Max, IsIn, IsNotEmpty } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsInt,
+  IsUUID,
+  IsArray,
+  IsObject,
+  IsBoolean,
+  IsNumber,
+  Min,
+  Max,
+  IsIn,
+  IsNotEmpty,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class SubmitQuizResponseDto {
@@ -25,6 +40,8 @@ export class SubmitQuizResponseDto {
 export class SubmitQuizDto {
   @ApiProperty({ type: [SubmitQuizResponseDto] })
   @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SubmitQuizResponseDto)
   responses: SubmitQuizResponseDto[];
 }
 
@@ -56,11 +73,13 @@ export class SubmitCodeDto extends RunCodeDto {}
 export class UpdateAntiCheatDto {
   @ApiPropertyOptional()
   @IsInt()
+  @Min(0)
   @IsOptional()
   tabSwitchCount?: number;
 
   @ApiPropertyOptional()
   @IsInt()
+  @Min(0)
   @IsOptional()
   fullscreenExits?: number;
 }

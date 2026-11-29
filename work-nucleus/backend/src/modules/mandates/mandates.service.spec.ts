@@ -388,4 +388,33 @@ describe('MandatesService', () => {
       ]),
     );
   });
+
+  it('sanitizes invalid sortBy fields and throttles repeated global autoCloseExpiredMandates calls', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    prisma.mandate.findMany = jest.fn().mockResolvedValue([]);
+    prisma.mandate.count = jest.fn().mockResolvedValue(0);
+
+    await service.publicDiscover({
+      page: 1,
+      limit: 20,
+      sortBy: 'internalSecretField',
+      sortOrder: 'asc',
+    } as any);
+    await service.publicDiscover({
+      page: 1,
+      limit: 20,
+      sortBy: 'rewardAmount',
+      sortOrder: 'desc',
+    } as any);
+
+    expect(prisma.mandate.findMany.mock.calls[0][0].orderBy).toEqual({
+      publishedAt: 'asc',
+    });
+    expect(prisma.mandate.findMany.mock.calls[1][0].orderBy).toEqual({
+      referralRewardAmount: 'desc',
+    });
+    // Second global autoClose call within 60s window is throttled
+    expect(prisma.mandate.updateMany).toHaveBeenCalledTimes(1);
+  });
 });

@@ -8,6 +8,10 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CompensationService } from '../compensation/compensation.service';
 import { CreateOfferDto } from './dto/create-offer.dto';
+import {
+  assertOfferCanRespond,
+  expireOfferIfNeeded,
+} from './offer-status.util';
 import { OfferApprovalService } from './services/offer-approval.service';
 
 @Injectable()
@@ -133,7 +137,7 @@ export class OffersService {
       },
     });
     if (!offer) throw new NotFoundException('Offer not found');
-    return offer;
+    return expireOfferIfNeeded(this.prisma, offer);
   }
 
   async list(
@@ -217,19 +221,22 @@ export class OffersService {
       where: { candidateToken: token },
     });
     if (!offer) throw new NotFoundException('Offer not found');
+    const current = await expireOfferIfNeeded(this.prisma, offer);
     if (
-      offer.status !== OfferStatus.SENT &&
-      offer.status !== OfferStatus.VIEWED
+      current.status !== OfferStatus.SENT &&
+      current.status !== OfferStatus.VIEWED
     ) {
-      return offer;
+      return current;
     }
-    if (offer.firstViewedAt) return offer;
+    if (current.firstViewedAt) return current;
     return this.prisma.offer.update({
-      where: { id: offer.id },
+      where: { id: current.id },
       data: {
         firstViewedAt: new Date(),
         status:
-          offer.status === OfferStatus.SENT ? OfferStatus.VIEWED : offer.status,
+          current.status === OfferStatus.SENT
+            ? OfferStatus.VIEWED
+            : current.status,
       },
     });
   }
@@ -239,22 +246,19 @@ export class OffersService {
       where: { candidateToken: token },
     });
     if (!offer) throw new NotFoundException('Offer not found');
-    const closed: OfferStatus[] = [
-      OfferStatus.ACCEPTED,
-      OfferStatus.DECLINED,
-      OfferStatus.REVOKED,
-    ];
-    if (closed.includes(offer.status)) {
-      throw new BadRequestException(`Offer is already ${offer.status}`);
-    }
+    const current = await assertOfferCanRespond(
+      this.prisma,
+      offer,
+      'declined',
+    );
     return this.prisma.offer.update({
-      where: { id: offer.id },
+      where: { id: current.id },
       data: {
         status: OfferStatus.DECLINED,
         declinedAt: new Date(),
         declineReason: reason,
         negotiationLog: [
-          ...((offer.negotiationLog as unknown as any[]) ?? []),
+          ...((current.negotiationLog as unknown as any[]) ?? []),
           { type: 'DECLINE', reason, comment, at: new Date().toISOString() },
         ] as any,
       },
@@ -270,15 +274,12 @@ export class OffersService {
       where: { candidateToken: token },
     });
     if (!offer) throw new NotFoundException('Offer not found');
-    if (
-      offer.status !== OfferStatus.SENT &&
-      offer.status !== OfferStatus.VIEWED
-    ) {
-      throw new BadRequestException(
-        'Offer is not in a state that accepts negotiation',
-      );
-    }
-    const log = (offer.negotiationLog as unknown as any[]) ?? [];
+    const current = await assertOfferCanRespond(
+      this.prisma,
+      offer,
+      'negotiated',
+    );
+    const log = (current.negotiationLog as unknown as any[]) ?? [];
     log.push({
       type: 'NEGOTIATE',
       comment,
@@ -286,7 +287,7 @@ export class OffersService {
       at: new Date().toISOString(),
     });
     return this.prisma.offer.update({
-      where: { id: offer.id },
+      where: { id: current.id },
       data: { negotiationLog: log as any },
     });
   }

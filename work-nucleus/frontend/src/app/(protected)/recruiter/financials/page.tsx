@@ -5,6 +5,10 @@ import { getRecruiterRewards } from "@/lib/marketplace-api";
 import { IndianRupee, Loader2, CreditCard, Wallet, Clock, ArrowUpRight, History, AlertTriangle, TrendingUp } from "lucide-react";
 import { useRouter } from "next/navigation";
 
+const ALLOW_SIMULATED_PAYOUTS =
+  process.env.NODE_ENV !== "production" ||
+  process.env.NEXT_PUBLIC_ENABLE_SIMULATED_PAYOUTS === "true";
+
 export default function RecruiterFinancialsPage() {
   const router = useRouter();
   const [data, setData] = useState<{ rewards: any[]; pipelinePotential: number } | null>(null);
@@ -82,13 +86,15 @@ export default function RecruiterFinancialsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Demo / Sandbox Banner (P0-10) */}
-      <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-amber-800 text-sm flex items-center justify-between">
-        <div className="flex items-center gap-2 max-w-5xl">
-          <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-          <span><strong>Sandbox Demo Mode:</strong> Escrow deposits and bounty settlements are simulated for preview purposes. Real payment gateway ledger integration is in active development.</span>
+      {ALLOW_SIMULATED_PAYOUTS && (
+        <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 text-amber-800 text-sm flex items-center justify-between">
+          <div className="flex items-center gap-2 max-w-5xl">
+            <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+            <span><strong>Sandbox Demo Mode:</strong> Escrow deposits and bounty settlements are simulated for preview purposes. Real payment gateway ledger integration is in active development.</span>
+          </div>
+          <span className="text-xs font-semibold uppercase tracking-wider bg-amber-200 text-amber-900 px-2 py-0.5 rounded">Preview</span>
         </div>
-        <span className="text-xs font-semibold uppercase tracking-wider bg-amber-200 text-amber-900 px-2 py-0.5 rounded">Preview</span>
-      </div>
+      )}
 
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white px-6 py-10">

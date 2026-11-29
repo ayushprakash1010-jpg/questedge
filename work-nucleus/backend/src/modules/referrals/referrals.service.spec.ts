@@ -365,4 +365,84 @@ describe('ReferralsService', () => {
     );
     expect(prisma.claimScope.update).toHaveBeenCalled();
   });
+
+  it('releases unanswered expired 7-day PENDING_CONSENT referral and prevents overwriting active DIRECT_APPLICATION ClaimScope', async () => {
+    prisma.recruiterProfile.findFirst.mockResolvedValue({
+      id: 'rec-3',
+      auth0Sub: 'auth0|rec-3',
+      email: 'rec3@example.com',
+      name: 'Recruiter Three',
+    });
+    prisma.mandate.findUnique.mockResolvedValue({
+      id: 'mandate-1',
+      orgId: 'org-1',
+      title: 'Backend Engineer',
+      acceptsReferrals: true,
+      status: 'ACTIVE',
+      ownershipPeriodDays: 90,
+      applicationDeadline: null,
+      organization: { name: 'Acme' },
+    });
+    prisma.candidateProfile.findFirst.mockResolvedValue({
+      id: 'cand-1',
+      email: 'jane@example.com',
+      name: 'Jane Doe',
+    });
+
+    // Case A: Expired 7-day consent auto-releases PENDING_CONSENT referral & ClaimScope
+    prisma.claimScope.findUnique.mockResolvedValueOnce({
+      id: 'claim-ref-1',
+      referralId: 'ref-expired',
+      status: 'ACTIVE',
+      sourceType: 'RECRUITER_REFERRAL',
+      ownershipExpiresAt: new Date(Date.now() + 86_400_000),
+    });
+    prisma.referral.findFirst.mockResolvedValueOnce({
+      id: 'ref-expired',
+      status: ReferralStatus.PENDING_CONSENT,
+      consent: {
+        id: 'consent-exp',
+        status: ConsentStatus.PENDING,
+        expiresAt: new Date(Date.now() - 1000),
+      },
+    });
+    prisma.claimScope.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    prisma.claimScope.update = jest.fn().mockResolvedValue({ id: 'claim-ref-1' });
+    prisma.referral.update.mockResolvedValue({ id: 'ref-expired', recruiterId: 'rec-3' });
+
+    const res = await service.createReferral('auth0|rec-3', {
+      mandateId: 'mandate-1',
+      candidateEmail: 'jane@example.com',
+      candidateName: 'Jane Doe',
+    });
+    expect(res.success).toBe(true);
+    expect(prisma.candidateConsent.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'consent-exp' },
+        data: { status: ConsentStatus.EXPIRED },
+      }),
+    );
+
+    // Case B: Prior declined referral must NOT overwrite active DIRECT_APPLICATION ClaimScope
+    prisma.claimScope.findUnique.mockResolvedValueOnce({
+      id: 'claim-direct',
+      referralId: null,
+      status: 'ACTIVE',
+      sourceType: 'DIRECT_APPLICATION',
+      ownershipExpiresAt: new Date(Date.now() + 86_400_000),
+    });
+    prisma.referral.findFirst.mockResolvedValueOnce({
+      id: 'ref-old-declined',
+      status: ReferralStatus.CANDIDATE_DECLINED,
+      consent: null,
+    });
+
+    await expect(
+      service.createReferral('auth0|rec-3', {
+        mandateId: 'mandate-1',
+        candidateEmail: 'jane@example.com',
+        candidateName: 'Jane Doe',
+      }),
+    ).rejects.toThrow(/already locked/i);
+  });
 });
