@@ -68,8 +68,8 @@ export function WorkspaceShellProvider({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const [isCollapsed, setIsCollapsedState] = useState(false);
-  const [autoPeek, setAutoPeekState] = useState(false);
+  const [isCollapsed, setIsCollapsedState] = useState(true);
+  const [autoPeek, setAutoPeekState] = useState(true);
   const [collapsedSections, setCollapsedSections] = useState<
     Record<string, boolean>
   >({});
@@ -82,12 +82,12 @@ export function WorkspaceShellProvider({
   useEffect(() => {
     try {
       const savedCollapsed = window.localStorage.getItem(STORAGE_COLLAPSED_KEY);
-      if (savedCollapsed === "true") {
-        setIsCollapsedState(true);
+      if (savedCollapsed !== null) {
+        setIsCollapsedState(savedCollapsed === "true");
       }
       const savedPeek = window.localStorage.getItem(STORAGE_AUTO_PEEK_KEY);
-      if (savedPeek === "true") {
-        setAutoPeekState(true);
+      if (savedPeek !== null) {
+        setAutoPeekState(savedPeek === "true");
       }
       const savedSections = window.localStorage.getItem(STORAGE_SECTIONS_KEY);
       if (savedSections) {

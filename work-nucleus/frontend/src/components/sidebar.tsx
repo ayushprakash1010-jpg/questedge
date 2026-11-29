@@ -36,6 +36,8 @@ import {
   ChevronDown,
   X,
   Eye,
+  EyeOff,
+  Pin,
   BookOpen,
   ClipboardList,
   Receipt,
@@ -479,6 +481,7 @@ interface FloatingTooltipState {
   section?: string;
   badge?: number;
   shortcut?: string;
+  placement?: "right" | "bottom";
   top: number;
   left: number;
 }
@@ -509,15 +512,18 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
   const { profile } = useProfile();
   const prefersReducedMotion = useReducedMotion();
 
-  const [fallbackCollapsed, setFallbackCollapsed] = useState(false);
+  const [fallbackCollapsed, setFallbackCollapsed] = useState(true);
   const [fallbackSections, setFallbackSections] = useState<Record<string, boolean>>({});
   const [searchString, setSearchString] = useState("");
   const [tooltip, setTooltip] = useState<FloatingTooltipState | null>(null);
   const [hoveredNav, setHoveredNav] = useState<HoverPillState | null>(null);
   const [isPeeking, setIsPeeking] = useState(false);
+  const asideSlotRef = useRef<HTMLDivElement | null>(null);
   const peekEnterRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const peekLeaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hoverHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peekCooldownUntilRef = useRef(0);
+  const transitionSettleAtRef = useRef(0);
 
   const effectiveRole: PortalRole = shell?.userType ?? userType;
   const config = roleConfig[effectiveRole] ?? roleConfig.company;
@@ -541,7 +547,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
   );
 
   const isCollapsed = shell ? shell.isCollapsed : fallbackCollapsed;
-  const autoPeek = shell ? shell.autoPeek : false;
+  const autoPeek = shell ? shell.autoPeek : true;
   const hydrated = shell ? shell.hydrated : false;
   const unreadCount = shell ? shell.unreadCount : 0;
   const actionBadges = shell ? shell.actionBadges : {};
@@ -549,6 +555,12 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
 
   const isOverlayPeek = Boolean(isCollapsed && autoPeek && isPeeking);
   const effectiveCollapsed = isCollapsed && !isOverlayPeek;
+  const edgeToggleLabel = isOverlayPeek
+    ? "Pin sidebar open"
+    : isCollapsed
+    ? "Expand sidebar"
+    : "Collapse sidebar";
+  const wasCollapsedRef = useRef(isCollapsed);
 
   const clearPeekTimers = useCallback(() => {
     if (peekEnterRef.current) {
@@ -561,28 +573,69 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
     }
   }, []);
 
+  // Cooldown when explicitly collapsing (click, double-click, or Cmd/Ctrl+B)
+  // prevents stray cursor movement at the shrinking border from re-triggering peek.
   useEffect(() => {
-    if (!isCollapsed || !autoPeek) {
+    if (!wasCollapsedRef.current && isCollapsed) {
+      peekCooldownUntilRef.current = Date.now() + 450;
+    }
+    wasCollapsedRef.current = isCollapsed;
+  }, [isCollapsed]);
+
+  useEffect(() => {
+    if (!isCollapsed) {
       clearPeekTimers();
       setIsPeeking(false);
+      return clearPeekTimers;
+    }
+    if (!autoPeek) {
+      if (peekEnterRef.current) {
+        clearTimeout(peekEnterRef.current);
+        peekEnterRef.current = null;
+      }
+      // Keep peeking open if the user just clicked Eye inside the sidebar so it doesn't
+      // slam shut under their cursor mid-click; shrink cleanly once pointer leaves or via Cmd+K.
+      if (!asideSlotRef.current?.matches(":hover")) {
+        if (peekLeaveRef.current) {
+          clearTimeout(peekLeaveRef.current);
+          peekLeaveRef.current = null;
+        }
+        setIsPeeking(false);
+      }
     }
     return clearPeekTimers;
   }, [isCollapsed, autoPeek, clearPeekTimers]);
 
-  const handleRailMouseEnter = useCallback(() => {
-    if (!isCollapsed || !autoPeek) return;
-    if (peekLeaveRef.current) {
-      clearTimeout(peekLeaveRef.current);
-      peekLeaveRef.current = null;
-    }
-    if (!isPeeking && !peekEnterRef.current) {
-      peekEnterRef.current = setTimeout(() => {
-        setIsPeeking(true);
-        setTooltip(null);
-        peekEnterRef.current = null;
-      }, 110);
-    }
-  }, [isCollapsed, autoPeek, isPeeking]);
+  const schedulePeekEnter = useCallback(
+    (target: EventTarget | null) => {
+      if (!isCollapsed || !autoPeek) return;
+      if (peekLeaveRef.current) {
+        clearTimeout(peekLeaveRef.current);
+        peekLeaveRef.current = null;
+      }
+      // Do not expand just because the cursor moved onto the edge toggle pill —
+      // otherwise the button shifts 172px sideways right before the user clicks it.
+      const overEdgeToggle =
+        target instanceof Element &&
+        Boolean(target.closest("[data-sidebar-edge-toggle]"));
+      if (overEdgeToggle) {
+        if (!isPeeking && peekEnterRef.current) {
+          clearTimeout(peekEnterRef.current);
+          peekEnterRef.current = null;
+        }
+        return;
+      }
+      if (!isPeeking && !peekEnterRef.current) {
+        if (Date.now() < peekCooldownUntilRef.current) return;
+        peekEnterRef.current = setTimeout(() => {
+          setIsPeeking(true);
+          setTooltip(null);
+          peekEnterRef.current = null;
+        }, 110);
+      }
+    },
+    [isCollapsed, autoPeek, isPeeking]
+  );
 
   const handleRailMouseLeave = useCallback(() => {
     if (peekEnterRef.current) {
@@ -645,11 +698,29 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
     [shell]
   );
 
-  // Clear floating tooltip & hover pill whenever collapsed state, peek state, or route changes
+  const buildPeekTooltip = useCallback(
+    (enabled: boolean, collapsedPref: boolean): Omit<FloatingTooltipState, "top" | "left"> => ({
+      label: enabled ? "Hover-to-peek: ON" : "Hover-to-peek: OFF",
+      section: enabled
+        ? collapsedPref
+          ? "Auto-expands on hover · Click to disable"
+          : "Active when collapsed · Click to disable"
+        : "Stays static on hover · Click to enable",
+      placement: "bottom",
+    }),
+    []
+  );
+
+  // Clear floating tooltip & hover pill and mark CSS width transition settle window
+  const hasMountedSidebarRef = useRef(false);
   useEffect(() => {
+    if (hasMountedSidebarRef.current && hydrated) {
+      transitionSettleAtRef.current = Date.now() + 230;
+    }
+    hasMountedSidebarRef.current = true;
     setTooltip(null);
     setHoveredNav(null);
-  }, [effectiveCollapsed, pathname, searchString]);
+  }, [effectiveCollapsed, hydrated, pathname, searchString]);
 
   useEffect(() => {
     return () => {
@@ -662,7 +733,18 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       e: React.MouseEvent<HTMLElement> | React.FocusEvent<HTMLElement>,
       data: Omit<FloatingTooltipState, "top" | "left">
     ) => {
+      if (data.placement !== "bottom" && Date.now() < transitionSettleAtRef.current) {
+        return;
+      }
       const rect = e.currentTarget.getBoundingClientRect();
+      if (data.placement === "bottom") {
+        setTooltip({
+          ...data,
+          top: rect.bottom + 8,
+          left: rect.left + rect.width / 2,
+        });
+        return;
+      }
       setTooltip({
         ...data,
         top: rect.top + rect.height / 2,
@@ -684,6 +766,9 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
         "top" | "left" | "width" | "height" | "bgColor" | "shadow"
       >
     ) => {
+      if (Date.now() < transitionSettleAtRef.current) {
+        return;
+      }
       if (hoverHideTimerRef.current) {
         clearTimeout(hoverHideTimerRef.current);
         hoverHideTimerRef.current = null;
@@ -715,6 +800,31 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       hoverHideTimerRef.current = null;
     }, 95);
   }, []);
+
+  const handleRailItemEnter = useCallback(
+    (
+      e: React.MouseEvent<HTMLElement> | React.FocusEvent<HTMLElement>,
+      data: Omit<
+        HoverPillState,
+        "top" | "left" | "width" | "height" | "bgColor" | "shadow"
+      >
+    ) => {
+      showNavHover(e, data);
+      if (!autoPeek) {
+        showFloatingTooltip(e, {
+          label: data.label,
+          section: data.section,
+          badge: data.badge,
+        });
+      }
+    },
+    [autoPeek, showFloatingTooltip, showNavHover]
+  );
+
+  const handleRailItemLeave = useCallback(() => {
+    scheduleHideNavHover();
+    hideFloatingTooltip();
+  }, [hideFloatingTooltip, scheduleHideNavHover]);
 
   const logoTheme = hydrated && resolvedTheme === "dark" ? "dark" : "light";
 
@@ -752,7 +862,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       {/* Logo Header */}
       <div
         className={cn(
-          "flex shrink-0 items-center border-b border-slate-200/70 dark:border-slate-800/80 transition-[padding] duration-200",
+          "flex shrink-0 items-center overflow-hidden border-b border-slate-200/70 dark:border-slate-800/80 transition-[padding] duration-200",
           collapsed ? "justify-center px-2" : "justify-between px-4"
         )}
         style={{ height: "var(--topbar-height)" }}
@@ -768,35 +878,41 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
         {!collapsed && !mobile && shell && (
           <button
             type="button"
-            onClick={toggleAutoPeek}
+            onClick={() => {
+              const next = !autoPeek;
+              toggleAutoPeek();
+              setTooltip((prev) =>
+                prev
+                  ? {
+                      ...buildPeekTooltip(next, isCollapsed),
+                      top: prev.top,
+                      left: prev.left,
+                    }
+                  : prev
+              );
+            }}
             onMouseEnter={(e) =>
-              showFloatingTooltip(e, {
-                label: autoPeek ? "Hover-to-peek: ON" : "Hover-to-peek: OFF",
-                section: autoPeek
-                  ? "Collapsed rail auto-expands on hover"
-                  : "Enable auto-expand when hovering collapsed rail",
-              })
+              showFloatingTooltip(e, buildPeekTooltip(autoPeek, isCollapsed))
             }
             onMouseLeave={hideFloatingTooltip}
             onFocus={(e) =>
-              showFloatingTooltip(e, {
-                label: autoPeek ? "Hover-to-peek: ON" : "Hover-to-peek: OFF",
-                section: autoPeek
-                  ? "Collapsed rail auto-expands on hover"
-                  : "Enable auto-expand when hovering collapsed rail",
-              })
+              showFloatingTooltip(e, buildPeekTooltip(autoPeek, isCollapsed))
             }
             onBlur={hideFloatingTooltip}
             aria-pressed={autoPeek}
             aria-label="Toggle hover-to-peek sidebar mode"
             className={cn(
-              "mr-1.5 flex h-7 w-7 items-center justify-center rounded-lg transition-colors",
+              "mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors",
               autoPeek
                 ? config.badgeStyle
                 : "text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
             )}
           >
-            <Eye className="h-3.5 w-3.5" />
+            {autoPeek ? (
+              <Eye className="h-3.5 w-3.5" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5" />
+            )}
           </button>
         )}
 
@@ -815,7 +931,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       {/* Scrollable Nav */}
       <nav
         aria-label="Sidebar navigation"
-        onMouseLeave={collapsed ? scheduleHideNavHover : undefined}
+        onMouseLeave={collapsed ? handleRailItemLeave : undefined}
         onScroll={() => {
           if (tooltip) setTooltip(null);
           if (hoveredNav) setHoveredNav(null);
@@ -899,7 +1015,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                           onMouseEnter={
                             collapsed
                               ? (e) =>
-                                  showNavHover(e, {
+                                  handleRailItemEnter(e, {
                                     label: item.label,
                                     section: title,
                                     icon: item.icon,
@@ -908,11 +1024,11 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                                   })
                               : undefined
                           }
-                          onMouseLeave={collapsed ? scheduleHideNavHover : undefined}
+                          onMouseLeave={collapsed ? handleRailItemLeave : undefined}
                           onFocus={
                             collapsed
                               ? (e) =>
-                                  showNavHover(e, {
+                                  handleRailItemEnter(e, {
                                     label: item.label,
                                     section: title,
                                     icon: item.icon,
@@ -921,9 +1037,9 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                                   })
                               : undefined
                           }
-                          onBlur={collapsed ? scheduleHideNavHover : undefined}
+                          onBlur={collapsed ? handleRailItemLeave : undefined}
                           aria-label={collapsed ? item.label : undefined}
-                          title={collapsed ? item.label : undefined}
+                          title={collapsed && autoPeek ? item.label : undefined}
                           aria-current={isActive ? "page" : undefined}
                           className={cn(
                             "group/item relative flex items-center text-[13.5px] font-medium transition-all duration-150",
@@ -999,7 +1115,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       {/* Role Workspace Card */}
       <div
         className={cn(
-          "shrink-0 border-t border-slate-200/70 bg-slate-50/50 dark:border-slate-800/80 dark:bg-slate-900/70",
+          "shrink-0 overflow-hidden border-t border-slate-200/70 bg-slate-50/50 dark:border-slate-800/80 dark:bg-slate-900/70",
           collapsed ? "p-2 flex justify-center" : "p-2.5"
         )}
       >
@@ -1009,7 +1125,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           onMouseEnter={
             collapsed
               ? (e) =>
-                  showNavHover(e, {
+                  handleRailItemEnter(e, {
                     label: config.portalTitle,
                     section: config.portalSubtitle,
                     icon: PortalIcon,
@@ -1017,11 +1133,11 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                   })
               : undefined
           }
-          onMouseLeave={collapsed ? scheduleHideNavHover : undefined}
+          onMouseLeave={collapsed ? handleRailItemLeave : undefined}
           onFocus={
             collapsed
               ? (e) =>
-                  showNavHover(e, {
+                  handleRailItemEnter(e, {
                     label: config.portalTitle,
                     section: config.portalSubtitle,
                     icon: PortalIcon,
@@ -1029,7 +1145,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                   })
               : undefined
           }
-          onBlur={collapsed ? scheduleHideNavHover : undefined}
+          onBlur={collapsed ? handleRailItemLeave : undefined}
           aria-label={
             collapsed
               ? `${config.portalTitle} — ${config.portalSubtitle}`
@@ -1037,7 +1153,9 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           }
           title={
             collapsed
-              ? `${config.portalTitle} — ${config.portalSubtitle}`
+              ? autoPeek
+                ? `${config.portalTitle} — ${config.portalSubtitle}`
+                : undefined
               : `View ${effectiveRole} profile and settings`
           }
           className={cn(
@@ -1119,6 +1237,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
 
       {/* Desktop Slot Reserve (smoothly shifts content right whenever sidebar expands) */}
       <div
+        ref={asideSlotRef}
         className={cn(
           "relative hidden lg:block h-full shrink-0",
           hydrated && "transition-[width] duration-200 ease-out"
@@ -1128,7 +1247,12 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
             ? SIDEBAR_COLLAPSED_WIDTH
             : SIDEBAR_EXPANDED_WIDTH,
         }}
-        onMouseEnter={handleRailMouseEnter}
+        onMouseEnter={(e) => schedulePeekEnter(e.target)}
+        onMouseMove={(e) => {
+          if (isCollapsed && autoPeek && !isPeeking && !peekEnterRef.current) {
+            schedulePeekEnter(e.target);
+          }
+        }}
         onMouseLeave={handleRailMouseLeave}
       >
         <aside
@@ -1146,7 +1270,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
         >
           {renderSidebarBody({ collapsed: effectiveCollapsed })}
 
-          {/* Interactive Right-Edge Rail Highlight + Toggle Pill */}
+          {/* Interactive Right-Edge Rail Highlight + Toggle / Pin Pill */}
           <div
             className="group/edge absolute inset-y-0 -right-1 z-20 hidden lg:block w-2"
             onDoubleClick={toggleCollapsed}
@@ -1160,34 +1284,52 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           </div>
           <button
             type="button"
-            onClick={toggleCollapsed}
-            onMouseEnter={(e) =>
+            data-sidebar-edge-toggle="true"
+            onClick={() => {
+              const wasPeeking = isOverlayPeek;
+              toggleCollapsed();
+              if (wasPeeking) {
+                setTooltip((prev) =>
+                  prev
+                    ? { ...prev, label: "Collapse sidebar", shortcut: "⌘B" }
+                    : prev
+                );
+              } else {
+                setTooltip(null);
+              }
+            }}
+            onMouseEnter={(e) => {
+              schedulePeekEnter(e.currentTarget);
               showFloatingTooltip(e, {
-                label: isCollapsed ? "Expand sidebar" : "Collapse sidebar",
+                label: edgeToggleLabel,
                 shortcut: "⌘B",
-              })
-            }
+              });
+            }}
             onMouseLeave={hideFloatingTooltip}
             onFocus={(e) =>
               showFloatingTooltip(e, {
-                label: isCollapsed ? "Expand sidebar" : "Collapse sidebar",
+                label: edgeToggleLabel,
                 shortcut: "⌘B",
               })
             }
             onBlur={hideFloatingTooltip}
             aria-expanded={!isCollapsed}
-            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={edgeToggleLabel}
             className={cn(
               "absolute -right-3 top-[21px] z-30 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-xs transition-all duration-150 hover:scale-110 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
               config.toggleHover
             )}
           >
-            <ChevronLeft
-              className={cn(
-                "h-3.5 w-3.5 transition-transform duration-200",
-                effectiveCollapsed && "rotate-180"
-              )}
-            />
+            {isOverlayPeek ? (
+              <Pin className="h-3 w-3" />
+            ) : (
+              <ChevronLeft
+                className={cn(
+                  "h-3.5 w-3.5 transition-transform duration-200",
+                  effectiveCollapsed && "rotate-180"
+                )}
+              />
+            )}
           </button>
         </aside>
       </div>
@@ -1292,16 +1434,26 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
         )}
       </AnimatePresence>
 
-      {/* Compact Utility Tooltip (for header collapse / peek buttons) */}
+      {/* Compact Utility Tooltip (for header collapse / peek buttons & static icon rail) */}
       {tooltip && (
         <div
           role="tooltip"
           style={{ top: tooltip.top, left: tooltip.left }}
-          className="pointer-events-none fixed z-[60] -translate-y-1/2 hidden lg:flex items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900 px-2.5 py-1.5 text-xs text-white shadow-lg dark:bg-slate-800 animate-in fade-in zoom-in-95 duration-100"
+          className={cn(
+            "pointer-events-none fixed z-[60] hidden lg:flex items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900 px-2.5 py-1.5 text-xs text-white shadow-lg dark:bg-slate-800 animate-in fade-in zoom-in-95 duration-100",
+            tooltip.placement === "bottom"
+              ? "-translate-x-1/2"
+              : "-translate-y-1/2"
+          )}
         >
           <span
             aria-hidden="true"
-            className="absolute -left-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 border-b border-l border-slate-700/80 bg-slate-900 dark:bg-slate-800"
+            className={cn(
+              "absolute h-2 w-2 rotate-45 border-slate-700/80 bg-slate-900 dark:bg-slate-800",
+              tooltip.placement === "bottom"
+                ? "-top-1 left-1/2 -translate-x-1/2 border-t border-l"
+                : "-left-1 top-1/2 -translate-y-1/2 border-b border-l"
+            )}
           />
           <div className="flex flex-col">
             <span className="font-semibold leading-tight whitespace-nowrap">

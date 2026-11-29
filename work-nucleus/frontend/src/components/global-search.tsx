@@ -14,6 +14,7 @@ import {
   Sun,
   Compass,
   Eye,
+  EyeOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPortalNavSections, NavItem } from "@/components/sidebar";
@@ -178,13 +179,15 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
       const peekText = shell.autoPeek
         ? "Disable Hover-to-Peek Sidebar"
         : "Enable Hover-to-Peek Sidebar";
-      if (!q || `${peekText} hover peek auto expand`.toLowerCase().includes(q)) {
+      if (!q || `${peekText} hover peek auto expand shrink`.toLowerCase().includes(q)) {
         entries.push({
           id: "cmd:toggle-peek",
           group: "Workspace Actions",
           label: peekText,
-          subtitle: "Auto-expand shrunk sidebar cleanly on hover",
-          icon: Eye,
+          subtitle: shell.autoPeek
+            ? "Keep collapsed sidebar static on hover"
+            : "Auto-expand collapsed sidebar cleanly on hover",
+          icon: shell.autoPeek ? EyeOff : Eye,
           action: () => {
             shell.toggleAutoPeek();
             closeModal();
