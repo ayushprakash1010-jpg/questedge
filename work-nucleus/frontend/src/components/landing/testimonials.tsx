@@ -14,7 +14,7 @@ interface Testimonial {
 const testimonials: Testimonial[] = [
   {
     quote:
-      "Switching from traditional agency retainers to performance-backed referral bounties gave our engineering team immediate cost predictability. Gemini AI fit scoring filters out resume noise before hiring manager review, and paying only after tenure completion removes hiring risk.",
+      "Switching from traditional agency retainers to performance-backed referral bounties gave our engineering team immediate cost predictability. AI fit scoring filters out resume noise before hiring manager review, and paying only after tenure completion removes hiring risk.",
     name: "Dr. Shiv Kumar",
     role: "Managing Director · VIP & Enterprise Hiring Partner",
     initials: "SK",

@@ -138,12 +138,12 @@ export function HeroProductPreview() {
                 </div>
               </div>
 
-              {/* Gemini AI Fit Card */}
+              {/* AI Fit Card */}
               <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-900">
                     <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-                    Gemini AI Candidate Fit Engine
+                    AI Candidate Fit Engine
                   </span>
                   <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm">
                     96% Fit

@@ -151,7 +151,7 @@ export class AiScreeningService {
           data: {
             aiMatchScore: null,
             aiMatchSummary:
-              'AI evaluation unavailable — GEMINI_API_KEY is not configured. Manual review required.',
+              'AI evaluation unavailable — AI service key is not configured. Manual review required.',
             aiSummary: JSON.stringify({
               strengths: [],
               missingSkills: [],

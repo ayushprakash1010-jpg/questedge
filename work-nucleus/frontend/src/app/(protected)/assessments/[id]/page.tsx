@@ -324,7 +324,7 @@ export default function AssessmentDetailPage() {
               <FileQuestion className="h-8 w-8 text-amber-500 mx-auto mb-2" />
               <p className="text-sm font-semibold text-slate-700">No questions added yet</p>
               <p className="text-xs text-slate-400 mt-1 mb-5">
-                Draft questions instantly with Gemini AI or create multiple choice questions manually.
+                Draft questions instantly with AI or create multiple choice questions manually.
               </p>
               <div className="flex items-center justify-center gap-3">
                 <button

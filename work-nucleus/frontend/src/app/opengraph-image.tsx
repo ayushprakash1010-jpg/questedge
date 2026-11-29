@@ -107,7 +107,7 @@ export default function Image() {
             }}
           >
             Connect with vetted independent recruiters through exclusive claim
-            scope locks, Google Gemini AI screening, and two-way candidate consent.
+            scope locks, AI-powered candidate screening, and two-way candidate consent.
           </p>
         </div>
 

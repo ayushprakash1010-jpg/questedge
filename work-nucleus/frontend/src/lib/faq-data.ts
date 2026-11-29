@@ -51,7 +51,7 @@ export const faqs: FaqItem[] = [
     id: "pricing-and-plans",
     question: "What pricing plans does QuestEdge offer?",
     answer:
-      "Companies can start on the Pay-on-Hire (₹0) plan with up to 2 active mandates and zero upfront retainers, upgrade to Growth Workspace (₹999/mo) for unlimited active mandates, Gemini AI screening, 5-stage funnel analytics, and BGV pre-checks, or request a custom Enterprise plan for custom approvals, DPDP governance, RBAC/SSO, and API exports. Independent recruiters can join for free or choose Talent Partner Pro (₹299/mo) for unlimited simultaneous claim scopes and advanced matching. QuestEdge is always free for candidates.",
+      "Companies can start on the Pay-on-Hire (₹0) plan with up to 2 active mandates and zero upfront retainers, upgrade to Growth Workspace (₹999/mo) for unlimited active mandates, AI screening, 5-stage funnel analytics, and BGV pre-checks, or request a custom Enterprise plan for custom approvals, DPDP governance, RBAC/SSO, and API exports. Independent recruiters can join for free or choose Talent Partner Pro (₹299/mo) for unlimited simultaneous claim scopes and advanced matching. QuestEdge is always free for candidates.",
     categories: ["companies", "recruiters", "candidates"],
   },
   {
@@ -69,10 +69,10 @@ export const faqs: FaqItem[] = [
     categories: ["companies", "recruiters"],
   },
   {
-    id: "gemini-ai-suite",
-    question: "How does Google Gemini AI work across screening, ranking, and matching?",
+    id: "ai-intelligence-suite",
+    question: "How does QuestEdge AI work across screening, ranking, and matching?",
     answer:
-      "QuestEdge uses Google Gemini AI across multiple workflows: auto-scoring referred candidates against mandate rubrics (fit percentage, strengths, and missing skills), bulk-scoring PDF/DOCX/TXT resumes in the standalone AI Resume Ranker with customizable weights and shortlisting rules, drafting structured mandates from a short prompt or uploaded JD, matching recruiters' talent pools to mandates, and summarizing BGV findings. All AI outputs are advisory—human reviewers make every hiring decision.",
+      "QuestEdge uses AI across multiple workflows: auto-scoring referred candidates against mandate rubrics (fit percentage, strengths, and missing skills), bulk-scoring PDF/DOCX/TXT resumes in the standalone AI Resume Ranker with customizable weights and shortlisting rules, drafting structured mandates from a short prompt or uploaded JD, matching recruiters' talent pools to mandates, and summarizing BGV findings. All AI outputs are advisory—human reviewers make every hiring decision.",
     categories: ["companies", "recruiters", "ai-privacy"],
   },
   {

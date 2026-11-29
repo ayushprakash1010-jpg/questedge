@@ -53,7 +53,7 @@ export const metadata: Metadata = {
     template: "%s | QuestEdge",
   },
   description:
-    "QuestEdge connects high-growth companies with independent recruiters. Publish mandates with performance bounties, screen talent with Gemini AI, and secure candidate consent. Zero retainers.",
+    "QuestEdge connects high-growth companies with independent recruiters. Publish mandates with performance bounties, screen talent with QuestEdge AI, and secure candidate consent. Zero retainers.",
   keywords: [
     "referral hiring",
     "recruitment marketplace",
@@ -62,7 +62,7 @@ export const metadata: Metadata = {
     "independent recruiters",
     "headhunter marketplace",
     "DPDP compliance hiring",
-    "Gemini AI recruiting",
+    "AI recruiting platform",
   ],
   authors: [{ name: "QuestEdge Technologies" }],
   creator: "QuestEdge",

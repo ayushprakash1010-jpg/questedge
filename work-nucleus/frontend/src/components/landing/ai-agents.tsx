@@ -30,11 +30,11 @@ const agents: Agent[] = [
     id: "screening",
     name: "AI Screening & Fit Engine",
     description:
-      "Evaluates candidate resumes against mandate rubrics using Gemini AI. Computes fit percentages, identifies core skill strengths, and flags capability gaps before recruiter handoff.",
+      "Evaluates candidate resumes against mandate rubrics using QuestEdge AI. Computes fit percentages, identifies core skill strengths, and flags capability gaps before recruiter handoff.",
     tag: "Candidate Screening",
     icon: Sparkles,
-    latency: "340ms • Gemini AI Engine",
-    outputTitle: "Gemini Fit Scorecard #SC-892",
+    latency: "340ms • QuestEdge AI Engine",
+    outputTitle: "AI Fit Scorecard #SC-892",
     preview: {
       badge: "96% Strong Match",
       score: "96%",
@@ -55,7 +55,7 @@ const agents: Agent[] = [
       "Generates structured, inclusive job descriptions and market-calibrated salary benchmarks from minimal inputs in under 10 seconds.",
     tag: "Mandate Generation",
     icon: Bot,
-    latency: "410ms • Gemini AI Engine",
+    latency: "410ms • QuestEdge AI Engine",
     outputTitle: "Generated Mandate Spec: Principal Cloud Architect",
     preview: {
       badge: "Market Calibrated",
@@ -132,7 +132,7 @@ export function AIAgents() {
         <div className="mx-auto max-w-3xl text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs font-bold text-indigo-300">
             <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-            Powered by Google Gemini AI Engine
+            Powered by QuestEdge AI Engine
           </span>
           <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             AI talent engines built for precision hiring
@@ -195,7 +195,7 @@ export function AIAgents() {
             })}
           </div>
 
-          {/* Right Column: Interactive Gemini Terminal Simulation */}
+          {/* Right Column: Interactive AI Terminal Simulation */}
           <div className="lg:col-span-7">
             <AnimatePresence mode="wait">
               <motion.div
@@ -282,7 +282,7 @@ export function AIAgents() {
                       href="/auth/login?returnTo=/dashboard"
                       className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-colors"
                     >
-                      <span>Try with Gemini</span>
+                      <span>Try with AI</span>
                       <ArrowRight className="h-3 w-3" />
                     </a>
                   </div>

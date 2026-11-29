@@ -178,7 +178,7 @@ export default function GDPRPage() {
               If your data is transferred outside the EEA, we ensure appropriate
               safeguards are in place, including Standard Contractual Clauses
               (SCCs) approved by the European Commission. Our AI processing
-              provider (Google Gemini AI) maintains its own GDPR compliance
+              providers maintain their own GDPR compliance
               measures.
             </p>
           </section>

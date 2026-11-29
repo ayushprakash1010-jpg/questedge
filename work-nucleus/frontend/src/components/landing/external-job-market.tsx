@@ -52,7 +52,7 @@ const features = [
   {
     icon: Sparkles,
     title: "AI-Powered \"For You\"",
-    desc: "Gemini AI analyzes your profile and recommends jobs tailored to your skills and experience.",
+    desc: "QuestEdge AI analyzes your profile and recommends jobs tailored to your skills and experience.",
   },
   {
     icon: Bookmark,

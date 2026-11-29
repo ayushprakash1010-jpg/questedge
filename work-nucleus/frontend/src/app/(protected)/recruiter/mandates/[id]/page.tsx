@@ -192,7 +192,7 @@ export default function RecruiterMandateDetail() {
       candidateName: item.candidate.name,
       candidateEmail: item.candidate.email,
       candidatePhone: "",
-      recruiterNote: `Referred based on verified qualifications in ${item.match.matchedSkills.slice(0, 3).join(", ")}. Gemini AI Match: ${item.match.matchScore}%.`,
+      recruiterNote: `Referred based on verified qualifications in ${item.match.matchedSkills.slice(0, 3).join(", ")}. AI Match: ${item.match.matchScore}%.`,
     });
     setPreflightResult(item.match);
     setIsModalOpen(true);
@@ -566,7 +566,7 @@ export default function RecruiterMandateDetail() {
                     AI Talent Matcher for this Mandate
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Candidates from your talent network evaluated by Google Gemini AI
+                    Candidates from your talent network evaluated by QuestEdge AI
                   </p>
                 </div>
               </div>
@@ -585,7 +585,7 @@ export default function RecruiterMandateDetail() {
                 <Users className="h-8 w-8 text-slate-300 mx-auto mb-2" />
                 <p className="text-sm font-semibold text-slate-700">No candidates in your network yet</p>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-3">
-                  As you refer candidates and build your talent pool, Google Gemini AI will automatically surface top matches here.
+                  As you refer candidates and build your talent pool, QuestEdge AI will automatically surface top matches here.
                 </p>
                 <Button
                   size="sm"

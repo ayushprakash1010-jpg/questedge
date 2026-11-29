@@ -31,7 +31,7 @@ export function FAQ() {
             Everything you need to know about QuestEdge
           </h2>
           <p className="mt-4 text-base text-slate-600">
-            Learn how our referral marketplace, ownership locks, Gemini AI workflows, assessments, BGV, offers, and milestone-backed rewards work.
+            Learn how our referral marketplace, ownership locks, AI matching workflows, assessments, BGV, offers, and milestone-backed rewards work.
           </p>
         </div>
 

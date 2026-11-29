@@ -129,7 +129,7 @@ export default function TermsOfServicePage() {
               6. AI-Generated Content
             </h2>
             <p className="mt-3">
-              The Platform uses AI (powered by Google Gemini AI) to generate job
+              The Platform uses QuestEdge AI to generate job
               descriptions, candidate fit scores, resume rankings, BGV
               summaries, feedback summaries, and communications. You acknowledge
               that:

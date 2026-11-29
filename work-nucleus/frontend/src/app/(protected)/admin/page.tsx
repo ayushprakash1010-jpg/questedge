@@ -53,7 +53,7 @@ const adminLinks: Array<{
     title: "AI Cost Dashboard",
     href: "/admin/ai-cost",
     icon: Cpu,
-    description: "Monitor 30-day Gemini token spend and anomalies",
+    description: "Monitor 30-day AI token spend and anomalies",
     roles: ["ADMIN", "HR"],
   },
   {

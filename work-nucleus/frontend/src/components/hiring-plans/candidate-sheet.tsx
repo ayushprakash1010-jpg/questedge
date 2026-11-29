@@ -1733,7 +1733,7 @@ function AiQuestionsTab({
                   )}
                 >
                   {questionsData.source === "gemini-ai"
-                    ? "✨ Powered by Gemini AI"
+                    ? "✨ Powered by QuestEdge AI"
                     : "🎯 Curated Role Evaluator"}
                 </Badge>
               )}

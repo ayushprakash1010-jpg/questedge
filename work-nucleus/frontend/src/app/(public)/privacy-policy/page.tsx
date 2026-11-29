@@ -91,7 +91,7 @@ export default function PrivacyPolicyPage() {
               4. AI Data Processing
             </h2>
             <p className="mt-3">
-              QuestEdge uses Google Gemini AI to power features such as mandate
+              QuestEdge uses proprietary and third-party AI models to power features such as mandate
               and JD drafting, candidate fit screening, resume ranking, and BGV
               summary generation. Your data is processed by AI solely to deliver
               the requested service output. Your data is never used to train AI

@@ -159,7 +159,7 @@ export function AiMatchModal({
                 AI Role Match Analysis
               </span>
               <span className="text-xs text-slate-400">
-                {match?.isAiGenerated ? "Google Gemini AI" : "Semantic Match Engine"}
+                {match?.isAiGenerated ? "QuestEdge AI" : "Semantic Match Engine"}
               </span>
             </div>
             <h2 id="ai-match-modal-title" className="text-xl font-bold tracking-tight text-white">
@@ -225,7 +225,7 @@ export function AiMatchModal({
             <div className="py-20 flex flex-col items-center justify-center space-y-3">
               <Loader2 className="h-10 w-10 text-indigo-600 animate-spin" />
               <p className="text-sm font-medium text-slate-600">
-                Analyzing competency fit with Google Gemini AI...
+                Analyzing competency fit with QuestEdge AI...
               </p>
               <p className="text-xs text-slate-400">
                 Evaluating skills, experience depth, notice period, and requirements

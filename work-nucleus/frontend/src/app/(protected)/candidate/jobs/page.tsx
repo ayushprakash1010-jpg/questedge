@@ -310,7 +310,7 @@ export default function CandidateJobsPage() {
                 {viewMode === "saved"
                   ? "Jobs you've bookmarked to revisit later. Click any card to inspect AI competency fit."
                   : viewMode === "ai"
-                  ? "Ranked in real time by Google Gemini AI based on your skills, experience, CTC expectations, and notice period."
+                  ? "Ranked in real time by QuestEdge AI based on your skills, experience, CTC expectations, and notice period."
                   : "Browse top opportunities across verified companies. Click any job to see your instant AI match score."}
               </p>
             </div>
@@ -349,7 +349,7 @@ export default function CandidateJobsPage() {
               <Loader2 className="h-8 w-8 animate-spin text-emerald-500 mx-auto mb-3" />
               <p className="text-sm text-slate-500">
                 {viewMode === "ai"
-                  ? "Evaluating matching opportunities with Google Gemini AI..."
+                  ? "Evaluating matching opportunities with QuestEdge AI..."
                   : "Searching for the best opportunities..."}
               </p>
             </div>

@@ -108,7 +108,7 @@ export function Features() {
                     </div>
                     <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 block">Flagship Engine</span>
                     <h3 className="text-xl font-bold text-slate-900 mt-1">
-                      Gemini AI Candidate Screening & Fit Engine
+                      AI Candidate Screening & Fit Engine
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-slate-600">
                       Auto-evaluates every referred candidate&apos;s resume against your mandate criteria. Produces clear fit percentages, highlights technical strengths, and flags capability gaps before hiring manager review.

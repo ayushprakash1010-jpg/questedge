@@ -51,7 +51,7 @@ export default function AiCostPage() {
       <div className="mx-auto max-w-5xl py-6">
         <PageHeader
           title="AI cost dashboard"
-          subtitle="Gemini AI spend across all agents in the last 30 days."
+          subtitle="AI spend across all agents in the last 30 days."
         />
         <Alert variant="destructive">
           <AlertTriangle />
@@ -69,7 +69,7 @@ export default function AiCostPage() {
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title="AI cost dashboard"
-        subtitle="Gemini AI spend across all agents in the last 30 days."
+        subtitle="AI spend across all agents in the last 30 days."
       />
 
       {data.anomaly && (

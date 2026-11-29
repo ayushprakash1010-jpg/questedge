@@ -438,7 +438,7 @@ export default function RecruiterProfilePage() {
                 <>
                   <Loader className="h-7 w-7 text-sky-600 animate-spin" />
                   <p className="text-xs font-semibold text-sky-700">
-                    Extracting text & parsing with Gemini AI...
+                    Extracting text & parsing with AI...
                   </p>
                 </>
               ) : (

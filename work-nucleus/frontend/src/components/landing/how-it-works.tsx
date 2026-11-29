@@ -92,7 +92,7 @@ const flows: Flow[] = [
         icon: CheckCircle,
         badge: "Tenure Security",
         title: "Review & Pay on Results",
-        description: "Evaluate candidates with Gemini AI fit scores, conduct interviews, and disburse bounty payouts only when your hire completes their tenure period.",
+        description: "Evaluate candidates with AI fit scores, conduct interviews, and disburse bounty payouts only when your hire completes their tenure period.",
         illustration: {
           title: "Tenure Confirmed (Day 90)",
           tag: "Hire Completed",
@@ -231,7 +231,7 @@ const flows: Flow[] = [
           title: "Application Pipeline Status",
           tag: "Offer Extended",
           tagColor: "bg-emerald-100 text-emerald-800",
-          line1Label: "Gemini AI Fit Score",
+          line1Label: "AI Fit Score",
           line1Value: "96% Strong Match",
           line2Label: "Interviews Completed",
           line2Value: "3 of 3 Rounds Passed",

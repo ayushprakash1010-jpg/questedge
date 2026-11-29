@@ -41,7 +41,7 @@ const companyPlans: Plan[] = [
     description: "For scaling engineering and product teams that need AI candidate screening and full funnel metrics.",
     features: [
       "Unlimited active mandates",
-      "Gemini AI candidate fit screening",
+      "AI candidate fit screening",
       "5-Stage hiring funnel analytics",
       "Milestone-backed bounty lifecycle",
       "Candidate BGV verification pre-check",
@@ -96,7 +96,7 @@ const recruiterPlans: Plan[] = [
     description: "For agency recruiters and high-volume talent partners aiming to scale referral earnings.",
     features: [
       "Unlimited simultaneous claim scopes",
-      "Gemini AI network candidate matching",
+      "AI network candidate matching",
       "Early marketplace mandate access",
       "Advanced placement velocity analytics",
       "Verified Recruiter badge on profile",
