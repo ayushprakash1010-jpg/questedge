@@ -16,8 +16,18 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
 import { useProfile } from "@/hooks/use-profile";
+import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 
-const adminLinks = [
+type CompanyLaunchFlag = keyof typeof PORTAL_LAUNCH_FLAGS.company;
+
+const adminLinks: Array<{
+  title: string;
+  href: string;
+  icon: typeof Users;
+  description: string;
+  roles: string[];
+  flag?: CompanyLaunchFlag;
+}> = [
   {
     title: "User Management",
     href: "/admin/users",
@@ -52,6 +62,7 @@ const adminLinks = [
     icon: BarChart3,
     description: "Custom HR & hiring reports, charts, and CSV exports",
     roles: ["ADMIN", "HR"],
+    flag: "reports",
   },
   {
     title: "Appraisal Cycles",
@@ -59,6 +70,7 @@ const adminLinks = [
     icon: Star,
     description: "Create cycles, monitor goals, and advance stages",
     roles: ["ADMIN", "HR"],
+    flag: "appraisals",
   },
   {
     title: "Compensation & Budgets",
@@ -66,6 +78,7 @@ const adminLinks = [
     icon: Wallet,
     description: "Cycle hike pools, team revisions, and simulator",
     roles: ["ADMIN", "HR"],
+    flag: "compensation",
   },
   {
     title: "Training Modules",
@@ -73,6 +86,7 @@ const adminLinks = [
     icon: FileText,
     description: "Manage interviewer training content",
     roles: ["ADMIN", "HR"],
+    flag: "training",
   },
   {
     title: "Hiring Plans",
@@ -80,6 +94,7 @@ const adminLinks = [
     icon: ClipboardList,
     description: "Org headcount plans, stages, and JDs",
     roles: ["ADMIN", "HR"],
+    flag: "hiringPlans",
   },
   {
     title: "Offers",
@@ -87,14 +102,18 @@ const adminLinks = [
     icon: Receipt,
     description: "Offer templates, approvals, and e-sign letters",
     roles: ["ADMIN", "HR"],
+    flag: "offers",
   },
 ];
 
 export default function AdminPage() {
   const { profile } = useProfile();
+  const flagFilteredLinks = adminLinks.filter(
+    (l) => !l.flag || PORTAL_LAUNCH_FLAGS.company[l.flag]
+  );
   const visibleLinks = profile?.role
-    ? adminLinks.filter((l) => l.roles.includes(profile.role!))
-    : adminLinks;
+    ? flagFilteredLinks.filter((l) => l.roles.includes(profile.role!))
+    : flagFilteredLinks;
 
   return (
     <div>

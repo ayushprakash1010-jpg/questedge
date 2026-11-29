@@ -49,6 +49,7 @@ import { KpiCard } from "@/components/shared/kpi-card";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
 import { readResponseError } from "@/lib/api";
+import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import { cn } from "@/lib/utils";
 import {
   DataTable,
@@ -455,18 +456,20 @@ function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
     return <BrandLoader fullscreen={false} message="Loading metrics & overview..." />;
   }
 
+  const showHiringPlans = PORTAL_LAUNCH_FLAGS.company.hiringPlans;
+  const showReports = PORTAL_LAUNCH_FLAGS.company.reports;
   const avgTtHGood = (overview?.avgTimeToHire ?? 0) < 35;
   const hasFunnelData = funnel.length > 0 && funnel.some((s) => s.entered > 0 || s.passed > 0);
-  const hasProgressData = progress.length > 0;
+  const hasProgressData = showHiringPlans && progress.length > 0;
   const hasInterviewerData = interviewers.length > 0;
   const hasSourceData = sources.length > 0;
   const hasTimeToHireData =
     timeToHire.trend.length > 0 && timeToHire.trend.some((t) => t.avgDays > 0);
-  const hasCostData = cost.length > 0;
+  const hasCostData = showHiringPlans && cost.length > 0;
   const hasTeamData = hasInterviewerData || hasSourceData;
 
   const analyticsTabs: Array<{ id: AnalyticsTab; label: string }> = [
-    { id: "overview", label: hasFunnelData ? "Pipeline" : "Hiring Progress" },
+    { id: "overview", label: hasFunnelData || !showHiringPlans ? "Pipeline" : "Hiring Progress" },
     ...(hasCostData ? [{ id: "budget" as const, label: "Budget" }] : []),
     ...(hasTimeToHireData ? [{ id: "velocity" as const, label: "Time to Hire" }] : []),
     ...(hasTeamData ? [{ id: "team" as const, label: "Sources & Team" }] : []),
@@ -478,7 +481,7 @@ function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
 
   const step1Done = Boolean(
     (overview?.activeMandates ?? 0) > 0 ||
-      (overview?.activePlans ?? 0) > 0 ||
+      (showHiringPlans && (overview?.activePlans ?? 0) > 0) ||
       (overview?.openRoles ?? 0) > 0 ||
       manualChecks.mandate
   );
@@ -658,7 +661,7 @@ function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
           subValue={
             (overview?.openRoles ?? 0) > 0
               ? `${overview?.openRoles} open position${(overview?.openRoles ?? 0) > 1 ? "s" : ""}${
-                  (overview?.activePlans ?? 0) > 0 ? ` · ${overview?.activePlans} plans` : ""
+                  showHiringPlans && (overview?.activePlans ?? 0) > 0 ? ` · ${overview?.activePlans} plans` : ""
                 }`
               : (overview?.activeMandates ?? 0) > 0
                 ? `${overview?.activeMandates} active listing${
@@ -740,13 +743,15 @@ function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
                   <Download className="h-3.5 w-3.5" />
                 </Button>
               )}
-              <Link
-                href="/admin/reports"
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-              >
-                Reports
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
+              {showReports && (
+                <Link
+                  href="/admin/reports"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                >
+                  Reports
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
             </div>
           </CardHeader>
 

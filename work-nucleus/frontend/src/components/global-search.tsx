@@ -15,9 +15,11 @@ import {
   Compass,
   Eye,
   EyeOff,
+  Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPortalNavSections, NavItem } from "@/components/sidebar";
+import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import {
   PortalRole,
   useOptionalWorkspaceShell,
@@ -157,6 +159,19 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
     });
 
     // Quick workspace actions
+    if (!PORTAL_LAUNCH_FLAGS[effectiveUserType].sidebarNotifications) {
+      if (!q || "notifications alerts inbox updates bell".includes(q)) {
+        entries.push({
+          id: "nav:/notifications",
+          group: effectiveUserType === "company" ? "Operations" : "Account",
+          label: "Notifications",
+          subtitle: "View all alerts and activity",
+          icon: Bell,
+          action: () => navigate("/notifications"),
+        });
+      }
+    }
+
     if (shell) {
       const toggleText = shell.isCollapsed
         ? "Expand Sidebar"
@@ -230,16 +245,18 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
             navigate(`/candidates?q=${encodeURIComponent(c.email || c.name)}`),
         });
       });
-      results.hiringPlans.forEach((p) => {
-        items.push({
-          id: `plan:${p.id}`,
-          group: "Hiring Plans",
-          label: p.title,
-          subtitle: `${p.department} · ${p.status}`,
-          icon: ClipboardList,
-          action: () => navigate(`/hiring-plans/${p.id}`),
+      if (PORTAL_LAUNCH_FLAGS.company.hiringPlans) {
+        results.hiringPlans.forEach((p) => {
+          items.push({
+            id: `plan:${p.id}`,
+            group: "Hiring Plans",
+            label: p.title,
+            subtitle: `${p.department} · ${p.status}`,
+            icon: ClipboardList,
+            action: () => navigate(`/hiring-plans/${p.id}`),
+          });
         });
-      });
+      }
     }
 
     if (userType !== "company" && query.trim().length >= 2) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   getCompanyRewards,
   approveReward,
@@ -15,6 +16,7 @@ import {
   AlertTriangle,
   Scale,
   Download,
+  ArrowUpRight,
 } from "lucide-react";
 import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
@@ -164,27 +166,27 @@ export default function CompanyFinancialsPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-8">
-      <div className="rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/30 px-4 py-2.5 text-amber-800 dark:text-amber-200 text-xs sm:text-sm flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-          <span><strong>Ledger Preview Mode:</strong> Rewards release tracks recruiter bounty approvals directly from the Rewards Ledger.</span>
-        </div>
-        <span className="text-[10px] font-semibold uppercase tracking-wider bg-amber-200 text-amber-900 dark:bg-amber-900 dark:text-amber-100 px-2 py-0.5 rounded shrink-0">Preview</span>
-      </div>
-
       <PageHeader
         title="Billing & Escrow"
         subtitle="Manage committed referral bounties and release approved payouts to recruiters."
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={exportLedgerCsv}
-            disabled={rewards.length === 0}
-          >
-            <Download className="h-4 w-4" />
-            Export Ledger CSV
-          </Button>
+          <div className="flex items-center gap-2">
+            <Link href="/mandates/rewards">
+              <Button variant="outline" size="sm">
+                Rewards Overview
+                <ArrowUpRight className="h-4 w-4" />
+              </Button>
+            </Link>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={exportLedgerCsv}
+              disabled={rewards.length === 0}
+            >
+              <Download className="h-4 w-4" />
+              Export Ledger CSV
+            </Button>
+          </div>
         }
       />
 

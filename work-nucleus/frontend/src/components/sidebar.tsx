@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useProfile } from "@/hooks/use-profile";
+import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import {
   PortalRole,
   SIDEBAR_COLLAPSED_WIDTH,
@@ -68,32 +69,49 @@ export interface NavSection {
 
 const companyNavSections: NavSection[] = [
   {
-    title: "Recruiting",
+    title: "Hiring",
     items: [
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, keywords: ["overview", "analytics", "home"] },
       { label: "Mandates", href: "/mandates", icon: Briefcase, keywords: ["jobs", "roles", "openings", "bounty"] },
-      { label: "Hiring Plans", href: "/hiring-plans", icon: ClipboardList, keywords: ["plans", "headcount", "stages", "pipeline"] },
+      ...(PORTAL_LAUNCH_FLAGS.company.hiringPlans
+        ? [{ label: "Hiring Plans", href: "/hiring-plans", icon: ClipboardList, keywords: ["plans", "headcount", "stages", "pipeline"] }]
+        : []),
       { label: "Candidates", href: "/candidates", icon: Users, keywords: ["pipeline", "applicants", "talent"] },
-      { label: "Offers", href: "/offers", icon: Receipt, keywords: ["offer letter", "esign", "compensation"], roles: ["ADMIN", "HR", "HIRING_MANAGER"] },
-      { label: "Assessments", href: "/assessments", icon: Code2, keywords: ["tests", "coding", "evaluation"], roles: ["ADMIN", "HR", "HIRING_MANAGER", "INTERVIEWER"] },
-      { label: "Resume Ranker", href: "/resume-ranker", icon: Trophy, keywords: ["ai", "scoring", "rank", "match"], roles: ["ADMIN", "HR", "HIRING_MANAGER", "INTERVIEWER"] },
-      { label: "Training", href: "/training", icon: BookOpen, keywords: ["interviewer training", "onboarding", "modules"] },
+      ...(PORTAL_LAUNCH_FLAGS.company.offers
+        ? [{ label: "Offers", href: "/offers", icon: Receipt, keywords: ["offer letter", "esign", "compensation"], roles: ["ADMIN", "HR", "HIRING_MANAGER"] }]
+        : []),
+      ...(PORTAL_LAUNCH_FLAGS.company.assessments
+        ? [{ label: "Assessments", href: "/assessments", icon: Code2, keywords: ["tests", "coding", "evaluation"], roles: ["ADMIN", "HR", "HIRING_MANAGER", "INTERVIEWER"] }]
+        : []),
+      ...(PORTAL_LAUNCH_FLAGS.company.resumeRanker
+        ? [{ label: "Resume Ranker", href: "/resume-ranker", icon: Trophy, keywords: ["ai", "scoring", "rank", "match"], roles: ["ADMIN", "HR", "HIRING_MANAGER", "INTERVIEWER"] }]
+        : []),
+      ...(PORTAL_LAUNCH_FLAGS.company.training
+        ? [{ label: "Training", href: "/training", icon: BookOpen, keywords: ["interviewer training", "onboarding", "modules"] }]
+        : []),
     ],
   },
   {
-    title: "HR & Operations",
+    title: "Operations",
     items: [
-      { label: "Appraisals", href: "/appraisal", icon: Star, keywords: ["reviews", "performance", "cycles", "goals"] },
-      { label: "BGV Verification", href: "/bgv", icon: ShieldCheck, keywords: ["background check", "identity"], roles: ["ADMIN", "HR"] },
-      { label: "Compensation", href: "/compensation/team", icon: Wallet, keywords: ["salary", "payroll", "increments"], roles: ["ADMIN", "HR", "HIRING_MANAGER"] },
-      { label: "Billing & Escrow", href: "/company/financials", icon: IndianRupee, keywords: ["invoices", "payments", "rewards"], roles: ["ADMIN", "HR"] },
-    ],
-  },
-  {
-    title: "Organization",
-    items: [
-      { label: "Notifications", href: "/notifications", icon: Bell, keywords: ["alerts", "inbox", "updates"] },
-      { label: "Reports", href: "/admin/reports", icon: BarChart3, keywords: ["exports", "metrics", "charts"], roles: ["ADMIN", "HR"] },
+      ...(PORTAL_LAUNCH_FLAGS.company.appraisals
+        ? [{ label: "Appraisals", href: "/appraisal", icon: Star, keywords: ["reviews", "performance", "cycles", "goals"] }]
+        : []),
+      ...(PORTAL_LAUNCH_FLAGS.company.bgv
+        ? [{ label: "BGV Verification", href: "/bgv", icon: ShieldCheck, keywords: ["background check", "identity"], roles: ["ADMIN", "HR"] }]
+        : []),
+      ...(PORTAL_LAUNCH_FLAGS.company.compensation
+        ? [{ label: "Compensation", href: "/compensation/team", icon: Wallet, keywords: ["salary", "payroll", "increments"], roles: ["ADMIN", "HR", "HIRING_MANAGER"] }]
+        : []),
+      ...(PORTAL_LAUNCH_FLAGS.company.financials
+        ? [{ label: "Billing & Escrow", href: "/company/financials", icon: IndianRupee, keywords: ["invoices", "payments", "rewards"], roles: ["ADMIN", "HR"] }]
+        : []),
+      ...(PORTAL_LAUNCH_FLAGS.company.sidebarNotifications
+        ? [{ label: "Notifications", href: "/notifications", icon: Bell, keywords: ["alerts", "inbox", "updates"] }]
+        : []),
+      ...(PORTAL_LAUNCH_FLAGS.company.reports
+        ? [{ label: "Reports", href: "/admin/reports", icon: BarChart3, keywords: ["exports", "metrics", "charts"], roles: ["ADMIN", "HR"] }]
+        : []),
       { label: "Admin Settings", href: "/admin", icon: Shield, keywords: ["users", "permissions", "roles", "organization", "audit", "ai cost"], roles: ["ADMIN", "HR"] },
       { label: "Support", href: "/support", icon: LifeBuoy, keywords: ["help", "ticket", "contact"] },
     ],
@@ -115,7 +133,9 @@ const recruiterNavSections: NavSection[] = [
   {
     title: "Account",
     items: [
-      { label: "Notifications", href: "/notifications", icon: Bell, keywords: ["alerts", "inbox", "updates"] },
+      ...(PORTAL_LAUNCH_FLAGS.recruiter.sidebarNotifications
+        ? [{ label: "Notifications", href: "/notifications", icon: Bell, keywords: ["alerts", "inbox", "updates"] }]
+        : []),
       { label: "Earnings", href: "/recruiter/earnings", icon: IndianRupee, keywords: ["payouts", "rewards", "bounty"] },
       { label: "Profile & Resume", href: "/recruiter/profile", icon: UserCircle, keywords: ["account", "bank", "kyc"] },
       { label: "Support", href: "/support", icon: LifeBuoy, keywords: ["help", "ticket"] },
@@ -140,7 +160,9 @@ const candidateNavSections: NavSection[] = [
   {
     title: "Account",
     items: [
-      { label: "Notifications", href: "/notifications", icon: Bell, keywords: ["alerts", "inbox", "updates"] },
+      ...(PORTAL_LAUNCH_FLAGS.candidate.sidebarNotifications
+        ? [{ label: "Notifications", href: "/notifications", icon: Bell, keywords: ["alerts", "inbox", "updates"] }]
+        : []),
       { label: "Profile", href: "/candidate/profile", icon: UserCircle, keywords: ["resume", "skills", "account"] },
       { label: "Support", href: "/support", icon: LifeBuoy, keywords: ["help", "ticket"] },
     ],
@@ -351,25 +373,32 @@ export function resolveNavContext(
       subLabel: "Mandate Details",
     };
   }
+  if (pathname.startsWith("/notifications")) {
+    return {
+      portalLabel: config.portalShortLabel,
+      sectionLabel: userType === "company" ? "Operations" : "Account",
+      pageLabel: "Notifications",
+    };
+  }
   if (pathname.startsWith("/admin")) {
     return {
       portalLabel: config.portalShortLabel,
-      sectionLabel: "Organization",
+      sectionLabel: "Operations",
       pageLabel: "Admin Settings",
-      subLabel: pathname === "/admin/settings" ? "Workspace Settings" : undefined,
+      subLabel: getSubPageLabel(pathname),
     };
   }
   if (pathname.startsWith("/offers")) {
     return {
       portalLabel: config.portalShortLabel,
-      sectionLabel: "Recruiting",
+      sectionLabel: "Hiring",
       pageLabel: "Offers",
     };
   }
   if (pathname.startsWith("/profile")) {
     return {
       portalLabel: config.portalShortLabel,
-      sectionLabel: userType === "company" ? "Organization" : "Account",
+      sectionLabel: userType === "company" ? "Operations" : "Account",
       pageLabel: "Profile",
     };
   }
@@ -456,7 +485,7 @@ function getSectionPillColors(
       shadow: "0 12px 28px -6px rgba(67, 56, 202, 0.45)",
     };
   }
-  if (sectionTitle === "HR & Operations") {
+  if (sectionTitle === "Operations" || sectionTitle === "HR & Operations") {
     return {
       bgColor: "#0891b2",
       shadow: "0 12px 28px -6px rgba(8, 145, 178, 0.45)",
@@ -558,8 +587,8 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
   const edgeToggleLabel = isOverlayPeek
     ? "Pin sidebar open"
     : isCollapsed
-    ? "Expand sidebar"
-    : "Collapse sidebar";
+      ? "Expand sidebar"
+      : "Collapse sidebar";
   const wasCollapsedRef = useRef(isCollapsed);
 
   const clearPeekTimers = useCallback(() => {
@@ -884,10 +913,10 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
               setTooltip((prev) =>
                 prev
                   ? {
-                      ...buildPeekTooltip(next, isCollapsed),
-                      top: prev.top,
-                      left: prev.left,
-                    }
+                    ...buildPeekTooltip(next, isCollapsed),
+                    top: prev.top,
+                    left: prev.left,
+                  }
                   : prev
               );
             }}
@@ -1015,26 +1044,26 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                           onMouseEnter={
                             collapsed
                               ? (e) =>
-                                  handleRailItemEnter(e, {
-                                    label: item.label,
-                                    section: title,
-                                    icon: item.icon,
-                                    isActive,
-                                    badge: badge.count > 0 ? badge.count : undefined,
-                                  })
+                                handleRailItemEnter(e, {
+                                  label: item.label,
+                                  section: title,
+                                  icon: item.icon,
+                                  isActive,
+                                  badge: badge.count > 0 ? badge.count : undefined,
+                                })
                               : undefined
                           }
                           onMouseLeave={collapsed ? handleRailItemLeave : undefined}
                           onFocus={
                             collapsed
                               ? (e) =>
-                                  handleRailItemEnter(e, {
-                                    label: item.label,
-                                    section: title,
-                                    icon: item.icon,
-                                    isActive,
-                                    badge: badge.count > 0 ? badge.count : undefined,
-                                  })
+                                handleRailItemEnter(e, {
+                                  label: item.label,
+                                  section: title,
+                                  icon: item.icon,
+                                  isActive,
+                                  badge: badge.count > 0 ? badge.count : undefined,
+                                })
                               : undefined
                           }
                           onBlur={collapsed ? handleRailItemLeave : undefined}
@@ -1049,10 +1078,10 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                             isActive
                               ? config.activeBg
                               : cn(
-                                  "text-slate-600 dark:text-slate-300",
-                                  !collapsed &&
-                                    "hover:bg-slate-100/75 hover:text-slate-900 dark:hover:bg-slate-800/70 dark:hover:text-white"
-                                )
+                                "text-slate-600 dark:text-slate-300",
+                                !collapsed &&
+                                "hover:bg-slate-100/75 hover:text-slate-900 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                              )
                           )}
                         >
                           {/* Active left indicator bar (expanded mode only) */}
@@ -1125,24 +1154,24 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           onMouseEnter={
             collapsed
               ? (e) =>
-                  handleRailItemEnter(e, {
-                    label: config.portalTitle,
-                    section: config.portalSubtitle,
-                    icon: PortalIcon,
-                    isPortal: true,
-                  })
+                handleRailItemEnter(e, {
+                  label: config.portalTitle,
+                  section: config.portalSubtitle,
+                  icon: PortalIcon,
+                  isPortal: true,
+                })
               : undefined
           }
           onMouseLeave={collapsed ? handleRailItemLeave : undefined}
           onFocus={
             collapsed
               ? (e) =>
-                  handleRailItemEnter(e, {
-                    label: config.portalTitle,
-                    section: config.portalSubtitle,
-                    icon: PortalIcon,
-                    isPortal: true,
-                  })
+                handleRailItemEnter(e, {
+                  label: config.portalTitle,
+                  section: config.portalSubtitle,
+                  icon: PortalIcon,
+                  isPortal: true,
+                })
               : undefined
           }
           onBlur={collapsed ? handleRailItemLeave : undefined}
@@ -1362,56 +1391,56 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
             initial={
               prefersReducedMotion
                 ? {
-                    opacity: 0,
-                    y: hoveredNav.top,
-                    width: hoveredNav.width,
-                    height: hoveredNav.height,
-                    backgroundColor: hoveredNav.bgColor,
-                    boxShadow: hoveredNav.shadow,
-                  }
+                  opacity: 0,
+                  y: hoveredNav.top,
+                  width: hoveredNav.width,
+                  height: hoveredNav.height,
+                  backgroundColor: hoveredNav.bgColor,
+                  boxShadow: hoveredNav.shadow,
+                }
                 : {
-                    opacity: 0,
-                    scale: 0.78,
-                    y: hoveredNav.top,
-                    width: hoveredNav.width,
-                    height: hoveredNav.height,
-                    backgroundColor: hoveredNav.bgColor,
-                    boxShadow: hoveredNav.shadow,
-                  }
+                  opacity: 0,
+                  scale: 0.78,
+                  y: hoveredNav.top,
+                  width: hoveredNav.width,
+                  height: hoveredNav.height,
+                  backgroundColor: hoveredNav.bgColor,
+                  boxShadow: hoveredNav.shadow,
+                }
             }
             animate={
               prefersReducedMotion
                 ? {
-                    opacity: 1,
-                    y: hoveredNav.top,
-                    width: hoveredNav.width,
-                    height: hoveredNav.height,
-                    backgroundColor: hoveredNav.bgColor,
-                    boxShadow: hoveredNav.shadow,
-                  }
+                  opacity: 1,
+                  y: hoveredNav.top,
+                  width: hoveredNav.width,
+                  height: hoveredNav.height,
+                  backgroundColor: hoveredNav.bgColor,
+                  boxShadow: hoveredNav.shadow,
+                }
                 : {
-                    opacity: 1,
-                    scale: 1.08,
-                    y: hoveredNav.top,
-                    width: hoveredNav.width,
-                    height: hoveredNav.height,
-                    backgroundColor: hoveredNav.bgColor,
-                    boxShadow: hoveredNav.shadow,
-                  }
+                  opacity: 1,
+                  scale: 1.08,
+                  y: hoveredNav.top,
+                  width: hoveredNav.width,
+                  height: hoveredNav.height,
+                  backgroundColor: hoveredNav.bgColor,
+                  boxShadow: hoveredNav.shadow,
+                }
             }
             exit={{ opacity: 0, scale: 0.78 }}
             transition={
               prefersReducedMotion
                 ? { duration: 0.12 }
                 : {
-                    y: { type: "spring", stiffness: 540, damping: 36, mass: 0.6 },
-                    width: { type: "spring", stiffness: 540, damping: 36 },
-                    height: { type: "spring", stiffness: 540, damping: 36 },
-                    scale: { type: "spring", stiffness: 500, damping: 28 },
-                    backgroundColor: { duration: 0.2, ease: "easeOut" },
-                    boxShadow: { duration: 0.2, ease: "easeOut" },
-                    opacity: { duration: 0.14 },
-                  }
+                  y: { type: "spring", stiffness: 540, damping: 36, mass: 0.6 },
+                  width: { type: "spring", stiffness: 540, damping: 36 },
+                  height: { type: "spring", stiffness: 540, damping: 36 },
+                  scale: { type: "spring", stiffness: 500, damping: 28 },
+                  backgroundColor: { duration: 0.2, ease: "easeOut" },
+                  boxShadow: { duration: 0.2, ease: "easeOut" },
+                  opacity: { duration: 0.14 },
+                }
             }
             style={{
               top: 0,
