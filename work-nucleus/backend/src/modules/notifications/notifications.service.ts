@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 
+const READ_ALL_SENTINEL = '__ALL_BEFORE__';
+
 export interface NotificationItem {
   id: string;
   type: string;
@@ -17,8 +19,9 @@ export interface NotificationItem {
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
-  // In-memory read tracking for virtual role items (recruiter / candidate)
+  // In-memory fallback read tracking when DB read-state table/delegate is unavailable
   private readonly readItemIds = new Set<string>();
+  private readonly readAllBeforeByPrincipal = new Map<string, Date>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -169,7 +172,9 @@ export class NotificationsService {
 
     // ── 2. Recruiter Notifications (Referrals, Rewards, Mandates, Direct Applications) ──
     if (userType === 'RECRUITER') {
-      const items = await this.buildRecruiterNotifications(user);
+      const principalKey = this.resolveVirtualPrincipalKey(user, userType);
+      const rawItems = await this.buildRecruiterNotifications(user);
+      const items = await this.applyVirtualReadState(principalKey, rawItems);
       return this.filterAndPaginateVirtualItems(items, {
         page,
         limit,
@@ -180,7 +185,9 @@ export class NotificationsService {
 
     // ── 3. Candidate Notifications (Consents, Pipeline, Decisions, Offers, Joining, Assessments, BGV) ──
     if (userType === 'CANDIDATE') {
-      const items = await this.buildCandidateNotifications(user);
+      const principalKey = this.resolveVirtualPrincipalKey(user, userType);
+      const rawItems = await this.buildCandidateNotifications(user);
+      const items = await this.applyVirtualReadState(principalKey, rawItems);
       return this.filterAndPaginateVirtualItems(items, {
         page,
         limit,
@@ -317,11 +324,77 @@ export class NotificationsService {
     };
   }
 
+  private resolveVirtualPrincipalKey(user: any, userType?: string): string {
+    const role = (
+      userType ||
+      user?.userType ||
+      (user?.orgId ? 'COMPANY_USER' : 'RECRUITER')
+    )
+      .toString()
+      .toUpperCase();
+    const rawEmail =
+      typeof user?.email === 'string' && !user.email.includes('@placeholder.com')
+        ? user.email.toLowerCase().trim()
+        : '';
+    const identifier = user?.id || user?.auth0Sub || rawEmail || 'anonymous';
+    return `${role}:${identifier}`;
+  }
+
+  private async applyVirtualReadState(
+    principalKey: string,
+    items: NotificationItem[],
+  ): Promise<NotificationItem[]> {
+    const readIds = new Set<string>();
+    let readAllBefore = this.readAllBeforeByPrincipal.get(principalKey) || null;
+
+    for (const item of items) {
+      if (this.readItemIds.has(`${principalKey}::${item.id}`)) {
+        readIds.add(item.id);
+      }
+    }
+
+    const delegate = (this.prisma as any).notificationReadState;
+    if (delegate?.findMany) {
+      const rows = await delegate
+        .findMany({
+          where: { principalKey },
+          select: { itemId: true, readAt: true },
+        })
+        .catch(() => null);
+
+      if (Array.isArray(rows)) {
+        for (const row of rows) {
+          if (row.itemId === READ_ALL_SENTINEL && row.readAt) {
+            const persistedAt = new Date(row.readAt);
+            if (!readAllBefore || persistedAt > readAllBefore) {
+              readAllBefore = persistedAt;
+            }
+          } else if (row.itemId) {
+            readIds.add(row.itemId);
+          }
+        }
+      }
+    }
+
+    return items.map((item) => {
+      const createdMs = new Date(item.createdAt).getTime();
+      const markedByWatermark = Boolean(
+        readAllBefore &&
+          Number.isFinite(createdMs) &&
+          createdMs <= readAllBefore.getTime(),
+      );
+      return {
+        ...item,
+        read: item.read || readIds.has(item.id) || markedByWatermark,
+      };
+    });
+  }
+
   private createItemPusher(items: NotificationItem[]) {
     return (item: Omit<NotificationItem, 'read'>) => {
       items.push({
         ...item,
-        read: this.readItemIds.has(item.id),
+        read: false,
       });
     };
   }
@@ -1212,35 +1285,113 @@ export class NotificationsService {
   }
 
   async markAsRead(user: any, ids: string[]) {
-    if (user?.orgId && user?.id) {
+    const userType =
+      user?.userType || (user?.orgId ? 'COMPANY_USER' : 'RECRUITER');
+
+    if ((userType === 'COMPANY_USER' || userType === 'COMPANY_ADMIN') && user?.id) {
       await this.prisma.notification.updateMany({
         where: { id: { in: ids }, userId: user.id },
         data: { read: true },
       });
+      return { success: true };
     }
+
+    const cleanIds = ids.filter((id) => typeof id === 'string' && id.trim().length > 0).slice(0, 100);
+    if (cleanIds.length === 0) {
+      return { success: true };
+    }
+
+    const principalKey = this.resolveVirtualPrincipalKey(user, userType);
     if (this.readItemIds.size > 10000) {
       this.readItemIds.clear();
     }
-    for (const id of ids) {
-      this.readItemIds.add(id);
+    for (const id of cleanIds) {
+      this.readItemIds.add(`${principalKey}::${id}`);
     }
+
+    const delegate = (this.prisma as any).notificationReadState;
+    if (delegate?.upsert) {
+      const now = new Date();
+      await Promise.all(
+        cleanIds.map((itemId) =>
+          delegate
+            .upsert({
+              where: {
+                principalKey_itemId: { principalKey, itemId },
+              },
+              update: { readAt: now },
+              create: { principalKey, itemId, readAt: now },
+            })
+            .catch((err: any) => {
+              this.logger.warn(
+                `Failed to persist read state for ${principalKey}/${itemId}: ${err?.message}`,
+              );
+            }),
+        ),
+      );
+    }
+
     return { success: true };
   }
 
   async markAllRead(user: any) {
-    if (user?.orgId && user?.id) {
+    const userType =
+      user?.userType || (user?.orgId ? 'COMPANY_USER' : 'RECRUITER');
+
+    if ((userType === 'COMPANY_USER' || userType === 'COMPANY_ADMIN') && user?.id) {
       await this.prisma.notification.updateMany({
         where: { userId: user.id, read: false },
         data: { read: true },
       });
+      return { success: true };
     }
+
+    const principalKey = this.resolveVirtualPrincipalKey(user, userType);
+    const items =
+      userType === 'RECRUITER'
+        ? await this.buildRecruiterNotifications(user)
+        : userType === 'CANDIDATE'
+          ? await this.buildCandidateNotifications(user)
+          : [];
+
+    const maxItemMs = items.reduce((max, item) => {
+      const ts = new Date(item.createdAt).getTime();
+      return Number.isFinite(ts) ? Math.max(max, ts) : max;
+    }, 0);
+    const readBefore = new Date(Math.max(Date.now(), maxItemMs));
+
+    this.readAllBeforeByPrincipal.set(principalKey, readBefore);
     if (this.readItemIds.size > 10000) {
       this.readItemIds.clear();
     }
-    const unread = await this.findAll(user, { unreadOnly: true, limit: 100 });
-    for (const item of unread.data) {
-      this.readItemIds.add(item.id);
+    for (const item of items) {
+      this.readItemIds.add(`${principalKey}::${item.id}`);
     }
+
+    const delegate = (this.prisma as any).notificationReadState;
+    if (delegate?.upsert) {
+      await delegate
+        .upsert({
+          where: {
+            principalKey_itemId: {
+              principalKey,
+              itemId: READ_ALL_SENTINEL,
+            },
+          },
+          update: { readAt: readBefore },
+          create: {
+            principalKey,
+            itemId: READ_ALL_SENTINEL,
+            readAt: readBefore,
+          },
+        })
+        .catch((err: any) => {
+          this.logger.warn(
+            `Failed to persist markAllRead watermark for ${principalKey}: ${err?.message}`,
+          );
+        });
+    }
+
     return { success: true };
   }
 }

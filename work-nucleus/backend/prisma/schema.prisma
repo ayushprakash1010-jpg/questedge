@@ -957,6 +957,17 @@ model Notification {
   @@map("notifications")
 }
 
+model NotificationReadState {
+  id           String   @id @default(uuid()) @db.Uuid
+  principalKey String   @map("principal_key")
+  itemId       String   @map("item_id")
+  readAt       DateTime @default(now()) @map("read_at")
+
+  @@unique([principalKey, itemId])
+  @@index([principalKey])
+  @@map("notification_read_states")
+}
+
 model AuditLog {
   id         String   @id @default(uuid()) @db.Uuid
   orgId      String   @db.Uuid

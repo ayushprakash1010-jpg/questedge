@@ -55,6 +55,10 @@ describe('NotificationsService', () => {
       rewardTracking: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      notificationReadState: {
+        findMany: jest.fn().mockResolvedValue([]),
+        upsert: jest.fn().mockResolvedValue({}),
+      },
     };
 
     emailService = {
@@ -402,6 +406,100 @@ describe('NotificationsService', () => {
         data: { read: true },
       });
       expect(res.success).toBe(true);
+    });
+
+    it('should persist markAllRead and markAsRead across service restarts for recruiters and candidates', async () => {
+      const store = new Map<string, { principalKey: string; itemId: string; readAt: Date }>();
+      prisma.notificationReadState.findMany.mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          Array.from(store.values()).filter((r) => r.principalKey === where.principalKey),
+        ),
+      );
+      prisma.notificationReadState.upsert.mockImplementation(
+        ({ where, update, create }: any) => {
+          const key = `${where.principalKey_itemId.principalKey}::${where.principalKey_itemId.itemId}`;
+          const existing = store.get(key);
+          const next = existing
+            ? { ...existing, ...update }
+            : { ...create };
+          store.set(key, next);
+          return Promise.resolve(next);
+        },
+      );
+
+      const oldEvent = new Date('2026-11-28T01:00:00Z');
+      prisma.mandateParticipation.findMany.mockResolvedValue([
+        {
+          id: 'part-1',
+          mandateId: 'm-1',
+          joinedAt: oldEvent,
+          mandate: {
+            id: 'm-1',
+            title: 'Senior Full Stack Developer',
+            organization: { name: 'roboto' },
+          },
+        },
+      ]);
+
+      const recruiter = { id: 'rec-persist-1', userType: 'RECRUITER' };
+      await service.markAllRead(recruiter);
+
+      // Simulate fresh NestJS instance (empty in-memory Sets) after Render restart/deploy
+      const freshModule: TestingModule = await Test.createTestingModule({
+        providers: [
+          NotificationsService,
+          { provide: PrismaService, useValue: prisma },
+          { provide: EmailService, useValue: emailService },
+        ],
+      }).compile();
+      const restartedService =
+        freshModule.get<NotificationsService>(NotificationsService);
+
+      const unreadAfterRestart = await restartedService.getUnreadCount(recruiter);
+      expect(unreadAfterRestart.unreadCount).toBe(0);
+
+      // Future event after mark-all-read should show up as unread, then stay read via markAsRead
+      const futureEvent = new Date(Date.now() + 60_000);
+      prisma.mandateParticipation.findMany.mockResolvedValue([
+        {
+          id: 'part-1',
+          mandateId: 'm-1',
+          joinedAt: oldEvent,
+          mandate: {
+            id: 'm-1',
+            title: 'Senior Full Stack Developer',
+            organization: { name: 'roboto' },
+          },
+        },
+        {
+          id: 'part-2',
+          mandateId: 'm-2',
+          joinedAt: futureEvent,
+          mandate: {
+            id: 'm-2',
+            title: 'AI Engineer',
+            organization: { name: 'roboto' },
+          },
+        },
+      ]);
+
+      const withNew = await restartedService.getUnreadCount(recruiter);
+      expect(withNew.unreadCount).toBe(1);
+
+      await restartedService.markAsRead(recruiter, ['rec-mandate-part-2']);
+
+      const anotherRestartModule: TestingModule = await Test.createTestingModule({
+        providers: [
+          NotificationsService,
+          { provide: PrismaService, useValue: prisma },
+          { provide: EmailService, useValue: emailService },
+        ],
+      }).compile();
+      const thirdService =
+        anotherRestartModule.get<NotificationsService>(NotificationsService);
+
+      const afterSingleRead = await thirdService.getUnreadCount(recruiter);
+      expect(afterSingleRead.unreadCount).toBe(0);
     });
   });
 });

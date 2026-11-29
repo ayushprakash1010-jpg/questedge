@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
 
     const res = await fetch(endpoint, {
       method: "POST",
+      cache: "no-store",
       headers: getProxyHeaders(req, accessToken, body ? "application/json" : undefined),
       ...(body ? { body } : {}),
     });

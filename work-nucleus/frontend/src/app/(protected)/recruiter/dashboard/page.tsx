@@ -309,7 +309,7 @@ export default function RecruiterDashboardPage() {
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-500">Avg Time to Placement</span>
                     <span className="font-semibold text-slate-800">
-                      {timeToHire.avgDays} days
+                      {timeToHire.avgDays} {timeToHire.avgDays === 1 ? "day" : "days"}
                     </span>
                   </div>
                 ) : null}

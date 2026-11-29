@@ -89,7 +89,7 @@ const EXECUTIVE_LEADERSHIP_PATTERN =
   /\b(director|vp|vice president|head of|chief technology|cto)\b/i;
 
 const NON_TECH_TITLE_PATTERN =
-  /\b(payroll|account executive|sales|deal desk|business development|bdr|sdr|recruiter|talent acquisition|people ops|human resources|\bhr\b|legal|counsel|attorney|accountant|accounting|bookkeeper|customer success|support specialist|content moderator|annotator|rater|product matching|product designer|graphic designer|marketing|copywriter)\b/i;
+  /\b(payroll|account executive|sales|deal desk|business development|bdr|sdr|recruiter|talent acquisition|people ops|human resources|\bhr\b|legal|counsel|attorney|accountant|accounting|bookkeeper|customer success|support specialist|content moderator|annotator|rater|product matching|product designer|ux designer|ui designer|ui\/ux designer|brand designer|visual designer|graphic designer|marketing|copywriter)\b/i;
 
 const TECH_TITLE_PATTERN =
   /\b(engineer|developer|programmer|architect|devops|sre|data scientist|machine learning|\bml\b|\bsoftware\b|full[- ]?stack|front[- ]?end|back[- ]?end)\b/i;
@@ -98,7 +98,7 @@ const TECH_TITLE_PATTERN =
  * Bump whenever scoring logic changes materially so stale ExternalJobMatch rows
  * auto-recompute on next recommendation request.
  */
-export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-11-29T06:13:00Z');
+export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-11-29T06:30:00Z');
 
 /**
  * Pre-computes match scores between candidate profiles and external jobs.
@@ -282,31 +282,39 @@ export class MatchPrecomputeService {
     // Score all jobs
     const scored = externalJobs.map((job) => {
       const rawJobSkills = this.extractArray(job.extractedSkills);
-      const jobText = `${job.title || ''} ${job.department || ''}`;
+      const jobTitle = job.title || '';
       const jobIsExplicitlyNonTech =
-        NON_TECH_TITLE_PATTERN.test(jobText) && !TECH_TITLE_PATTERN.test(jobText);
+        NON_TECH_TITLE_PATTERN.test(`${jobTitle} ${job.department || ''}`) &&
+        !TECH_TITLE_PATTERN.test(jobTitle);
+      const candTargetsNonTechRole = NON_TECH_TITLE_PATTERN.test(
+        [candidateRole, ...preferredRoles].join(' '),
+      );
 
       const skillsResult = this.evaluateSkillsFit(
         candidateSkills,
         rawJobSkills,
-        job.title || '',
+        jobTitle,
         this.extractArray(job.tags),
         job.descriptionSnippet || '',
-        candidateIsTechnical && jobIsExplicitlyNonTech,
+        candidateIsTechnical && jobIsExplicitlyNonTech && !candTargetsNonTechRole,
       );
       const experienceResult = this.evaluateExperienceFit(
         candidateExp,
         job.experienceLevel,
         job.requiredExperience,
-        job.title || '',
+        jobTitle,
       );
-      const roleFitScore = this.evaluateRoleFit(
+      const rawRoleFitScore = this.evaluateRoleFit(
         candidateRole,
         preferredRoles,
-        job.title || '',
+        jobTitle,
         job.department || '',
         candidateSkills,
       );
+      const roleFitScore =
+        candidateIsTechnical && jobIsExplicitlyNonTech && !candTargetsNonTechRole
+          ? 0
+          : rawRoleFitScore;
       const preferencesScore = this.evaluatePreferencesFit(
         candidateWorkModel,
         job.workplaceType,
@@ -335,7 +343,7 @@ export class MatchPrecomputeService {
       if (
         candidateIsTechnical &&
         jobIsExplicitlyNonTech &&
-        roleFitScore === 0
+        !candTargetsNonTechRole
       ) {
         rawTotal = Math.min(rawTotal, 28);
       } else if (skillsResult.score === 0 && roleFitScore === 0) {

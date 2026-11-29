@@ -400,6 +400,34 @@ describe('MatchPrecomputeService', () => {
       expect(supportMatch.totalScore).toBeLessThanOrEqual(64);
       expect(archMatch.totalScore).toBeLessThanOrEqual(64);
     });
+
+    it('should cap Lead Product Designer roles at <= 28 for SWE profiles even if department matches Engineering', async () => {
+      mockPrisma.externalJobMatch.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrisma.externalJobMatch.createMany.mockResolvedValue({ count: 1 });
+
+      const sweCandidate = makeCandidate({
+        skills: ['React', 'TypeScript', 'Figma', 'AI'],
+        experienceYears: 5,
+        preferredRoles: ['Full-Stack Developer'],
+        headline: 'SDE',
+        workModel: 'remote',
+      });
+
+      const designerRole = makeJob({
+        id: 'design-1',
+        title: 'Lead Product Designer, Enterprise',
+        department: 'Engineering & Product',
+        workplaceType: 'Remote',
+        experienceLevel: 'Senior',
+        extractedSkills: ['React', 'Figma', 'AI'],
+      });
+
+      await service.computeMatchesForCandidate(sweCandidate, [designerRole]);
+
+      const rows = mockPrisma.externalJobMatch.createMany.mock.calls[0][0].data;
+      expect(rows[0].totalScore).toBeLessThanOrEqual(28);
+      expect(rows[0].roleFitScore).toBe(0);
+    });
   });
 
   // ── computeAllMatches() ───────────────────────────────────────────

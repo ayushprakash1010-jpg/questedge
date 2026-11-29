@@ -219,7 +219,9 @@ export function WorkspaceShellProvider({
       return;
     }
     try {
-      const res = await fetch("/api/notifications?type=unread-count");
+      const res = await fetch("/api/notifications?type=unread-count", {
+        cache: "no-store",
+      });
       if (res.ok) {
         const data = await res.json();
         setUnreadCount(Number(data?.unreadCount) || 0);

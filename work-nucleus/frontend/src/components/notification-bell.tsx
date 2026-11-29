@@ -44,7 +44,9 @@ export function NotificationBell() {
       return;
     }
     try {
-      const res = await fetch("/api/notifications?type=unread-count");
+      const res = await fetch("/api/notifications?type=unread-count", {
+        cache: "no-store",
+      });
       if (res.ok) {
         const data = await res.json();
         setLocalUnreadCount(data.unreadCount || 0);
@@ -58,7 +60,7 @@ export function NotificationBell() {
         filter === "UNREAD"
           ? "/api/notifications?unreadOnly=true&limit=15"
           : "/api/notifications?limit=15";
-      const res = await fetch(url);
+      const res = await fetch(url, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setNotifications(data.data || []);
@@ -78,9 +80,20 @@ export function NotificationBell() {
   }, [open, fetchNotifications]);
 
   const handleMarkAllRead = async () => {
-    await fetch("/api/notifications?action=mark-all-read", { method: "POST" });
-    setUnreadCount(0);
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    try {
+      const res = await fetch("/api/notifications?action=mark-all-read", {
+        method: "POST",
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      setUnreadCount(0);
+      setNotifications((prev) =>
+        filter === "UNREAD" ? [] : prev.map((n) => ({ ...n, read: true })),
+      );
+      window.dispatchEvent(new Event("questedge:refresh-counts"));
+    } catch {
+      // Keep current unread state intact on failure
+    }
   };
 
   const handleClick = async (n: Notification) => {

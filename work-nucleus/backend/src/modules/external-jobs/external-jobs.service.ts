@@ -36,7 +36,7 @@ export class ExternalJobsService {
       .toLowerCase()
       .trim()
       .replace(
-        /\s*(?:\(|\[|,|-|–|—)\s*(?:noram|us\/canada|north america|u\.s\.|usa|us|uk|emea|apac|latam|india|europe|germany|canada|global|remote)\s*[\)\]]*\s*$/i,
+        /\s*(?:\(|\[|,|-|–|—)\s*(?:noram|us\/canada|north america|u\.s\.|usa|us|uk|emea|apac|latam|india|europe|germany|canada|global|remote|hybrid|sf|nyc|ny|la|boston|seattle|austin|london|berlin|toronto|bengaluru|bangalore)\s*[\)\]]*\s*$/i,
         '',
       )
       .replace(/\s+/g, ' ')

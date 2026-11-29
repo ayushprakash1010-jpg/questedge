@@ -52,6 +52,7 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -69,7 +70,9 @@ export default function NotificationsPage() {
 
   const fetchUnreadCount = useCallback(async () => {
     try {
-      const res = await fetch("/api/notifications?type=unread-count");
+      const res = await fetch("/api/notifications?type=unread-count", {
+        cache: "no-store",
+      });
       if (res.ok) {
         const data = await res.json();
         syncUnreadCount(data.unreadCount || 0);
@@ -91,7 +94,9 @@ export default function NotificationsPage() {
         params.set("category", activeTab);
       }
 
-      const res = await fetch(`/api/notifications?${params.toString()}`);
+      const res = await fetch(`/api/notifications?${params.toString()}`, {
+        cache: "no-store",
+      });
       if (!res.ok) {
         throw new Error(`Failed to load notifications (${res.status})`);
       }
@@ -123,29 +128,52 @@ export default function NotificationsPage() {
   };
 
   const handleMarkAllRead = async () => {
+    if (markingAllRead) return;
+    setMarkingAllRead(true);
+    setError(null);
     try {
-      await fetch("/api/notifications?action=mark-all-read", { method: "POST" });
+      const res = await fetch("/api/notifications?action=mark-all-read", {
+        method: "POST",
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error || errData?.message || `Failed to mark notifications read (${res.status})`);
+      }
       syncUnreadCount(0);
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    } catch (err) {
+      setNotifications((prev) =>
+        activeTab === "UNREAD" ? [] : prev.map((n) => ({ ...n, read: true })),
+      );
+      window.dispatchEvent(new Event("questedge:refresh-counts"));
+    } catch (err: any) {
       console.error("Failed to mark all read:", err);
+      setError(err?.message || "Failed to mark all notifications as read.");
+    } finally {
+      setMarkingAllRead(false);
     }
   };
 
   const handleMarkRead = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      await fetch("/api/notifications?action=mark-read", {
+      const res = await fetch("/api/notifications?action=mark-read", {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: [id] }),
       });
+      if (!res.ok) {
+        throw new Error(`Failed to mark notification read (${res.status})`);
+      }
       setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+        activeTab === "UNREAD"
+          ? prev.filter((n) => n.id !== id)
+          : prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
       );
       syncUnreadCount((c) => Math.max(0, c - 1));
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to mark notification read:", err);
+      setError(err?.message || "Failed to mark notification as read.");
     }
   };
 
@@ -296,10 +324,11 @@ export default function NotificationsPage() {
           {unreadCount > 0 && (
             <button
               onClick={handleMarkAllRead}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-300 transition-colors"
+              disabled={markingAllRead}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-300 disabled:opacity-60 transition-colors"
             >
               <CheckCheck className="h-3.5 w-3.5 text-indigo-600" />
-              Mark all read ({unreadCount})
+              {markingAllRead ? "Marking..." : `Mark all read (${unreadCount})`}
             </button>
           )}
 
