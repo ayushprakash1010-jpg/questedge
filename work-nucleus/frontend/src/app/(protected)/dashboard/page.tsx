@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   BarChart3,
   Briefcase,
+  Building2,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -17,6 +18,7 @@ import {
   Download,
   ExternalLink,
   FileCheck,
+  Plus,
   RefreshCw,
   Rocket,
   Sparkles,
@@ -44,7 +46,6 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { toast } from "@/components/ui/toaster";
-import { PageHeader } from "@/components/shared/page-header";
 import { KpiCard } from "@/components/shared/kpi-card";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
@@ -300,10 +301,24 @@ export default function DashboardPage() {
     return <BrandLoader fullscreen={false} message="Loading dashboard..." />;
   }
 
-  return <CompanyDashboardContent profileRole={profile?.role} />;
+  return (
+    <CompanyDashboardContent
+      profileRole={profile?.role}
+      profileName={profile?.name}
+      orgName={(profile as any)?.organization?.name}
+    />
+  );
 }
 
-function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
+function CompanyDashboardContent({
+  profileRole,
+  profileName,
+  orgName,
+}: {
+  profileRole?: string;
+  profileName?: string;
+  orgName?: string;
+}) {
   const router = useRouter();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [funnel, setFunnel] = useState<FunnelStage[]>([]);
@@ -563,116 +578,146 @@ function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
   const topInsight = insights[0];
   const topAction = topInsight ? deriveInsightAction(topInsight) : null;
 
-  return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Dashboard"
-        subtitle={
-          <span className="flex flex-wrap items-center gap-2 text-slate-500 dark:text-slate-400">
-            <span>Hiring overview</span>
-            {lastRefreshed && (
-              <span className="inline-flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500">
-                · <Clock className="h-3 w-3" />
-                {lastRefreshed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-              </span>
-            )}
-          </span>
-        }
-        actions={
-          <div className="flex items-center gap-2">
-            {completedStepsCount < 4 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => toggleOnboardingBar()}
-                className={cn(
-                  "h-8 gap-1.5 text-xs",
-                  !onboardingDismissed &&
-                    "border-indigo-300 bg-indigo-50/70 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
-                )}
-              >
-                <Rocket className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                Setup {completedStepsCount}/4
-              </Button>
-            )}
-            <button
-              onClick={() => setAutoRefresh((v) => !v)}
-              className={cn(
-                "flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors",
-                autoRefresh
-                  ? "border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100/70 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
-                  : "border-slate-200 bg-white text-slate-500 hover:text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"
-              )}
-              title={autoRefresh ? "Auto-refreshing every 30s (click to pause)" : "Auto-refresh paused"}
-            >
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  autoRefresh ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
-                )}
-              />
-              {autoRefresh ? "Live" : "Paused"}
-            </button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={refreshing}
-              onClick={() => fetchAll(false, true)}
-              className="h-8 gap-1.5 text-xs"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
-              Refresh
-            </Button>
-          </div>
-        }
-      />
+  const setupPct = Math.round((completedStepsCount / 4) * 100);
+  const nextStep = quickSteps.find((s) => !s.done);
 
-      {/* Compact Quick Start Checklist (toggled cleanly from header) */}
-      {!onboardingDismissed && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 mr-1">
-              Quick Start ({completedStepsCount}/4):
-            </span>
-            {quickSteps.map((step, i) => (
-              <div key={step.key} className="flex items-center">
-                <button
-                  onClick={() => toggleManualCheck(step.key)}
-                  title={step.done ? "Mark incomplete" : "Mark completed"}
-                  className="mr-1 text-slate-400 hover:text-emerald-600"
-                >
-                  {step.done ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <Circle className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600" />
-                  )}
-                </button>
-                <button
-                  onClick={() => router.push(step.href)}
-                  className={cn(
-                    "rounded-md px-2 py-1 text-xs font-medium transition-colors",
-                    step.done
-                      ? "bg-slate-100 text-slate-500 line-through dark:bg-slate-800 dark:text-slate-400"
-                      : "bg-slate-50 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-indigo-950/60"
-                  )}
-                >
-                  {i + 1}. {step.label}
-                </button>
+  return (
+    <div className="mx-auto max-w-7xl space-y-5 pb-10">
+      {/* Dark Indigo Hero Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-slate-900 px-6 pt-7 pb-12 md:pt-8 md:pb-14 shadow-md">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-500/20 via-slate-900 to-slate-900" />
+        <div className="absolute -left-20 -top-20 h-[260px] w-[260px] rounded-full bg-indigo-500/15 blur-[80px]" />
+        <div className="absolute right-0 bottom-0 h-[180px] w-[180px] rounded-full bg-violet-500/10 blur-[60px]" />
+
+        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-400 ring-1 ring-indigo-500/30">
+                <Building2 className="h-3.5 w-3.5" />
               </div>
-            ))}
+              <span className="text-indigo-400 text-xs font-bold uppercase tracking-wider">
+                {orgName ? `${orgName} · Company Portal` : "Company Portal"}
+              </span>
+              {lastRefreshed && (
+                <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                  · <Clock className="h-3 w-3" />
+                  {lastRefreshed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </span>
+              )}
+            </div>
+
+            <div>
+              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+                {profileName ? (
+                  <>
+                    Welcome back,{" "}
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-300">
+                      {profileName}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    Hiring{" "}
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-300">
+                      Dashboard
+                    </span>
+                  </>
+                )}
+              </h1>
+              <p className="mt-1 text-slate-400 text-sm max-w-xl">
+                Hiring overview across active mandates, candidate pipeline, and referral rewards.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => router.push("/mandates/create")}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Mandate
+              </button>
+              <button
+                type="button"
+                onClick={() => setAutoRefresh((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                  autoRefresh
+                    ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                    : "border-white/15 bg-white/5 text-slate-300 hover:bg-white/10"
+                )}
+                title={autoRefresh ? "Auto-refreshing every 30s (click to pause)" : "Auto-refresh paused"}
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    autoRefresh ? "bg-emerald-400 animate-pulse" : "bg-slate-400"
+                  )}
+                />
+                {autoRefresh ? "Live" : "Paused"}
+              </button>
+              <button
+                type="button"
+                disabled={refreshing}
+                onClick={() => fetchAll(false, true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+                Refresh
+              </button>
+            </div>
           </div>
-          <button
-            onClick={() => toggleOnboardingBar(false)}
-            aria-label="Hide setup checklist"
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+
+          {/* Glassmorphic Workspace Setup / Health Card */}
+          <div className="w-full md:w-auto">
+            <div className="relative group">
+              <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-indigo-500/30 to-violet-500/30 blur opacity-40 group-hover:opacity-70 transition duration-500" />
+              <div className="relative rounded-xl bg-slate-900/85 backdrop-blur-md ring-1 ring-white/10 p-4 min-w-[235px]">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
+                    <Rocket className="h-3.5 w-3.5 text-indigo-400" />
+                    Workspace Setup
+                  </span>
+                  <span className="text-sm font-bold text-indigo-300">
+                    {completedStepsCount}/4
+                  </span>
+                </div>
+                <div className="w-full h-2 bg-slate-700/80 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-400 transition-all duration-700"
+                    style={{ width: `${setupPct}%` }}
+                  />
+                </div>
+                <p className="mt-2 text-[11px] text-slate-400 truncate max-w-[225px]">
+                  {nextStep ? `Next: ${nextStep.label}` : "All onboarding steps complete"}
+                </p>
+                {completedStepsCount < 4 ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleOnboardingBar()}
+                    className="mt-2.5 text-xs text-indigo-400 hover:text-indigo-300 transition-colors flex items-center gap-1 font-medium cursor-pointer"
+                  >
+                    {onboardingDismissed ? "Show setup checklist" : "Hide setup checklist"}{" "}
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => router.push("/mandates")}
+                    className="mt-2.5 text-xs text-indigo-400 hover:text-indigo-300 transition-colors flex items-center gap-1 font-medium cursor-pointer"
+                  >
+                    Manage mandates <ArrowRight className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
-      )}
+      </div>
 
       {/* Primary KPI Row */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="relative z-10 -mt-10 grid gap-4 px-2 sm:grid-cols-2 sm:px-4 lg:grid-cols-4">
         <KpiCard
           title="Active Mandates"
           value={overview?.activeMandates ?? overview?.openRoles ?? 0}
@@ -730,6 +775,50 @@ function CompanyDashboardContent({ profileRole }: { profileRole?: string }) {
           }
         />
       </div>
+
+      {/* Compact Quick Start Checklist (toggled cleanly from Workspace Setup card) */}
+      {!onboardingDismissed && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 mr-1">
+              Quick Start ({completedStepsCount}/4):
+            </span>
+            {quickSteps.map((step, i) => (
+              <div key={step.key} className="flex items-center">
+                <button
+                  onClick={() => toggleManualCheck(step.key)}
+                  title={step.done ? "Mark incomplete" : "Mark completed"}
+                  className="mr-1 text-slate-400 hover:text-emerald-600"
+                >
+                  {step.done ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Circle className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600" />
+                  )}
+                </button>
+                <button
+                  onClick={() => router.push(step.href)}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-xs font-medium transition-colors",
+                    step.done
+                      ? "bg-slate-100 text-slate-500 line-through dark:bg-slate-800 dark:text-slate-400"
+                      : "bg-slate-50 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-indigo-950/60"
+                  )}
+                >
+                  {i + 1}. {step.label}
+                </button>
+              </div>
+            ))}
+          </div>
+          <button
+            onClick={() => toggleOnboardingBar(false)}
+            aria-label="Hide setup checklist"
+            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Main 2-Column Workspace: Analytics (left) + Action Queue (right) */}
       <div className="grid gap-5 lg:grid-cols-12 items-stretch">
