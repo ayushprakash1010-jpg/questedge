@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Loader2,
@@ -17,6 +18,10 @@ import {
   Pause,
   X,
   Plus,
+  Search,
+  LayoutGrid,
+  List,
+  ArrowUpDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiClient, readResponseError } from "@/lib/api";
@@ -72,6 +77,12 @@ const FALLBACK_STAGES: StageDef[] = [
   { id: "offer", name: "Offer / Hired", stageOrder: 5 },
 ];
 
+interface OpenMenuState {
+  app: CandidateApplication;
+  top: number;
+  left: number;
+}
+
 export function PipelineKanban({
   mandateId,
   mandateTitle,
@@ -83,14 +94,21 @@ export function PipelineKanban({
   const [draggedAppId, setDraggedAppId] = useState<string | null>(null);
   const [dragOverStageId, setDragOverStageId] = useState<string | null>(null);
 
+  // Toolbar controls for triaging 50+ candidates cleanly
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<"ALL" | "REFERRAL" | "DIRECT">("ALL");
+  const [sortBy, setSortBy] = useState<"newest" | "aiMatch" | "experience">("newest");
+  const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
+  const [stageFilter, setStageFilter] = useState<string>("ALL");
+
   // Selected candidate drawer (CandidateSheet)
   const [selectedApp, setSelectedApp] = useState<{
     id: string;
     hiringPlanId: string;
   } | null>(null);
 
-  // Per-card quick menu & modal state
-  const [openMenuAppId, setOpenMenuAppId] = useState<string | null>(null);
+  // Portal-anchored quick action menu & modals
+  const [openMenu, setOpenMenu] = useState<OpenMenuState | null>(null);
   const [videoTarget, setVideoTarget] = useState<CandidateApplication | null>(null);
   const [assessmentTarget, setAssessmentTarget] = useState<CandidateApplication | null>(null);
   const [assessments, setAssessments] = useState<HiringAssessment[]>([]);
@@ -163,12 +181,100 @@ export function PipelineKanban({
   }, [fetchPipeline]);
 
   useEffect(() => {
-    const closeMenu = () => setOpenMenuAppId(null);
-    if (openMenuAppId) {
-      window.addEventListener("click", closeMenu);
-      return () => window.removeEventListener("click", closeMenu);
+    if (!openMenu) return;
+    const closeMenu = () => setOpenMenu(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeMenu();
+    };
+    window.addEventListener("click", closeMenu);
+    window.addEventListener("resize", closeMenu);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("click", closeMenu);
+      window.removeEventListener("resize", closeMenu);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenu]);
+
+  const handleToggleMenu = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    app: CandidateApplication,
+  ) => {
+    e.stopPropagation();
+    if (openMenu?.app.id === app.id) {
+      setOpenMenu(null);
+      return;
     }
-  }, [openMenuAppId]);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const menuWidth = 224;
+    const estMenuHeight = 320;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const top =
+      spaceBelow < estMenuHeight && rect.top > estMenuHeight
+        ? Math.max(12, rect.top - estMenuHeight)
+        : Math.min(rect.bottom + 4, Math.max(12, window.innerHeight - estMenuHeight));
+    const left = Math.min(
+      Math.max(12, rect.right - menuWidth),
+      Math.max(12, window.innerWidth - menuWidth - 12),
+    );
+    setOpenMenu({ app, top, left });
+  };
+
+  const resolveStageForApp = useCallback(
+    (app: CandidateApplication): StageDef | undefined => {
+      if (app.currentStage?.id) {
+        return stages.find((s) => s.id === app.currentStage?.id) || app.currentStage;
+      }
+      return stages.find((s) => s.stageOrder === 1) || stages[0];
+    },
+    [stages],
+  );
+
+  const referralCount = useMemo(
+    () => applications.filter((a) => Boolean(a.referral || a.isReferral)).length,
+    [applications],
+  );
+  const directCount = applications.length - referralCount;
+  const hasActiveFilter = searchQuery.trim().length > 0 || sourceFilter !== "ALL";
+
+  const filteredApplications = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = applications.filter((app) => {
+      const isRef = Boolean(app.referral || app.isReferral);
+      if (sourceFilter === "REFERRAL" && !isRef) return false;
+      if (sourceFilter === "DIRECT" && isRef) return false;
+
+      if (!q) return true;
+      const haystack = [
+        app.candidateProfile?.name,
+        app.candidateProfile?.email,
+        app.candidateProfile?.headline,
+        app.referral?.recruiter?.name,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+
+    if (sortBy === "newest") return list;
+    return [...list].sort((a, b) => {
+      if (sortBy === "aiMatch") {
+        return (b.aiMatchScore ?? -1) - (a.aiMatchScore ?? -1);
+      }
+      return (
+        (Number(b.candidateProfile?.experienceYears) || 0) -
+        (Number(a.candidateProfile?.experienceYears) || 0)
+      );
+    });
+  }, [applications, searchQuery, sourceFilter, sortBy]);
+
+  const listViewApplications = useMemo(() => {
+    if (stageFilter === "ALL") return filteredApplications;
+    return filteredApplications.filter(
+      (app) => resolveStageForApp(app)?.id === stageFilter,
+    );
+  }, [filteredApplications, stageFilter, resolveStageForApp]);
 
   const moveCandidateToStage = async (
     item: CandidateApplication,
@@ -252,6 +358,44 @@ export function PipelineKanban({
     await moveCandidateToStage(draggedItem, targetStageId);
   };
 
+  const renderWorkflowBadges = (app: CandidateApplication) => {
+    const feedbackCount = app._count?.feedbacks ?? 0;
+    return (
+      <>
+        {app.status === "SELECTED" && (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <CheckCircle2 className="h-3 w-3" /> Selected
+          </span>
+        )}
+        {app.status === "REJECTED" && (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+            <XCircle className="h-3 w-3" /> Rejected
+          </span>
+        )}
+        {app.status === "ON_HOLD" && (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+            <Pause className="h-3 w-3" /> On Hold
+          </span>
+        )}
+        {app.offer && (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200">
+            Offer: {app.offer.status}
+          </span>
+        )}
+        {feedbackCount > 0 && (
+          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">
+            <MessageSquare className="h-3 w-3" /> {feedbackCount} feedback
+          </span>
+        )}
+        {app.referral?.status && (
+          <span className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+            {app.referral.status.replace(/_/g, " ")}
+          </span>
+        )}
+      </>
+    );
+  };
+
   if (loading) {
     return (
       <div className="h-64 flex items-center justify-center">
@@ -269,6 +413,103 @@ export function PipelineKanban({
         </span>
       </div>
 
+      {/* Compact triage toolbar: Search, Source Filter, Sort, Kanban/List toggle */}
+      {applications.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+            <div className="relative flex-1 min-w-[200px] max-w-xs">
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, email, recruiter..."
+                className="w-full h-8 rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-xs text-slate-700 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear candidate search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+              {(
+                [
+                  { id: "ALL", label: `All (${applications.length})` },
+                  { id: "REFERRAL", label: `Referrals (${referralCount})` },
+                  { id: "DIRECT", label: `Direct (${directCount})` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setSourceFilter(opt.id)}
+                  className={cn(
+                    "px-2.5 py-1 rounded-md font-medium transition-colors",
+                    sourceFilter === opt.id
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-600 hover:text-slate-900",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 h-8 text-xs text-slate-600">
+              <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+              <select
+                aria-label="Sort pipeline candidates"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="bg-transparent font-medium text-slate-700 focus:outline-none cursor-pointer"
+              >
+                <option value="newest">Newest First</option>
+                <option value="aiMatch">Highest AI Match</option>
+                <option value="experience">Most Experience</option>
+              </select>
+            </div>
+
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setViewMode("kanban")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors",
+                  viewMode === "kanban"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-600 hover:text-slate-900",
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Board
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors",
+                  viewMode === "list"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-600 hover:text-slate-900",
+                )}
+              >
+                <List className="h-3.5 w-3.5" />
+                List
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {applications.length === 0 && (
         <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-500">
           <span>
@@ -277,46 +518,53 @@ export function PipelineKanban({
         </div>
       )}
 
-      <div className="flex gap-4 overflow-x-auto pb-4 min-h-[500px]">
-        {stages.map((stage) => {
-          const stageApps = applications.filter((a) => {
-            if (a.currentStage?.id === stage.id) return true;
-            if (stage.stageOrder === 1 && (!a.currentStage || !a.currentStage.id)) {
-              return true;
-            }
-            return false;
-          });
-          const isDropTarget = dragOverStageId === stage.id;
+      {viewMode === "kanban" ? (
+        <div className="flex gap-3.5 overflow-x-auto pb-2">
+          {stages.map((stage) => {
+            const totalStageCount = applications.filter(
+              (a) => resolveStageForApp(a)?.id === stage.id,
+            ).length;
+            const stageApps = filteredApplications.filter(
+              (a) => resolveStageForApp(a)?.id === stage.id,
+            );
+            const isDropTarget = dragOverStageId === stage.id;
 
-          return (
-            <div
-              key={stage.id}
-              className={cn(
-                "flex-shrink-0 w-72 bg-slate-50 rounded-xl border border-slate-200 flex flex-col transition-all",
-                isDropTarget && "ring-2 ring-indigo-500 border-indigo-400 bg-indigo-50/40",
-              )}
-              onDragOver={(e) => handleDragOver(e, stage.id)}
-              onDragLeave={() => setDragOverStageId(null)}
-              onDrop={(e) => handleDrop(e, stage.id)}
-            >
-              <div className="p-3 border-b border-slate-200 flex justify-between items-center bg-slate-100/60 rounded-t-xl">
-                <h3 className="font-semibold text-slate-800 text-sm">{stage.name}</h3>
-                <span className="bg-white text-slate-600 font-semibold text-xs px-2 py-0.5 rounded-full border border-slate-200 shadow-sm">
-                  {stageApps.length}
-                </span>
-              </div>
+            return (
+              <div
+                key={stage.id}
+                className={cn(
+                  "flex-shrink-0 min-w-[248px] flex-1 max-w-[340px] h-[min(640px,calc(100vh-20rem))] min-h-[420px] bg-slate-50 rounded-xl border border-slate-200 flex flex-col transition-all",
+                  isDropTarget && "ring-2 ring-indigo-500 border-indigo-400 bg-indigo-50/40",
+                )}
+                onDragOver={(e) => handleDragOver(e, stage.id)}
+                onDragLeave={() => setDragOverStageId(null)}
+                onDrop={(e) => handleDrop(e, stage.id)}
+              >
+                <div className="p-3 border-b border-slate-200 flex justify-between items-center bg-slate-100/60 rounded-t-xl shrink-0">
+                  <h3 className="font-semibold text-slate-800 text-sm truncate pr-2">
+                    {stage.name}
+                  </h3>
+                  <span className="bg-white text-slate-600 font-semibold text-xs px-2 py-0.5 rounded-full border border-slate-200 shadow-sm shrink-0">
+                    {hasActiveFilter && stageApps.length !== totalStageCount
+                      ? `${stageApps.length}/${totalStageCount}`
+                      : stageApps.length}
+                  </span>
+                </div>
 
-              <div className="p-2.5 flex-1 overflow-y-auto space-y-2.5">
-                {stageApps.length === 0 ? (
-                  <div className="h-28 rounded-lg border border-dashed border-slate-200 flex items-center justify-center text-center p-3">
-                    <p className="text-xs text-slate-400">Drag candidates here</p>
-                  </div>
-                ) : (
-                  stageApps.map((app) => {
-                    const feedbackCount = app._count?.feedbacks ?? 0;
-                    const isMenuOpen = openMenuAppId === app.id;
-
-                    return (
+                <div
+                  onScroll={() => {
+                    if (openMenu) setOpenMenu(null);
+                  }}
+                  className="p-2.5 flex-1 min-h-0 overflow-y-auto space-y-2.5"
+                >
+                  {stageApps.length === 0 ? (
+                    <div className="h-28 rounded-lg border border-dashed border-slate-200 flex items-center justify-center text-center p-3">
+                      <p className="text-xs text-slate-400">
+                        {hasActiveFilter ? "No matching candidates" : "Drag candidates here"}
+                      </p>
+                    </div>
+                  ) : (
+                    stageApps.map((app) => (
                       <div
                         key={app.id}
                         draggable
@@ -327,121 +575,28 @@ export function PipelineKanban({
                             hiringPlanId: app.hiringPlanId,
                           })
                         }
-                        className="group relative bg-white rounded-lg p-3.5 shadow-sm border border-slate-200 cursor-pointer hover:border-indigo-300 hover:shadow-md transition-all"
+                        className="group relative bg-white rounded-lg p-3 shadow-sm border border-slate-200 cursor-pointer hover:border-indigo-300 hover:shadow-md transition-all"
                       >
-                        <div className="flex justify-between items-start gap-2 mb-1.5">
+                        <div className="flex justify-between items-start gap-2 mb-1">
                           <h4 className="font-bold text-slate-900 text-sm group-hover:text-indigo-600 transition-colors truncate">
                             {app.candidateProfile.name}
                           </h4>
-                          <div
-                            className="relative"
-                            onClick={(e) => e.stopPropagation()}
+                          <button
+                            type="button"
+                            aria-label={`Actions for ${app.candidateProfile.name}`}
+                            onClick={(e) => handleToggleMenu(e, app)}
+                            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors shrink-0"
                           >
-                            <button
-                              type="button"
-                              aria-label={`Actions for ${app.candidateProfile.name}`}
-                              onClick={() =>
-                                setOpenMenuAppId(isMenuOpen ? null : app.id)
-                              }
-                              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
-                            >
-                              <MoreVertical className="h-4 w-4" />
-                            </button>
-
-                            {isMenuOpen && (
-                              <div className="absolute right-0 mt-1 w-56 rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl z-30">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuAppId(null);
-                                    setSelectedApp({
-                                      id: app.id,
-                                      hiringPlanId: app.hiringPlanId,
-                                    });
-                                  }}
-                                  className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
-                                >
-                                  <Sparkles className="h-3.5 w-3.5" />
-                                  Open Evaluation &amp; Decision
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuAppId(null);
-                                    handleOpenAssessmentModal(app);
-                                  }}
-                                  className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
-                                >
-                                  <ClipboardCheck className="h-3.5 w-3.5 text-indigo-500" />
-                                  Send Assessment Invite
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenMenuAppId(null);
-                                    setVideoTarget(app);
-                                  }}
-                                  className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
-                                >
-                                  <Video className="h-3.5 w-3.5 text-sky-500" />
-                                  Schedule Video Interview
-                                </button>
-
-                                {(app.resumeUrl || app.candidateProfile?.resumeUrl) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setOpenMenuAppId(null);
-                                      handleViewResume(
-                                        app.candidateId ||
-                                          app.candidateProfile?.id ||
-                                          app.id,
-                                        app.candidateProfile?.name,
-                                      );
-                                    }}
-                                    className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
-                                  >
-                                    <FileText className="h-3.5 w-3.5 text-slate-500" />
-                                    View Resume
-                                  </button>
-                                )}
-
-                                {(!app.status || app.status === "ACTIVE") && (
-                                  <>
-                                    <div className="my-1 border-t border-slate-100" />
-                                    <p className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                      Move Stage
-                                    </p>
-                                    {stages.map((target) => (
-                                      <button
-                                        key={target.id}
-                                        type="button"
-                                        disabled={target.id === app.currentStage?.id}
-                                        onClick={() => {
-                                          setOpenMenuAppId(null);
-                                          moveCandidateToStage(app, target.id);
-                                        }}
-                                        className="w-full flex items-center justify-between px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-40"
-                                      >
-                                        <span>{target.name}</span>
-                                        <ArrowRight className="h-3 w-3 opacity-60" />
-                                      </button>
-                                    ))}
-                                  </>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                            <MoreVertical className="h-4 w-4" />
+                          </button>
                         </div>
 
-                        <p className="text-xs text-slate-500 mb-2.5 line-clamp-2">
+                        <p className="text-xs text-slate-500 mb-2 line-clamp-2">
                           {app.candidateProfile.headline || "No headline provided"}
                         </p>
 
                         {/* Metadata & workflow tags */}
-                        <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
+                        <div className="flex flex-wrap items-center gap-1.5 mb-2">
                           <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                             <Award className="h-3 w-3" />{" "}
                             {app.candidateProfile.experienceYears || 0} yrs exp
@@ -451,36 +606,7 @@ export function PipelineKanban({
                               ★ {app.aiMatchScore}% match
                             </span>
                           )}
-                          {app.status === "SELECTED" && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              <CheckCircle2 className="h-3 w-3" /> Selected
-                            </span>
-                          )}
-                          {app.status === "REJECTED" && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
-                              <XCircle className="h-3 w-3" /> Rejected
-                            </span>
-                          )}
-                          {app.status === "ON_HOLD" && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                              <Pause className="h-3 w-3" /> On Hold
-                            </span>
-                          )}
-                          {app.offer && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200">
-                              Offer: {app.offer.status}
-                            </span>
-                          )}
-                          {feedbackCount > 0 && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">
-                              <MessageSquare className="h-3 w-3" /> {feedbackCount} feedback
-                            </span>
-                          )}
-                          {app.referral?.status && (
-                            <span className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                              {app.referral.status.replace(/_/g, " ")}
-                            </span>
-                          )}
+                          {renderWorkflowBadges(app)}
                         </div>
 
                         {/* Source badge & quick actions */}
@@ -515,14 +641,285 @@ export function PipelineKanban({
                           )}
                         </div>
                       </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {/* Stage filter pills for List view */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setStageFilter("ALL")}
+              className={cn(
+                "px-3 py-1 rounded-full text-xs font-medium border transition-colors",
+                stageFilter === "ALL"
+                  ? "bg-indigo-600 text-white border-indigo-600"
+                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50",
+              )}
+            >
+              All Stages ({filteredApplications.length})
+            </button>
+            {stages.map((s) => {
+              const count = filteredApplications.filter(
+                (a) => resolveStageForApp(a)?.id === s.id,
+              ).length;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setStageFilter(s.id)}
+                  className={cn(
+                    "px-3 py-1 rounded-full text-xs font-medium border transition-colors",
+                    stageFilter === s.id
+                      ? "bg-indigo-600 text-white border-indigo-600"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50",
+                  )}
+                >
+                  {s.name} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            onScroll={() => {
+              if (openMenu) setOpenMenu(null);
+            }}
+            className="max-h-[min(640px,calc(100vh-22rem))] overflow-auto rounded-xl border border-slate-200 bg-white"
+          >
+            <table className="w-full text-left text-xs">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Candidate</th>
+                  <th className="px-3 py-3">Stage</th>
+                  <th className="px-3 py-3">AI Match</th>
+                  <th className="px-3 py-3">Exp</th>
+                  <th className="px-3 py-3">Source</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {listViewApplications.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
+                      No candidates match your current filter.
+                    </td>
+                  </tr>
+                ) : (
+                  listViewApplications.map((app) => {
+                    const currentStage = resolveStageForApp(app);
+                    const canMove = !app.status || app.status === "ACTIVE";
+                    return (
+                      <tr
+                        key={app.id}
+                        onClick={() =>
+                          setSelectedApp({
+                            id: app.id,
+                            hiringPlanId: app.hiringPlanId,
+                          })
+                        }
+                        className="hover:bg-indigo-50/30 cursor-pointer transition-colors"
+                      >
+                        <td className="px-4 py-3 max-w-[260px]">
+                          <p className="font-semibold text-slate-900 truncate">
+                            {app.candidateProfile.name}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {app.candidateProfile.headline || app.candidateProfile.email}
+                          </p>
+                        </td>
+                        <td
+                          className="px-3 py-3"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <select
+                            aria-label={`Stage for ${app.candidateProfile.name}`}
+                            disabled={!canMove}
+                            value={currentStage?.id || ""}
+                            onChange={(e) => moveCandidateToStage(app, e.target.value)}
+                            className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:border-indigo-400 focus:outline-none disabled:opacity-60 cursor-pointer"
+                          >
+                            {stages.map((st) => (
+                              <option key={st.id} value={st.id}>
+                                {st.name}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          {app.aiMatchScore != null ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                              ★ {app.aiMatchScore}%
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap text-slate-600 font-medium">
+                          {app.candidateProfile.experienceYears || 0} yrs
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          {app.referral ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                              ✨ {app.referral.recruiter.name}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                              Direct App
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {renderWorkflowBadges(app)}
+                          </div>
+                        </td>
+                        <td
+                          className="px-4 py-3 text-right whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="inline-flex items-center gap-1.5">
+                            {(app.resumeUrl || app.candidateProfile?.resumeUrl) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleViewResume(
+                                    app.candidateId ||
+                                      app.candidateProfile?.id ||
+                                      app.id,
+                                    app.candidateProfile?.name,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-1 rounded-md transition-colors"
+                              >
+                                <FileText className="h-3 w-3" />
+                                Resume
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              aria-label={`Actions for ${app.candidateProfile.name}`}
+                              onClick={(e) => handleToggleMenu(e, app)}
+                              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
                     );
                   })
                 )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Portal-rendered quick action menu (immune to column overflow clipping) */}
+      {openMenu &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            style={{ top: openMenu.top, left: openMenu.left }}
+            onClick={(e) => e.stopPropagation()}
+            className="fixed z-50 w-56 max-h-[75vh] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const target = openMenu.app;
+                setOpenMenu(null);
+                setSelectedApp({
+                  id: target.id,
+                  hiringPlanId: target.hiringPlanId,
+                });
+              }}
+              className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Open Evaluation &amp; Decision
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const target = openMenu.app;
+                setOpenMenu(null);
+                handleOpenAssessmentModal(target);
+              }}
+              className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
+            >
+              <ClipboardCheck className="h-3.5 w-3.5 text-indigo-500" />
+              Send Assessment Invite
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const target = openMenu.app;
+                setOpenMenu(null);
+                setVideoTarget(target);
+              }}
+              className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
+            >
+              <Video className="h-3.5 w-3.5 text-sky-500" />
+              Schedule Video Interview
+            </button>
+
+            {(openMenu.app.resumeUrl || openMenu.app.candidateProfile?.resumeUrl) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = openMenu.app;
+                  setOpenMenu(null);
+                  handleViewResume(
+                    target.candidateId ||
+                      target.candidateProfile?.id ||
+                      target.id,
+                    target.candidateProfile?.name,
+                  );
+                }}
+                className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
+              >
+                <FileText className="h-3.5 w-3.5 text-slate-500" />
+                View Resume
+              </button>
+            )}
+
+            {(!openMenu.app.status || openMenu.app.status === "ACTIVE") && (
+              <>
+                <div className="my-1 border-t border-slate-100" />
+                <p className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Move Stage
+                </p>
+                {stages.map((targetStage) => (
+                  <button
+                    key={targetStage.id}
+                    type="button"
+                    disabled={targetStage.id === resolveStageForApp(openMenu.app)?.id}
+                    onClick={() => {
+                      const targetApp = openMenu.app;
+                      setOpenMenu(null);
+                      moveCandidateToStage(targetApp, targetStage.id);
+                    }}
+                    className="w-full flex items-center justify-between px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-40"
+                  >
+                    <span>{targetStage.name}</span>
+                    <ArrowRight className="h-3 w-3 opacity-60" />
+                  </button>
+                ))}
+              </>
+            )}
+          </div>,
+          document.body,
+        )}
 
       {/* Full Candidate Evaluation & Decision Drawer */}
       {selectedApp && (
