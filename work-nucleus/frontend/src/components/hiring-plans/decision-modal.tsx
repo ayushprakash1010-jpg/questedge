@@ -40,7 +40,7 @@ export function DecisionModal({
   const canApprove = profile?.role === "ADMIN" || profile?.role === "HR";
   const [decision, setDecision] = useState<"SELECTED" | "REJECTED" | null>(null);
   const [offerCtc, setOfferCtc] = useState("");
-  const [offerDesignation, setOfferDesignation] = useState("");
+  const [offerDesignation, setOfferDesignation] = useState(roleName || "");
   const [joiningDate, setJoiningDate] = useState("");
   const [decisionNotes, setDecisionNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -475,6 +475,15 @@ export function DecisionModal({
                           "Generate Draft Offer"
                         )}
                       </Button>
+                      {!offerCtc && (
+                        <p className="text-[11px] text-amber-700">
+                          Offer CTC was not entered above. You can create a formal offer from{" "}
+                          <Link href="/offers" className="underline font-medium">
+                            Offers
+                          </Link>
+                          .
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>

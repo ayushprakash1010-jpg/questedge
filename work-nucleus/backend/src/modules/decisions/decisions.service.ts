@@ -28,6 +28,16 @@ export class DecisionsService {
     @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
+  private normalizeRoleTitle(raw?: string | null): string | undefined {
+    const trimmed = raw?.trim();
+    if (!trimmed) return undefined;
+    // Title-case only when user typed all-lowercase (preserves explicit casing like "iOS" or "UI/UX")
+    if (trimmed === trimmed.toLowerCase()) {
+      return trimmed.replace(/\b\w/g, (ch) => ch.toUpperCase());
+    }
+    return trimmed;
+  }
+
   async makeDecision(
     applicationId: string,
     userId: string,
@@ -48,6 +58,16 @@ export class DecisionsService {
             designation: true,
             department: true,
             orgId: true,
+            organization: { select: { name: true } },
+          },
+        },
+        mandate: {
+          select: {
+            id: true,
+            title: true,
+            department: true,
+            orgId: true,
+            organization: { select: { name: true } },
           },
         },
         decision: true,
@@ -153,62 +173,63 @@ export class DecisionsService {
     application: any,
     dto: MakeDecisionDto,
   ) {
-    // Determine feedback tone from submitted feedback
-    const feedbacks = await this.prisma.interviewFeedback.findMany({
-      where: { applicationId: application.id, isSubmitted: true },
-      select: { recommendation: true },
-    });
+    const companyName =
+      application.mandate?.organization?.name ||
+      application.hiringPlan?.organization?.name ||
+      'our company';
+    const departmentName =
+      application.mandate?.department ||
+      application.hiringPlan?.department ||
+      undefined;
+    const roleLabel =
+      this.normalizeRoleTitle(dto.offerDesignation) ||
+      this.normalizeRoleTitle(application.mandate?.title) ||
+      this.normalizeRoleTitle(application.hiringPlan?.designation) ||
+      this.normalizeRoleTitle(application.hiringPlan?.title) ||
+      'the position';
 
-    let feedbackTone = 'mixed';
-    if (feedbacks.length > 0) {
-      const positiveCount = feedbacks.filter((f) =>
-        ['STRONG_YES', 'YES'].includes(f.recommendation),
-      ).length;
-      const negativeCount = feedbacks.filter((f) =>
-        ['STRONG_NO', 'NO'].includes(f.recommendation),
-      ).length;
-      if (positiveCount > feedbacks.length * 0.6) feedbackTone = 'positive';
-      else if (negativeCount > feedbacks.length * 0.6)
-        feedbackTone = 'negative';
-    }
+    const resolvedOrgId =
+      application.mandate?.orgId || application.hiringPlan?.orgId;
+    const candidateName = application.candidate?.name || 'Candidate';
+    const candidateFirst = candidateName.split(' ')[0];
+    const formattedCtc =
+      dto.offerCtc && Number(dto.offerCtc) > 0
+        ? `INR ${Number(dto.offerCtc).toLocaleString('en-IN')}`
+        : undefined;
+    const formattedJoiningDate = dto.joiningDate
+      ? new Date(dto.joiningDate).toLocaleDateString('en-IN', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })
+      : undefined;
 
     const payload: any = {
-      candidate: {
-        name: application.candidate.name,
-        email: application.candidate.email,
-      },
-      role: application.hiringPlan.designation,
-      company: application.hiringPlan.title,
-      department: application.hiringPlan.department,
+      candidateName,
+      role: roleLabel,
+      companyName,
+      ...(departmentName && departmentName !== companyName ? { department: departmentName } : {}),
       decision: dto.decision,
-      feedbackTone,
+      tone: dto.decision === DecisionType.SELECTED ? 'congratulatory' : 'courteous',
+      ...(dto.decision === DecisionType.SELECTED
+        ? {
+            offerDetails: {
+              ...(formattedCtc ? { annualCtc: formattedCtc } : {}),
+              ...(formattedJoiningDate ? { joiningDate: formattedJoiningDate } : {}),
+            },
+          }
+        : {}),
     };
 
-    if (dto.decision === DecisionType.SELECTED) {
-      payload.offerDetails = {
-        ctc: dto.offerCtc,
-        designation: dto.offerDesignation || application.hiringPlan.designation,
-        joiningDate: dto.joiningDate,
-      };
-    }
-
-    const resolvedOrgId = application.hiringPlan?.orgId;
-    const roleLabel =
-      dto.offerDesignation ||
-      application.hiringPlan?.designation ||
-      application.hiringPlan?.title ||
-      'the role';
-    const candidateFirst =
-      (application.candidate?.name || 'Candidate').split(' ')[0];
     const fallbackDraft =
       dto.decision === DecisionType.SELECTED
         ? {
-            subject: `Congratulations ${application.candidate?.name || ''} — Selection for ${roleLabel}`,
-            body: `Hi ${candidateFirst},\n\nWe are delighted to inform you that you have been selected for ${roleLabel} at ${application.hiringPlan?.title || 'our team'}.\n\n${dto.offerCtc ? `Proposed Annual CTC: INR ${Number(dto.offerCtc).toLocaleString('en-IN')}\n` : ''}${dto.joiningDate ? `Target Joining Date: ${new Date(dto.joiningDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}\n` : ''}\nOur HR team will shortly follow up with your formal offer letter for review and acceptance.\n\nWarm regards,\nHiring Team`,
+            subject: `Offer of Employment: ${roleLabel} at ${companyName}`,
+            body: `Dear ${candidateName},\n\nCongratulations! Following your interviews for the ${roleLabel} position${departmentName ? ` in our ${departmentName} team` : ''}, we are thrilled to offer you this role at ${companyName}.\n\n${formattedCtc ? `Proposed Annual CTC: ₹${Number(dto.offerCtc).toLocaleString('en-IN')}\n` : ''}${formattedJoiningDate ? `Proposed Joining Date: ${formattedJoiningDate}\n` : ''}\nPlease review the details above and reply to this email with your confirmation. Our team will also share your formal offer letter shortly.\n\nWelcome aboard!\n\nBest regards,\n${companyName} Hiring Team`,
           }
         : {
-            subject: `Update on your application for ${roleLabel}`,
-            body: `Hi ${candidateFirst},\n\nThank you for taking the time to interview for ${roleLabel}. After careful review with the hiring panel, we will not be moving forward at this stage.\n\nWe truly appreciate your interest and wish you every success ahead.\n\nWarm regards,\nHiring Team`,
+            subject: `Update on your application for ${roleLabel} at ${companyName}`,
+            body: `Dear ${candidateName},\n\nThank you for taking the time to interview for the ${roleLabel} position at ${companyName}. After careful review with our hiring team, we will not be moving forward at this stage.\n\nWe sincerely appreciate your interest in ${companyName} and wish you every success ahead.\n\nBest regards,\n${companyName} Hiring Team`,
           };
 
     const candidateModels = [
@@ -224,7 +245,17 @@ export class DecisionsService {
     if (trimmedKey) {
       const { GoogleGenAI } = require('@google/genai');
       const ai = new GoogleGenAI({ apiKey: trimmedKey });
-      const prompt = `Draft a communication email for a candidate based on this decision context: ${JSON.stringify(payload)}. Return JSON with "subject" and "body".`;
+      const prompt = [
+        'Draft a concise, professional candidate decision email based ONLY on the JSON context below.',
+        'Strict rules:',
+        `- Always refer to the employer using "companyName" (${companyName}); NEVER substitute "department" (${departmentName || 'none'}) as the company name.`,
+        `- Sign off as "${companyName} Hiring Team".`,
+        '- Mention the offered/interviewed role cleanly once without repeating slight variations of the title.',
+        '- If decision is "SELECTED": maintain a warm, celebratory, professional tone. Do NOT include any interview criticism, weaknesses, or reservations. Include annualCtc and joiningDate only if present in context.',
+        '- If decision is "REJECTED": maintain a respectful, empathetic tone. Do NOT invent specific technical weaknesses or feedback.',
+        'Return JSON strictly with "subject" and "body" string fields.',
+        `Context: ${JSON.stringify(payload)}`,
+      ].join('\n');
 
       for (const model of candidateModels.slice(0, 2)) {
         const startedAtMs = Date.now();
@@ -234,7 +265,7 @@ export class DecisionsService {
             ai.models.generateContent({
               model,
               contents: [{ role: 'user', parts: [{ text: prompt }] }],
-              config: { responseMimeType: 'application/json', temperature: 0.7 },
+              config: { responseMimeType: 'application/json', temperature: 0.4 },
             }),
             new Promise<never>((_, reject) => {
               timer = setTimeout(
