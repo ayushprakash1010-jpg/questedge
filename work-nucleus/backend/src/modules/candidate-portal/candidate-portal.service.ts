@@ -1105,7 +1105,57 @@ export class CandidatePortalService {
         orderBy: { createdAt: 'desc' },
       }),
     ]);
-    return { applications, referrals };
+    const referralIds = referrals.map((r) => r.id);
+    const appIds = applications.map((a) => a.id);
+    const visibleOffers =
+      (this.prisma as any).offer?.findMany && (referralIds.length > 0 || appIds.length > 0)
+        ? await this.prisma.offer.findMany({
+            where: {
+              status: { in: ['SENT', 'VIEWED', 'ACCEPTED', 'DECLINED', 'EXPIRED'] },
+              OR: [
+                { application: { candidateProfileId: { in: candidateIds } } },
+                ...(referralIds.length > 0
+                  ? [{ application: { referralId: { in: referralIds } } }]
+                  : []),
+              ],
+            },
+            select: {
+              id: true,
+              status: true,
+              candidateToken: true,
+              expiresAt: true,
+              acceptedAt: true,
+              application: { select: { id: true, referralId: true } },
+            },
+          })
+        : [];
+
+    const offerByAppId = new Map<string, any>();
+    const offerByReferralId = new Map<string, any>();
+    for (const o of visibleOffers) {
+      const summary = {
+        id: o.id,
+        status: o.status,
+        candidateToken: o.candidateToken,
+        expiresAt: o.expiresAt,
+        acceptedAt: o.acceptedAt,
+      };
+      if (o.application?.id) offerByAppId.set(o.application.id, summary);
+      if (o.application?.referralId) {
+        offerByReferralId.set(o.application.referralId, summary);
+      }
+    }
+
+    return {
+      applications: applications.map((a) => ({
+        ...a,
+        offer: offerByAppId.get(a.id) ?? null,
+      })),
+      referrals: referrals.map((r) => ({
+        ...r,
+        offer: offerByReferralId.get(r.id) ?? null,
+      })),
+    };
   }
 
   // ── Consent ──────────────────────────────────────────────────────

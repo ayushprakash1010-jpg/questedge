@@ -17,6 +17,8 @@ import {
   CheckCircle2,
   Sparkles,
   XCircle,
+  FileText,
+  ArrowRight,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -191,26 +193,46 @@ export default function CandidateApplicationsPage() {
                             {statusMeta.label}
                           </span>
                         </div>
-                        <div className="mt-4 flex items-center justify-between gap-2 text-xs text-slate-400">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
                           <span className="flex items-center gap-2">
                             <Clock className="h-3.5 w-3.5" />
                             Applied {app.appliedAt ? formatDistanceToNow(new Date(app.appliedAt)) : "recently"} ago
                           </span>
-                          {(app.status === "ACTIVE" || app.status === "ON_HOLD") && (
-                            <button
-                              type="button"
-                              disabled={withdrawingId === app.id}
-                              onClick={() => handleWithdrawDirect(app.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
-                            >
-                              {withdrawingId === app.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : (
-                                <XCircle className="h-3 w-3" />
-                              )}
-                              Withdraw Application
-                            </button>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {app.offer?.candidateToken && (
+                              <Link
+                                href={`/offer/${app.offer.candidateToken}`}
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                  app.offer.status === "SENT" || app.offer.status === "VIEWED"
+                                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                }`}
+                              >
+                                <FileText className="h-3.5 w-3.5" />
+                                {app.offer.status === "SENT" || app.offer.status === "VIEWED"
+                                  ? "Review & Sign Offer"
+                                  : app.offer.status === "ACCEPTED"
+                                  ? "View Accepted Offer"
+                                  : "View Offer"}
+                                <ArrowRight className="h-3 w-3" />
+                              </Link>
+                            )}
+                            {(app.status === "ACTIVE" || app.status === "ON_HOLD") && (
+                              <button
+                                type="button"
+                                disabled={withdrawingId === app.id}
+                                onClick={() => handleWithdrawDirect(app.id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
+                              >
+                                {withdrawingId === app.id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <XCircle className="h-3 w-3" />
+                                )}
+                                Withdraw Application
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -276,26 +298,46 @@ export default function CandidateApplicationsPage() {
                             </span>
                           </div>
                         </div>
-                        <div className="mt-4 flex items-center justify-between gap-2 text-xs text-slate-400">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
                           <span className="flex items-center gap-2">
                             <Clock className="h-3.5 w-3.5" />
                             Updated {ref.updatedAt ? formatDistanceToNow(new Date(ref.updatedAt)) : ref.createdAt ? formatDistanceToNow(new Date(ref.createdAt)) : "recently"} ago
                           </span>
-                          {!["SELECTED", "HIRED", "REJECTED", "CANDIDATE_DECLINED", "WITHDRAWN"].includes(ref.status) && (
-                            <button
-                              type="button"
-                              disabled={withdrawingId === ref.id}
-                              onClick={() => handleWithdrawReferral(ref.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
-                            >
-                              {withdrawingId === ref.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : (
-                                <XCircle className="h-3 w-3" />
-                              )}
-                              Withdraw Consent
-                            </button>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {ref.offer?.candidateToken && (
+                              <Link
+                                href={`/offer/${ref.offer.candidateToken}`}
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                  ref.offer.status === "SENT" || ref.offer.status === "VIEWED"
+                                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                }`}
+                              >
+                                <FileText className="h-3.5 w-3.5" />
+                                {ref.offer.status === "SENT" || ref.offer.status === "VIEWED"
+                                  ? "Review & Sign Offer"
+                                  : ref.offer.status === "ACCEPTED"
+                                  ? "View Accepted Offer"
+                                  : "View Offer"}
+                                <ArrowRight className="h-3 w-3" />
+                              </Link>
+                            )}
+                            {!["SELECTED", "HIRED", "REJECTED", "CANDIDATE_DECLINED", "WITHDRAWN"].includes(ref.status) && (
+                              <button
+                                type="button"
+                                disabled={withdrawingId === ref.id}
+                                onClick={() => handleWithdrawReferral(ref.id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
+                              >
+                                {withdrawingId === ref.id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <XCircle className="h-3 w-3" />
+                                )}
+                                Withdraw Consent
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>

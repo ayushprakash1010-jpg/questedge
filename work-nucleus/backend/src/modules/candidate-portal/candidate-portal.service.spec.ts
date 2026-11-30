@@ -302,6 +302,69 @@ describe('CandidatePortalService', () => {
         }),
       );
     });
+
+    it('attaches released candidate offers to matching applications and referrals and excludes unreleased statuses', async () => {
+      const expiry = new Date('2026-12-30T00:00:00Z');
+      prisma.candidateProfile.findUnique.mockResolvedValue(null);
+      prisma.candidateApplication.findMany.mockResolvedValue([
+        { id: 'app-direct-1', status: 'OFFER_EXTENDED' },
+        { id: 'app-direct-2', status: 'SHORTLISTED' },
+      ]);
+      prisma.referral.findMany.mockResolvedValue([
+        { id: 'ref-selected-1', status: 'OFFER_EXTENDED' },
+        { id: 'ref-draft-2', status: 'SELECTED' },
+      ]);
+      prisma.offer = {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'offer-app-1',
+            status: 'VIEWED',
+            candidateToken: 'tok-app-1',
+            expiresAt: expiry,
+            acceptedAt: null,
+            application: { id: 'app-direct-1', referralId: null },
+          },
+          {
+            id: 'offer-ref-1',
+            status: 'SENT',
+            candidateToken: 'tok-ref-1',
+            expiresAt: expiry,
+            acceptedAt: null,
+            application: { id: 'app-linked-ref-1', referralId: 'ref-selected-1' },
+          },
+        ]),
+      };
+
+      const res = await service.getMyApplications('profile-uuid-1');
+
+      expect(prisma.offer.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: { in: ['SENT', 'VIEWED', 'ACCEPTED', 'DECLINED', 'EXPIRED'] },
+            OR: expect.arrayContaining([
+              { application: { candidateProfileId: { in: ['profile-uuid-1'] } } },
+              { application: { referralId: { in: ['ref-selected-1', 'ref-draft-2'] } } },
+            ]),
+          }),
+        }),
+      );
+      expect(res.applications[0].offer).toEqual({
+        id: 'offer-app-1',
+        status: 'VIEWED',
+        candidateToken: 'tok-app-1',
+        expiresAt: expiry,
+        acceptedAt: null,
+      });
+      expect(res.applications[1].offer).toBeNull();
+      expect(res.referrals[0].offer).toEqual({
+        id: 'offer-ref-1',
+        status: 'SENT',
+        candidateToken: 'tok-ref-1',
+        expiresAt: expiry,
+        acceptedAt: null,
+      });
+      expect(res.referrals[1].offer).toBeNull();
+    });
   });
 
   describe('respondToConsent', () => {

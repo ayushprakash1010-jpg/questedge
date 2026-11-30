@@ -500,16 +500,20 @@ function FormColumn({
               {offer.docVersions.length > 1 ? "s" : ""} on file.
             </p>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onRender}
-            disabled={busy}
-            className="w-full justify-center"
-          >
-            <RefreshCw className={cn("h-3 w-3", activeAction === "render" && "animate-spin")} />
-            {activeAction === "render" ? "Rendering PDF..." : "Render new version"}
-          </Button>
+          {(offer.status === "DRAFT" ||
+            offer.status === "PENDING_APPROVAL" ||
+            offer.status === "APPROVED") && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onRender}
+              disabled={busy}
+              className="w-full justify-center"
+            >
+              <RefreshCw className={cn("h-3 w-3", activeAction === "render" && "animate-spin")} />
+              {activeAction === "render" ? "Rendering PDF..." : "Render new version"}
+            </Button>
+          )}
         </FormSection>
 
         {/* Approval Chain */}
@@ -573,25 +577,29 @@ function FormColumn({
             )}
           </Button>
         ) : (
-          <Button
-            variant="ai"
-            size="sm"
-            onClick={onAi}
-            disabled={busy}
-            className="w-full justify-center"
-          >
-            {activeAction === "ai" ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Drafting with AI...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-3.5 w-3.5" />
-                {offer.customBody ? "Regenerate with AI" : "Draft body with AI"}
-              </>
-            )}
-          </Button>
+          (offer.status === "DRAFT" ||
+            offer.status === "PENDING_APPROVAL" ||
+            offer.status === "APPROVED") && (
+            <Button
+              variant="ai"
+              size="sm"
+              onClick={onAi}
+              disabled={busy}
+              className="w-full justify-center"
+            >
+              {activeAction === "ai" ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Drafting with AI...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {offer.customBody ? "Regenerate with AI" : "Draft body with AI"}
+                </>
+              )}
+            </Button>
+          )
         )}
         <div className="flex gap-2">
           <Button

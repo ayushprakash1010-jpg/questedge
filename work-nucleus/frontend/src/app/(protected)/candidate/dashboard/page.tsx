@@ -259,29 +259,94 @@ export default function CandidateDashboardPage() {
     ? applications.length
     : (profile._count?.applications ?? 0);
 
+  const activeOffers = [
+    ...referrals
+      .filter((r) => r.offer?.candidateToken)
+      .map((r) => ({
+        id: r.offer.id,
+        status: r.offer.status as string,
+        candidateToken: r.offer.candidateToken as string,
+        expiresAt: r.offer.expiresAt as string | null,
+        title: r.mandate?.title || "Position",
+        company: r.mandate?.organization?.name || "Company",
+      })),
+    ...applications
+      .filter((a) => a.offer?.candidateToken)
+      .map((a) => ({
+        id: a.offer.id,
+        status: a.offer.status as string,
+        candidateToken: a.offer.candidateToken as string,
+        expiresAt: a.offer.expiresAt as string | null,
+        title: a.mandate?.title || "Position",
+        company: a.mandate?.organization?.name || "Company",
+      })),
+  ].filter(
+    (offer, idx, arr) =>
+      (offer.status === "SENT" || offer.status === "VIEWED") &&
+      arr.findIndex((x) => x.id === offer.id) === idx
+  );
+
   const pipelineItems = [
-    ...referrals.map((ref) => ({
-      id: `ref-${ref.id}`,
-      kind: "referral" as const,
-      title: ref.mandate?.title || "Referral Opportunity",
-      company: ref.mandate?.organization?.name || "Company",
-      subtitle: ref.recruiter?.name
-        ? `Referred by ${ref.recruiter.name}`
-        : "Recruiter Referral",
-      statusMeta: getReferralStatusMeta(ref.status || "CANDIDATE_ACCEPTED"),
-      sortTime: new Date(ref.updatedAt || ref.createdAt || 0).getTime(),
-      href: "/candidate/referrals",
-    })),
-    ...applications.map((app) => ({
-      id: `app-${app.id}`,
-      kind: "application" as const,
-      title: app.mandate?.title || "Direct Application",
-      company: app.mandate?.organization?.name || "Company",
-      subtitle: app.mandate?.location || "Direct Application",
-      statusMeta: getApplicationStatusMeta(app.status || "ACTIVE"),
-      sortTime: new Date(app.appliedAt || app.createdAt || 0).getTime(),
-      href: "/candidate/applications",
-    })),
+    ...referrals.map((ref) => {
+      const offer = ref.offer;
+      const offerPending =
+        offer?.candidateToken &&
+        (offer.status === "SENT" || offer.status === "VIEWED");
+      const offerAccepted = offer?.status === "ACCEPTED";
+      return {
+        id: `ref-${ref.id}`,
+        kind: "referral" as const,
+        title: ref.mandate?.title || "Referral Opportunity",
+        company: ref.mandate?.organization?.name || "Company",
+        subtitle: ref.recruiter?.name
+          ? `Referred by ${ref.recruiter.name}`
+          : "Recruiter Referral",
+        statusMeta: offerPending
+          ? {
+              label: "Offer Ready",
+              color: "border-emerald-300 bg-emerald-50 text-emerald-700",
+            }
+          : offerAccepted
+          ? {
+              label: "Offer Accepted",
+              color: "border-emerald-200 bg-emerald-50 text-emerald-700",
+            }
+          : getReferralStatusMeta(ref.status || "CANDIDATE_ACCEPTED"),
+        sortTime: new Date(ref.updatedAt || ref.createdAt || 0).getTime(),
+        href: offer?.candidateToken
+          ? `/offer/${offer.candidateToken}`
+          : "/candidate/referrals",
+      };
+    }),
+    ...applications.map((app) => {
+      const offer = app.offer;
+      const offerPending =
+        offer?.candidateToken &&
+        (offer.status === "SENT" || offer.status === "VIEWED");
+      const offerAccepted = offer?.status === "ACCEPTED";
+      return {
+        id: `app-${app.id}`,
+        kind: "application" as const,
+        title: app.mandate?.title || "Direct Application",
+        company: app.mandate?.organization?.name || "Company",
+        subtitle: app.mandate?.location || "Direct Application",
+        statusMeta: offerPending
+          ? {
+              label: "Offer Ready",
+              color: "border-emerald-300 bg-emerald-50 text-emerald-700",
+            }
+          : offerAccepted
+          ? {
+              label: "Offer Accepted",
+              color: "border-emerald-200 bg-emerald-50 text-emerald-700",
+            }
+          : getApplicationStatusMeta(app.status || "ACTIVE"),
+        sortTime: new Date(app.appliedAt || app.createdAt || 0).getTime(),
+        href: offer?.candidateToken
+          ? `/offer/${offer.candidateToken}`
+          : "/candidate/applications",
+      };
+    }),
   ]
     .sort((a, b) => b.sortTime - a.sortTime)
     .slice(0, 6);
@@ -466,6 +531,51 @@ export default function CandidateDashboardPage() {
           </Card>
         ))}
       </div>
+
+      {/* Pending Offer Letters (ready for candidate signature) */}
+      {activeOffers.length > 0 && (
+        <Card className="border-emerald-300 bg-gradient-to-r from-emerald-50/90 to-teal-50/70">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <div className="flex items-center gap-2">
+              <div className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
+              <CardTitle className="text-base text-emerald-950">
+                Offer Letter Waiting for Your Signature
+              </CardTitle>
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                {activeOffers.length}
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {activeOffers.map((offer) => (
+              <div
+                key={offer.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-xs"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900">{offer.title}</p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    From <span className="font-semibold text-slate-800">{offer.company}</span>
+                    {offer.expiresAt
+                      ? ` · Respond by ${new Date(offer.expiresAt).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}`
+                      : ""}
+                  </p>
+                </div>
+                <Link
+                  href={`/offer/${offer.candidateToken}`}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors"
+                >
+                  Review &amp; Sign Offer <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Pending Consents (only rendered when action is required) */}
       {consents.length > 0 && (
