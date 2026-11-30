@@ -378,4 +378,100 @@ describe('BgvService OTP delivery & override finalization', () => {
       nowSpy.mockRestore();
     }
   });
+
+  it('regenerates AI summary for completed BGV profiles and resolves override actor names', async () => {
+    const { svc, prisma } = buildService();
+    const ai = (svc as any).ai;
+    ai.summarise.mockResolvedValue({
+      overall_recommendation: 'PROCEED',
+      key_findings: ['All 2 verification checks completed cleanly.'],
+      discrepancies: [],
+      executive_summary: 'Verified identity and employment with zero discrepancies.',
+    });
+    prisma.user = {
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'hr-1', name: 'Ayush Prakash', email: 'ayush@neontech.in' },
+      ]),
+    };
+    const profileRow = {
+      id: 'prof-regen-1',
+      orgId: 'org-1',
+      status: BgvProfileStatus.COMPLETED,
+      vendor: BgvVendor.AUTHBRIDGE,
+      candidate: { id: 'c-1', name: 'Kavita Patel', email: 'kavita@example.com' },
+      offer: { id: 'offer-1', status: 'ACCEPTED' },
+      checks: [
+        {
+          id: 'chk-1',
+          type: BgvCheckType.PAN,
+          status: BgvCheckStatus.COMPLETED,
+          finding: BgvFinding.CLEAR,
+          reportUrl: null,
+          response: {
+            overrides: [
+              {
+                userId: 'hr-1',
+                from: 'PENDING',
+                to: 'CLEAR',
+                justification: 'Verified uploaded PAN document',
+                at: '2026-11-30T12:30:00.000Z',
+              },
+            ],
+          },
+        },
+      ],
+    };
+    prisma.bgvProfile.findFirst.mockResolvedValue(profileRow);
+    prisma.bgvProfile.update.mockResolvedValue({
+      ...profileRow,
+      aiSummary: { overall_recommendation: 'PROCEED' },
+    });
+
+    const result = await svc.regenerateAiSummary('org-1', 'prof-regen-1');
+
+    expect(ai.summarise).toHaveBeenCalledTimes(1);
+    expect(prisma.bgvProfile.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'prof-regen-1' },
+        data: expect.objectContaining({
+          riskScore: 'GREEN',
+          aiSummary: expect.objectContaining({
+            executive_summary: 'Verified identity and employment with zero discrepancies.',
+          }),
+        }),
+      }),
+    );
+    expect((result.checks[0] as any).response.overrides[0].actorName).toBe(
+      'Ayush Prakash',
+    );
+  });
+
+  it('rejects AI summary regeneration when profile has unfinished checks or is cancelled', async () => {
+    const { svc, prisma } = buildService();
+    prisma.bgvProfile.findFirst.mockResolvedValueOnce({
+      id: 'prof-open-1',
+      orgId: 'org-1',
+      status: BgvProfileStatus.IN_PROGRESS,
+      vendor: BgvVendor.AUTHBRIDGE,
+      candidate: { name: 'Kavita', email: 'k@example.com' },
+      checks: [
+        { id: 'chk-1', type: BgvCheckType.PAN, status: BgvCheckStatus.IN_PROGRESS, finding: BgvFinding.PENDING },
+      ],
+    });
+    await expect(svc.regenerateAiSummary('org-1', 'prof-open-1')).rejects.toThrow(
+      /Wait for all verification checks/i,
+    );
+
+    prisma.bgvProfile.findFirst.mockResolvedValueOnce({
+      id: 'prof-cancel-1',
+      orgId: 'org-1',
+      status: BgvProfileStatus.CANCELLED,
+      vendor: BgvVendor.AUTHBRIDGE,
+      candidate: { name: 'Kavita', email: 'k@example.com' },
+      checks: [],
+    });
+    await expect(svc.regenerateAiSummary('org-1', 'prof-cancel-1')).rejects.toThrow(
+      /cancelled/i,
+    );
+  });
 });

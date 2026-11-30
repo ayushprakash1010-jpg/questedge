@@ -21,6 +21,15 @@ import {
   DataTableRow,
 } from "@/components/shared/data-table";
 
+interface OverrideEntry {
+  userId?: string;
+  actorName?: string;
+  from?: string;
+  to?: string;
+  justification?: string;
+  at?: string;
+}
+
 interface Check {
   id: string;
   type: string;
@@ -32,6 +41,7 @@ interface Check {
   failureReason: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  response?: { overrides?: OverrideEntry[] } | null;
 }
 
 interface AiSummary {
@@ -124,6 +134,24 @@ export default function BgvDetailPage() {
   }
 
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [regeneratingAi, setRegeneratingAi] = useState(false);
+
+  async function regenerateSummary() {
+    setRegeneratingAi(true);
+    try {
+      const res = await fetch(`/api/v2/bgv/${id}/ai-summary`, { method: "POST" });
+      if (!res.ok) {
+        throw new Error(await readResponseError(res, "Failed to regenerate AI summary"));
+      }
+      const updated = await res.json();
+      setData(updated);
+      toast.success("AI summary updated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to regenerate AI summary");
+    } finally {
+      setRegeneratingAi(false);
+    }
+  }
 
   async function submitCancel(reason?: string) {
     if (!reason || reason.trim().length < 3) return;
@@ -337,13 +365,38 @@ export default function BgvDetailPage() {
 
         <TabsContent value="ai">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="flex items-center gap-2">
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-purple-600 to-indigo-600">
                   <Sparkles className="h-3.5 w-3.5 text-white" />
                 </div>
                 AI advisory (review only)
               </CardTitle>
+              {data.status !== "CANCELLED" &&
+                data.checks.length > 0 &&
+                data.checks.every(
+                  (c) => c.status !== "QUEUED" && c.status !== "IN_PROGRESS"
+                ) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={regenerateSummary}
+                    disabled={regeneratingAi || busy}
+                  >
+                    {regeneratingAi ? (
+                      <>
+                        <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        Regenerating...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="mr-1.5 h-3.5 w-3.5 text-indigo-600" />
+                        Regenerate AI Summary
+                      </>
+                    )}
+                  </Button>
+                )}
             </CardHeader>
             <CardContent className="space-y-4">
               {!data.aiSummary && (
@@ -428,43 +481,139 @@ export default function BgvDetailPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="audit">
+        <TabsContent value="audit" className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Consent &amp; retention</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-1 text-sm text-slate-700">
-              <p>
-                Consent recorded:{" "}
-                {data.consentedAt
-                  ? new Date(data.consentedAt).toLocaleString()
-                  : "—"}
-              </p>
-              <p>
-                Started:{" "}
-                {data.startedAt
-                  ? new Date(data.startedAt).toLocaleString()
-                  : "—"}
-              </p>
-              <p>
-                Completed:{" "}
-                {data.completedAt
-                  ? new Date(data.completedAt).toLocaleString()
-                  : "—"}
-              </p>
-              <p>Retention: {data.retentionDays} days post-completion</p>
-              {data.offer && (
-                <p>
-                  Linked offer:{" "}
-                  <Link
-                    href={`/offers/${data.offer.id}`}
-                    className="text-indigo-600 underline"
-                  >
-                    {data.offer.id.slice(0, 8)}…
-                  </Link>{" "}
-                  ({data.offer.status})
+            <CardContent className="grid gap-3 text-sm text-slate-700 sm:grid-cols-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Consent recorded
                 </p>
+                <p className="mt-0.5 font-medium text-slate-900">
+                  {data.consentedAt
+                    ? new Date(data.consentedAt).toLocaleString()
+                    : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Started
+                </p>
+                <p className="mt-0.5 font-medium text-slate-900">
+                  {data.startedAt
+                    ? new Date(data.startedAt).toLocaleString()
+                    : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Completed
+                </p>
+                <p className="mt-0.5 font-medium text-slate-900">
+                  {data.completedAt
+                    ? new Date(data.completedAt).toLocaleString()
+                    : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Retention policy
+                </p>
+                <p className="mt-0.5 font-medium text-slate-900">
+                  {data.retentionDays} days post-completion
+                </p>
+              </div>
+              {data.offer && (
+                <div className="sm:col-span-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Linked offer
+                  </p>
+                  <p className="mt-0.5 font-medium text-slate-900">
+                    <Link
+                      href={`/offers/${data.offer.id}`}
+                      className="text-indigo-600 underline"
+                    >
+                      {data.offer.id.slice(0, 8)}…
+                    </Link>{" "}
+                    ({data.offer.status})
+                  </p>
+                </div>
               )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Manual Override History</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0 pb-0">
+              {(() => {
+                const overrideRows = data.checks
+                  .flatMap((c) =>
+                    (c.response?.overrides ?? []).map((o, idx) => ({
+                      key: `${c.id}-${idx}`,
+                      checkType: c.type,
+                      from: o.from || "PENDING",
+                      to: o.to || c.finding,
+                      justification: o.justification || "—",
+                      actor: o.actorName || o.userId || "HR Admin",
+                      at: o.at || "",
+                    }))
+                  )
+                  .sort(
+                    (a, b) =>
+                      new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime()
+                  );
+
+                if (overrideRows.length === 0) {
+                  return (
+                    <p className="px-6 pb-6 text-sm text-slate-500">
+                      No manual overrides recorded — all checks were resolved via automated vendor checks.
+                    </p>
+                  );
+                }
+
+                return (
+                  <DataTable className="rounded-none border-0 shadow-none">
+                    <DataTableHeader>
+                      <tr>
+                        <DataTableHead>Check</DataTableHead>
+                        <DataTableHead>Change</DataTableHead>
+                        <DataTableHead>Justification</DataTableHead>
+                        <DataTableHead>Reviewed By</DataTableHead>
+                        <DataTableHead>Timestamp</DataTableHead>
+                      </tr>
+                    </DataTableHeader>
+                    <DataTableBody>
+                      {overrideRows.map((entry) => (
+                        <DataTableRow key={entry.key}>
+                          <DataTableCell className="font-medium text-slate-900">
+                            {entry.checkType}
+                          </DataTableCell>
+                          <DataTableCell>
+                            <span className="text-xs text-slate-500">{entry.from}</span>
+                            <span className="mx-1.5 text-slate-400">→</span>
+                            <Badge variant={findingVariant[entry.to] ?? "outline"}>
+                              {entry.to}
+                            </Badge>
+                          </DataTableCell>
+                          <DataTableCell className="max-w-xs text-sm text-slate-700">
+                            {entry.justification}
+                          </DataTableCell>
+                          <DataTableCell className="text-xs font-medium text-slate-700">
+                            {entry.actor}
+                          </DataTableCell>
+                          <DataTableCell className="text-xs text-slate-500">
+                            {entry.at ? new Date(entry.at).toLocaleString() : "—"}
+                          </DataTableCell>
+                        </DataTableRow>
+                      ))}
+                    </DataTableBody>
+                  </DataTable>
+                );
+              })()}
             </CardContent>
           </Card>
         </TabsContent>

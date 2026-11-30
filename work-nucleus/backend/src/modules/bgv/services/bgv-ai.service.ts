@@ -103,10 +103,14 @@ export class BgvAiService {
       const ai = new GoogleGenAI({ apiKey: trimmedKey });
 
       const checksSummary = (payload.checks || [])
-        .map(
-          (c, idx) =>
-            `Check ${idx + 1}: Type=${c.type}, Status=${c.status}, Finding=${c.finding}`,
-        )
+        .map((c, idx) => {
+          const overrides = (c.response as any)?.overrides;
+          const manualTag =
+            Array.isArray(overrides) && overrides.length > 0
+              ? ' (Manually verified by HR)'
+              : '';
+          return `Check ${idx + 1}: Type=${c.type}, Status=${c.status}, Finding=${c.finding}${manualTag}`;
+        })
         .join('\n');
 
       const prompt = `
@@ -211,9 +215,19 @@ Output ONLY valid JSON with this exact structure:
     }
   }
 
-  fallback(checks: Array<{ finding: string }>): BgvAiSummary {
-    const discrepancyCount = (checks || []).filter(
+  fallback(
+    checks: Array<{ type?: string; status?: string; finding: string }>,
+  ): BgvAiSummary {
+    const list = checks || [];
+    const total = list.length;
+    const discrepancyCount = list.filter(
       (c) => c.finding === 'DISCREPANCY',
+    ).length;
+    const unableCount = list.filter(
+      (c) => c.finding === 'UNABLE_TO_VERIFY',
+    ).length;
+    const clearCount = list.filter(
+      (c) => c.finding === 'CLEAR' || c.finding === 'VERIFIED',
     ).length;
     const recommendation =
       discrepancyCount === 0
@@ -221,14 +235,33 @@ Output ONLY valid JSON with this exact structure:
         : discrepancyCount > 2
           ? 'BLOCK'
           : 'PROCEED_WITH_CAUTION';
+    const discWord = discrepancyCount === 1 ? 'discrepancy' : 'discrepancies';
+    const checkWord = total === 1 ? 'check' : 'checks';
+
+    const findings: string[] = [];
+    if (total === 0) {
+      findings.push('No verification checks recorded; 0 discrepancies detected.');
+    } else {
+      findings.push(
+        `Evaluated ${total} verification ${checkWord}: ${clearCount} cleared, ${unableCount} unable to verify, ${discrepancyCount} ${discWord} flagged.`,
+      );
+      for (const c of list) {
+        if (c.type) {
+          findings.push(`${c.type}: ${c.finding}`);
+        }
+      }
+    }
+
+    const executiveSummary =
+      discrepancyCount === 0
+        ? `All ${total} verification ${checkWord} completed with 0 discrepancies detected. Check findings satisfy standard pre-employment verification criteria. (Rule-based summary; AI summariser unavailable.)`
+        : `${discrepancyCount} ${discWord} detected across ${total} verification ${checkWord}. Review flagged check findings manually before final hiring sign-off. (AI summariser unavailable.)`;
+
     return {
       overall_recommendation: recommendation,
-      key_findings: [
-        `AI summariser unavailable; rule-based fallback. ${discrepancyCount} discrepancy/ies detected.`,
-      ],
+      key_findings: findings,
       discrepancies: [],
-      executive_summary:
-        'AI summariser unavailable. Please review check findings manually.',
+      executive_summary: executiveSummary,
     };
   }
 }

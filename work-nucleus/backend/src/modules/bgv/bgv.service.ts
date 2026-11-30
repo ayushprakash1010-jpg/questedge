@@ -189,7 +189,52 @@ export class BgvService {
       },
     });
     if (!p) throw new NotFoundException('BGV profile not found');
-    return p;
+
+    const actorIds = Array.from(
+      new Set(
+        (p.checks ?? []).flatMap((c: any) =>
+          Array.isArray(c.response?.overrides)
+            ? c.response.overrides
+                .map((o: any) => o?.userId)
+                .filter((uid: unknown): uid is string => typeof uid === 'string' && uid.length > 0)
+            : [],
+        ),
+      ),
+    );
+    const actors =
+      actorIds.length > 0 && (this.prisma as any).user?.findMany
+        ? await this.prisma.user.findMany({
+            where: { id: { in: actorIds } },
+            select: { id: true, name: true, email: true },
+          })
+        : [];
+    const actorMap = new Map<string, { name: string | null; email: string | null }>(
+      (Array.isArray(actors) ? actors : []).map((u: any) => [
+        u.id,
+        { name: u.name ?? null, email: u.email ?? null },
+      ]),
+    );
+
+    if (actorMap.size === 0) return p;
+
+    return {
+      ...p,
+      checks: p.checks.map((c: any) => {
+        if (!Array.isArray(c.response?.overrides)) return c;
+        return {
+          ...c,
+          response: {
+            ...c.response,
+            overrides: c.response.overrides.map((o: any) => {
+              const actor = o?.userId ? actorMap.get(o.userId) : undefined;
+              return actor
+                ? { ...o, actorName: actor.name || actor.email || o.userId }
+                : o;
+            }),
+          },
+        };
+      }),
+    };
   }
 
   // ── Consent flow (token-gated) ────────────────────────────────
@@ -501,48 +546,20 @@ export class BgvService {
     await this.maybeFinalizeProfile(check.profileId);
   }
 
-  private async maybeFinalizeProfile(profileId: string) {
-    const profile = await this.prisma.bgvProfile.findUnique({
-      where: { id: profileId },
-      include: {
-        checks: true,
-        candidate: { select: { name: true, email: true } },
-      },
-    });
-    if (!profile) return;
-    const allTerminal = profile.checks.every(
-      (c) =>
-        c.status === BgvCheckStatus.COMPLETED ||
-        c.status === BgvCheckStatus.FAILED ||
-        c.status === BgvCheckStatus.CANCELLED,
-    );
-    if (!allTerminal) return;
-    if (profile.status === BgvProfileStatus.CANCELLED) return;
-
-    const discrepancyCount = profile.checks.filter(
-      (c) => c.finding === BgvFinding.DISCREPANCY,
-    ).length;
-    const failedCount = profile.checks.filter(
-      (c) => c.status === BgvCheckStatus.FAILED,
-    ).length;
-
-    let risk: BgvRiskScore = BgvRiskScore.GREEN;
-    if (
-      discrepancyCount > 2 ||
-      profile.checks.some(
-        (c) =>
-          c.type === BgvCheckType.CRIMINAL_COURT &&
-          c.finding === BgvFinding.DISCREPANCY,
-      )
-    ) {
-      risk = BgvRiskScore.RED;
-    } else if (discrepancyCount > 0 || failedCount > 0) {
-      risk = BgvRiskScore.AMBER;
-    }
-
-    let aiSummary: BgvAiSummary | null = null;
+  private async generateProfileAiSummary(profile: {
+    orgId: string;
+    vendor: BgvVendor;
+    candidate: { name: string; email: string };
+    checks: Array<{
+      type: BgvCheckType;
+      status: BgvCheckStatus;
+      finding: BgvFinding;
+      reportUrl?: string | null;
+      response?: unknown;
+    }>;
+  }, risk: BgvRiskScore): Promise<BgvAiSummary | null> {
     try {
-      aiSummary = await this.ai.summarise({
+      return await this.ai.summarise({
         orgId: profile.orgId,
         candidate: profile.candidate,
         profile: { riskScore: risk, vendor: profile.vendor },
@@ -556,7 +573,57 @@ export class BgvService {
       });
     } catch (err) {
       this.logger.warn(`AI summarise failed: ${err}`);
+      return null;
     }
+  }
+
+  private computeRiskScore(
+    checks: Array<{ type: BgvCheckType; status: BgvCheckStatus; finding: BgvFinding }>,
+  ): { risk: BgvRiskScore; discrepancyCount: number } {
+    const discrepancyCount = checks.filter(
+      (c) => c.finding === BgvFinding.DISCREPANCY,
+    ).length;
+    const failedCount = checks.filter(
+      (c) => c.status === BgvCheckStatus.FAILED,
+    ).length;
+
+    let risk: BgvRiskScore = BgvRiskScore.GREEN;
+    if (
+      discrepancyCount > 2 ||
+      checks.some(
+        (c) =>
+          c.type === BgvCheckType.CRIMINAL_COURT &&
+          c.finding === BgvFinding.DISCREPANCY,
+      )
+    ) {
+      risk = BgvRiskScore.RED;
+    } else if (discrepancyCount > 0 || failedCount > 0) {
+      risk = BgvRiskScore.AMBER;
+    }
+    return { risk, discrepancyCount };
+  }
+
+  private async maybeFinalizeProfile(profileId: string) {
+    const profile = await this.prisma.bgvProfile.findUnique({
+      where: { id: profileId },
+      include: {
+        checks: true,
+        candidate: { select: { name: true, email: true } },
+      },
+    });
+    if (!profile) return;
+
+    const allDone = profile.checks.every(
+      (c) =>
+        c.status === BgvCheckStatus.COMPLETED ||
+        c.status === BgvCheckStatus.FAILED ||
+        c.status === BgvCheckStatus.CANCELLED,
+    );
+    if (!allDone) return;
+    if (profile.status === BgvProfileStatus.CANCELLED) return;
+
+    const { risk, discrepancyCount } = this.computeRiskScore(profile.checks);
+    const aiSummary = await this.generateProfileAiSummary(profile, risk);
 
     await this.prisma.bgvProfile.update({
       where: { id: profileId },
@@ -683,6 +750,39 @@ export class BgvService {
         } as any,
       },
     });
+  }
+
+  async regenerateAiSummary(orgId: string, profileId: string) {
+    const profile = await this.findOneForOrg(orgId, profileId);
+    if (profile.status === BgvProfileStatus.CANCELLED) {
+      throw new BadRequestException(
+        'Cannot regenerate AI summary for a cancelled BGV profile.',
+      );
+    }
+    const allDone = profile.checks.every(
+      (c) =>
+        c.status === BgvCheckStatus.COMPLETED ||
+        c.status === BgvCheckStatus.FAILED ||
+        c.status === BgvCheckStatus.CANCELLED,
+    );
+    if (!allDone || profile.checks.length === 0) {
+      throw new BadRequestException(
+        'Wait for all verification checks to finish before regenerating AI summary.',
+      );
+    }
+
+    const { risk } = this.computeRiskScore(profile.checks);
+    const aiSummary = await this.generateProfileAiSummary(profile, risk);
+    if (aiSummary) {
+      await this.prisma.bgvProfile.update({
+        where: { id: profileId },
+        data: {
+          riskScore: risk,
+          aiSummary: aiSummary as any,
+        },
+      });
+    }
+    return this.findOneForOrg(orgId, profileId);
   }
 
   // ── Cost report ───────────────────────────────────────────────

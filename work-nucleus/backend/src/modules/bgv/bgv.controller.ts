@@ -105,6 +105,25 @@ export class BgvController {
     return result;
   }
 
+  @Post(':id/ai-summary')
+  @ApiOperation({ summary: 'Regenerate advisory AI summary for a completed BGV profile' })
+  @Roles(Role.ADMIN, Role.HR)
+  async regenerateAiSummary(
+    @CurrentUser('orgId') orgId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const result = await this.service.regenerateAiSummary(orgId, id);
+    await this.audit?.logSafe({
+      orgId,
+      userId,
+      action: 'BGV_AI_SUMMARY_REGENERATED',
+      entityType: 'BGV_PROFILE',
+      entityId: id,
+    });
+    return result;
+  }
+
   @Post('checks/:checkId/override')
   @ApiOperation({
     summary: 'Override a check finding with justification (HR_LEAD)',
