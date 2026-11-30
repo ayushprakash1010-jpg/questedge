@@ -115,6 +115,63 @@ describe('AssessmentEngineService & Video Signaling Security', () => {
     );
     expect(received).toHaveLength(1);
     expect(received[0].sender).toBe('candidate');
+
+    // Simulate a second attempt (rejoin with new sessionId + reset) after prior session signals and bye
+    await signaling.sendSignal(
+      'qe_room_1234',
+      'candidate',
+      'ready',
+      { name: 'Alice', sessionId: 'cand-sess-1', reset: true },
+      'cand-secret-tok',
+    );
+    await signaling.sendSignal(
+      'qe_room_1234',
+      'interviewer',
+      'offer',
+      { sdp: 'v=0-old', type: 'offer', sessionId: 'int-sess-1', targetSessionId: 'cand-sess-1' },
+      validInterviewerToken,
+    );
+    await signaling.sendSignal(
+      'qe_room_1234',
+      'candidate',
+      'chat',
+      { senderName: 'Alice', text: 'Hello before refresh' },
+      'cand-secret-tok',
+    );
+    await signaling.sendSignal(
+      'qe_room_1234',
+      'candidate',
+      'bye',
+      { sessionId: 'cand-sess-1' },
+      'cand-secret-tok',
+    );
+    // Candidate rejoins with fresh sessionId -> stale session signals/bye cleared, chat preserved
+    const rejoin = await signaling.sendSignal(
+      'qe_room_1234',
+      'candidate',
+      'ready',
+      { name: 'Alice', sessionId: 'cand-sess-2', reset: true },
+      'cand-secret-tok',
+    );
+    expect(rejoin.ok).toBe(true);
+
+    const interviewerInboxOnRejoin = await signaling.getSignals(
+      'qe_room_1234',
+      'interviewer',
+      0,
+      validInterviewerToken,
+    );
+    expect(interviewerInboxOnRejoin.map((m) => m.type)).toEqual(['chat', 'ready']);
+    expect(interviewerInboxOnRejoin[1].payload.sessionId).toBe('cand-sess-2');
+
+    // Candidate rejoining from since=0 must not see stale offers addressed to cand-sess-1
+    const candidateInboxOnRejoin = await signaling.getSignals(
+      'qe_room_1234',
+      'candidate',
+      0,
+      'cand-secret-tok',
+    );
+    expect(candidateInboxOnRejoin.some((m) => m.type === 'offer')).toBe(false);
   });
 
   it('requires isActive: true and blocks public self-registration on existing authenticated accounts', async () => {

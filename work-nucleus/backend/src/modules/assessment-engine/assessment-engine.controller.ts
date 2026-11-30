@@ -343,7 +343,7 @@ export class AssessmentTakeController {
 
   @Post('video/:roomId/signal')
   @Public()
-  @Throttle({ default: { limit: 120, ttl: 60000 } })
+  @Throttle({ default: { limit: 240, ttl: 60000 } })
   @ApiOperation({ summary: 'Send WebRTC signaling message' })
   sendSignal(
     @Param('roomId') roomId: string,
@@ -359,7 +359,7 @@ export class AssessmentTakeController {
     );
   }
 
-  @Throttle({ default: { limit: 120, ttl: 60000 } })
+  @Throttle({ default: { limit: 360, ttl: 60000 } })
   @Get('video/:roomId/signal')
   @Public()
   @ApiOperation({ summary: 'Receive WebRTC signaling messages' })

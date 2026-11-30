@@ -28,6 +28,8 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     const headers: Record<string, string> = {};
     const ct = req.headers.get("content-type");
     if (ct) headers["content-type"] = ct;
+    const videoToken = req.headers.get("x-video-token");
+    if (videoToken) headers["x-video-token"] = videoToken;
 
     if (!isPublic) {
       const session = await auth0.getSession();

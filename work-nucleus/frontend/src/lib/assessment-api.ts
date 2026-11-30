@@ -328,7 +328,9 @@ export async function fetchVideoInterviews(params?: { mandateId?: string; status
 }
 
 export async function fetchVideoInterview(id: string): Promise<VideoInterview> {
-  const res = await fetch(`/api/v2/assessments/video-interviews/${id}`);
+  const res = await fetch(`/api/v2/assessments/video-interviews/${id}`, {
+    cache: 'no-store',
+  });
   return handleResponse<VideoInterview>(res);
 }
 
@@ -475,7 +477,9 @@ export async function fetchCandidateVideoRoom(token: string): Promise<{
   status: VideoInterviewStatus;
   candidateProfile?: { name: string };
 }> {
-  const res = await fetch(`/api/v2/assessment-take/video/${token}`);
+  const res = await fetch(`/api/v2/assessment-take/video/${token}`, {
+    cache: 'no-store',
+  });
   return handleResponse(res);
 }
 

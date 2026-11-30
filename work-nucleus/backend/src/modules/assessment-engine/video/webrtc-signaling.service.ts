@@ -23,11 +23,16 @@ interface RoomSignalState {
   messages: SignalMessage[];
   candidateAccessToken?: string;
   interviewerToken?: string;
+  sessions?: Partial<Record<'interviewer' | 'candidate', string>>;
 }
 
 const MAX_ROOMS = 500;
 const ALLOWED_SENDERS = new Set(['interviewer', 'candidate']);
 const ALLOWED_TYPES = new Set(['ready', 'offer', 'answer', 'candidate', 'candidates', 'bye', 'chat']);
+const READY_TTL_MS = 20 * 1000;
+const BYE_TTL_MS = 15 * 1000;
+const EPHEMERAL_SIGNAL_TTL_MS = 60 * 1000;
+const CHAT_TTL_MS = 2 * 60 * 60 * 1000;
 
 function getVideoSignalSecret(): string {
   return (
@@ -153,6 +158,36 @@ export class WebRtcSignalingService {
     }
 
     room.lastActive = Date.now();
+    this.pruneExpiredMessages(room, room.lastActive);
+
+    const senderRole = sender as 'interviewer' | 'candidate';
+    const senderSessionId =
+      payload && typeof payload === 'object' && typeof payload.sessionId === 'string'
+        ? payload.sessionId
+        : undefined;
+    const isReset = Boolean(payload && typeof payload === 'object' && payload.reset);
+
+    if (type === 'ready') {
+      const prevSessionId = room.sessions?.[senderRole];
+      if (isReset || (senderSessionId && prevSessionId && prevSessionId !== senderSessionId)) {
+        this.clearSessionMessages(room, senderRole, prevSessionId);
+      } else {
+        // Keep only the newest 'ready' heartbeat from this sender
+        room.messages = room.messages.filter(
+          (m) => !(m.sender === senderRole && m.type === 'ready'),
+        );
+      }
+      if (senderSessionId) {
+        room.sessions = { ...(room.sessions ?? {}), [senderRole]: senderSessionId };
+      }
+    } else if (type === 'bye') {
+      const targetDeadSession = senderSessionId || room.sessions?.[senderRole];
+      this.clearSessionMessages(room, senderRole, targetDeadSession);
+      if (room.sessions && (!senderSessionId || room.sessions[senderRole] === senderSessionId)) {
+        delete room.sessions[senderRole];
+      }
+    }
+
     room.seq += 1;
 
     const message: SignalMessage = {
@@ -160,7 +195,7 @@ export class WebRtcSignalingService {
       sender,
       type,
       payload,
-      timestamp: Date.now(),
+      timestamp: room.lastActive,
     };
 
     room.messages.push(message);
@@ -186,13 +221,45 @@ export class WebRtcSignalingService {
     const room = await this.ensureAuthorizedRoom(cleanRoom, sender, roomToken);
     if (!room) return [];
 
-    room.lastActive = Date.now();
-    const fiveMinutesAgo = Date.now() - 5 * 60 * 1000;
+    const now = Date.now();
+    room.lastActive = now;
+    this.pruneExpiredMessages(room, now);
 
-    // Filter messages where sender is NOT the requester, message id > sinceId, and not expired (> 5 min)
-    return room.messages.filter(
-      (m) => m.id > sinceId && m.sender !== sender && m.timestamp > fiveMinutesAgo
-    );
+    // Filter messages where sender is NOT the requester and message id > sinceId
+    return room.messages.filter((m) => m.id > sinceId && m.sender !== sender);
+  }
+
+  private isMessageAlive(m: SignalMessage, now: number): boolean {
+    const age = now - m.timestamp;
+    if (m.type === 'chat') return age < CHAT_TTL_MS;
+    if (m.type === 'ready') return age < READY_TTL_MS;
+    if (m.type === 'bye') return age < BYE_TTL_MS;
+    return age < EPHEMERAL_SIGNAL_TTL_MS;
+  }
+
+  private pruneExpiredMessages(room: RoomSignalState, now: number) {
+    room.messages = room.messages.filter((m) => this.isMessageAlive(m, now));
+  }
+
+  private clearSessionMessages(
+    room: RoomSignalState,
+    sender: 'interviewer' | 'candidate',
+    deadSessionId?: string,
+  ) {
+    room.messages = room.messages.filter((m) => {
+      if (m.type === 'chat') return true;
+      if (m.sender === sender) return false;
+      if (
+        deadSessionId &&
+        m.type !== 'ready' &&
+        m.payload &&
+        typeof m.payload === 'object' &&
+        m.payload.targetSessionId === deadSessionId
+      ) {
+        return false;
+      }
+      return true;
+    });
   }
 
   clearRoom(roomId: string) {
