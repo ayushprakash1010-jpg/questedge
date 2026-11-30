@@ -31,7 +31,7 @@ export default function CompanyFinancialsPage() {
   const [disputeReward, setDisputeReward] = useState<any | null>(null);
 
   const exportLedgerCsv = () => {
-    const header = ["Date", "Candidate", "Mandate", "Recruiter", "AmountINR", "Status"];
+    const header = ["Date", "Candidate", "Mandate", "Talent Scout", "AmountINR", "Status"];
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = rewards.map((r) => {
       const raw = r.paidAt || r.approvedAt || r.eligibleAt || r.createdAt;
@@ -123,7 +123,7 @@ export default function CompanyFinancialsPage() {
     <div className="max-w-6xl mx-auto space-y-6 pb-8">
       <PageHeader
         title="Billing & Escrow"
-        subtitle="Manage committed referral bounties and release approved payouts to recruiters."
+        subtitle="Manage committed referral bounties and release approved payouts to talent scouts."
         actions={
           <div className="flex items-center gap-2">
             <Link href="/mandates/rewards">
@@ -185,7 +185,7 @@ export default function CompanyFinancialsPage() {
             <div>
               <p className="text-slate-500 dark:text-slate-400 font-medium mb-1">Total Payouts Released</p>
               <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100">{formatMoney(totalPaid)}</h2>
-              <p className="text-sm text-slate-400 mt-1">Settled to recruiter accounts</p>
+              <p className="text-sm text-slate-400 mt-1">Settled to talent scout accounts</p>
             </div>
           </div>
         </div>
@@ -208,7 +208,7 @@ export default function CompanyFinancialsPage() {
                   <tr>
                     <th className="px-6 py-4 font-semibold">Date</th>
                     <th className="px-6 py-4 font-semibold">Hire Details</th>
-                    <th className="px-6 py-4 font-semibold">Recruiter</th>
+                    <th className="px-6 py-4 font-semibold">Talent Scout</th>
                     <th className="px-6 py-4 font-semibold">Amount</th>
                     <th className="px-6 py-4 font-semibold">Action</th>
                   </tr>

@@ -340,7 +340,7 @@ export default function MandateDetailPage() {
               <h3 className="text-lg font-bold text-slate-900">Close Mandate?</h3>
             </div>
             <p className="text-sm text-slate-600 mb-4 leading-relaxed">
-              Are you sure you want to close <strong>{mandate.title}</strong>? Recruiters will no longer be able to submit referrals, and candidate check-ins will verify the hiring status of any candidates currently in process.
+              Are you sure you want to close <strong>{mandate.title}</strong>? Talent scouts will no longer be able to submit referrals, and candidate check-ins will verify the hiring status of any candidates currently in process.
             </p>
             <div className="flex items-center justify-end gap-3 pt-3 border-t">
               <Button
@@ -401,7 +401,7 @@ export default function MandateDetailPage() {
               </div>
               <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-emerald-700">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                <span>Recruiters:</span>
+                <span>Talent Scouts:</span>
                 <strong>
                   {(mandate as any).stats?.activeRecruiters ?? mandate._count?.participations ?? 0}
                 </strong>
@@ -476,7 +476,7 @@ export default function MandateDetailPage() {
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-lg bg-emerald-50 border border-emerald-100">
                     <span className="flex items-center gap-2 text-sm text-emerald-700">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Active Recruiters
+                      <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Active Talent Scouts
                     </span>
                     <span className="font-bold text-emerald-700">
                       {(mandate as any).stats?.activeRecruiters ?? mandate._count?.participations ?? 0}

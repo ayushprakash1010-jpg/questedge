@@ -793,7 +793,7 @@ export default function CandidateProfilePage() {
                         </button>
                       </div>
                     ) : (
-                      <p>Upload your PDF. We will save it for recruiters and let AI instantly populate your profile.</p>
+                      <p>Upload your PDF. We will save it for talent scouts and let AI instantly populate your profile.</p>
                     )}
                   </div>
                 </div>
@@ -824,7 +824,7 @@ export default function CandidateProfilePage() {
                 <Field label="Full Name *">
                   <Input value={profile.name} onChange={(e) => set("name", e.target.value)} placeholder="Rahul Verma" />
                 </Field>
-                <Field label="Phone Number" hint="Used only for recruiter outreach">
+                <Field label="Phone Number" hint="Used only for talent scout outreach">
                   <Input value={profile.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91 98765 43210" />
                 </Field>
               </div>

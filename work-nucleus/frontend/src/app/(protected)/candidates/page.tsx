@@ -584,7 +584,7 @@ export default function CandidatesPage() {
               >
                 <option value="">All Sources</option>
                 <option value="DIRECT">Direct Application</option>
-                <option value="RECRUITER_DIRECT">Recruiter (Self-Applied)</option>
+                <option value="RECRUITER_DIRECT">Talent Scout (Self-Applied)</option>
                 <option value="REFERRAL">Referral</option>
                 <option value="JOB_BOARD">Job Board</option>
                 <option value="AGENCY">Agency</option>
@@ -668,7 +668,7 @@ export default function CandidatesPage() {
           description={
             search
               ? "Try a different search term."
-              : "Candidates will appear here once they are referred by recruiters or apply directly."
+              : "Candidates will appear here once they are referred by talent scouts or apply directly."
           }
         />
       ) : viewMode === "kanban" ? (
@@ -874,7 +874,7 @@ export default function CandidatesPage() {
                         className={cn("text-xs font-semibold", sourceColors[c.source] ?? "")}
                       >
                         {c.source === "RECRUITER_DIRECT"
-                          ? "Recruiter (Self)"
+                          ? "Talent Scout (Self)"
                           : c.source.replace("_", " ")}
                       </Badge>
                     </DataTableCell>

@@ -399,7 +399,7 @@ export default function RecruiterProfilePage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              {isNew ? "Set Up Your Recruiter Profile" : "My Profile & Resume"}
+              {isNew ? "Set Up Your Talent Scout Profile" : "My Profile & Resume"}
               {isVerified && (
                 <span className="flex items-center gap-1 bg-emerald-100 text-emerald-700 text-xs px-2 py-0.5 rounded-full font-medium">
                   <Check className="h-3 w-3" /> Verified
@@ -409,7 +409,7 @@ export default function RecruiterProfilePage() {
             <p className="text-sm text-slate-500">
               {isNew
                 ? "Complete your profile to start submitting referrals, earning rewards, and applying directly."
-                : "Manage your recruiter info, specializations, and candidate resume for direct applications."}
+                : "Manage your talent scout info, specializations, and candidate resume for direct applications."}
             </p>
           </div>
         </div>

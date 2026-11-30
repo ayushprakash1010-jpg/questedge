@@ -423,7 +423,7 @@ export function PipelineKanban({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, email, recruiter..."
+                placeholder="Search name, email, talent scout..."
                 className="w-full h-8 rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-xs text-slate-700 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
               {searchQuery && (

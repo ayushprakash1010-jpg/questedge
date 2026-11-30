@@ -26,7 +26,7 @@ const joinOptions = [
   },
   {
     icon: Target,
-    label: "Recruiter Portal",
+    label: "Talent Scouts Portal",
     sub: "Refer candidates & earn bounties",
     href: "/auth/login?returnTo=/recruiter/dashboard",
     color: "text-violet-600",

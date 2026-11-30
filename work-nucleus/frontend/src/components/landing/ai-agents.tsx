@@ -30,7 +30,7 @@ const agents: Agent[] = [
     id: "screening",
     name: "AI Screening & Fit Engine",
     description:
-      "Evaluates candidate resumes against mandate rubrics using QuestEdge AI. Computes fit percentages, identifies core skill strengths, and flags capability gaps before recruiter handoff.",
+      "Evaluates candidate resumes against mandate rubrics using QuestEdge AI. Computes fit percentages, identifies core skill strengths, and flags capability gaps before talent scout handoff.",
     tag: "Candidate Screening",
     icon: Sparkles,
     latency: "340ms • QuestEdge AI Engine",
@@ -66,7 +66,7 @@ const agents: Agent[] = [
         { label: "Inclusivity Index", value: "98/100 (Bias-free language verified)", status: "success" },
         { label: "SLA Review Window", value: "3-Day Review SLA & <48h Consent Alerts", status: "neutral" },
       ],
-      footerNote: "Ready to publish to QuestEdge verified recruiter marketplace.",
+      footerNote: "Ready to publish to QuestEdge verified talent scout marketplace.",
     },
   },
   {

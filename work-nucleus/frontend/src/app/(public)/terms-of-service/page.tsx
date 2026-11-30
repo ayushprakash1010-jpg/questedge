@@ -102,7 +102,7 @@ export default function TermsOfServicePage() {
             </h2>
             <ul className="mt-3 list-disc space-y-2 pl-5">
               <li>
-                The Pay-on-Hire (Free) company plan and Independent Recruiter
+                The Pay-on-Hire (Free) company plan and Independent Talent Scout
                 plan include free access with plan limits as described in our
                 pricing section
               </li>

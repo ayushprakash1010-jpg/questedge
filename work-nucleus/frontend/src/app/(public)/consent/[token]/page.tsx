@@ -67,7 +67,7 @@ export default function ConsentPage() {
         } else if (res.status === 404) {
           setError("This consent link is invalid or has already been used.");
         } else if (res.status === 410) {
-          setError("This consent link has expired. Please ask the recruiter to send a new one.");
+          setError("This consent link has expired. Please ask the talent scout to send a new one.");
         } else {
           setError("Something went wrong. Please try again.");
         }
@@ -220,7 +220,7 @@ export default function ConsentPage() {
               <ul className="space-y-2 text-sm text-slate-600">
                 {[
                   `Your profile and resume will be shared with ${mandate.organization.name}`,
-                  "The recruiter will be credited if you are hired through this referral",
+                  "The talent scout will be credited if you are hired through this referral",
                   "You can withdraw this consent at any time before an offer is made",
                   "Your personal data will be handled per our Privacy Policy",
                 ].map((item, i) => (
@@ -235,7 +235,7 @@ export default function ConsentPage() {
             {/* Reward info */}
             {Number(mandate.referralRewardAmount) > 0 && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800 flex items-center gap-2">
-                🏆 The recruiter earns{" "}
+                🏆 The talent scout earns{" "}
                 <strong>
                   {formatMandateRewardLabel(
                     mandate.referralRewardAmount,
@@ -258,7 +258,7 @@ export default function ConsentPage() {
                 </p>
                 <p className="text-xs text-slate-500">
                   {consent.status === "EXPIRED"
-                    ? "Ask the recruiter to resend a fresh referral link, or apply directly on the job board."
+                    ? "Ask the talent scout to resend a fresh referral link, or apply directly on the job board."
                     : "No further action is required."}
                 </p>
               </div>

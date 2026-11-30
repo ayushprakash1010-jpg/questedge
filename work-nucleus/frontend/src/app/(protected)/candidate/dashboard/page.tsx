@@ -67,7 +67,7 @@ function ConsentCard({
             <span className="text-xs text-slate-500 truncate">
               Referred by{" "}
               <strong className="font-medium text-slate-700">
-                {consent.referral?.recruiter?.name || "Recruiter"}
+                {consent.referral?.recruiter?.name || "Talent Scout"}
               </strong>
             </span>
           </div>
@@ -244,7 +244,7 @@ export default function CandidateDashboardPage() {
           Welcome to the Candidate Portal
         </h2>
         <p className="text-sm text-slate-500 mb-6 max-w-md">
-          Set up your profile once and get discovered by top recruiters or apply directly.
+          Set up your profile once and get discovered by top talent scouts or apply directly.
         </p>
         <Button
           onClick={() => router.push("/candidate/profile")}
@@ -419,7 +419,7 @@ export default function CandidateDashboardPage() {
         company: ref.mandate?.organization?.name || "Company",
         subtitle: ref.recruiter?.name
           ? `Referred by ${ref.recruiter.name}`
-          : "Recruiter Referral",
+          : "Talent Scout Referral",
         statusMeta: resolved.statusMeta,
         sortTime: new Date(ref.updatedAt || ref.createdAt || 0).getTime(),
         href: resolved.href,
@@ -464,7 +464,7 @@ export default function CandidateDashboardPage() {
       topBorder: "border-t-indigo-500",
       iconBg: "bg-indigo-50",
       iconText: "text-indigo-600",
-      sub: "Recruiters representing you",
+      sub: "Talent scouts representing you",
       href: "/candidate/referrals",
     },
     {
@@ -518,7 +518,7 @@ export default function CandidateDashboardPage() {
                 </h1>
                 <p className="mt-1 text-slate-400 text-sm max-w-xl">
                   {profile.headline ||
-                    "Track recruiter referrals, direct applications, and open roles."}
+                    "Track talent scout referrals, direct applications, and open roles."}
                 </p>
               </div>
               <div className="flex items-center gap-2 pt-0.5">
@@ -821,7 +821,7 @@ export default function CandidateDashboardPage() {
                     No active applications yet
                   </p>
                   <p className="text-xs text-slate-500 mt-1 mb-3 max-w-xs">
-                    Browse active openings to apply directly or accept recruiter referrals.
+                    Browse active openings to apply directly or accept talent scout referrals.
                   </p>
                   <Button
                     size="sm"

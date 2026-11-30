@@ -42,8 +42,8 @@ export default function LeaderboardPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
-        title="Top Recruiters Leaderboard"
-        subtitle="See how you stack up against the best recruiters on the platform."
+        title="Top Talent Scouts Leaderboard"
+        subtitle="See how you stack up against the best talent scouts on the platform."
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -96,14 +96,14 @@ export default function LeaderboardPage() {
       </div>
 
       {loading ? (
-        <BrandLoader fullscreen={false} message="Loading recruiter leaderboard..." />
+        <BrandLoader fullscreen={false} message="Loading talent scouts leaderboard..." />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <table className="w-full text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
               <tr>
                 <th className="px-6 py-4">Rank</th>
-                <th className="px-6 py-4">Recruiter</th>
+                <th className="px-6 py-4">Talent Scout</th>
                 <th className="px-6 py-4">Tier</th>
                 <th className="px-6 py-4">Placements</th>
                 <th className="px-6 py-4 text-right">Earnings</th>
@@ -124,14 +124,14 @@ export default function LeaderboardPage() {
                     <div className="flex items-center gap-3">
                       <div className="h-10 w-10 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center overflow-hidden">
                         {leader.avatarUrl ? (
-                          <img src={leader.avatarUrl} alt={leader.name || "Recruiter"} className="h-full w-full object-cover" />
+                          <img src={leader.avatarUrl} alt={leader.name || "Talent Scout"} className="h-full w-full object-cover" />
                         ) : (
-                          leader.name?.charAt(0) || "R"
+                          leader.name?.charAt(0) || "S"
                         )}
                       </div>
                       <div>
                         <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                          {leader.name || "Anonymous Recruiter"}
+                          {leader.name || "Anonymous Talent Scout"}
                           {leader.isVerified && <ShieldCheck className="h-3.5 w-3.5 text-blue-500" />}
                         </div>
                       </div>

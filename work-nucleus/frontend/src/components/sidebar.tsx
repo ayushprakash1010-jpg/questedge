@@ -127,7 +127,7 @@ const recruiterNavSections: NavSection[] = [
       { label: "Explore Market", href: "/recruiter/external-jobs", icon: Globe, keywords: ["external", "aggregated"] },
       { label: "My Referrals", href: "/recruiter/referrals", icon: Users, keywords: ["submissions", "candidates", "claims"] },
       { label: "My Applications", href: "/recruiter/applications", icon: Briefcase, keywords: ["pipeline", "tracking"] },
-      { label: "Leaderboard", href: "/recruiter/leaderboard", icon: Trophy, keywords: ["ranking", "top recruiters"] },
+      { label: "Leaderboard", href: "/recruiter/leaderboard", icon: Trophy, keywords: ["ranking", "top talent scouts", "top recruiters"] },
     ],
   },
   {
@@ -199,8 +199,8 @@ export const roleConfig = {
     sections: recruiterNavSections,
     homeHref: "/recruiter/dashboard",
     portalHref: "/profile",
-    portalShortLabel: "Recruiter",
-    portalTitle: "Recruiter Portal",
+    portalShortLabel: "Talent Scouts",
+    portalTitle: "Talent Scouts Portal",
     portalSubtitle: "Sourcing & Direct Apply",
     accent: "text-sky-600 dark:text-sky-400",
     activeBg:

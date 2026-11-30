@@ -203,10 +203,10 @@ export function TopBar() {
                   ? "bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 shadow-xs font-bold"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
-              title="Switch to Recruiter View"
+              title="Switch to Talent Scouts View"
             >
               <Briefcase className="h-3.5 w-3.5" />
-              <span>Recruiter</span>
+              <span>Talent Scouts</span>
             </button>
             <button
               type="button"
@@ -283,7 +283,7 @@ export function TopBar() {
                   <Building2 className="h-4 w-4 text-indigo-500" /> Switch to Company
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleRoleSwitch("RECRUITER")}>
-                  <Briefcase className="h-4 w-4 text-purple-500" /> Switch to Recruiter
+                  <Briefcase className="h-4 w-4 text-purple-500" /> Switch to Talent Scouts
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleRoleSwitch("CANDIDATE")}>
                   <UserCircle className="h-4 w-4 text-emerald-500" /> Switch to Candidate

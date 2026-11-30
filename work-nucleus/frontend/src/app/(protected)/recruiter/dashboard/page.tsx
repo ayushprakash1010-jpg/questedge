@@ -122,7 +122,7 @@ export default function RecruiterDashboardPage() {
   }, [loadDashboard]);
 
   if (loading) {
-    return <BrandLoader fullscreen={false} message="Loading recruiter dashboard..." />;
+    return <BrandLoader fullscreen={false} message="Loading talent scouts dashboard..." />;
   }
 
   if (needsProfile) {
@@ -133,7 +133,7 @@ export default function RecruiterDashboardPage() {
         </div>
         <div className="text-center">
           <h2 className="text-xl font-bold text-slate-900">Welcome to QuestEdge!</h2>
-          <p className="text-slate-500 mt-1 text-sm">Set up your recruiter profile to start discovering jobs and earning rewards.</p>
+          <p className="text-slate-500 mt-1 text-sm">Set up your talent scout profile to start discovering jobs and earning rewards.</p>
         </div>
         <Button onClick={() => router.push("/recruiter/profile")}>
           Set Up My Profile
@@ -170,7 +170,7 @@ export default function RecruiterDashboardPage() {
                 <Sparkles className="h-3.5 w-3.5" />
               </div>
               <span className="text-sky-400 text-xs font-bold uppercase tracking-wider">
-                Recruiter Portal
+                Talent Scouts Portal
               </span>
             </div>
 

@@ -191,7 +191,7 @@ function getOwnershipDetails(claimScope?: Referral["claimScope"]) {
     return {
       status: "none",
       label: "No Lock",
-      text: "Open sourcing — no exclusive recruiter lock active",
+      text: "Open sourcing — no exclusive talent scout lock active",
       badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
       daysLeft: 0,
       isExpiringSoon: false,
@@ -206,7 +206,7 @@ function getOwnershipDetails(claimScope?: Referral["claimScope"]) {
     return {
       status: "expired",
       label: "Lock Expired",
-      text: "Recruiter ownership lock has expired — candidate open to marketplace re-claim",
+      text: "Talent scout ownership lock has expired — candidate open to marketplace re-claim",
       badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
       daysLeft: 0,
       isExpiringSoon: false,
@@ -217,7 +217,7 @@ function getOwnershipDetails(claimScope?: Referral["claimScope"]) {
     return {
       status: "expiring_soon",
       label: `Lock Expiring (${daysLeft}d left)`,
-      text: `Exclusive recruiter ownership lock expires in ${daysLeft} days`,
+      text: `Exclusive talent scout ownership lock expires in ${daysLeft} days`,
       badgeClass: "bg-amber-50 text-amber-800 border-amber-300 font-semibold",
       daysLeft,
       isExpiringSoon: true,
@@ -226,8 +226,8 @@ function getOwnershipDetails(claimScope?: Referral["claimScope"]) {
 
   return {
     status: "active",
-    label: `Recruiter Lock (${daysLeft}d)`,
-    text: `Active recruiter ownership for ${daysLeft} more days`,
+    label: `Talent Scout Lock (${daysLeft}d)`,
+    text: `Active talent scout ownership for ${daysLeft} more days`,
     badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
     daysLeft,
     isExpiringSoon: false,
@@ -339,7 +339,7 @@ function ReferralTimeline({ referral }: { referral: Referral }) {
     {
       title: "1. Referral Submitted",
       date: new Date(referral.createdAt).toLocaleString(),
-      desc: `Submitted by recruiter ${referral.recruiter.name}${
+      desc: `Submitted by talent scout ${referral.recruiter.name}${
         referral.recruiterNote ? ` • Note: "${referral.recruiterNote}"` : ""
       }`,
       completed: true,
@@ -385,7 +385,7 @@ function ReferralTimeline({ referral }: { referral: Referral }) {
       failed: referral.status === "REJECTED",
     },
     {
-      title: "5. Recruiter Ownership Lock",
+      title: "5. Talent Scout Ownership Lock",
       date: referral.claimScope
         ? `Expires: ${new Date(referral.claimScope.ownershipExpiresAt).toLocaleDateString()}`
         : "No lock",
@@ -760,7 +760,7 @@ function ReferralCard({
             Referred by <strong className="text-slate-800">{referral.recruiter.name}</strong>
           </span>
           {referral.recruiter.isVerified && (
-            <span title="Verified Recruiter"><ShieldCheck className="h-4 w-4 text-emerald-500" /></span>
+            <span title="Verified Talent Scout"><ShieldCheck className="h-4 w-4 text-emerald-500" /></span>
           )}
         </div>
 
@@ -1062,7 +1062,7 @@ export default function MandateReferralsPage() {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Referral Inbox</h1>
             <p className="text-sm text-slate-500">
-              Review candidates referred by recruiters with live SLA & ownership tracking
+              Review candidates referred by talent scouts with live SLA & ownership tracking
             </p>
           </div>
           <div className="ml-auto flex items-center gap-3">
@@ -1083,7 +1083,7 @@ export default function MandateReferralsPage() {
             {
               label: "Total Referrals",
               value: referrals.length,
-              sub: "All recruiter submissions",
+              sub: "All talent scout submissions",
               icon: Users,
               color: "bg-indigo-500",
             },
@@ -1102,7 +1102,7 @@ export default function MandateReferralsPage() {
               color: urgentConsent > 0 ? "bg-rose-500" : "bg-sky-500",
             },
             {
-              label: "Active Recruiter Locks",
+              label: "Active Talent Scout Locks",
               value: activeOwnerships,
               sub: expiringOwnerships > 0 ? `${expiringOwnerships} expiring in 7d` : "Exclusive ownership",
               icon: ShieldCheck,
@@ -1199,7 +1199,7 @@ export default function MandateReferralsPage() {
             description={
               filter
                 ? "Try a different filter or reset all filters to view candidate referrals."
-                : "Recruiters haven't submitted any candidates for this mandate yet. Make sure it's published and active."
+                : "Talent scouts haven't submitted any candidates for this mandate yet. Make sure it's published and active."
             }
             action={
               filter

@@ -40,7 +40,7 @@ const PRESET_CONFIGS: Record<EmptyStatePreset, PresetConfig> = {
     icon: FileText,
     defaultTitle: "No Job Mandates Yet",
     defaultDescription:
-      "Create and publish your first job mandate to start receiving candidate referrals from verified recruiters.",
+      "Create and publish your first job mandate to start receiving candidate referrals from verified talent scouts.",
     bgGlow: "bg-indigo-100",
     iconBg: "bg-indigo-50 border-indigo-100",
     iconColor: "text-indigo-600",

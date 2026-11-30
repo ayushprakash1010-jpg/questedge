@@ -274,7 +274,7 @@ export default function JobsPage() {
       <div className="bg-violet-50 border-b border-violet-100 py-4 px-4 text-center">
         <p className="text-sm text-violet-800">
           <Target className="inline h-4 w-4 mr-1 mb-0.5" />
-          <strong>Are you a recruiter?</strong> Join the marketplace to refer candidates and earn referral rewards.{" "}
+          <strong>Are you a talent scout?</strong> Join the marketplace to refer candidates and earn referral rewards.{" "}
           <a href="/auth/login" className="font-semibold underline underline-offset-2 hover:text-violet-600">
             Join free →
           </a>

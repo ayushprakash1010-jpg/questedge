@@ -83,7 +83,7 @@ export function RoiCalculator() {
       };
     }
     return {
-      label: "Elite Executive Recruiter",
+      label: "Elite Executive Talent Scout",
       sub: "Top 2% marketplace performer with six-figure monthly wallet payouts",
       icon: "👑",
       color: "text-amber-700 bg-amber-50 border-amber-200",
@@ -146,7 +146,7 @@ export function RoiCalculator() {
               }`}
             >
               <Target className="h-4 w-4" />
-              For Recruiters (Earnings Potential)
+              For Talent Scouts (Earnings Potential)
             </button>
           </div>
         </div>
@@ -468,7 +468,7 @@ export function RoiCalculator() {
                       href="/auth/login?returnTo=/recruiter/dashboard"
                       className="group flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-500/20 hover:bg-violet-500 transition-all"
                     >
-                      <span>Join as Recruiter — Start Referring</span>
+                      <span>Join as Talent Scout — Start Referring</span>
                       <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                     </a>
                   </div>

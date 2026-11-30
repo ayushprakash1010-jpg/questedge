@@ -25,7 +25,7 @@ const companyPlans: Plan[] = [
     description: "Zero monthly subscription. Set your own mandate bounty pool and pay only when a hire completes 90-day tenure.",
     features: [
       "Up to 2 active mandates",
-      "Unlimited recruiter referrals",
+      "Unlimited talent scout referrals",
       "Referral inbox with <48h consent & 3d review SLA",
       "Two-way candidate consent verification",
       "Standard email support",
@@ -73,7 +73,7 @@ const companyPlans: Plan[] = [
 
 const recruiterPlans: Plan[] = [
   {
-    name: "Independent Recruiter",
+    name: "Independent Talent Scout",
     price: "₹0",
     period: "",
     description: "Free to join. Start monetizing your technical network with protected claim scopes.",
@@ -85,7 +85,7 @@ const recruiterPlans: Plan[] = [
       "Direct payout to registered bank account",
       "SHA-256 duplicate collision guard",
     ],
-    cta: "Join as Recruiter",
+    cta: "Join as Talent Scout",
     popular: false,
     href: "/auth/login?returnTo=/recruiter/dashboard",
   },
@@ -93,13 +93,13 @@ const recruiterPlans: Plan[] = [
     name: "Talent Partner Pro",
     price: "₹299",
     period: "/mo",
-    description: "For agency recruiters and high-volume talent partners aiming to scale referral earnings.",
+    description: "For high-volume talent scouts and recruiting partners aiming to scale referral earnings.",
     features: [
       "Unlimited simultaneous claim scopes",
       "AI network candidate matching",
       "Early marketplace mandate access",
       "Advanced placement velocity analytics",
-      "Verified Recruiter badge on profile",
+      "Verified Talent Scout badge on profile",
       "Fast-track payout processing",
       "Dedicated account manager",
     ],
@@ -252,7 +252,7 @@ export function Pricing() {
               }`}
             >
               <Target className="h-4 w-4" />
-              <span>For Recruiters (Talent Partner Plans)</span>
+              <span>For Talent Scouts (Talent Partner Plans)</span>
             </button>
           </div>
         </div>

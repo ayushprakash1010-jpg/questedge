@@ -53,12 +53,13 @@ export const metadata: Metadata = {
     template: "%s | QuestEdge",
   },
   description:
-    "QuestEdge connects high-growth companies with independent recruiters. Publish mandates with performance bounties, screen talent with QuestEdge AI, and secure candidate consent. Zero retainers.",
+    "QuestEdge connects high-growth companies with independent talent scouts. Publish mandates with performance bounties, screen talent with QuestEdge AI, and secure candidate consent. Zero retainers.",
   keywords: [
     "referral hiring",
     "recruitment marketplace",
     "AI candidate screening",
     "talent bounty",
+    "talent scouts",
     "independent recruiters",
     "headhunter marketplace",
     "DPDP compliance hiring",

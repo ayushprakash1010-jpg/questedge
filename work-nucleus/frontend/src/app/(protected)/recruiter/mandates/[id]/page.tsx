@@ -575,7 +575,7 @@ export default function RecruiterMandateDetail() {
                     isAlreadyApplied
                       ? "You have already applied directly to this mandate"
                       : !mandate.acceptsDirectApply
-                      ? "Company only accepts recruiter referrals for this role"
+                      ? "Company only accepts talent scout referrals for this role"
                       : "Apply for this mandate yourself"
                   }
                 >
@@ -963,7 +963,7 @@ export default function RecruiterMandateDetail() {
 
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Recruiter Pitch Note <span className="text-slate-400 font-normal">(Optional)</span>
+                      Talent Scout Pitch Note <span className="text-slate-400 font-normal">(Optional)</span>
                     </label>
                     <textarea
                       className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-[75px]"

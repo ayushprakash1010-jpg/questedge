@@ -119,7 +119,7 @@ function normalizeFlag(raw: BypassFlag): BypassFlag & {
       raw.candidateName || raw.referral?.candidateProfile?.name || "Candidate",
     candidateEmail:
       raw.candidateEmail || raw.referral?.candidateProfile?.email || "—",
-    recruiterName: raw.recruiterName || raw.referral?.recruiter?.name || "Recruiter",
+    recruiterName: raw.recruiterName || raw.referral?.recruiter?.name || "Talent Scout",
     signals: Array.isArray(raw.signals) ? raw.signals : [],
   };
 }
@@ -382,7 +382,7 @@ export default function BypassDetectionPage() {
             <span className="text-2xl font-extrabold text-indigo-600">
               ₹{(stats?.recoveredCommissionValue ?? 0).toLocaleString("en-IN")}
             </span>
-            <span className="text-xs text-muted-foreground">unlocked for recruiters</span>
+            <span className="text-xs text-muted-foreground">unlocked for talent scouts</span>
           </div>
         </div>
       </div>
@@ -431,7 +431,7 @@ export default function BypassDetectionPage() {
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Search by company, candidate, role, or recruiter..."
+                placeholder="Search by company, candidate, role, or talent scout..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full rounded-lg border bg-background pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -514,7 +514,7 @@ export default function BypassDetectionPage() {
                             ({flag.candidateEmail})
                           </div>
                           <div>
-                            Recruiter:{" "}
+                            Talent Scout:{" "}
                             <span className="font-semibold text-foreground">
                               {flag.recruiterName}
                             </span>
@@ -697,7 +697,7 @@ export default function BypassDetectionPage() {
                   Candidate: <strong>{selectedFlag.candidateName}</strong> ({selectedFlag.candidateEmail})
                 </div>
                 <div>
-                  Recruiter: <strong>{selectedFlag.recruiterName}</strong>
+                  Talent Scout: <strong>{selectedFlag.recruiterName}</strong>
                 </div>
                 <div className="pt-1 text-slate-600">{selectedFlag.description}</div>
               </div>
@@ -712,7 +712,7 @@ export default function BypassDetectionPage() {
                   className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-medium"
                 >
                   <option value="CONFIRMED_HIRE">
-                    ✅ Confirmed Off-Platform Hire (Enforce Recruiter Reward)
+                    ✅ Confirmed Off-Platform Hire (Enforce Talent Scout Reward)
                   </option>
                   <option value="FALSE_POSITIVE">
                     ❌ False Positive (Candidate was not hired / Withdrew)
@@ -723,7 +723,7 @@ export default function BypassDetectionPage() {
                 </select>
                 <p className="text-[11px] text-muted-foreground mt-1">
                   {resolutionChoice === "CONFIRMED_HIRE" &&
-                    "Confirms the hire in database, updates recruiter payout entitlement, and flags company trust score."}
+                    "Confirms the hire in database, updates talent scout payout entitlement, and flags company trust score."}
                   {resolutionChoice === "FALSE_POSITIVE" &&
                     "Marks the flag as verified false positive without penalizing the company."}
                   {resolutionChoice === "UNDER_REVIEW" &&

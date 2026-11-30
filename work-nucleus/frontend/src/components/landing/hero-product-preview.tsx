@@ -51,7 +51,7 @@ export function HeroProductPreview() {
             }`}
           >
             <Target className="h-3.5 w-3.5" />
-            <span>Recruiter</span>
+            <span>Talent Scouts</span>
           </button>
           <button
             role="tab"
@@ -226,7 +226,7 @@ export function HeroProductPreview() {
                         Claim Scope Active
                       </span>
                     </div>
-                    <span className="text-[11px] text-slate-500">Recruiter: Meera Iyer (Gold Verified Partner)</span>
+                    <span className="text-[11px] text-slate-500">Talent Scout: Meera Iyer (Gold Verified Partner)</span>
                   </div>
                 </div>
                 <span className="font-mono text-[11px] text-violet-700 bg-violet-50 px-2 py-1 rounded-md border border-violet-200">

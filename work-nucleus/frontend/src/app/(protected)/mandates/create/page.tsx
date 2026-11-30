@@ -926,7 +926,7 @@ export default function CreateMandatePage() {
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={form.acceptsReferrals} onChange={(e) => update("acceptsReferrals", e.target.checked)} className="rounded" />
-                  <span className="text-sm font-medium text-slate-700">Accept Recruiter Referrals</span>
+                  <span className="text-sm font-medium text-slate-700">Accept Talent Scout Referrals</span>
                 </label>
               </div>
             </>
@@ -936,7 +936,7 @@ export default function CreateMandatePage() {
           {step === 4 && (
             <>
               <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
-                💡 Setting an attractive reward amount significantly increases recruiter participation and the quality of referrals you receive.
+                💡 Setting an attractive reward amount significantly increases talent scout participation and the quality of referrals you receive.
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <FormField
@@ -944,7 +944,7 @@ export default function CreateMandatePage() {
                   hint={
                     isPercentageReward
                       ? "Percentage of candidate's hired annual CTC. Standard industry benchmark is 8.33% (1 month CTC)."
-                      : "Fixed cash bounty paid to recruiter upon candidate hiring & tenure completion."
+                      : "Fixed cash bounty paid to talent scout upon candidate hiring & tenure completion."
                   }
                 >
                   <div className="space-y-2">
@@ -1030,7 +1030,7 @@ export default function CreateMandatePage() {
                     {/* Live Estimated Payout Banner */}
                     {isPercentageReward && estimatedRewardText && (
                       <div className="rounded-lg bg-indigo-50/70 border border-indigo-200/80 px-3 py-2 text-xs text-indigo-950 flex items-center justify-between">
-                        <span className="font-medium text-slate-600">Estimated Recruiter Payout:</span>
+                        <span className="font-medium text-slate-600">Estimated Talent Scout Payout:</span>
                         <span className="font-bold text-indigo-700">
                           {estimatedRewardText}
                           <span className="text-slate-400 font-normal ml-1">(based on your CTC band)</span>
@@ -1052,14 +1052,14 @@ export default function CreateMandatePage() {
                 </FormField>
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <FormField label="Recruiter Participation" hint="Who can refer candidates for this mandate">
+                <FormField label="Talent Scout Participation" hint="Who can refer candidates for this mandate">
                   <select value={form.participationType} onChange={(e) => update("participationType", e.target.value)} className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
-                    <option value="OPEN">Open — Any recruiter can join</option>
-                    <option value="APPROVAL_BASED">Approval-Based — You approve recruiters</option>
-                    <option value="INVITE_ONLY">Invite Only — You invite specific recruiters</option>
+                    <option value="OPEN">Open — Any talent scout can join</option>
+                    <option value="APPROVAL_BASED">Approval-Based — You approve talent scouts</option>
+                    <option value="INVITE_ONLY">Invite Only — You invite specific talent scouts</option>
                   </select>
                 </FormField>
-                <FormField label="Ownership Lock Period (days)" hint="How long a recruiter 'owns' a candidate they referred">
+                <FormField label="Ownership Lock Period (days)" hint="How long a talent scout 'owns' a candidate they referred">
                   <Input type="number" min="30" value={form.ownershipPeriodDays} onChange={(e) => update("ownershipPeriodDays", e.target.value)} />
                 </FormField>
               </div>

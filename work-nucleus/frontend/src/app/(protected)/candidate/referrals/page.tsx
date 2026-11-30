@@ -61,7 +61,7 @@ export default function CandidateReferralsPage() {
           setAcceptedReferrals(appsData.referrals);
         }
       }
-      toast.success(accepted ? "Referral accepted! Recruiter ownership lock is active." : "Referral declined.");
+      toast.success(accepted ? "Referral accepted! Talent scout ownership lock is active." : "Referral declined.");
     } catch (err) {
       console.error(err);
       toast.error("Failed to respond to referral. Please try again.");
@@ -73,7 +73,7 @@ export default function CandidateReferralsPage() {
   const handleWithdrawAcceptedReferral = async (referralId: string) => {
     if (
       !window.confirm(
-        "Withdraw your referral consent? This releases the recruiter's claim on this opportunity before any offer is made.",
+        "Withdraw your referral consent? This releases the talent scout's claim on this opportunity before any offer is made.",
       )
     ) {
       return;
@@ -123,7 +123,7 @@ export default function CandidateReferralsPage() {
                 My <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">Referrals</span>
               </h1>
               <p className="text-slate-400 text-sm md:text-base max-w-xl">
-                Manage consent requests from recruiters and track the status of top companies you&apos;ve been referred to.
+                Manage consent requests from talent scouts and track the status of top companies you&apos;ve been referred to.
               </p>
             </div>
             {consents.length > 0 ? (
@@ -165,14 +165,14 @@ export default function CandidateReferralsPage() {
               </div>
               <h3 className="text-xl font-bold text-slate-900 mb-2">No referrals yet</h3>
               <p className="text-slate-500 mb-8 max-w-sm mx-auto">
-                When a recruiter refers you to a company, you&apos;ll see their request here to review, accept, and track.
+                When a talent scout refers you to a company, you&apos;ll see their request here to review, accept, and track.
               </p>
 
               {/* How it works - mini steps */}
               <div className="flex flex-col md:flex-row items-center justify-center gap-4 mb-8">
                 {[
                   { step: "1", label: "Complete your profile", icon: Sparkles },
-                  { step: "2", label: "Get discovered by recruiters", icon: TrendingUp },
+                  { step: "2", label: "Get discovered by talent scouts", icon: TrendingUp },
                   { step: "3", label: "Accept & get referred", icon: CheckCircle2 },
                 ].map(({ step, label }, i) => (
                   <div key={step} className="flex items-center gap-3">
@@ -439,7 +439,7 @@ export default function CandidateReferralsPage() {
                 <div>
                   <h4 className="text-sm font-semibold text-slate-900">Direct Job Applications</h4>
                   <p className="text-xs text-slate-500">
-                    Track roles you applied for directly without recruiter referral.
+                    Track roles you applied for directly without a talent scout referral.
                   </p>
                 </div>
               </div>

@@ -74,7 +74,7 @@ export default function CandidateApplicationsPage() {
   };
 
   const handleWithdrawReferral = async (referralId: string) => {
-    if (!window.confirm("Withdraw your referral consent? This releases the recruiter's exclusivity claim for this role.")) {
+    if (!window.confirm("Withdraw your referral consent? This releases the talent scout's exclusivity claim for this role.")) {
       return;
     }
     try {
@@ -276,7 +276,7 @@ export default function CandidateApplicationsPage() {
                               {ref.recruiter?.name?.[0] ?? "R"}
                             </div>
                             <span className="text-sm font-medium text-slate-800">
-                              {ref.recruiter?.name ?? "Recruiter"}
+                              {ref.recruiter?.name ?? "Talent Scout"}
                             </span>
                           </div>
                         </div>

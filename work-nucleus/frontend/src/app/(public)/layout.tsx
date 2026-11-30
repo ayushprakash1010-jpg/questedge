@@ -13,7 +13,7 @@ const jsonLd = {
       "logo": "https://questedge.in/icon-512.png",
       "sameAs": ["https://www.linkedin.com/company/145508519"],
       "description":
-        "AI-Powered Referral Hiring Marketplace connecting companies, independent recruiters, and top talent with milestone-backed bounties.",
+        "AI-Powered Referral Hiring Marketplace connecting companies, independent talent scouts, and top talent with milestone-backed bounties.",
     },
     {
       "@type": "SoftwareApplication",

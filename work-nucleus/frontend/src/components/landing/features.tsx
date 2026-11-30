@@ -65,7 +65,7 @@ export function Features() {
               }`}
             >
               <Target className="h-4 w-4" />
-              For Recruiters
+              For Talent Scouts
             </button>
             <button
               role="tab"
@@ -183,7 +183,7 @@ export function Features() {
                     Referral Inbox &amp; SLA Alerts
                   </h3>
                   <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                    Manage candidate referrals with time-stamped status updates, recruiter notes, &lt;48h consent urgency alerts, and 3-day review SLA tracking.
+                    Manage candidate referrals with time-stamped status updates, talent scout notes, &lt;48h consent urgency alerts, and 3-day review SLA tracking.
                   </p>
                 </div>
 
@@ -322,7 +322,7 @@ export function Features() {
                     <CheckCircle2 className="h-4 w-4" />
                   </div>
                   <h3 className="text-base font-bold text-slate-900">
-                    Recruiter Trust Tiers
+                    Talent Scout Trust Tiers
                   </h3>
                   <p className="mt-2 text-xs leading-relaxed text-slate-600">
                     Elevate from Bronze to Platinum based on successful placements and candidate consent rates, unlocking higher-tier bounties.
@@ -354,7 +354,7 @@ export function Features() {
                       Two-Way Consent Verification
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                      Never have your resume circulated without your consent. Inspect the company name, role title, location, work model, and the recruiter&apos;s pitch note before consenting to share your profile.
+                      Never have your resume circulated without your consent. Inspect the company name, role title, location, work model, and the talent scout&apos;s pitch note before consenting to share your profile.
                     </p>
                   </div>
 
@@ -439,7 +439,7 @@ export function Features() {
                     Portable Profile
                   </h3>
                   <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                    Maintain a verified talent profile that approved recruiters can match to multiple confidential opportunities with your consent.
+                    Maintain a verified talent profile that approved talent scouts can match to multiple confidential opportunities with your consent.
                   </p>
                 </div>
               </motion.div>

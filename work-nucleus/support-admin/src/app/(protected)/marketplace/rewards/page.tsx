@@ -133,7 +133,7 @@ export default function RewardsPage() {
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/30 text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th scope="col" className="px-4 py-3 text-left">Recruiter</th>
+                    <th scope="col" className="px-4 py-3 text-left">Talent Scout</th>
                     <th scope="col" className="px-4 py-3 text-left">Mandate</th>
                     <th scope="col" className="px-4 py-3 text-left">Candidate</th>
                     <th scope="col" className="px-4 py-3 text-left">Status</th>
@@ -220,7 +220,7 @@ export default function RewardsPage() {
           <div className="w-full max-w-md rounded-2xl bg-card border p-6 shadow-xl space-y-4">
             <div>
               <h2 id="settle-reward-title" className="text-base font-semibold">
-                Settle Recruiter Payout
+                Settle Talent Scout Payout
               </h2>
               <p className="text-sm text-muted-foreground mt-1">
                 Mark <strong>{settlingReward.recruiterName}</strong>’s approved reward for{" "}

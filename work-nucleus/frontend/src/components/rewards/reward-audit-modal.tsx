@@ -186,9 +186,9 @@ export function RewardAuditModal({
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-medium block">Recruiter</span>
+                  <span className="text-slate-400 font-medium block">Talent Scout</span>
                   <span className="font-semibold text-slate-800 truncate block">
-                    {data.recruiterName || "Recruiter"}
+                    {data.recruiterName || "Talent Scout"}
                   </span>
                 </div>
                 <div>

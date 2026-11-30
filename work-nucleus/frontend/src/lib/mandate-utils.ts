@@ -97,7 +97,7 @@ export function getCandidateApplyState(params: {
     return {
       disabled: true,
       label: "Referral Only",
-      title: "This role accepts candidates via recruiter referrals only",
+      title: "This role accepts candidates via talent scout referrals only",
       isDeadlinePassed,
       isClosed,
       isReferralOnly,

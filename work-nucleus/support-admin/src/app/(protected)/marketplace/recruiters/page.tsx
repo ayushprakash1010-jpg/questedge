@@ -52,7 +52,7 @@ export default function RecruitersPage() {
       if (verifiedFilter) p.set("isVerified", verifiedFilter);
       if (activeFilter) p.set("isActive", activeFilter);
       const res = await fetch(`/api/support/recruiters?${p}`);
-      if (!res.ok) throw new Error("Failed to load recruiters");
+      if (!res.ok) throw new Error("Failed to load talent scouts");
       const json = await res.json();
       setRecruiters(json.data); setTotal(json.meta.total); setTotalPages(json.meta.totalPages);
     } catch (e: any) { setError(e.message); }
@@ -60,7 +60,7 @@ export default function RecruitersPage() {
   }
 
   async function handleVerify(r: Recruiter) {
-    if (!confirm(`Verify ${r.name} as a recruiter?`)) return;
+    if (!confirm(`Verify ${r.name} as a talent scout?`)) return;
     setVerifyingId(r.id);
     try {
       const res = await fetch(`/api/support/recruiters/${r.id}/verify`, { method: "PATCH" });
@@ -80,8 +80,8 @@ export default function RecruitersPage() {
         </div>
       )}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Recruiters</h1>
-        <p className="text-sm text-muted-foreground">{total.toLocaleString()} recruiter profiles</p>
+        <h1 className="text-2xl font-bold tracking-tight">Talent Scouts</h1>
+        <p className="text-sm text-muted-foreground">{total.toLocaleString()} talent scout profiles</p>
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -112,7 +112,7 @@ export default function RecruitersPage() {
       <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
         {loading ? <div className="p-8 text-center text-sm text-muted-foreground animate-pulse">Loading...</div>
           : error ? <div className="p-8 text-center text-sm text-red-600">{error} <button onClick={fetchRecruiters} className="underline text-primary">Retry</button></div>
-          : recruiters.length === 0 ? <div className="p-12 text-center text-sm text-muted-foreground">No recruiters match your filters.</div>
+          : recruiters.length === 0 ? <div className="p-12 text-center text-sm text-muted-foreground">No talent scouts match your filters.</div>
           : (
             <>
               <table className="w-full text-sm">
@@ -181,7 +181,7 @@ export default function RecruitersPage() {
                 </tbody>
               </table>
               <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
-                <span>Page {page} of {totalPages} — {total.toLocaleString()} recruiters</span>
+                <span>Page {page} of {totalPages} — {total.toLocaleString()} talent scouts</span>
                 <div className="flex gap-2">
                   <button id="recruiters-prev" disabled={page <= 1} onClick={() => setPage(p => p - 1)} className="rounded border px-3 py-1 disabled:opacity-40 hover:bg-accent">← Prev</button>
                   <button id="recruiters-next" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} className="rounded border px-3 py-1 disabled:opacity-40 hover:bg-accent">Next →</button>

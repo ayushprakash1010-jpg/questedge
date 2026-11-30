@@ -13,7 +13,7 @@ export function CTABanner() {
             Ready to hire smarter with verified referrals?
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-base text-slate-300">
-            Connect companies, independent recruiters, and consent-first candidates with AI screening and milestone-backed bounties.
+            Connect companies, independent talent scouts, and consent-first candidates with AI screening and milestone-backed bounties.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
@@ -31,7 +31,7 @@ export function CTABanner() {
               className="group inline-flex items-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-500/20 transition-all hover:bg-violet-500"
             >
               <Target className="h-4 w-4" aria-hidden="true" />
-              <span>Join as Recruiter</span>
+              <span>Join as Talent Scout</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
             </a>
 

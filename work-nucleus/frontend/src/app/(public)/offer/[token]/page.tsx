@@ -416,7 +416,7 @@ function PublicOfferContent() {
               {accepted && "You've accepted this offer. Welcome aboard! Onboarding details will follow."}
               {declined && "You've declined this offer. We appreciate your time."}
               {offer.status === "EXPIRED" && "This offer has expired."}
-              {offer.status === "REVOKED" && "This offer has been withdrawn. Please contact your recruiter."}
+              {offer.status === "REVOKED" && "This offer has been withdrawn. Please contact your talent scout."}
             </CardContent>
           </Card>
         )}

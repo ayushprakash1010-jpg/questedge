@@ -471,7 +471,7 @@ export default function UsersPage() {
                   )}
                   <td className="px-4 py-3 font-medium">{user.name}</td>
                   <td className="px-4 py-3 text-muted-foreground">{user.email}</td>
-                  <td className="px-4 py-3"><StatusBadge value={user.userType || "COMPANY_USER"} /></td>
+                  <td className="px-4 py-3"><StatusBadge value={user.userType || "COMPANY_USER"} label={user.userType === "RECRUITER" ? "Talent Scout" : undefined} /></td>
                   <td className="px-4 py-3">
                     {user.orgName ? (
                       user.orgId ? (

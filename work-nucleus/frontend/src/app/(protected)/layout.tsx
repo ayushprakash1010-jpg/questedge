@@ -266,7 +266,7 @@ export default function ProtectedLayout({
   if (profile && profile.isProvisioned && !isSharedRoute(pathname) && !isDemo) {
     const uType = (profile as any).userType;
     if (uType === "RECRUITER" && !pathname.startsWith("/recruiter")) {
-      return <BrandLoader message="Opening Recruiter Workspace..." />;
+      return <BrandLoader message="Opening Talent Scouts Workspace..." />;
     }
     if (uType === "CANDIDATE" && !pathname.startsWith("/candidate")) {
       return <BrandLoader message="Opening Candidate Workspace..." />;

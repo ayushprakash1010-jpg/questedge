@@ -281,7 +281,7 @@ export default function StatusCheckPage() {
             </button>
 
             <p className="text-xs text-slate-400 text-center mt-4">
-              Your response helps us ensure recruiters are properly rewarded for connecting you with opportunities.
+              Your response helps us ensure talent scouts are properly rewarded for connecting you with opportunities.
             </p>
           </div>
         </div>

@@ -79,7 +79,7 @@ export default function RecruiterDetailPage() {
     setLoading(true); setError(null);
     try {
       const res = await fetch(`/api/support/recruiters/${params.recruiterId}`);
-      if (!res.ok) throw new Error("Recruiter not found");
+      if (!res.ok) throw new Error("Talent Scout not found");
       setRecruiter(await res.json());
     } catch (e: any) { setError(e.message); }
     finally { setLoading(false); }
@@ -104,7 +104,7 @@ export default function RecruiterDetailPage() {
         throw new Error(json.message || "Action failed");
       }
       setSuccessMsg(
-        confirm.action === "verify" ? "Recruiter verified successfully." : "Recruiter deactivated successfully."
+        confirm.action === "verify" ? "Talent Scout verified successfully." : "Talent Scout deactivated successfully."
       );
       setConfirm({ open: false, action: null, reason: "", submitting: false, error: "" });
       await fetchRecruiter();
@@ -113,10 +113,10 @@ export default function RecruiterDetailPage() {
     }
   }
 
-  if (loading) return <div className="p-8 text-center text-sm text-muted-foreground animate-pulse">Loading recruiter...</div>;
+  if (loading) return <div className="p-8 text-center text-sm text-muted-foreground animate-pulse">Loading talent scout...</div>;
   if (error || !recruiter) return (
     <div className="p-8 text-center text-sm text-red-600">
-      {error ?? "Recruiter not found"}{" "}
+      {error ?? "Talent Scout not found"}{" "}
       <button onClick={fetchRecruiter} className="underline text-primary">Retry</button>
     </div>
   );
@@ -126,7 +126,7 @@ export default function RecruiterDetailPage() {
   return (
     <div className="space-y-6 max-w-4xl">
       <Link href="/marketplace/recruiters" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back to Recruiters
+        <ArrowLeft className="h-4 w-4" /> Back to Talent Scouts
       </Link>
 
       {/* Header */}
@@ -299,7 +299,7 @@ export default function RecruiterDetailPage() {
               <button id="btn-verify-recruiter"
                 onClick={() => setConfirm({ open: true, action: "verify", reason: "", submitting: false, error: "" })}
                 className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition-colors">
-                <BadgeCheck className="h-4 w-4" /> Verify Recruiter
+                <BadgeCheck className="h-4 w-4" /> Verify Talent Scout
               </button>
             )}
             {recruiter.isActive && (
@@ -311,7 +311,7 @@ export default function RecruiterDetailPage() {
             )}
           </div>
           {!recruiter.isActive && (
-            <p className="text-xs text-muted-foreground">This recruiter profile is already inactive.</p>
+            <p className="text-xs text-muted-foreground">This talent scout profile is already inactive.</p>
           )}
         </div>
       )}
@@ -325,11 +325,11 @@ export default function RecruiterDetailPage() {
               <AlertTriangle className="h-5 w-5 text-amber-500 mt-0.5 shrink-0" />
               <div>
                 <h2 id="recruiter-confirm-title" className="font-semibold text-base">
-                  {confirm.action === "verify" ? "Verify Recruiter" : "Deactivate Recruiter Profile"}
+                  {confirm.action === "verify" ? "Verify Talent Scout" : "Deactivate Talent Scout Profile"}
                 </h2>
                 <p className="text-sm text-muted-foreground mt-1">
                   {confirm.action === "verify"
-                    ? `This will mark ${recruiter.name} as a verified recruiter on the platform.`
+                    ? `This will mark ${recruiter.name} as a verified talent scout on the platform.`
                     : `This will prevent ${recruiter.name}'s profile from appearing on the marketplace.`}
                 </p>
               </div>

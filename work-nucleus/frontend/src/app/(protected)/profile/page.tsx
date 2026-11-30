@@ -89,7 +89,7 @@ export default function UnifiedProfilePage() {
         secondaryHref: "/recruiter/profile",
         secondaryLabel: "Edit Profile & Resume",
         dashboardHref: "/recruiter/dashboard",
-        dashboardLabel: "Recruiter Dashboard",
+        dashboardLabel: "Talent Scouts Dashboard",
       }
     : isCandidate
       ? {
@@ -128,7 +128,7 @@ export default function UnifiedProfilePage() {
         title="Account & Profile"
         subtitle={
           isRecruiter
-            ? "Manage your Auth0 account credentials, recruiter workspace, and security preferences."
+            ? "Manage your Auth0 account credentials, talent scouts workspace, and security preferences."
             : isCandidate
               ? "Manage your Auth0 account credentials, candidate workspace, and security preferences."
               : "Manage your personal credentials, organizational profile, and security preferences."
@@ -297,7 +297,7 @@ export default function UnifiedProfilePage() {
             <CardHeader>
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <Compass className="h-4 w-4 text-sky-600" />
-                Recruiter Workspace
+                Talent Scouts Workspace
               </CardTitle>
               <CardDescription className="text-xs">
                 Sourcing status, specializations, and resume profile overview
@@ -504,7 +504,7 @@ export default function UnifiedProfilePage() {
                 Change Account Persona / Role
               </h4>
               <p className="text-xs text-slate-500 max-w-xl">
-                Reset your account role provisioning to switch between Employer, Recruiter, and Candidate onboarding flows.
+                Reset your account role provisioning to switch between Employer, Talent Scouts, and Candidate onboarding flows.
               </p>
             </div>
             <Button

@@ -106,7 +106,7 @@ export default function Image() {
               lineHeight: 1.4,
             }}
           >
-            Connect with vetted independent recruiters through exclusive claim
+            Connect with vetted independent talent scouts through exclusive claim
             scope locks, AI-powered candidate screening, and two-way candidate consent.
           </p>
         </div>

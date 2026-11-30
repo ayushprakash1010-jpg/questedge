@@ -49,7 +49,7 @@ export function Hero() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.2 }}
             >
-              QuestEdge connects high-growth companies with independent recruiters. Publish hiring mandates with performance bounties, screen talent with AI, and secure explicit candidate consent. Pay only on verified tenure completion.
+              QuestEdge connects high-growth companies with independent talent scouts. Publish hiring mandates with performance bounties, screen talent with AI, and secure explicit candidate consent. Pay only on verified tenure completion.
             </motion.p>
 
             {/* CTAs */}

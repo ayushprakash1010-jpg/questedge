@@ -16,8 +16,8 @@ export default function MarketplacePage() {
     {
       href: "/marketplace/recruiters",
       icon: Users,
-      title: "Recruiters",
-      description: "View recruiter profiles, verify or deactivate accounts, and inspect referral history.",
+      title: "Talent Scouts",
+      description: "View talent scout profiles, verify or deactivate accounts, and inspect referral history.",
       color: "text-cyan-600",
       bg: "bg-cyan-50",
     },

@@ -335,7 +335,7 @@ export function MandateCard({
           {recruiterCount !== undefined && (
             <span className="text-xs text-slate-400 flex items-center gap-1">
               <Users className="h-3 w-3" />
-              {recruiterCount} recruiter{recruiterCount === 1 ? "" : "s"}
+              {recruiterCount} scout{recruiterCount === 1 ? "" : "s"}
             </span>
           )}
         </div>

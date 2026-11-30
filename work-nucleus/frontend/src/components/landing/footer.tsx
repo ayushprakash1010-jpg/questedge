@@ -13,7 +13,7 @@ const productLinks = [
 
 const marketplaceLinks = [
   { label: "Company Portal", href: "/auth/login?returnTo=/dashboard" },
-  { label: "Recruiter Portal", href: "/auth/login?returnTo=/recruiter/dashboard" },
+  { label: "Talent Scouts Portal", href: "/auth/login?returnTo=/recruiter/dashboard" },
   { label: "Candidate Portal", href: "/auth/login?returnTo=/candidate/dashboard" },
   { label: "Open Mandates", href: "/jobs" },
 ];
@@ -39,7 +39,7 @@ export function LandingFooter() {
           <div className="lg:col-span-2">
             <QuestEdgeLogo href="/" theme="dark" size="md" />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-400">
-              The AI-powered referral hiring marketplace connecting companies, independent recruiters, and top candidates. Pay only on verified tenure completion.
+              The AI-powered referral hiring marketplace connecting companies, independent talent scouts, and top candidates. Pay only on verified tenure completion.
             </p>
 
             {/* Compliance trust badge */}

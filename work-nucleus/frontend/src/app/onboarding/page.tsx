@@ -305,7 +305,7 @@ function OnboardingContent() {
                     <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-600 mb-4">
                       <Target className="h-6 w-6" />
                     </div>
-                    <h3 className="font-bold text-slate-900">Recruiter</h3>
+                    <h3 className="font-bold text-slate-900">Talent Scouts</h3>
                     <p className="mt-1 text-xs text-slate-500 leading-relaxed">
                       Refer candidates from your network to open mandates and earn guaranteed payout bounties.
                     </p>
@@ -465,8 +465,8 @@ function OnboardingContent() {
                     <ChevronLeft className="h-5 w-5" />
                   </button>
                   <div>
-                    <h3 className="text-xl font-bold text-slate-900">Recruiter Profile Setup</h3>
-                    <p className="text-sm text-slate-500">Configure your recruiter handle to claim bounties and refer candidates.</p>
+                    <h3 className="text-xl font-bold text-slate-900">Talent Scout Profile Setup</h3>
+                    <p className="text-sm text-slate-500">Configure your talent scout handle to claim bounties and refer candidates.</p>
                   </div>
                 </div>
 
@@ -578,7 +578,7 @@ function OnboardingContent() {
                       {loading ? (
                         <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                       ) : (
-                        "Activate Recruiter Workspace"
+                        "Activate Talent Scouts Workspace"
                       )}
                     </button>
                   </div>
@@ -605,7 +605,7 @@ function OnboardingContent() {
                   </button>
                   <div>
                     <h3 className="text-xl font-bold text-slate-900">Candidate Quick-Start</h3>
-                    <p className="text-sm text-slate-500">Set your preferences so top recruiters can match you to mandates.</p>
+                    <p className="text-sm text-slate-500">Set your preferences so top talent scouts can match you to mandates.</p>
                   </div>
                 </div>
 

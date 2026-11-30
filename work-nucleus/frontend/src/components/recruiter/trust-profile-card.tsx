@@ -31,7 +31,7 @@ const TIER_CONFIG: Record<
   { label: string; bg: string; text: string; border: string; glow: string }
 > = {
   PLATINUM: {
-    label: "Platinum Recruiter",
+    label: "Platinum Scout",
     bg: "bg-gradient-to-r from-violet-600 to-indigo-600",
     text: "text-white",
     border: "border-indigo-400",
@@ -524,7 +524,7 @@ export function TrustProfileCard({
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Apply for Recruiter Verification
+                    Apply for Talent Scout Verification
                   </h2>
                   <p className="text-xs text-slate-500">
                     Earn verified badges & higher placement credibility

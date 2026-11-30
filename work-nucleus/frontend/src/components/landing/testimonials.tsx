@@ -25,18 +25,18 @@ const testimonials: Testimonial[] = [
   },
   {
     quote:
-      "Exclusive claim scope locks change the game for independent recruiters. Instead of worrying about duplicate submissions or credit disputes, SHA-256 collision protection secures my ownership window and lets me track every milestone through payout.",
+      "Exclusive claim scope locks change the game for independent talent scouts. Instead of worrying about duplicate submissions or credit disputes, SHA-256 collision protection secures my ownership window and lets me track every milestone through payout.",
     name: "Pooja Singh",
     role: "Founder & AI Talent Strategist · GrowYT",
     initials: "PS",
     avatarBg: "bg-violet-600",
-    tag: "For Recruiters",
+    tag: "For Talent Scouts",
     tagColor: "text-violet-400 bg-violet-950/60 border-violet-800/60",
     badgeText: "Talent Partner",
   },
   {
     quote:
-      "I usually ignore cold recruiter outreach because profiles get forwarded without permission. On QuestEdge, I reviewed the company name, role details, work model, and recruiter pitch note before granting consent—and my profile stayed private until I accepted.",
+      "I usually ignore cold outreach because profiles get forwarded without permission. On QuestEdge, I reviewed the company name, role details, work model, and talent scout pitch note before granting consent—and my profile stayed private until I accepted.",
     name: "Ayush Prakash",
     role: "Staff Software Engineer · Systems & Infrastructure",
     initials: "AP",
@@ -61,7 +61,7 @@ export function Testimonials() {
             Ecosystem Perspectives
           </span>
           <h2 id="testimonials-heading" className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Designed with hiring teams, recruiters, and engineers
+            Designed with hiring teams, talent scouts, and engineers
           </h2>
           <p className="mt-4 text-base text-slate-300">
             Zero upfront retainers, protected claim scopes, and consent-first candidate privacy across every stage.

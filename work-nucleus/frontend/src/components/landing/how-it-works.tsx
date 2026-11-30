@@ -64,7 +64,7 @@ const flows: Flow[] = [
           line2Label: "Tenure Clause",
           line2Value: "90 Days Retention",
           footerText: "Marketplace Access",
-          footerHighlight: "Verified Recruiter Network",
+          footerHighlight: "Verified Talent Scout Network",
           footerHighlightColor: "text-indigo-600",
         },
       },
@@ -72,8 +72,8 @@ const flows: Flow[] = [
         step: "02",
         icon: Users,
         badge: "Verified Referrals",
-        title: "Recruiters Screen & Refer",
-        description: "Independent recruiters review open roles, lock exclusive claim scopes for the mandate's lock window, and submit pre-screened talent with candidate consent already verified.",
+        title: "Talent Scouts Screen & Refer",
+        description: "Independent talent scouts review open roles, lock exclusive claim scopes for the mandate's lock window, and submit pre-screened talent with candidate consent already verified.",
         illustration: {
           title: "Scope Lock: #MND-842",
           tag: "⏱ 180d Lock",
@@ -82,7 +82,7 @@ const flows: Flow[] = [
           line1Value: "Verified via Magic Link",
           line2Label: "Collision Shield",
           line2Value: "SHA-256 Unique",
-          footerText: "Recruiter Trust Score",
+          footerText: "Talent Scout Trust Score",
           footerHighlight: "Top 2% Verified Partner",
           footerHighlightColor: "text-violet-600",
         },
@@ -109,7 +109,7 @@ const flows: Flow[] = [
     ],
   },
   {
-    role: "Recruiters",
+    role: "Talent Scouts",
     icon: Target,
     color: "text-violet-600",
     activeBg: "bg-violet-600",
@@ -161,7 +161,7 @@ const flows: Flow[] = [
         title: "Earn Guaranteed Bounties",
         description: "Track candidate progress through the 5-stage pipeline. Upon successful hire and tenure completion, bounties are released directly to your wallet.",
         illustration: {
-          title: "Recruiter Bounty Wallet",
+          title: "Talent Scout Bounty Wallet",
           tag: "Active Balance",
           tagColor: "bg-emerald-100 text-emerald-800",
           line1Label: "Available Funds",
@@ -188,7 +188,7 @@ const flows: Flow[] = [
         icon: Bell,
         badge: "Private Invite",
         title: "Receive Referral Invite",
-        description: "A trusted recruiter refers you for an open role. You receive a private 7-day consent link to inspect the company name, role details, work model, and recruiter pitch note.",
+        description: "A trusted talent scout refers you for an open role. You receive a private 7-day consent link to inspect the company name, role details, work model, and talent scout pitch note.",
         illustration: {
           title: "Confidential Referral Invite",
           tag: "Protected Link",
@@ -246,7 +246,7 @@ const flows: Flow[] = [
 
 const gradients: Record<string, string> = {
   Companies: "from-indigo-600 to-indigo-500",
-  Recruiters: "from-violet-600 to-violet-500",
+  "Talent Scouts": "from-violet-600 to-violet-500",
   Candidates: "from-emerald-600 to-emerald-500",
 };
 
@@ -280,9 +280,9 @@ export function HowItWorks() {
             <button
               key={f.role}
               role="tab"
-              id={`flow-tab-${f.role.toLowerCase()}`}
+              id={`flow-tab-${f.role.toLowerCase().replace(/\s+/g, "-")}`}
               aria-selected={active === i}
-              aria-controls={`flow-panel-${f.role.toLowerCase()}`}
+              aria-controls={`flow-panel-${f.role.toLowerCase().replace(/\s+/g, "-")}`}
               onClick={() => setActive(i)}
               className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all ${
                 active === i
@@ -301,8 +301,8 @@ export function HowItWorks() {
           <motion.div
             key={active}
             role="tabpanel"
-            id={`flow-panel-${flow.role.toLowerCase()}`}
-            aria-labelledby={`flow-tab-${flow.role.toLowerCase()}`}
+            id={`flow-panel-${flow.role.toLowerCase().replace(/\s+/g, "-")}`}
+            aria-labelledby={`flow-tab-${flow.role.toLowerCase().replace(/\s+/g, "-")}`}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}

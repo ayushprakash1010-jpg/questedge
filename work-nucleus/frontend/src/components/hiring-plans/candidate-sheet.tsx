@@ -116,7 +116,7 @@ const sourceLabel: Record<string, string> = {
   DIRECT: "Direct",
   AGENCY: "Agency",
   INTERNAL: "Internal",
-  RECRUITER_DIRECT: "Recruiter (Self-Applied)",
+  RECRUITER_DIRECT: "Talent Scout (Self-Applied)",
 };
 
 const statusPillClass: Record<string, string> = {

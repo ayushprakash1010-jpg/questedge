@@ -77,7 +77,7 @@ export default function CompanyRewardsDashboard() {
       <div className="flex items-center justify-between mb-8 gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Referral Rewards &amp; Payouts</h1>
-          <p className="text-slate-500">Manage recruiter payouts for successfully hired candidates.</p>
+          <p className="text-slate-500">Manage talent scout payouts for successfully hired candidates.</p>
         </div>
         <Link href="/company/financials">
           <Button variant="outline" size="sm">
@@ -132,7 +132,7 @@ export default function CompanyRewardsDashboard() {
                 <tr className="bg-slate-50 border-b border-slate-200">
                   <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Hired Candidate</th>
                   <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Mandate</th>
-                  <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Recruiter (Payee)</th>
+                  <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Talent Scout (Payee)</th>
                   <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Amount</th>
                   <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Status</th>
                   <th className="p-4 text-xs font-semibold text-slate-500 uppercase text-right">Action</th>

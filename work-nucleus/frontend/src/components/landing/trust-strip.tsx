@@ -3,8 +3,8 @@ import { CheckCircle, Shield, DollarSign, ClipboardCheck } from "lucide-react";
 const trustItems = [
   {
     icon: CheckCircle,
-    title: "Vetted Recruiter Profiles",
-    desc: "Recruiters build verified trust scores through placement track records and domain expertise.",
+    title: "Vetted Talent Scout Profiles",
+    desc: "Talent scouts build verified trust scores through placement track records and domain expertise.",
     color: "text-indigo-600",
     bg: "bg-indigo-50",
   },
@@ -36,7 +36,7 @@ export function TrustStrip() {
     <section aria-labelledby="trust-heading" className="bg-slate-50 border-y border-slate-200 py-14">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <h2 id="trust-heading" className="text-center text-xs font-bold uppercase tracking-widest text-slate-400 mb-10">
-          Why companies & recruiters trust QuestEdge
+          Why companies & talent scouts trust QuestEdge
         </h2>
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {trustItems.map((item) => (

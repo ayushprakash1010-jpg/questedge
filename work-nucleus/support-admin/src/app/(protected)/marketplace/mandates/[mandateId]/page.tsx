@@ -98,7 +98,7 @@ export default function MandateDetailPage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
           { label: "Openings", value: mandate.numberOfOpenings, icon: Users },
-          { label: "Recruiters", value: mandate.participations?.length ?? 0, icon: Users },
+          { label: "Talent Scouts", value: mandate.participations?.length ?? 0, icon: Users },
           { label: "Referrals", value: mandate._count?.referrals ?? 0, icon: GitBranch },
           { label: "Applications", value: mandate._count?.applications ?? 0, icon: Send },
         ].map(({ label, value, icon: Icon }) => (
@@ -115,7 +115,7 @@ export default function MandateDetailPage() {
         {(["overview", "recruiters"] as const).map((t) => (
           <button key={t} id={`mandate-tab-${t}`} onClick={() => setTab(t)}
             className={`pb-2 text-sm font-medium capitalize transition-colors border-b-2 ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-            {t === "recruiters" ? `Recruiters (${mandate.participations?.length ?? 0})` : t}
+            {t === "recruiters" ? `Talent Scouts (${mandate.participations?.length ?? 0})` : t}
           </button>
         ))}
       </div>
@@ -167,12 +167,12 @@ export default function MandateDetailPage() {
       {tab === "recruiters" && (
         <div className="rounded-xl border bg-card overflow-hidden">
           {(!mandate.participations || mandate.participations.length === 0) ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">No recruiters participating yet.</div>
+            <div className="p-8 text-center text-sm text-muted-foreground">No talent scouts participating yet.</div>
           ) : (
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/30 text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th scope="col" className="px-4 py-3 text-left">Recruiter</th>
+                  <th scope="col" className="px-4 py-3 text-left">Talent Scout</th>
                   <th scope="col" className="px-4 py-3 text-left">Verified</th>
                   <th scope="col" className="px-4 py-3 text-left">Joined</th>
                   <th scope="col" className="px-4 py-3 text-left sr-only">View</th>

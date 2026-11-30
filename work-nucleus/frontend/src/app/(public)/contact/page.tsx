@@ -45,7 +45,7 @@ export default function ContactPage() {
             We're here to help
           </h1>
           <p className="mt-4 text-lg text-slate-600">
-            We're here for every side of the marketplace — Companies, Recruiters, and Candidates.
+            We're here for every side of the marketplace — Companies, Talent Scouts, and Candidates.
           </p>
         </div>
 
@@ -68,7 +68,7 @@ export default function ContactPage() {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-violet-50">
               <Target className="h-6 w-6 text-violet-600" />
             </div>
-            <h3 className="mt-4 font-semibold text-slate-900">Recruiters</h3>
+            <h3 className="mt-4 font-semibold text-slate-900">Talent Scouts</h3>
             <p className="mt-2 text-sm text-slate-500">
               Questions about KYC verification, payouts, or how escrow rewards work?
             </p>
@@ -119,7 +119,7 @@ export default function ContactPage() {
                   >
                     <option value="">Select a reason...</option>
                     <option value="company-setup">I want to post mandates as a company</option>
-                    <option value="recruiter-join">I want to join as a recruiter</option>
+                    <option value="recruiter-join">I want to join as a talent scout</option>
                     <option value="candidate-help">I need help with my candidate application</option>
                     <option value="billing">I have a billing or payment question</option>
                     <option value="support">Technical support</option>
