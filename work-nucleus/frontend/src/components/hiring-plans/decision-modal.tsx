@@ -236,10 +236,10 @@ export function DecisionModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+      <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
               {decisionMade ? "Decision Recorded" : "Make Decision"}
@@ -248,12 +248,17 @@ export function DecisionModal({
               {candidateName} &middot; {roleName}
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="text-slate-400 hover:text-slate-600"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="px-6 py-5">
+        <div className="flex-1 overflow-y-auto px-6 py-5">
           {!decisionMade ? (
             <div className="space-y-5">
               {error && (
@@ -340,27 +345,6 @@ export function DecisionModal({
                   rows={3}
                 />
               </div>
-
-              {/* Submit */}
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={onClose}>
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleSubmit}
-                  disabled={!decision || submitting}
-                  className={cn(
-                    decision === "SELECTED" && "bg-green-600 hover:bg-green-700",
-                    decision === "REJECTED" && "bg-red-600 hover:bg-red-700"
-                  )}
-                >
-                  {submitting ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Processing...</>
-                  ) : (
-                    "Confirm Decision"
-                  )}
-                </Button>
-              </div>
             </div>
           ) : (
             <div className="space-y-5">
@@ -424,7 +408,7 @@ export function DecisionModal({
                           <p className="text-xs text-slate-500">Subject</p>
                           <p className="text-sm font-medium text-slate-900">{commDraft.subject}</p>
                           <p className="mt-3 text-xs text-slate-500">Body</p>
-                          <div className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+                          <div className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
                             {commDraft.body}
                           </div>
                         </div>
@@ -518,23 +502,48 @@ export function DecisionModal({
                 </div>
               )}
 
-              {/* Actions */}
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={onClose}>
-                  Close
-                </Button>
-                {commDraft && (
-                  <Button
-                    onClick={handleMarkSent}
-                    disabled={markingSent || approvalRequired}
-                    title={approvalRequired ? "Approval required before sending" : undefined}
-                  >
-                    <Send className="mr-2 h-4 w-4" />
-                    {markingSent ? "Sending..." : "Mark as Sent"}
-                  </Button>
-                )}
-              </div>
             </div>
+          )}
+        </div>
+
+        {/* Sticky Footer Actions */}
+        <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50/70 px-6 py-4">
+          {!decisionMade ? (
+            <>
+              <Button variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSubmit}
+                disabled={!decision || submitting}
+                className={cn(
+                  decision === "SELECTED" && "bg-green-600 hover:bg-green-700",
+                  decision === "REJECTED" && "bg-red-600 hover:bg-red-700"
+                )}
+              >
+                {submitting ? (
+                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Processing...</>
+                ) : (
+                  "Confirm Decision"
+                )}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={onClose}>
+                Close
+              </Button>
+              {commDraft && (
+                <Button
+                  onClick={handleMarkSent}
+                  disabled={markingSent || approvalRequired}
+                  title={approvalRequired ? "Approval required before sending" : undefined}
+                >
+                  <Send className="mr-2 h-4 w-4" />
+                  {markingSent ? "Sending..." : "Mark as Sent"}
+                </Button>
+              )}
+            </>
           )}
         </div>
       </div>
