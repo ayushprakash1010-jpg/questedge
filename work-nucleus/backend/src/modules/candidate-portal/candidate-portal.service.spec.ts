@@ -303,15 +303,16 @@ describe('CandidatePortalService', () => {
       );
     });
 
-    it('attaches released candidate offers to matching applications and referrals and excludes unreleased statuses', async () => {
+    it('attaches released candidate offers and accepted joining links to matching applications and referrals', async () => {
       const expiry = new Date('2026-12-30T00:00:00Z');
+      const joinDate = new Date('2026-12-30T00:00:00Z');
       prisma.candidateProfile.findUnique.mockResolvedValue(null);
       prisma.candidateApplication.findMany.mockResolvedValue([
         { id: 'app-direct-1', status: 'OFFER_EXTENDED' },
         { id: 'app-direct-2', status: 'SHORTLISTED' },
       ]);
       prisma.referral.findMany.mockResolvedValue([
-        { id: 'ref-selected-1', status: 'OFFER_EXTENDED' },
+        { id: 'ref-selected-1', status: 'HIRED' },
         { id: 'ref-draft-2', status: 'SELECTED' },
       ]);
       prisma.offer = {
@@ -323,14 +324,26 @@ describe('CandidatePortalService', () => {
             expiresAt: expiry,
             acceptedAt: null,
             application: { id: 'app-direct-1', referralId: null },
+            joining: {
+              id: 'join-should-hide',
+              status: 'PENDING',
+              candidateToken: 'join-hidden-tok',
+              joinDate,
+            },
           },
           {
             id: 'offer-ref-1',
-            status: 'SENT',
+            status: 'ACCEPTED',
             candidateToken: 'tok-ref-1',
             expiresAt: expiry,
-            acceptedAt: null,
+            acceptedAt: expiry,
             application: { id: 'app-linked-ref-1', referralId: 'ref-selected-1' },
+            joining: {
+              id: 'join-1',
+              status: 'IN_PROGRESS',
+              candidateToken: 'join-tok-1',
+              joinDate,
+            },
           },
         ]),
       };
@@ -354,14 +367,21 @@ describe('CandidatePortalService', () => {
         candidateToken: 'tok-app-1',
         expiresAt: expiry,
         acceptedAt: null,
+        joining: null,
       });
       expect(res.applications[1].offer).toBeNull();
       expect(res.referrals[0].offer).toEqual({
         id: 'offer-ref-1',
-        status: 'SENT',
+        status: 'ACCEPTED',
         candidateToken: 'tok-ref-1',
         expiresAt: expiry,
-        acceptedAt: null,
+        acceptedAt: expiry,
+        joining: {
+          id: 'join-1',
+          status: 'IN_PROGRESS',
+          candidateToken: 'join-tok-1',
+          joinDate,
+        },
       });
       expect(res.referrals[1].offer).toBeNull();
     });

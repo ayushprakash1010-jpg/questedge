@@ -10,7 +10,7 @@ import {
 } from "@/lib/marketplace-api";
 import {
   Loader2, CheckCircle2, XCircle, Clock, Building2, MapPin,
-  Users, ArrowLeft, Sparkles, Shield, TrendingUp, ArrowRight, Briefcase, FileText
+  Users, ArrowLeft, Sparkles, Shield, TrendingUp, ArrowRight, Briefcase
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +18,7 @@ import { toast } from "@/components/ui/toaster";
 import { formatDistanceToNow } from "date-fns";
 import { getReferralStatusMeta } from "@/lib/referral-status";
 import { ReferralProgressBar } from "@/components/marketplace/referral-progress-bar";
+import { CandidateOfferActions } from "@/components/candidate/candidate-offer-actions";
 
 export default function CandidateReferralsPage() {
   const router = useRouter();
@@ -398,24 +399,7 @@ export default function CandidateReferralsPage() {
                                 </div>
                               )}
                               <div className="flex flex-wrap items-center gap-3 ml-auto">
-                                {ref.offer?.candidateToken && (
-                                  <Link
-                                    href={`/offer/${ref.offer.candidateToken}`}
-                                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                      ref.offer.status === "SENT" || ref.offer.status === "VIEWED"
-                                        ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                        : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                    }`}
-                                  >
-                                    <FileText className="h-3.5 w-3.5" />
-                                    {ref.offer.status === "SENT" || ref.offer.status === "VIEWED"
-                                      ? "Review & Sign Offer"
-                                      : ref.offer.status === "ACCEPTED"
-                                      ? "View Accepted Offer"
-                                      : "View Offer"}
-                                    <ArrowRight className="h-3 w-3" />
-                                  </Link>
-                                )}
+                                <CandidateOfferActions offer={ref.offer} />
                                 {!["SELECTED", "HIRED", "REJECTED", "CANDIDATE_DECLINED", "WITHDRAWN"].includes(ref.status) && (
                                   <button
                                     type="button"

@@ -1126,6 +1126,14 @@ export class CandidatePortalService {
               expiresAt: true,
               acceptedAt: true,
               application: { select: { id: true, referralId: true } },
+              joining: {
+                select: {
+                  id: true,
+                  status: true,
+                  candidateToken: true,
+                  joinDate: true,
+                },
+              },
             },
           })
         : [];
@@ -1139,6 +1147,15 @@ export class CandidatePortalService {
         candidateToken: o.candidateToken,
         expiresAt: o.expiresAt,
         acceptedAt: o.acceptedAt,
+        joining:
+          o.status === 'ACCEPTED' && o.joining
+            ? {
+                id: o.joining.id,
+                status: o.joining.status,
+                candidateToken: o.joining.candidateToken,
+                joinDate: o.joining.joinDate,
+              }
+            : null,
       };
       if (o.application?.id) offerByAppId.set(o.application.id, summary);
       if (o.application?.referralId) {

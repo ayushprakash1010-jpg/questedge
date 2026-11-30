@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { ArrowLeft, CheckCircle2, Copy, ExternalLink, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Copy, Eye, XCircle } from "lucide-react";
 
 interface ChecklistItem {
   key: string;
@@ -189,13 +189,13 @@ export default function HRCandidateJoiningPage() {
               Copy Onboarding Link
             </Button>
             <Link
-              href={`/joining/${data.candidateToken}`}
+              href={`/joining/${data.candidateToken}?preview=1`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              <Button type="button" size="sm">
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                Open Candidate Portal
+              <Button type="button" size="sm" variant="outline">
+                <Eye className="mr-1.5 h-3.5 w-3.5" />
+                Preview Onboarding Form
               </Button>
             </Link>
           </div>

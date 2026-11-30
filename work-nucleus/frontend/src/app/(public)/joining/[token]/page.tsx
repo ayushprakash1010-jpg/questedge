@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { toast } from "@/components/ui/toaster";
-import { CheckCircle2, Upload, Clock, AlertCircle } from "lucide-react";
+import { CheckCircle2, Upload, Clock, AlertCircle, Eye } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -40,7 +40,17 @@ interface JoiningView {
 }
 
 export default function PublicJoiningPage() {
+  return (
+    <Suspense fallback={<BrandLoader message="Loading onboarding checklist..." />}>
+      <PublicJoiningContent />
+    </Suspense>
+  );
+}
+
+function PublicJoiningContent() {
   const { token } = useParams<{ token: string }>();
+  const searchParams = useSearchParams();
+  const isPreview = searchParams.get("preview") === "1";
   const [data, setData] = useState<JoiningView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
@@ -131,6 +141,17 @@ export default function PublicJoiningPage() {
           <Badge className="mt-3">{data.status}</Badge>
         </header>
 
+        {isPreview && (
+          <Card className="mb-4 border-slate-200 bg-slate-100/80">
+            <CardContent className="flex items-center gap-2.5 p-4 text-sm text-slate-600">
+              <Eye className="h-4 w-4 shrink-0 text-slate-500" />
+              <span>
+                <strong>HR Preview Mode</strong> — Document uploads are disabled in preview. Candidates upload directly from their QuestEdge Candidate Portal.
+              </span>
+            </CardContent>
+          </Card>
+        )}
+
         <Card className="mb-4">
           <CardHeader>
             <CardTitle>Progress</CardTitle>
@@ -177,22 +198,24 @@ export default function PublicJoiningPage() {
                         <Clock className="w-4 h-4" /> In review
                       </span>
                     )}
-                    <label className="cursor-pointer">
-                      <input
-                        type="file"
-                        className="hidden"
-                        accept={item.docTypes?.join(",")}
-                        disabled={uploading === item.key}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) handleUpload(item, f);
-                        }}
-                      />
-                      <span className="inline-flex items-center gap-1 px-3 py-1.5 text-sm border rounded-md bg-white hover:bg-slate-50">
-                        <Upload className="w-3.5 h-3.5" />
-                        {sub?.status === "SUBMITTED" ? "Replace" : "Upload"}
-                      </span>
-                    </label>
+                    {!isPreview && (
+                      <label className="cursor-pointer">
+                        <input
+                          type="file"
+                          className="hidden"
+                          accept={item.docTypes?.join(",")}
+                          disabled={uploading === item.key}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleUpload(item, f);
+                          }}
+                        />
+                        <span className="inline-flex items-center gap-1 px-3 py-1.5 text-sm border rounded-md bg-white hover:bg-slate-50">
+                          <Upload className="w-3.5 h-3.5" />
+                          {sub?.status === "SUBMITTED" ? "Replace" : "Upload"}
+                        </span>
+                      </label>
+                    )}
                   </div>
                 </CardContent>
               </Card>

@@ -17,8 +17,6 @@ import {
   CheckCircle2,
   Sparkles,
   XCircle,
-  FileText,
-  ArrowRight,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,6 +26,7 @@ import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
 import { ErrorBanner } from "@/components/ui/error-state";
 import { getApplicationStatusMeta, getReferralStatusMeta } from "@/lib/referral-status";
 import { ReferralProgressBar } from "@/components/marketplace/referral-progress-bar";
+import { CandidateOfferActions } from "@/components/candidate/candidate-offer-actions";
 
 export default function CandidateApplicationsPage() {
   const router = useRouter();
@@ -198,25 +197,8 @@ export default function CandidateApplicationsPage() {
                             <Clock className="h-3.5 w-3.5" />
                             Applied {app.appliedAt ? formatDistanceToNow(new Date(app.appliedAt)) : "recently"} ago
                           </span>
-                          <div className="flex items-center gap-2">
-                            {app.offer?.candidateToken && (
-                              <Link
-                                href={`/offer/${app.offer.candidateToken}`}
-                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                  app.offer.status === "SENT" || app.offer.status === "VIEWED"
-                                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                    : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                }`}
-                              >
-                                <FileText className="h-3.5 w-3.5" />
-                                {app.offer.status === "SENT" || app.offer.status === "VIEWED"
-                                  ? "Review & Sign Offer"
-                                  : app.offer.status === "ACCEPTED"
-                                  ? "View Accepted Offer"
-                                  : "View Offer"}
-                                <ArrowRight className="h-3 w-3" />
-                              </Link>
-                            )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <CandidateOfferActions offer={app.offer} />
                             {(app.status === "ACTIVE" || app.status === "ON_HOLD") && (
                               <button
                                 type="button"
@@ -303,25 +285,8 @@ export default function CandidateApplicationsPage() {
                             <Clock className="h-3.5 w-3.5" />
                             Updated {ref.updatedAt ? formatDistanceToNow(new Date(ref.updatedAt)) : ref.createdAt ? formatDistanceToNow(new Date(ref.createdAt)) : "recently"} ago
                           </span>
-                          <div className="flex items-center gap-2">
-                            {ref.offer?.candidateToken && (
-                              <Link
-                                href={`/offer/${ref.offer.candidateToken}`}
-                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                  ref.offer.status === "SENT" || ref.offer.status === "VIEWED"
-                                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                    : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                }`}
-                              >
-                                <FileText className="h-3.5 w-3.5" />
-                                {ref.offer.status === "SENT" || ref.offer.status === "VIEWED"
-                                  ? "Review & Sign Offer"
-                                  : ref.offer.status === "ACCEPTED"
-                                  ? "View Accepted Offer"
-                                  : "View Offer"}
-                                <ArrowRight className="h-3 w-3" />
-                              </Link>
-                            )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <CandidateOfferActions offer={ref.offer} />
                             {!["SELECTED", "HIRED", "REJECTED", "CANDIDATE_DECLINED", "WITHDRAWN"].includes(ref.status) && (
                               <button
                                 type="button"
