@@ -344,6 +344,34 @@ describe('CandidatePortalService', () => {
               candidateToken: 'join-tok-1',
               joinDate,
             },
+            bgvProfile: {
+              id: 'bgv-1',
+              status: 'CONSENT_PENDING',
+              vendor: 'AUTHBRIDGE',
+              consentToken: 'bgv-tok-1',
+              consentedAt: null,
+              retentionDays: 90,
+            },
+          },
+        ]),
+      };
+      prisma.bgvProfile = {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'bgv-1',
+            status: 'CONSENT_PENDING',
+            vendor: 'AUTHBRIDGE',
+            consentToken: 'bgv-tok-1',
+            consentedAt: null,
+            retentionDays: 90,
+            offerId: 'offer-ref-1',
+            createdAt: joinDate,
+            organization: { name: 'Neon Tech' },
+            offer: {
+              application: {
+                mandate: { title: 'Senior Frontend Engineer' },
+              },
+            },
           },
         ]),
       };
@@ -368,6 +396,7 @@ describe('CandidatePortalService', () => {
         expiresAt: expiry,
         acceptedAt: null,
         joining: null,
+        bgv: null,
       });
       expect(res.applications[1].offer).toBeNull();
       expect(res.referrals[0].offer).toEqual({
@@ -382,8 +411,30 @@ describe('CandidatePortalService', () => {
           candidateToken: 'join-tok-1',
           joinDate,
         },
+        bgv: {
+          id: 'bgv-1',
+          status: 'CONSENT_PENDING',
+          vendor: 'AUTHBRIDGE',
+          consentToken: 'bgv-tok-1',
+          consentedAt: null,
+          retentionDays: 90,
+        },
       });
       expect(res.referrals[1].offer).toBeNull();
+      expect(res.bgvRequests).toEqual([
+        {
+          id: 'bgv-1',
+          status: 'CONSENT_PENDING',
+          vendor: 'AUTHBRIDGE',
+          consentToken: 'bgv-tok-1',
+          consentedAt: null,
+          retentionDays: 90,
+          offerId: 'offer-ref-1',
+          company: 'Neon Tech',
+          roleTitle: 'Senior Frontend Engineer',
+          createdAt: joinDate,
+        },
+      ]);
     });
   });
 

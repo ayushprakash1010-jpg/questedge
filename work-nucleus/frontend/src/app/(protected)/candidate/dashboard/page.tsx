@@ -26,6 +26,7 @@ import {
   FileText,
   MapPin,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   TrendingUp,
   UserCircle,
@@ -151,6 +152,7 @@ export default function CandidateDashboardPage() {
   const [savedJobs, setSavedJobs] = useState<any[]>([]);
   const [applications, setApplications] = useState<any[]>([]);
   const [referrals, setReferrals] = useState<any[]>([]);
+  const [bgvRequests, setBgvRequests] = useState<any[]>([]);
   const [appsLoaded, setAppsLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -194,6 +196,9 @@ export default function CandidateDashboardPage() {
         );
         setReferrals(
           Array.isArray(appsData.value.referrals) ? appsData.value.referrals : [],
+        );
+        setBgvRequests(
+          Array.isArray(appsData.value.bgvRequests) ? appsData.value.bgvRequests : [],
         );
         setAppsLoaded(true);
       }
@@ -303,31 +308,41 @@ export default function CandidateDashboardPage() {
       company,
     }));
 
+  const activeBgvConsents = [
+    ...bgvRequests.map((b) => ({
+      id: b.id as string,
+      status: b.status as string,
+      vendor: (b.vendor || "AUTHBRIDGE") as string,
+      consentToken: b.consentToken as string,
+      retentionDays: (b.retentionDays ?? 90) as number,
+      title: (b.roleTitle || "Background Verification") as string,
+      company: (b.company || "Company") as string,
+    })),
+    ...offerEntries
+      .filter(({ offer }) => offer.bgv?.consentToken)
+      .map(({ offer, title, company }) => ({
+        id: offer.bgv.id as string,
+        status: offer.bgv.status as string,
+        vendor: (offer.bgv.vendor || "AUTHBRIDGE") as string,
+        consentToken: offer.bgv.consentToken as string,
+        retentionDays: (offer.bgv.retentionDays ?? 90) as number,
+        title,
+        company,
+      })),
+  ].filter(
+    (bgv, idx, arr) =>
+      bgv.status === "CONSENT_PENDING" &&
+      Boolean(bgv.consentToken) &&
+      arr.findIndex((x) => x.id === bgv.id) === idx
+  );
+
   const resolveOfferPipelineState = (
     offer: any,
     defaultMeta: { label: string; color: string },
     defaultHref: string
   ) => {
     const joining = offer?.joining;
-    if (
-      offer?.status === "ACCEPTED" &&
-      joining?.candidateToken &&
-      joining.status !== "JOINED"
-    ) {
-      return {
-        statusMeta:
-          joining.status === "READY_TO_JOIN"
-            ? {
-                label: "Ready to Join",
-                color: "border-emerald-300 bg-emerald-50 text-emerald-700",
-              }
-            : {
-                label: "Onboarding Pending",
-                color: "border-indigo-300 bg-indigo-50 text-indigo-700",
-              },
-        href: `/joining/${joining.candidateToken}`,
-      };
-    }
+    const bgv = offer?.bgv;
     const offerPending =
       offer?.candidateToken &&
       (offer.status === "SENT" || offer.status === "VIEWED");
@@ -338,6 +353,41 @@ export default function CandidateDashboardPage() {
           color: "border-emerald-300 bg-emerald-50 text-emerald-700",
         },
         href: `/offer/${offer.candidateToken}`,
+      };
+    }
+    if (
+      offer?.status === "ACCEPTED" &&
+      joining?.candidateToken &&
+      (joining.status === "PENDING" || joining.status === "IN_PROGRESS")
+    ) {
+      return {
+        statusMeta: {
+          label: "Onboarding Pending",
+          color: "border-indigo-300 bg-indigo-50 text-indigo-700",
+        },
+        href: `/joining/${joining.candidateToken}`,
+      };
+    }
+    if (bgv?.status === "CONSENT_PENDING" && bgv?.consentToken) {
+      return {
+        statusMeta: {
+          label: "BGV Consent Needed",
+          color: "border-violet-300 bg-violet-50 text-violet-700",
+        },
+        href: `/bgv/consent/${bgv.consentToken}`,
+      };
+    }
+    if (
+      offer?.status === "ACCEPTED" &&
+      joining?.candidateToken &&
+      joining.status === "READY_TO_JOIN"
+    ) {
+      return {
+        statusMeta: {
+          label: "Ready to Join",
+          color: "border-emerald-300 bg-emerald-50 text-emerald-700",
+        },
+        href: `/joining/${joining.candidateToken}`,
       };
     }
     if (offer?.status === "ACCEPTED") {
@@ -667,6 +717,45 @@ export default function CandidateDashboardPage() {
                     ? "Ready to Join — View Checklist"
                     : "Upload Joining Documents"}
                   <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Pending Background Verification Consent */}
+      {activeBgvConsents.length > 0 && (
+        <Card className="border-violet-300 bg-gradient-to-r from-violet-50/90 to-indigo-50/60">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-violet-600" />
+              <CardTitle className="text-base text-violet-950">
+                Background Verification Consent Required
+              </CardTitle>
+              <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">
+                {activeBgvConsents.length}
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {activeBgvConsents.map((bgv) => (
+              <div
+                key={bgv.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-violet-200 bg-white p-4 shadow-xs"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900">{bgv.title}</p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Requested by <span className="font-semibold text-slate-800">{bgv.company}</span>
+                    {` · Partner: ${bgv.vendor} · Retention: ${bgv.retentionDays} days`}
+                  </p>
+                </div>
+                <Link
+                  href={`/bgv/consent/${bgv.consentToken}`}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 px-4 py-2 text-xs font-semibold text-white transition-colors"
+                >
+                  Give BGV Consent <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             ))}

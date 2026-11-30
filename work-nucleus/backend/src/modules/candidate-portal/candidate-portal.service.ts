@@ -1134,7 +1134,72 @@ export class CandidatePortalService {
                   joinDate: true,
                 },
               },
+              bgvProfile: {
+                select: {
+                  id: true,
+                  status: true,
+                  vendor: true,
+                  consentToken: true,
+                  consentedAt: true,
+                  retentionDays: true,
+                },
+              },
             },
+          })
+        : [];
+
+    const rawBgvProfiles =
+      (this.prisma as any).bgvProfile?.findMany &&
+      (candidateIds.length > 0 || referralIds.length > 0)
+        ? await this.prisma.bgvProfile.findMany({
+            where: {
+              status: { not: 'CANCELLED' },
+              OR: [
+                {
+                  offer: {
+                    application: { candidateProfileId: { in: candidateIds } },
+                  },
+                },
+                ...(referralIds.length > 0
+                  ? [{ offer: { application: { referralId: { in: referralIds } } } }]
+                  : []),
+                {
+                  candidate: {
+                    applications: {
+                      some: {
+                        OR: [
+                          { candidateProfileId: { in: candidateIds } },
+                          ...(referralIds.length > 0
+                            ? [{ referralId: { in: referralIds } }]
+                            : []),
+                        ],
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+            select: {
+              id: true,
+              status: true,
+              vendor: true,
+              consentToken: true,
+              consentedAt: true,
+              retentionDays: true,
+              offerId: true,
+              createdAt: true,
+              organization: { select: { name: true } },
+              offer: {
+                select: {
+                  application: {
+                    select: {
+                      mandate: { select: { title: true } },
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: { createdAt: 'desc' },
           })
         : [];
 
@@ -1156,12 +1221,38 @@ export class CandidatePortalService {
                 joinDate: o.joining.joinDate,
               }
             : null,
+        bgv:
+          o.bgvProfile && o.bgvProfile.status !== 'CANCELLED'
+            ? {
+                id: o.bgvProfile.id,
+                status: o.bgvProfile.status,
+                vendor: o.bgvProfile.vendor,
+                consentToken: o.bgvProfile.consentToken,
+                consentedAt: o.bgvProfile.consentedAt,
+                retentionDays: o.bgvProfile.retentionDays,
+              }
+            : null,
       };
       if (o.application?.id) offerByAppId.set(o.application.id, summary);
       if (o.application?.referralId) {
         offerByReferralId.set(o.application.referralId, summary);
       }
     }
+
+    const bgvRequests = (Array.isArray(rawBgvProfiles) ? rawBgvProfiles : []).map(
+      (b: any) => ({
+        id: b.id,
+        status: b.status,
+        vendor: b.vendor,
+        consentToken: b.consentToken,
+        consentedAt: b.consentedAt,
+        retentionDays: b.retentionDays,
+        offerId: b.offerId ?? null,
+        company: b.organization?.name || 'Company',
+        roleTitle: b.offer?.application?.mandate?.title || null,
+        createdAt: b.createdAt,
+      }),
+    );
 
     return {
       applications: applications.map((a) => ({
@@ -1172,6 +1263,7 @@ export class CandidatePortalService {
         ...r,
         offer: offerByReferralId.get(r.id) ?? null,
       })),
+      bgvRequests,
     };
   }
 
