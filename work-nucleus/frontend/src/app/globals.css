@@ -595,6 +595,11 @@
   outline-offset: 2px !important;
 }
 
+.cmdk-input:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+}
+
 /* Reduced motion preference support (WCAG AA 2.2.2 / 2.3.3) */
 @media (prefers-reduced-motion: reduce) {
   *,

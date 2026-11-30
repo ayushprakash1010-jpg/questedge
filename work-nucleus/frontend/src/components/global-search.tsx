@@ -370,9 +370,11 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
     const q = query.trim().toLowerCase();
     const sections = getPortalNavSections(effectiveUserType);
     const entries: PaletteEntry[] = [];
+    const quickEntries: PaletteEntry[] = [];
     const userRole = profile?.role;
 
-    sections.forEach((section) => {
+    sections.forEach((section, sectionIdx) => {
+      if (!q && sectionIdx > 0) return;
       section.items.forEach((item: NavItem) => {
         if (
           effectiveUserType === "company" &&
@@ -417,7 +419,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
       }
       const haystack = `${spec.label} ${spec.subtitle} ${spec.keywords} ${spec.href}`.toLowerCase();
       if (!q || haystack.includes(q)) {
-        entries.push({
+        quickEntries.push({
           id: spec.id,
           group: spec.group,
           label: spec.label,
@@ -428,8 +430,10 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
       }
     });
 
-    if (!PORTAL_LAUNCH_FLAGS[effectiveUserType].sidebarNotifications) {
-      if (!q || "notifications alerts inbox updates bell".includes(q)) {
+    entries.push(...(q ? quickEntries : quickEntries.slice(0, 3)));
+
+    if (q && !PORTAL_LAUNCH_FLAGS[effectiveUserType].sidebarNotifications) {
+      if ("notifications alerts inbox updates bell".includes(q)) {
         entries.push({
           id: "nav:/notifications",
           group: effectiveUserType === "company" ? "Operations" : "Account",
@@ -494,7 +498,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
       });
     }
 
-    return q ? entries : entries.slice(0, 10);
+    return entries;
   }, [
     query,
     effectiveUserType,
@@ -764,7 +768,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
             className="fixed inset-x-4 top-[13%] z-50 mx-auto max-w-xl overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 animate-in fade-in zoom-in-95 duration-150"
           >
             {/* Search input */}
-            <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5 dark:border-slate-800">
+            <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5 transition-colors focus-within:border-indigo-300 dark:border-slate-800 dark:focus-within:border-indigo-700">
               {loading ? (
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-500" />
               ) : (
@@ -783,7 +787,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
                 value={query}
                 onChange={(e) => handleInput(e.target.value)}
                 placeholder={inputPlaceholder}
-                className="flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="cmdk-input flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
               />
               {query && (
                 <button
