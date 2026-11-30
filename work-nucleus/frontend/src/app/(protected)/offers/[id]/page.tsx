@@ -819,11 +819,25 @@ function LetterPreviewColumn({
               className="mb-5"
               style={{ fontFamily: "var(--font-sans)" }}
             >
-              <p className="mb-2 text-[11px] uppercase tracking-wider text-slate-400">
-                AI-drafted body (editable)
-              </p>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-[11px] uppercase tracking-wider text-slate-400">
+                  AI-drafted body (editable)
+                </p>
+                <span className="text-[11px] text-indigo-600">
+                  Click &ldquo;Render new version&rdquo; to apply to PDF
+                </span>
+              </div>
               <Textarea
-                rows={Math.max(6, aiBody.split("\n").length)}
+                rows={Math.max(
+                  8,
+                  aiBody
+                    .split("\n")
+                    .reduce(
+                      (total, line) =>
+                        total + Math.max(1, Math.ceil(line.length / 66)),
+                      0
+                    )
+                )}
                 value={aiBody}
                 onChange={(e) => onChangeAiBody(e.target.value)}
                 className="w-full resize-y bg-white text-sm leading-relaxed"

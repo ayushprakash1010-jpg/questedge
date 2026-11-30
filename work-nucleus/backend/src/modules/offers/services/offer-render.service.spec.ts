@@ -40,6 +40,9 @@ describe('Offer PDF Export (pdfkit)', () => {
     expect(buf.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(buf.toString('latin1')).toContain('%%EOF');
     expect(buf.length).toBeGreaterThan(800);
+    // Regression check: footer drawing below margins.bottom must never emit phantom blank pages
+    const pageCountMatches = buf.toString('latin1').match(/\/Type\s*\/Page\b/g) || [];
+    expect(pageCountMatches).toHaveLength(1);
   });
 
   it('normalizes WinAnsi-unsupported symbols like ₹ and parses HTML blocks safely', () => {

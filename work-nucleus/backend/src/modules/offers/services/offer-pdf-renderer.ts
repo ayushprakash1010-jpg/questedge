@@ -204,26 +204,29 @@ export async function renderOfferPdfBuffer(
       const n = Number(raw || 0);
       return Number.isFinite(n) ? n.toLocaleString('en-IN') : String(raw || '0');
     };
-    const compRows: Array<[string, string]> = [
-      ['Fixed Annual', `${args.compensation.currency} ${fmt(args.compensation.fixedAnnual)}`],
+    const compRows: Array<{ label: string; value: string; isTotal?: boolean }> = [
+      {
+        label: 'Fixed Annual',
+        value: `${args.compensation.currency} ${fmt(args.compensation.fixedAnnual)}`,
+      },
     ];
     if (Number(args.compensation.variableAnnual) > 0) {
-      compRows.push([
-        'Variable Annual',
-        `${args.compensation.currency} ${fmt(args.compensation.variableAnnual)}`,
-      ]);
+      compRows.push({
+        label: 'Variable Annual',
+        value: `${args.compensation.currency} ${fmt(args.compensation.variableAnnual)}`,
+      });
     }
     if (Number(args.compensation.joiningBonus) > 0) {
-      compRows.push([
-        'Joining Bonus',
-        `${args.compensation.currency} ${fmt(args.compensation.joiningBonus)}`,
-      ]);
+      compRows.push({
+        label: 'Joining Bonus',
+        value: `${args.compensation.currency} ${fmt(args.compensation.joiningBonus)}`,
+      });
     }
     if (Number(args.compensation.retentionBonus) > 0) {
-      compRows.push([
-        'Retention Bonus',
-        `${args.compensation.currency} ${fmt(args.compensation.retentionBonus)}`,
-      ]);
+      compRows.push({
+        label: 'Retention Bonus',
+        value: `${args.compensation.currency} ${fmt(args.compensation.retentionBonus)}`,
+      });
     }
     const totalPackage =
       Number(args.compensation.fixedAnnual || 0) +
@@ -233,13 +236,14 @@ export async function renderOfferPdfBuffer(
     const hasOneTimeBonus =
       Number(args.compensation.joiningBonus || 0) > 0 ||
       Number(args.compensation.retentionBonus || 0) > 0;
-    compRows.push([
-      hasOneTimeBonus ? 'Total Compensation' : 'Total Annual CTC',
-      `${args.compensation.currency} ${totalPackage.toLocaleString('en-IN')}`,
-    ]);
+    compRows.push({
+      label: hasOneTimeBonus ? 'Total Compensation' : 'Total Annual CTC',
+      value: `${args.compensation.currency} ${totalPackage.toLocaleString('en-IN')}`,
+      isTotal: true,
+    });
 
     const rowHeight = 18;
-    const boxHeight = compRows.length * rowHeight + 28;
+    const boxHeight = compRows.length * rowHeight + 34;
     if (doc.y + boxHeight > doc.page.height - doc.page.margins.bottom) {
       doc.addPage();
     }
@@ -258,35 +262,87 @@ export async function renderOfferPdfBuffer(
       });
 
     let y = boxY + 26;
-    for (const [label, value] of compRows) {
+    for (const row of compRows) {
+      if (row.isTotal) {
+        doc
+          .moveTo(doc.page.margins.left + 12, y - 2)
+          .lineTo(doc.page.margins.left + contentWidth - 12, y - 2)
+          .lineWidth(0.5)
+          .strokeColor('#cbd5e1')
+          .stroke();
+        y += 4;
+      }
       doc
         .font(boldFont)
         .fontSize(9.5)
-        .fillColor('#334155')
-        .text(normalizePdfText(label), doc.page.margins.left + 12, y, {
+        .fillColor(row.isTotal ? accent : '#334155')
+        .text(normalizePdfText(row.label), doc.page.margins.left + 12, y, {
           width: contentWidth / 2 - 12,
         });
       doc
-        .font(regularFont)
+        .font(row.isTotal ? boldFont : regularFont)
         .fontSize(9.5)
-        .fillColor('#0f172a')
-        .text(normalizePdfText(value), doc.page.margins.left + contentWidth / 2, y, {
+        .fillColor(row.isTotal ? accent : '#0f172a')
+        .text(normalizePdfText(row.value), doc.page.margins.left + contentWidth / 2, y, {
           width: contentWidth / 2 - 12,
           align: 'right',
         });
       y += rowHeight;
     }
-    doc.y = boxY + boxHeight + 10;
+    doc.y = boxY + boxHeight + 14;
   }
 
-  // Stamp footer onto every page without causing extra page breaks
-  const range = doc.bufferedPageRange();
-  for (let i = 0; i < range.count; i++) {
-    doc.switchToPage(range.start + i);
-    const footerY = doc.page.height - 42;
+  // Closing & Authorised Signatory block (skip only if custom body already wrote Warm regards / Authorised Signatory)
+  if (!/warm regards|authorised signatory/i.test(rawPlain)) {
+    const signHeight = 76;
+    if (doc.y + signHeight > doc.page.height - doc.page.margins.bottom) {
+      doc.addPage();
+    }
     doc
-      .moveTo(doc.page.margins.left, footerY - 8)
-      .lineTo(doc.page.margins.left + contentWidth, footerY - 8)
+      .font(regularFont)
+      .fontSize(10.5)
+      .fillColor('#0f172a')
+      .text('Warm regards,', doc.page.margins.left, doc.y, {
+        width: contentWidth,
+      });
+    doc.moveDown(1.4);
+    const sigLineY = doc.y;
+    doc
+      .moveTo(doc.page.margins.left, sigLineY)
+      .lineTo(doc.page.margins.left + 130, sigLineY)
+      .lineWidth(0.6)
+      .strokeColor('#cbd5e1')
+      .stroke();
+    doc.y = sigLineY + 6;
+    doc
+      .font(boldFont)
+      .fontSize(9.5)
+      .fillColor('#1e293b')
+      .text('Authorised Signatory', doc.page.margins.left, doc.y, {
+        width: contentWidth,
+      });
+    doc
+      .font(regularFont)
+      .fontSize(9)
+      .fillColor('#64748b')
+      .text(orgName, doc.page.margins.left, doc.y, {
+        width: contentWidth,
+      });
+  }
+
+  // Stamp footer onto existing pages without triggering PDFKit auto-pagination below bottom margin
+  const range = doc.bufferedPageRange();
+  const totalPages = range.count;
+  for (let i = 0; i < totalPages; i++) {
+    doc.switchToPage(range.start + i);
+    const page = doc.page;
+    const prevBottomMargin = page.margins.bottom;
+    page.margins.bottom = 0;
+
+    const footerY = page.height - 42;
+    doc
+      .moveTo(page.margins.left, footerY - 8)
+      .lineTo(page.margins.left + contentWidth, footerY - 8)
       .lineWidth(0.5)
       .strokeColor('#cbd5e1')
       .stroke();
@@ -297,9 +353,9 @@ export async function renderOfferPdfBuffer(
       .fillColor('#64748b')
       .text(
         `Generated by ${orgName} via QuestEdge`,
-        doc.page.margins.left,
+        page.margins.left,
         footerY,
-        { width: contentWidth * 0.7, lineBreak: false },
+        { width: contentWidth * 0.7, height: 14, lineBreak: false },
       );
 
     doc
@@ -307,11 +363,13 @@ export async function renderOfferPdfBuffer(
       .fontSize(8.5)
       .fillColor('#64748b')
       .text(
-        `Page ${i + 1} of ${range.count}`,
-        doc.page.margins.left + contentWidth * 0.7,
+        `Page ${i + 1} of ${totalPages}`,
+        page.margins.left + contentWidth * 0.7,
         footerY,
-        { width: contentWidth * 0.3, align: 'right', lineBreak: false },
+        { width: contentWidth * 0.3, height: 14, align: 'right', lineBreak: false },
       );
+
+    page.margins.bottom = prevBottomMargin;
   }
 
   doc.end();

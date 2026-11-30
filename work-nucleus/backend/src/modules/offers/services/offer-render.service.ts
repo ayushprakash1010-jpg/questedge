@@ -90,6 +90,18 @@ export class OfferRenderService {
     });
     if (!offer) throw new NotFoundException('Offer not found');
 
+    const fmtAmount = (d: { toString(): string } | undefined | null) => {
+      const n = Number(d?.toString() ?? 0);
+      return Number.isFinite(n) ? n.toLocaleString('en-IN') : '0';
+    };
+    const formattedExpiry = offer.expiresAt
+      ? offer.expiresAt.toLocaleDateString('en-IN', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })
+      : '';
+
     const ctx: Record<string, unknown> = {
       candidate: {
         name: offer.application.candidate.name,
@@ -101,16 +113,16 @@ export class OfferRenderService {
       },
       org: { name: offer.organization.name },
       offer: {
-        expiresAt: offer.expiresAt?.toISOString().slice(0, 10) ?? '',
+        expiresAt: formattedExpiry,
         body: customBody?.trim() ?? '',
       },
       compensation: offer.compensation
         ? {
             currency: offer.compensation.currency,
-            fixedAnnual: offer.compensation.fixedAnnual.toString(),
-            variableAnnual: offer.compensation.variableAnnual.toString(),
-            joiningBonus: offer.compensation.joiningBonus.toString(),
-            retentionBonus: offer.compensation.retentionBonus.toString(),
+            fixedAnnual: fmtAmount(offer.compensation.fixedAnnual),
+            variableAnnual: fmtAmount(offer.compensation.variableAnnual),
+            joiningBonus: fmtAmount(offer.compensation.joiningBonus),
+            retentionBonus: fmtAmount(offer.compensation.retentionBonus),
           }
         : null,
     };
@@ -120,7 +132,8 @@ export class OfferRenderService {
     );
     let bodyHtml = renderTemplate(offer.template.body, ctx);
     if (customBody?.trim() && !templateHasCustomSlot) {
-      const renderedCustom = renderTemplate(
+      // Render custom paragraphs directly so renderOfferPdfBuffer renders the styled Compensation Summary box below
+      bodyHtml = renderTemplate(
         customBody
           .trim()
           .split(/\n{2,}/)
@@ -128,18 +141,6 @@ export class OfferRenderService {
           .join(''),
         ctx,
       );
-      const compHtml = offer.compensation
-        ? `<p><strong>Fixed Annual:</strong> ${offer.compensation.currency} ${Number(offer.compensation.fixedAnnual).toLocaleString('en-IN')}${
-            Number(offer.compensation.variableAnnual || 0) > 0
-              ? ` | <strong>Variable:</strong> ${offer.compensation.currency} ${Number(offer.compensation.variableAnnual).toLocaleString('en-IN')}`
-              : ''
-          }${
-            Number(offer.compensation.joiningBonus || 0) > 0
-              ? ` | <strong>Joining Bonus:</strong> ${offer.compensation.currency} ${Number(offer.compensation.joiningBonus).toLocaleString('en-IN')}`
-              : ''
-          }</p>`
-        : '';
-      bodyHtml = `${renderedCustom}${compHtml}`;
     }
     const branding = (offer.template.brandingJson as any) ?? {};
     const compensation = offer.compensation
@@ -158,7 +159,7 @@ export class OfferRenderService {
       candidateEmail: offer.application.candidate.email,
       roleTitle: offer.application.hiringPlan.designation,
       department: offer.application.hiringPlan.department,
-      expiresAt: offer.expiresAt?.toISOString().slice(0, 10) ?? '',
+      expiresAt: formattedExpiry,
       bodyHtml,
       branding,
       compensation,
