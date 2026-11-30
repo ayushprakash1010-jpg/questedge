@@ -344,11 +344,33 @@ export function handleMockRequest(
 
   // ── Search ─────────────────────────────────────────────────
   if (pathname === "/api/search" && m === "GET") {
-    const q = (params.get("q") || "").toLowerCase();
-    if (q.length < 2) return json({ candidates: [], hiringPlans: [] });
+    const q = (params.get("q") || "").trim().toLowerCase();
+    const portal = (params.get("portal") || "company").toLowerCase();
+    const empty = {
+      portal,
+      candidates: [],
+      hiringPlans: [],
+      mandates: [],
+      offers: [],
+      assessments: [],
+      bgvProfiles: [],
+      jobs: [],
+      referrals: [],
+      applications: [],
+    };
+    if (q.length < 2) return json(empty);
+    if (portal === "recruiter" || portal === "candidate") {
+      return json(empty);
+    }
     return json({
+      ...empty,
       candidates: data.CANDIDATES
-        .filter((c) => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q))
+        .filter(
+          (c) =>
+            c.name.toLowerCase().includes(q) ||
+            c.email.toLowerCase().includes(q) ||
+            (c.currentRole || "").toLowerCase().includes(q),
+        )
         .slice(0, 5)
         .map((c) => ({ id: c.id, name: c.name, email: c.email, currentRole: c.currentRole })),
       hiringPlans: data.HIRING_PLANS

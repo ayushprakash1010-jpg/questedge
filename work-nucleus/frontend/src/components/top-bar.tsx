@@ -111,7 +111,8 @@ export function TopBar() {
         <SearchQuerySync onChange={setSearchString} />
       </Suspense>
 
-      <div className="flex min-w-0 items-center gap-3">
+      {/* Left: Mobile Menu Toggle + Active Portal Chip & Breadcrumb */}
+      <div className="flex min-w-0 items-center gap-2.5">
         {shell && (
           <button
             type="button"
@@ -123,7 +124,6 @@ export function TopBar() {
             <Menu className="h-4 w-4" />
           </button>
         )}
-        <GlobalSearch userType={portalRole} />
 
         {/* Active Portal Chip + Contextual Breadcrumb */}
         <nav
@@ -175,6 +175,11 @@ export function TopBar() {
             </>
           )}
         </nav>
+      </div>
+
+      {/* Center: Command Search Trigger */}
+      <div className="flex flex-1 min-w-0 items-center justify-end sm:justify-center px-1 sm:px-3">
+        <GlobalSearch userType={portalRole} />
       </div>
 
       <div className="flex shrink-0 items-center gap-3">

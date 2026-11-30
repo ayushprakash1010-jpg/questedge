@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -28,6 +28,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toaster";
 import { PageHeader } from "@/components/shared/page-header";
+import { SearchQuerySync } from "@/components/sidebar";
 import {
   DataTable,
   DataTableBody,
@@ -224,6 +225,20 @@ export default function CandidatesPage() {
   const [hiringPlans, setHiringPlans] = useState<HiringPlanLite[]>([]);
   const [triggeringScoring, setTriggeringScoring] = useState(false);
   const [expandedCandidate, setExpandedCandidate] = useState<string | null>(null);
+  const lastUrlQueryRef = useRef<string | null>(null);
+
+  const handleUrlSearchSync = useCallback((qs: string) => {
+    const qParam = new URLSearchParams(qs).get("q") || "";
+    if (lastUrlQueryRef.current === null) {
+      lastUrlQueryRef.current = qParam;
+      return;
+    }
+    if (qParam !== lastUrlQueryRef.current) {
+      lastUrlQueryRef.current = qParam;
+      setSearch(qParam);
+      setPage(1);
+    }
+  }, []);
 
   // Kanban & View Mode State
   const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
@@ -467,6 +482,9 @@ export default function CandidatesPage() {
 
   return (
     <div>
+      <Suspense fallback={null}>
+        <SearchQuerySync onChange={handleUrlSearchSync} />
+      </Suspense>
       <PageHeader
         title="Candidates"
         subtitle="Track candidates, pipeline stages, and AI resume match scores."

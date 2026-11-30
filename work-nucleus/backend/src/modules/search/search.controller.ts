@@ -11,9 +11,15 @@ export class SearchController {
   constructor(private readonly searchService: SearchService) {}
 
   @Get()
-  @UserTypes(UserType.COMPANY_ADMIN, UserType.COMPANY_USER)
-  @ApiOperation({ summary: 'Global search across candidates, plans, JDs' })
+  @UserTypes(
+    UserType.COMPANY_ADMIN,
+    UserType.COMPANY_USER,
+    UserType.PLATFORM_ADMIN,
+    UserType.RECRUITER,
+    UserType.CANDIDATE,
+  )
+  @ApiOperation({ summary: 'Multi-portal global search scoped to active user context' })
   search(@Req() req: any, @Query('q') q: string) {
-    return this.searchService.search(req.user.orgId, q);
+    return this.searchService.searchForUser(req.user, q);
   }
 }

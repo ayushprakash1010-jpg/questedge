@@ -45,6 +45,7 @@ export default function CandidateJobsPage() {
 
   const isSavedParam = searchParams.get("saved") === "true";
   const isAiParam = searchParams.get("ai") === "true";
+  const qParam = searchParams.get("q") || "";
 
   const [viewMode, setViewMode] = useState<"all" | "ai" | "saved">(
     isSavedParam ? "saved" : isAiParam ? "ai" : "all",
@@ -52,7 +53,7 @@ export default function CandidateJobsPage() {
 
   const [jobs, setJobs] = useState<EnhancedMandate[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(qParam);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -72,6 +73,14 @@ export default function CandidateJobsPage() {
     else if (isAiParam) setViewMode("ai");
     else setViewMode("all");
   }, [isSavedParam, isAiParam]);
+
+  useEffect(() => {
+    if (qParam) {
+      setViewMode("all");
+      setSearch(qParam);
+      setPage(1);
+    }
+  }, [qParam]);
 
   const fetchJobs = async () => {
     try {
