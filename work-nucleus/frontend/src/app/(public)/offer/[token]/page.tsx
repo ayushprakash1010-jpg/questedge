@@ -19,6 +19,7 @@ interface OfferView {
   expiresAt: string | null;
   acceptedAt: string | null;
   declinedAt: string | null;
+  customBody?: string | null;
   organization: { id: string; name: string };
   template: { id: string; name: string; brandingJson: Record<string, unknown> | null };
   compensation: {
@@ -243,7 +244,20 @@ function PublicOfferContent() {
               Offer letter
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            {offer.customBody && (
+              <div className="space-y-3 rounded-lg border border-slate-100 bg-slate-50/70 p-4 text-sm leading-relaxed text-slate-700">
+                {offer.customBody
+                  .split(/\n{2,}/)
+                  .map((p) => p.trim())
+                  .filter(Boolean)
+                  .map((p, idx) => (
+                    <p key={idx} className="whitespace-pre-line">
+                      {p}
+                    </p>
+                  ))}
+              </div>
+            )}
             {docUrl ? (
               <a
                 className="text-blue-600 underline"

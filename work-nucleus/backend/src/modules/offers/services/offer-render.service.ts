@@ -102,6 +102,11 @@ export class OfferRenderService {
         })
       : '';
 
+    const effectiveCustomBody =
+      customBody !== undefined
+        ? customBody.trim()
+        : (offer.customBody?.trim() ?? '');
+
     const ctx: Record<string, unknown> = {
       candidate: {
         name: offer.application.candidate.name,
@@ -114,7 +119,7 @@ export class OfferRenderService {
       org: { name: offer.organization.name },
       offer: {
         expiresAt: formattedExpiry,
-        body: customBody?.trim() ?? '',
+        body: effectiveCustomBody,
       },
       compensation: offer.compensation
         ? {
@@ -131,11 +136,10 @@ export class OfferRenderService {
       offer.template.body,
     );
     let bodyHtml = renderTemplate(offer.template.body, ctx);
-    if (customBody?.trim() && !templateHasCustomSlot) {
+    if (effectiveCustomBody && !templateHasCustomSlot) {
       // Render custom paragraphs directly so renderOfferPdfBuffer renders the styled Compensation Summary box below
       bodyHtml = renderTemplate(
-        customBody
-          .trim()
+        effectiveCustomBody
           .split(/\n{2,}/)
           .map((p) => `<p>${p.replace(/\n/g, '<br />')}</p>`)
           .join(''),
@@ -184,7 +188,12 @@ export class OfferRenderService {
       }),
       this.prisma.offer.update({
         where: { id: offer.id },
-        data: { generatedDocUrl: key },
+        data: {
+          generatedDocUrl: key,
+          ...(customBody !== undefined
+            ? { customBody: effectiveCustomBody || null }
+            : {}),
+        },
       }),
     ]);
 

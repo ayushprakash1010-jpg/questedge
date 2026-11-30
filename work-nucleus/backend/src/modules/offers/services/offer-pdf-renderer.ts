@@ -197,9 +197,9 @@ export async function renderOfferPdfBuffer(
     doc.moveDown(0.45);
   }
 
-  // Render structured compensation table only if body text does not already spell it out
+  // Always render the structured compensation table when compensation data exists
   const rawPlain = blocks.map((b) => b.text).join(' ');
-  if (args.compensation && !/fixed annual/i.test(rawPlain)) {
+  if (args.compensation) {
     const fmt = (raw: string | undefined) => {
       const n = Number(raw || 0);
       return Number.isFinite(n) ? n.toLocaleString('en-IN') : String(raw || '0');

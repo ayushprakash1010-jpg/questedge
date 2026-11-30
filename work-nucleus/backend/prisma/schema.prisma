@@ -1163,6 +1163,7 @@ model Offer {
   templateId      String      @map("template_id") @db.Uuid
   status          OfferStatus @default(DRAFT)
   compensationId  String?     @unique @map("compensation_id") @db.Uuid
+  customBody      String?     @map("custom_body")
   generatedDocUrl String?     @map("generated_doc_url")
   signedDocUrl    String?     @map("signed_doc_url")
   expiresAt       DateTime?   @map("expires_at")

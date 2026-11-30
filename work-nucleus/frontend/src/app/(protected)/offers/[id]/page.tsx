@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   Copy,
   Loader2,
+  Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -64,6 +65,7 @@ interface OfferDetail {
     signedAt: string | null;
   } | null;
   generatedDocUrl: string | null;
+  customBody?: string | null;
   docVersions: Array<{ version: number; renderedAt: string }>;
 }
 
@@ -118,7 +120,8 @@ export default function OfferDetailPage() {
   const [offer, setOffer] = useState<OfferDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeAction, setActiveAction] = useState<ActiveOfferAction>(null);
-  const [aiBody, setAiBody] = useState<string | null>(null);
+  const [draftBodyText, setDraftBodyText] = useState("");
+  const [isEditingBody, setIsEditingBody] = useState(false);
   const [revokeOpen, setRevokeOpen] = useState(false);
   const busy = activeAction !== null;
 
@@ -154,15 +157,57 @@ export default function OfferDetailPage() {
       if (path === "/send") {
         toast.success(data?.message || "Offer sent to candidate");
       } else if (path === "/render") {
-        toast.success(`Rendered offer PDF v${data?.version ?? ""}`.trim());
+        setIsEditingBody(false);
+        toast.success(`Offer letter finalized (PDF v${data?.version ?? ""})`.trim());
       } else if (path === "/submit") {
         toast.success("Offer submitted for approval");
       } else if (path === "/approve") {
         toast.success("Approval action recorded");
       }
       await refresh();
+      return data;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Action failed");
+      return null;
+    } finally {
+      setActiveAction(null);
+    }
+  }
+
+  async function finalizeOfferLetter() {
+    const bodyToSave = isEditingBody ? draftBodyText : offer?.customBody ?? undefined;
+    return action("/render", bodyToSave !== undefined ? { customBody: bodyToSave } : undefined);
+  }
+
+  async function handleDownload() {
+    if (activeAction) return;
+    setActiveAction("download");
+    try {
+      let pdfUrl: string | undefined;
+      if (isEditingBody && draftBodyText.trim().length > 0) {
+        // Ensure edited/AI body is finalized into the PDF before opening
+        const renderRes = await fetch(`/api/v2/offers/${id}/render`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ customBody: draftBodyText }),
+        });
+        if (!renderRes.ok) {
+          throw new Error(await readResponseError(renderRes, "Failed to finalize offer PDF"));
+        }
+        const rendered = await renderRes.json();
+        pdfUrl = rendered?.pdfUrl;
+        setIsEditingBody(false);
+        await refresh();
+      } else {
+        const res = await fetch(`/api/v2/offers/${id}/document`, { cache: "no-store" });
+        if (!res.ok) throw new Error(await readResponseError(res, "Failed to get offer document"));
+        const d = await res.json();
+        pdfUrl = d?.url;
+      }
+      if (!pdfUrl) throw new Error("No document link returned");
+      window.open(pdfUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Download failed");
     } finally {
       setActiveAction(null);
     }
@@ -188,8 +233,9 @@ export default function OfferDetailPage() {
             throw new Error(await readResponseError(res, "Failed to draft offer body"));
           }
           const data = await res.json();
-          setAiBody(data.body ?? "");
-          toast.success("AI offer body draft generated");
+          setDraftBodyText(data.body ?? "");
+          setIsEditingBody(true);
+          toast.success("AI draft ready — review and click Finalize Offer Letter");
           return;
         } catch (err) {
           clearTimeout(timeoutId);
@@ -243,41 +289,35 @@ export default function OfferDetailPage() {
         offer={offer}
         busy={busy}
         activeAction={activeAction}
+        isEditingBody={isEditingBody}
         candidateUrl={candidateUrl}
         onSubmit={() => action("/submit")}
         onSend={() => action("/send")}
         onAi={draftBody}
+        onFinalize={finalizeOfferLetter}
         onApprove={(decision, comment) =>
           action("/approve", { decision, comment })
         }
         onRefreshEsign={() => action("/refresh-esign")}
-        onRender={() =>
-          action("/render", aiBody !== null ? { customBody: aiBody } : undefined)
-        }
-        onDownload={async () => {
-          if (activeAction) return;
-          setActiveAction("download");
-          try {
-            const res = await fetch(`/api/v2/offers/${id}/document`);
-            if (!res.ok) throw new Error(await readResponseError(res, "Failed to get offer document"));
-            const d = await res.json();
-            if (!d?.url) throw new Error("No document link returned");
-            window.open(d.url, "_blank", "noopener,noreferrer");
-          } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Download failed");
-          } finally {
-            setActiveAction(null);
-          }
-        }}
+        onRender={finalizeOfferLetter}
+        onDownload={handleDownload}
         onRevoke={() => setRevokeOpen(true)}
       />
 
       {/* ── Letter preview ──────────────────────────────────────── */}
       <LetterPreviewColumn
         offer={offer}
-        aiBody={aiBody}
+        draftBodyText={draftBodyText}
+        isEditingBody={isEditingBody}
         isDraftingAi={activeAction === "ai"}
-        onChangeAiBody={setAiBody}
+        isFinalizing={activeAction === "render"}
+        onChangeDraftBody={setDraftBodyText}
+        onStartEdit={() => {
+          setDraftBodyText(offer.customBody || "");
+          setIsEditingBody(true);
+        }}
+        onCancelEdit={() => setIsEditingBody(false)}
+        onFinalize={finalizeOfferLetter}
       />
 
       <ConfirmDialog
@@ -306,10 +346,12 @@ function FormColumn({
   offer,
   busy,
   activeAction,
+  isEditingBody,
   candidateUrl,
   onSubmit,
   onSend,
   onAi,
+  onFinalize,
   onApprove,
   onRefreshEsign,
   onRender,
@@ -319,10 +361,12 @@ function FormColumn({
   offer: OfferDetail;
   busy: boolean;
   activeAction: ActiveOfferAction;
+  isEditingBody: boolean;
   candidateUrl: string | null;
   onSubmit: () => void;
   onSend: () => void;
   onAi: () => void;
+  onFinalize: () => void;
   onApprove: (
     decision: "APPROVED" | "CHANGES_REQUESTED" | "REJECTED",
     comment?: string
@@ -486,25 +530,46 @@ function FormColumn({
 
       {/* Footer actions */}
       <div className="space-y-2 border-t border-slate-200 px-5 py-4">
-        <Button
-          variant="ai"
-          size="sm"
-          onClick={onAi}
-          disabled={busy}
-          className="w-full justify-center"
-        >
-          {activeAction === "ai" ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Drafting with AI...
-            </>
-          ) : (
-            <>
-              <Sparkles className="h-3.5 w-3.5" />
-              Draft body with AI
-            </>
-          )}
-        </Button>
+        {isEditingBody ? (
+          <Button
+            size="sm"
+            onClick={onFinalize}
+            disabled={busy}
+            className="w-full justify-center bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            {activeAction === "render" ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Finalizing Offer PDF...
+              </>
+            ) : (
+              <>
+                <Check className="h-3.5 w-3.5" />
+                Finalize Offer Letter
+              </>
+            )}
+          </Button>
+        ) : (
+          <Button
+            variant="ai"
+            size="sm"
+            onClick={onAi}
+            disabled={busy}
+            className="w-full justify-center"
+          >
+            {activeAction === "ai" ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Drafting with AI...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5" />
+                {offer.customBody ? "Regenerate with AI" : "Draft body with AI"}
+              </>
+            )}
+          </Button>
+        )}
         <div className="flex gap-2">
           <Button
             variant="outline"
@@ -812,14 +877,24 @@ function ApprovalChain({
 
 function LetterPreviewColumn({
   offer,
-  aiBody,
+  draftBodyText,
+  isEditingBody,
   isDraftingAi,
-  onChangeAiBody,
+  isFinalizing,
+  onChangeDraftBody,
+  onStartEdit,
+  onCancelEdit,
+  onFinalize,
 }: {
   offer: OfferDetail;
-  aiBody: string | null;
+  draftBodyText: string;
+  isEditingBody: boolean;
   isDraftingAi: boolean;
-  onChangeAiBody: (v: string) => void;
+  isFinalizing: boolean;
+  onChangeDraftBody: (v: string) => void;
+  onStartEdit: () => void;
+  onCancelEdit: () => void;
+  onFinalize: () => void;
 }) {
   const c = offer.application.candidate;
   const plan = offer.application.hiringPlan;
@@ -843,7 +918,19 @@ function LetterPreviewColumn({
     ? Number(comp.joiningBonus || 0) > 0 || Number(comp.retentionBonus || 0) > 0
     : false;
   const orgDisplayName = offer.organization?.name || "our team";
-  const aiHasGreeting = Boolean(aiBody && /^\s*dear\b/i.test(aiBody));
+  const activeDisplayBody = isEditingBody
+    ? draftBodyText
+    : offer.customBody || null;
+  const bodyHasGreeting = Boolean(
+    activeDisplayBody && /^\s*dear\b/i.test(activeDisplayBody)
+  );
+  const bodyHasClosing = Boolean(
+    offer.customBody &&
+      !isEditingBody &&
+      /(look forward|warm regards|welcome to|sincerely)/i.test(offer.customBody)
+  );
+  const canEditLetter =
+    offer.status === "DRAFT" || offer.status === "PENDING_APPROVAL";
 
   return (
     <div className="flex flex-1 overflow-y-auto bg-slate-100 p-8 lg:p-10">
@@ -901,14 +988,14 @@ function LetterPreviewColumn({
           </p>
 
           {/* Greeting + paragraph */}
-          {!aiHasGreeting && (
+          {!bodyHasGreeting && (
             <p className="mb-4 text-sm leading-loose text-slate-700">
               Dear{" "}
               <PlaceholderField>{c.name.split(" ")[0]}</PlaceholderField>,
             </p>
           )}
 
-          {/* AI-drafted body (editable) — replaces the static paragraph when present */}
+          {/* Letter Body: AI Drafting / Editing / Finalized Custom Text / Default Boilerplate */}
           {isDraftingAi ? (
             <div
               className="mb-5 flex items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-4 text-sm text-indigo-800 animate-pulse"
@@ -917,23 +1004,23 @@ function LetterPreviewColumn({
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
               <span>Drafting tailored offer letter body with AI...</span>
             </div>
-          ) : aiBody !== null ? (
+          ) : isEditingBody ? (
             <div
-              className="mb-5"
+              className="mb-5 space-y-3 rounded-xl border border-indigo-200 bg-slate-50/70 p-4"
               style={{ fontFamily: "var(--font-sans)" }}
             >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-[11px] uppercase tracking-wider text-slate-400">
-                  AI-drafted body (editable)
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Review &amp; Edit Draft
                 </p>
-                <span className="text-[11px] text-indigo-600">
-                  Click &ldquo;Render new version&rdquo; to apply to PDF
+                <span className="text-[11px] text-slate-400">
+                  Finalize to lock into the formal letter &amp; PDF
                 </span>
               </div>
               <Textarea
                 rows={Math.max(
                   8,
-                  aiBody
+                  draftBodyText
                     .split("\n")
                     .reduce(
                       (total, line) =>
@@ -941,19 +1028,97 @@ function LetterPreviewColumn({
                       0
                     )
                 )}
-                value={aiBody}
-                onChange={(e) => onChangeAiBody(e.target.value)}
+                value={draftBodyText}
+                onChange={(e) => onChangeDraftBody(e.target.value)}
+                placeholder="Write or refine your offer letter body..."
                 className="w-full resize-y bg-white text-sm leading-relaxed"
               />
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onCancelEdit}
+                  disabled={isFinalizing}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onFinalize}
+                  disabled={isFinalizing || !draftBodyText.trim()}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  {isFinalizing ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Finalizing Offer Letter...
+                    </>
+                  ) : (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      Finalize Offer Letter
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          ) : offer.customBody ? (
+            <div className="group relative mb-5 space-y-3">
+              {canEditLetter && (
+                <div
+                  className="flex items-center justify-end gap-2"
+                  style={{ fontFamily: "var(--font-sans)" }}
+                >
+                  <button
+                    type="button"
+                    onClick={onStartEdit}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-indigo-600 hover:bg-indigo-50 transition-colors"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    Edit letter text
+                  </button>
+                </div>
+              )}
+              {offer.customBody
+                .split(/\n{2,}/)
+                .map((para) => para.trim())
+                .filter(Boolean)
+                .map((para, idx) => (
+                  <p
+                    key={idx}
+                    className="whitespace-pre-line text-sm leading-loose text-slate-700"
+                  >
+                    {para}
+                  </p>
+                ))}
             </div>
           ) : (
-            <p className="mb-4 text-sm leading-loose text-slate-700">
-              We are delighted to extend this offer of employment to you for the
-              position of <strong>{plan.designation}</strong> at{' '}
-              {offer.organization?.name || 'our organization'}. This offer is
-              contingent upon successful completion of background verification and
-              submission of relevant documents.
-            </p>
+            <div className="mb-4">
+              {canEditLetter && (
+                <div
+                  className="mb-1 flex justify-end"
+                  style={{ fontFamily: "var(--font-sans)" }}
+                >
+                  <button
+                    type="button"
+                    onClick={onStartEdit}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    Customize text
+                  </button>
+                </div>
+              )}
+              <p className="text-sm leading-loose text-slate-700">
+                We are delighted to extend this offer of employment to you for the
+                position of <strong>{plan.designation}</strong> at{" "}
+                {offer.organization?.name || "our organization"}. This offer is
+                contingent upon successful completion of background verification and
+                submission of relevant documents.
+              </p>
+            </div>
           )}
 
           {/* Compensation table */}
@@ -1018,10 +1183,12 @@ function LetterPreviewColumn({
               . Kindly sign and return a copy to confirm your acceptance.
             </p>
           )}
-          <p className="mb-4 text-sm leading-loose text-slate-700">
-            We look forward to having you on the team and are confident you will
-            make a significant contribution to {orgDisplayName}.
-          </p>
+          {!bodyHasClosing && (
+            <p className="mb-4 text-sm leading-loose text-slate-700">
+              We look forward to having you on the team and are confident you will
+              make a significant contribution to {orgDisplayName}.
+            </p>
+          )}
 
           {/* Signature */}
           <div className="mt-9">

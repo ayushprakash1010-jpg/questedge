@@ -119,6 +119,21 @@ describe('Offer PDF Export (pdfkit)', () => {
     expect(putCmd.input.Key).toBe('offers/org-1/offer-1/v3.pdf');
     expect(putCmd.input.ContentType).toBe('application/pdf');
     expect(putCmd.input.Body.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+
+    // Finalizing with AI/custom body mentioning "fixed annual" persists customBody and still keeps 1-page PDF + comp table
+    const customRes = await service.render(
+      'offer-1',
+      'Dear Aarav,\n\nYour package includes a fixed annual salary of INR 18,00,000.',
+    );
+    expect(customRes.version).toBe(3);
+    expect(prismaMock.offer.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          customBody:
+            'Dear Aarav,\n\nYour package includes a fixed annual salary of INR 18,00,000.',
+        }),
+      }),
+    );
   });
 
   it('OfferESignService re-renders legacy .html offer documents into .pdf before e-sign initiation', async () => {
