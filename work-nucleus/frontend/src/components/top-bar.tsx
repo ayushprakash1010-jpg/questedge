@@ -3,7 +3,6 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useUser } from "@auth0/nextjs-auth0/client";
-import { useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
 import {
   LogOut,
@@ -11,8 +10,6 @@ import {
   Settings,
   ChevronDown,
   ChevronRight,
-  Moon,
-  Sun,
   Shield,
   ExternalLink,
   Briefcase,
@@ -52,7 +49,6 @@ export function TopBar() {
 
   const displayName = IS_MOCK ? "Priya Sharma" : profile?.name || user?.name;
   const displayPicture = IS_MOCK ? undefined : user?.picture || undefined;
-  const { resolvedTheme, setTheme } = useTheme();
   const pathname = usePathname();
   const [searchString, setSearchString] = useState("");
   const shell = useOptionalWorkspaceShell();
@@ -242,15 +238,6 @@ export function TopBar() {
             <ExternalLink className="h-3 w-3 opacity-60" />
           </a>
         )}
-
-        <button
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="relative flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          aria-label="Toggle theme"
-        >
-          <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-          <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-        </button>
 
         <NotificationBell />
 

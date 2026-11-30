@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
 import {
   Search,
   Users,
@@ -10,8 +9,6 @@ import {
   X,
   ArrowRight,
   PanelLeft,
-  Moon,
-  Sun,
   Compass,
   Eye,
   EyeOff,
@@ -261,7 +258,6 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const router = useRouter();
-  const { resolvedTheme, setTheme } = useTheme();
   const shell = useOptionalWorkspaceShell();
   const { profile } = useProfile();
   const effectiveUserType: PortalRole = shell?.userType ?? userType;
@@ -482,22 +478,6 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
       }
     }
 
-    const nextThemeLabel =
-      resolvedTheme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode";
-    if (!q || `${nextThemeLabel} theme appearance`.toLowerCase().includes(q)) {
-      entries.push({
-        id: "cmd:toggle-theme",
-        group: "Workspace Actions",
-        label: nextThemeLabel,
-        subtitle: "Toggle interface appearance",
-        icon: resolvedTheme === "dark" ? Sun : Moon,
-        action: () => {
-          setTheme(resolvedTheme === "dark" ? "light" : "dark");
-          closeModal();
-        },
-      });
-    }
-
     return entries;
   }, [
     query,
@@ -505,8 +485,6 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
     profile?.role,
     shell,
     sidebarShortcutKeys,
-    resolvedTheme,
-    setTheme,
     navigate,
     closeModal,
   ]);
