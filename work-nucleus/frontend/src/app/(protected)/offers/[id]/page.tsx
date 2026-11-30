@@ -95,6 +95,29 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
+function stripTrailingOfferSignOff(text: string): string {
+  const paragraphs = text
+    .trim()
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const signOffStart =
+    /^(sincerely|warm regards|best regards|kind regards|regards|yours sincerely|yours truly|respectfully)[,!\s]*$/i;
+  for (let i = Math.max(0, paragraphs.length - 3); i < paragraphs.length; i++) {
+    const firstLine = paragraphs[i].split("\n")[0]?.trim() || "";
+    if (signOffStart.test(firstLine)) {
+      return paragraphs.slice(0, i).join("\n\n").trim();
+    }
+  }
+  return paragraphs
+    .join("\n\n")
+    .replace(
+      /\n\s*(sincerely|warm regards|best regards|kind regards|yours sincerely|yours truly)[,!\s]*(?:\n[^\n]{1,60}){0,3}\s*$/i,
+      ""
+    )
+    .trim();
+}
+
 type ActiveOfferAction =
   | "ai"
   | "download"
@@ -313,7 +336,7 @@ export default function OfferDetailPage() {
         isFinalizing={activeAction === "render"}
         onChangeDraftBody={setDraftBodyText}
         onStartEdit={() => {
-          setDraftBodyText(offer.customBody || "");
+          setDraftBodyText(stripTrailingOfferSignOff(offer.customBody || ""));
           setIsEditingBody(true);
         }}
         onCancelEdit={() => setIsEditingBody(false)}
@@ -918,16 +941,17 @@ function LetterPreviewColumn({
     ? Number(comp.joiningBonus || 0) > 0 || Number(comp.retentionBonus || 0) > 0
     : false;
   const orgDisplayName = offer.organization?.name || "our team";
-  const activeDisplayBody = isEditingBody
-    ? draftBodyText
-    : offer.customBody || null;
+  const cleanCustomBody = offer.customBody
+    ? stripTrailingOfferSignOff(offer.customBody)
+    : null;
+  const activeDisplayBody = isEditingBody ? draftBodyText : cleanCustomBody;
   const bodyHasGreeting = Boolean(
     activeDisplayBody && /^\s*dear\b/i.test(activeDisplayBody)
   );
   const bodyHasClosing = Boolean(
-    offer.customBody &&
+    cleanCustomBody &&
       !isEditingBody &&
-      /(look forward|warm regards|welcome to|sincerely)/i.test(offer.customBody)
+      /(look forward|warm regards|welcome to)/i.test(cleanCustomBody)
   );
   const canEditLetter =
     offer.status === "DRAFT" || offer.status === "PENDING_APPROVAL";
@@ -1064,7 +1088,7 @@ function LetterPreviewColumn({
                 </Button>
               </div>
             </div>
-          ) : offer.customBody ? (
+          ) : cleanCustomBody ? (
             <div className="group relative mb-5 space-y-3">
               {canEditLetter && (
                 <div
@@ -1081,7 +1105,7 @@ function LetterPreviewColumn({
                   </button>
                 </div>
               )}
-              {offer.customBody
+              {cleanCustomBody
                 .split(/\n{2,}/)
                 .map((para) => para.trim())
                 .filter(Boolean)

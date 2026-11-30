@@ -42,7 +42,7 @@ export async function renderOfferPdfBuffer(
 
   const doc = new PDFDocument({
     size: 'A4',
-    margins: { top: 54, bottom: 64, left: 54, right: 54 },
+    margins: { top: 44, bottom: 56, left: 50, right: 50 },
     bufferPages: true,
     info: {
       Title: `${title} - ${candidateName}`,
@@ -67,48 +67,53 @@ export async function renderOfferPdfBuffer(
   doc.rect(0, 0, pageWidth, 6).fill(accent);
 
   // Header block
-  doc.y = 42;
+  doc.y = 34;
   doc
     .font(boldFont)
-    .fontSize(18)
+    .fontSize(17)
     .fillColor(accent)
     .text(orgName, doc.page.margins.left, doc.y, { width: contentWidth });
 
   doc
     .font(boldFont)
-    .fontSize(9.5)
+    .fontSize(9)
     .fillColor('#64748b')
     .text(title.toUpperCase(), { width: contentWidth });
 
-  doc.moveDown(0.75);
+  doc.moveDown(0.5);
   const ruleY = doc.y;
   doc
     .moveTo(doc.page.margins.left, ruleY)
     .lineTo(doc.page.margins.left + contentWidth, ruleY)
-    .lineWidth(1.5)
+    .lineWidth(1.25)
     .strokeColor(accent)
     .stroke();
-  doc.moveDown(0.8);
+  doc.moveDown(0.6);
 
   // Metadata summary box
-  const metaLines: string[] = [`Prepared for: ${candidateName}`];
-  if (args.candidateEmail) {
-    metaLines.push(`Email: ${normalizePdfText(args.candidateEmail)}`);
-  }
+  const issueDate = new Date().toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const metaLines: string[] = [
+    `Date: ${issueDate}`,
+    `Prepared for: ${candidateName}${args.candidateEmail ? ` (${normalizePdfText(args.candidateEmail)})` : ''}`,
+  ];
   const roleParts = [args.roleTitle, args.department]
     .filter((v): v is string => Boolean(v && v.trim()))
     .map((v) => normalizePdfText(v));
   if (roleParts.length > 0) {
-    metaLines.push(`Role: ${roleParts.join(' — ')}`);
+    metaLines.push(`Position: ${roleParts.join(' — ')}`);
   }
   if (args.expiresAt) {
     metaLines.push(`Offer Valid Until: ${normalizePdfText(args.expiresAt)}`);
   }
 
   const metaStartY = doc.y;
-  const metaPadding = 10;
+  const metaPadding = 9;
   let metaTextHeight = 0;
-  doc.font(regularFont).fontSize(9.5);
+  doc.font(regularFont).fontSize(9);
   for (const line of metaLines) {
     metaTextHeight += doc.heightOfString(line, {
       width: contentWidth - metaPadding * 2,
@@ -121,7 +126,7 @@ export async function renderOfferPdfBuffer(
 
   doc
     .font(regularFont)
-    .fontSize(9.5)
+    .fontSize(9)
     .fillColor('#334155');
   let cursorY = metaStartY + metaPadding;
   for (const line of metaLines) {
@@ -130,7 +135,18 @@ export async function renderOfferPdfBuffer(
     });
     cursorY = doc.y;
   }
-  doc.y = metaStartY + metaBoxHeight + 14;
+  doc.y = metaStartY + metaBoxHeight + 12;
+
+  // Formal Subject Line
+  const subjectTitle = args.roleTitle
+    ? `Subject: Offer of Employment -- ${normalizePdfText(args.roleTitle)}`
+    : 'Subject: Offer of Employment';
+  doc
+    .font(boldFont)
+    .fontSize(10.5)
+    .fillColor('#0f172a')
+    .text(subjectTitle, doc.page.margins.left, doc.y, { width: contentWidth });
+  doc.moveDown(0.5);
 
   // Body paragraphs / headings / lists
   const blocks = extractPdfBlocks(args.bodyHtml);
@@ -147,13 +163,13 @@ export async function renderOfferPdfBuffer(
         .lineWidth(0.75)
         .strokeColor('#cbd5e1')
         .stroke();
-      doc.y = y + 10;
+      doc.y = y + 8;
       continue;
     }
 
     if (block.kind === 'heading') {
-      const fontSize = block.level === 1 ? 14 : block.level === 2 ? 12.5 : 11;
-      doc.moveDown(0.3);
+      const fontSize = block.level === 1 ? 13 : block.level === 2 ? 11.5 : 10.5;
+      doc.moveDown(0.25);
       doc
         .font(boldFont)
         .fontSize(fontSize)
@@ -162,7 +178,7 @@ export async function renderOfferPdfBuffer(
           width: contentWidth,
           lineGap: 2,
         });
-      doc.moveDown(0.35);
+      doc.moveDown(0.3);
       continue;
     }
 
@@ -171,30 +187,30 @@ export async function renderOfferPdfBuffer(
       const startY = doc.y;
       doc
         .font(boldFont)
-        .fontSize(10.5)
+        .fontSize(10)
         .fillColor(accent)
         .text('-', doc.page.margins.left + 4, startY, { lineBreak: false });
       doc
         .font(regularFont)
-        .fontSize(10.5)
+        .fontSize(10)
         .fillColor('#0f172a')
         .text(block.text, doc.page.margins.left + indent, startY, {
           width: contentWidth - indent,
-          lineGap: 3,
+          lineGap: 2.5,
         });
-      doc.moveDown(0.25);
+      doc.moveDown(0.2);
       continue;
     }
 
     doc
       .font(regularFont)
-      .fontSize(10.5)
+      .fontSize(10)
       .fillColor('#0f172a')
       .text(block.text, doc.page.margins.left, doc.y, {
         width: contentWidth,
-        lineGap: 3.5,
+        lineGap: 2.5,
       });
-    doc.moveDown(0.45);
+    doc.moveDown(0.32);
   }
 
   // Always render the structured compensation table when compensation data exists
@@ -292,20 +308,37 @@ export async function renderOfferPdfBuffer(
     doc.y = boxY + boxHeight + 14;
   }
 
-  // Closing & Authorised Signatory block (skip only if custom body already wrote Warm regards / Authorised Signatory)
+  // Validity clause + Closing & Authorised Signatory block
+  if (args.expiresAt && !/valid until|sign and return/i.test(rawPlain)) {
+    if (doc.y + 32 > doc.page.height - doc.page.margins.bottom) {
+      doc.addPage();
+    }
+    doc
+      .font(regularFont)
+      .fontSize(9.5)
+      .fillColor('#334155')
+      .text(
+        `This offer is valid until ${normalizePdfText(args.expiresAt)}. Kindly sign and confirm your acceptance electronically.`,
+        doc.page.margins.left,
+        doc.y,
+        { width: contentWidth, lineGap: 2 },
+      );
+    doc.moveDown(0.6);
+  }
+
   if (!/warm regards|authorised signatory/i.test(rawPlain)) {
-    const signHeight = 76;
+    const signHeight = 70;
     if (doc.y + signHeight > doc.page.height - doc.page.margins.bottom) {
       doc.addPage();
     }
     doc
       .font(regularFont)
-      .fontSize(10.5)
+      .fontSize(10)
       .fillColor('#0f172a')
       .text('Warm regards,', doc.page.margins.left, doc.y, {
         width: contentWidth,
       });
-    doc.moveDown(1.4);
+    doc.moveDown(1.2);
     const sigLineY = doc.y;
     doc
       .moveTo(doc.page.margins.left, sigLineY)

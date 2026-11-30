@@ -7,6 +7,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { stripTrailingOfferSignOff } from './offer-ai.service';
 import { renderOfferPdfBuffer } from './offer-pdf-renderer';
 import { renderTemplate } from './template-renderer';
 
@@ -102,10 +103,13 @@ export class OfferRenderService {
         })
       : '';
 
-    const effectiveCustomBody =
+    const rawCustomBody =
       customBody !== undefined
         ? customBody.trim()
         : (offer.customBody?.trim() ?? '');
+    const effectiveCustomBody = rawCustomBody
+      ? stripTrailingOfferSignOff(rawCustomBody)
+      : '';
 
     const ctx: Record<string, unknown> = {
       candidate: {

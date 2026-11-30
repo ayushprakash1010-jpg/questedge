@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { OfferAiService } from './offer-ai.service';
+import { OfferAiService, stripTrailingOfferSignOff } from './offer-ai.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { NotFoundException } from '@nestjs/common';
@@ -72,8 +72,17 @@ describe('OfferAiService', () => {
   });
 
   it('should provide a standard fallback method', () => {
-    const fallback = service.fallback('John Smith', 'Product Manager');
+    const fallback = service.fallback('John Smith', 'Product Manager', 'Neon Tech');
     expect(fallback.body).toContain('Dear John Smith');
     expect(fallback.body).toContain('Product Manager');
+    expect(fallback.body).toContain('Neon Tech');
+  });
+
+  it('strips trailing AI sign-off blocks so formal signatory block stays at the bottom', () => {
+    const raw =
+      'Dear Kavita Patel,\n\nWe are delighted to extend an offer at Neon Tech.\n\nSincerely,\n\nHuman Resources Team\nNeon Tech';
+    expect(stripTrailingOfferSignOff(raw)).toBe(
+      'Dear Kavita Patel,\n\nWe are delighted to extend an offer at Neon Tech.',
+    );
   });
 });
