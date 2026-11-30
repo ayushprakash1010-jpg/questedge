@@ -48,7 +48,7 @@ export class BgvAiService {
     );
   }
 
-  // ── Execute Gemini call with 30s timeout guard ──
+  // ── Execute Gemini call with tight timeout guard so proxies never return 504 ──
   private async generateWithTimeout(
     ai: any,
     params: {
@@ -56,7 +56,7 @@ export class BgvAiService {
       contents: any;
       config?: any;
     },
-    timeoutMs = 30000,
+    timeoutMs = 8000,
   ): Promise<any> {
     let timer: NodeJS.Timeout;
     const generatePromise = ai.models.generateContent(params);
@@ -96,7 +96,7 @@ export class BgvAiService {
     }
 
     const model =
-      this.config.get<string>('GEMINI_MODEL') || 'gemini-flash-latest';
+      this.config.get<string>('BGV_GEMINI_MODEL') || 'gemini-flash-lite-latest';
     const startedAtMs = Date.now();
     try {
       const { GoogleGenAI } = require('@google/genai');
@@ -143,11 +143,15 @@ Output ONLY valid JSON with this exact structure:
 }
 `;
 
-      const response = await this.generateWithTimeout(ai, {
-        model,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: { responseMimeType: 'application/json', temperature: 0.2 },
-      });
+      const response = await this.generateWithTimeout(
+        ai,
+        {
+          model,
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          config: { responseMimeType: 'application/json', temperature: 0.2 },
+        },
+        8000,
+      );
 
       await this.aiCost?.logGeminiCall({
         orgId: payload.orgId,
