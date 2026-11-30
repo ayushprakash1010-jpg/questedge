@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-url";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   try {

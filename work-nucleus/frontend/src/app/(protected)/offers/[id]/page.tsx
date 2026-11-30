@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   ChevronLeft,
   Copy,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -92,18 +93,39 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
+type ActiveOfferAction =
+  | "ai"
+  | "download"
+  | "render"
+  | "submit"
+  | "send"
+  | "approve"
+  | "refreshEsign"
+  | "revoke"
+  | null;
+
+const ACTION_BY_PATH: Record<string, Exclude<ActiveOfferAction, null>> = {
+  "/render": "render",
+  "/submit": "submit",
+  "/send": "send",
+  "/approve": "approve",
+  "/refresh-esign": "refreshEsign",
+  "/revoke": "revoke",
+};
+
 export default function OfferDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [offer, setOffer] = useState<OfferDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [activeAction, setActiveAction] = useState<ActiveOfferAction>(null);
   const [aiBody, setAiBody] = useState<string | null>(null);
   const [revokeOpen, setRevokeOpen] = useState(false);
+  const busy = activeAction !== null;
 
   async function refresh() {
     setError(null);
     try {
-      const res = await fetch(`/api/v2/offers/${id}`);
+      const res = await fetch(`/api/v2/offers/${id}`, { cache: "no-store" });
       if (!res.ok) {
         throw new Error(await readResponseError(res, "Failed to load offer"));
       }
@@ -119,7 +141,8 @@ export default function OfferDetailPage() {
   }, [id]);
 
   async function action(path: string, body?: unknown) {
-    setBusy(true);
+    if (activeAction) return;
+    setActiveAction(ACTION_BY_PATH[path] ?? "render");
     try {
       const res = await fetch(`/api/v2/offers/${id}${path}`, {
         method: "POST",
@@ -141,26 +164,55 @@ export default function OfferDetailPage() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Action failed");
     } finally {
-      setBusy(false);
+      setActiveAction(null);
     }
   }
 
   async function draftBody() {
-    setBusy(true);
+    if (activeAction) return;
+    setActiveAction("ai");
     try {
-      const res = await fetch(`/api/v2/offers/${id}/draft-body`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tone: "warm" }),
-      });
-      if (!res.ok) throw new Error(await readResponseError(res, "Failed to draft offer body"));
-      const data = await res.json();
-      setAiBody(data.body ?? "");
-      toast.success("AI offer body draft generated");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to draft offer body");
+      let lastErr: unknown;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 22000);
+        try {
+          const res = await fetch(`/api/v2/offers/${id}/draft-body`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tone: "warm" }),
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+          if (!res.ok) {
+            throw new Error(await readResponseError(res, "Failed to draft offer body"));
+          }
+          const data = await res.json();
+          setAiBody(data.body ?? "");
+          toast.success("AI offer body draft generated");
+          return;
+        } catch (err) {
+          clearTimeout(timeoutId);
+          lastErr = err;
+          // Retry once on transient connection reset / network switch before surfacing error
+          if (attempt === 0 && err instanceof TypeError) {
+            await new Promise((r) => setTimeout(r, 400));
+            continue;
+          }
+          break;
+        }
+      }
+      const msg =
+        lastErr instanceof DOMException && lastErr.name === "AbortError"
+          ? "AI drafting timed out. Please try again."
+          : lastErr instanceof TypeError
+          ? "Network connection was interrupted. Please try again."
+          : lastErr instanceof Error
+          ? lastErr.message
+          : "Failed to draft offer body";
+      toast.error(msg);
     } finally {
-      setBusy(false);
+      setActiveAction(null);
     }
   }
 
@@ -190,6 +242,7 @@ export default function OfferDetailPage() {
       <FormColumn
         offer={offer}
         busy={busy}
+        activeAction={activeAction}
         candidateUrl={candidateUrl}
         onSubmit={() => action("/submit")}
         onSend={() => action("/send")}
@@ -202,7 +255,8 @@ export default function OfferDetailPage() {
           action("/render", aiBody !== null ? { customBody: aiBody } : undefined)
         }
         onDownload={async () => {
-          setBusy(true);
+          if (activeAction) return;
+          setActiveAction("download");
           try {
             const res = await fetch(`/api/v2/offers/${id}/document`);
             if (!res.ok) throw new Error(await readResponseError(res, "Failed to get offer document"));
@@ -212,7 +266,7 @@ export default function OfferDetailPage() {
           } catch (err) {
             toast.error(err instanceof Error ? err.message : "Download failed");
           } finally {
-            setBusy(false);
+            setActiveAction(null);
           }
         }}
         onRevoke={() => setRevokeOpen(true)}
@@ -222,6 +276,7 @@ export default function OfferDetailPage() {
       <LetterPreviewColumn
         offer={offer}
         aiBody={aiBody}
+        isDraftingAi={activeAction === "ai"}
         onChangeAiBody={setAiBody}
       />
 
@@ -250,6 +305,7 @@ export default function OfferDetailPage() {
 function FormColumn({
   offer,
   busy,
+  activeAction,
   candidateUrl,
   onSubmit,
   onSend,
@@ -262,6 +318,7 @@ function FormColumn({
 }: {
   offer: OfferDetail;
   busy: boolean;
+  activeAction: ActiveOfferAction;
   candidateUrl: string | null;
   onSubmit: () => void;
   onSend: () => void;
@@ -383,8 +440,8 @@ function FormColumn({
             disabled={busy}
             className="w-full justify-center"
           >
-            <RefreshCw className="h-3 w-3" />
-            Render new version
+            <RefreshCw className={cn("h-3 w-3", activeAction === "render" && "animate-spin")} />
+            {activeAction === "render" ? "Rendering PDF..." : "Render new version"}
           </Button>
         </FormSection>
 
@@ -436,8 +493,17 @@ function FormColumn({
           disabled={busy}
           className="w-full justify-center"
         >
-          <Sparkles className="h-3.5 w-3.5" />
-          Draft body with AI
+          {activeAction === "ai" ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Drafting with AI...
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-3.5 w-3.5" />
+              Draft body with AI
+            </>
+          )}
         </Button>
         <div className="flex gap-2">
           <Button
@@ -447,8 +513,17 @@ function FormColumn({
             disabled={busy}
             className="flex-1 justify-center"
           >
-            <Download className="h-3.5 w-3.5" />
-            Download Offer
+            {activeAction === "download" ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Preparing PDF...
+              </>
+            ) : (
+              <>
+                <Download className="h-3.5 w-3.5" />
+                Download Offer
+              </>
+            )}
           </Button>
 
           {offer.status === "DRAFT" && (
@@ -458,8 +533,17 @@ function FormColumn({
               disabled={busy}
               className="flex-1 justify-center"
             >
-              <Send className="h-3.5 w-3.5" />
-              Submit for Approval
+              {activeAction === "submit" ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                <>
+                  <Send className="h-3.5 w-3.5" />
+                  Submit for Approval
+                </>
+              )}
             </Button>
           )}
           {offer.status === "APPROVED" && (
@@ -469,8 +553,17 @@ function FormColumn({
               disabled={busy}
               className="flex-1 justify-center"
             >
-              <Send className="h-3.5 w-3.5" />
-              Send Offer
+              {activeAction === "send" ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                <>
+                  <Send className="h-3.5 w-3.5" />
+                  Send Offer
+                </>
+              )}
             </Button>
           )}
           {offer.status !== "DRAFT" && offer.status !== "APPROVED" && (
@@ -720,10 +813,12 @@ function ApprovalChain({
 function LetterPreviewColumn({
   offer,
   aiBody,
+  isDraftingAi,
   onChangeAiBody,
 }: {
   offer: OfferDetail;
   aiBody: string | null;
+  isDraftingAi: boolean;
   onChangeAiBody: (v: string) => void;
 }) {
   const c = offer.application.candidate;
@@ -814,7 +909,15 @@ function LetterPreviewColumn({
           )}
 
           {/* AI-drafted body (editable) — replaces the static paragraph when present */}
-          {aiBody !== null ? (
+          {isDraftingAi ? (
+            <div
+              className="mb-5 flex items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-4 text-sm text-indigo-800 animate-pulse"
+              style={{ fontFamily: "var(--font-sans)" }}
+            >
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
+              <span>Drafting tailored offer letter body with AI...</span>
+            </div>
+          ) : aiBody !== null ? (
             <div
               className="mb-5"
               style={{ fontFamily: "var(--font-sans)" }}
