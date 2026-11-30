@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Trophy, Search } from "lucide-react";
+import { CheckCircle2, IndianRupee, Trophy } from "lucide-react";
+import { useProfile } from "@/hooks/use-profile";
 
 interface Reward {
   id: string;
@@ -16,11 +17,13 @@ interface Reward {
   candidateEmail: string;
   hiredAt?: string;
   paidAt?: string;
+  paymentRef?: string | null;
   createdAt: string;
 }
 
 const statusColors: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-700",
+  POTENTIAL: "bg-slate-100 text-slate-600",
+  PENDING_APPROVAL: "bg-amber-100 text-amber-700",
   ELIGIBLE: "bg-blue-100 text-blue-700",
   APPROVED: "bg-indigo-100 text-indigo-700",
   PAID: "bg-green-100 text-green-700",
@@ -28,9 +31,11 @@ const statusColors: Record<string, string> = {
   DISPUTED: "bg-red-100 text-red-600",
 };
 
-const STATUSES = ["PENDING", "ELIGIBLE", "APPROVED", "PAID", "CANCELLED", "DISPUTED"];
+const STATUSES = ["POTENTIAL", "PENDING_APPROVAL", "ELIGIBLE", "APPROVED", "PAID", "CANCELLED", "DISPUTED"];
 
 export default function RewardsPage() {
+  const { profile } = useProfile();
+  const isAdmin = profile?.role === "SUPPORT_ADMIN";
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -38,6 +43,12 @@ export default function RewardsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [settlingReward, setSettlingReward] = useState<Reward | null>(null);
+  const [paymentRef, setPaymentRef] = useState("");
+  const [settleNotes, setSettleNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [settleError, setSettleError] = useState<string | null>(null);
 
   useEffect(() => { setPage(1); }, [statusFilter]);
   useEffect(() => { fetchRewards(); }, [page, statusFilter]);
@@ -55,12 +66,53 @@ export default function RewardsPage() {
     finally { setLoading(false); }
   }
 
+  function openSettleModal(reward: Reward) {
+    setSettlingReward(reward);
+    setPaymentRef("");
+    setSettleNotes("");
+    setSettleError(null);
+  }
+
+  async function handleSettleSubmit() {
+    if (!settlingReward) return;
+    setSubmitting(true);
+    setSettleError(null);
+    try {
+      const res = await fetch(`/api/support/rewards/${settlingReward.id}/settle`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(paymentRef.trim() ? { paymentRef: paymentRef.trim() } : {}),
+          ...(settleNotes.trim() ? { notes: settleNotes.trim() } : {}),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.message || json?.error || "Failed to settle payout");
+      }
+      setSuccessMsg(json?.message || `Reward marked as paid (${json?.paymentRef || "PAID"})`);
+      setSettlingReward(null);
+      await fetchRewards();
+    } catch (e: any) {
+      setSettleError(e?.message || "Failed to settle payout");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Reward Tracking</h1>
         <p className="text-sm text-muted-foreground">{total.toLocaleString()} reward entries across all organizations</p>
       </div>
+
+      {successMsg && (
+        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 flex items-center justify-between">
+          <span>✓ {successMsg}</span>
+          <button type="button" onClick={() => setSuccessMsg(null)} className="text-xs underline">Dismiss</button>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-3">
         <div className="flex items-center gap-2">
@@ -87,6 +139,7 @@ export default function RewardsPage() {
                     <th scope="col" className="px-4 py-3 text-left">Status</th>
                     <th scope="col" className="px-4 py-3 text-left">Amount</th>
                     <th scope="col" className="px-4 py-3 text-left">Hired</th>
+                    <th scope="col" className="px-4 py-3 text-right">Settlement</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -115,6 +168,33 @@ export default function RewardsPage() {
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {r.hiredAt ? new Date(r.hiredAt).toLocaleDateString() : "—"}
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        {r.status === "PAID" ? (
+                          <div className="inline-flex flex-col items-end">
+                            <span className="inline-flex items-center gap-1 rounded-md border border-green-200 bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
+                              <CheckCircle2 className="h-3 w-3" /> {r.paymentRef || "Paid"}
+                            </span>
+                            {r.paidAt && (
+                              <span className="text-[11px] text-muted-foreground mt-0.5">
+                                {new Date(r.paidAt).toLocaleDateString()}
+                              </span>
+                            )}
+                          </div>
+                        ) : r.status === "APPROVED" && isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => openSettleModal(r)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 transition-colors"
+                          >
+                            <IndianRupee className="h-3.5 w-3.5" />
+                            Mark as Paid
+                          </button>
+                        ) : r.status === "APPROVED" ? (
+                          <span className="text-xs text-muted-foreground">Admin approval only</span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -129,6 +209,83 @@ export default function RewardsPage() {
             </>
           )}
       </div>
+
+      {settlingReward && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settle-reward-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-card border p-6 shadow-xl space-y-4">
+            <div>
+              <h2 id="settle-reward-title" className="text-base font-semibold">
+                Settle Recruiter Payout
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                Mark <strong>{settlingReward.recruiterName}</strong>’s approved reward for{" "}
+                <strong>{settlingReward.candidateName}</strong> ({settlingReward.orgName}) as <strong>PAID</strong>.
+              </p>
+              {settlingReward.rewardAmount != null && (
+                <p className="mt-2 inline-flex items-center rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-sm font-semibold text-emerald-700">
+                  Payout Amount: ₹{settlingReward.rewardAmount.toLocaleString("en-IN")}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="settle-payment-ref" className="block text-xs font-medium mb-1">
+                Payment Reference / UTR (optional)
+              </label>
+              <input
+                id="settle-payment-ref"
+                type="text"
+                maxLength={100}
+                value={paymentRef}
+                onChange={(e) => setPaymentRef(e.target.value)}
+                placeholder="e.g. UTR-NEFT-20261130 (auto-generated if blank)"
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="settle-notes" className="block text-xs font-medium mb-1">
+                Settlement Notes (optional)
+              </label>
+              <textarea
+                id="settle-notes"
+                rows={2}
+                maxLength={500}
+                value={settleNotes}
+                onChange={(e) => setSettleNotes(e.target.value)}
+                placeholder="Bank transfer batch or finance note..."
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+              />
+            </div>
+
+            {settleError && <p className="text-xs text-red-600">{settleError}</p>}
+
+            <div className="flex justify-end gap-3 pt-1">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setSettlingReward(null)}
+                className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleSettleSubmit}
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {submitting ? "Settling..." : "Confirm Mark as Paid"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

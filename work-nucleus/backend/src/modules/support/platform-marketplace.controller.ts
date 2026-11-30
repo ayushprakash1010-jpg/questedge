@@ -18,7 +18,10 @@ import {
 import { Role, MandateStatus } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { PlatformMarketplaceService } from './platform-marketplace.service';
-import { DeactivateAccountDto } from './dto/support-operations.dto';
+import {
+  DeactivateAccountDto,
+  SettleRewardDto,
+} from './dto/support-operations.dto';
 
 @ApiTags('Platform Marketplace (Support Admin)')
 @ApiBearerAuth()
@@ -145,6 +148,19 @@ export class PlatformMarketplaceController {
       recruiterId,
       isAdmin,
     });
+  }
+
+  @Patch('rewards/:rewardId/settle')
+  @Roles(Role.SUPPORT_ADMIN)
+  @ApiOperation({
+    summary: 'Platform: Settle an APPROVED reward as PAID (SUPPORT_ADMIN only)',
+  })
+  settleReward(
+    @Param('rewardId', ParseUUIDPipe) rewardId: string,
+    @Body() body: SettleRewardDto,
+    @Req() req: any,
+  ) {
+    return this.svc.settleReward(rewardId, req.user.id, body);
   }
 
   // ── Claim Scopes ────────────────────────────────────────────────

@@ -172,3 +172,17 @@ export class AssignTicketDto {
   @IsUUID('all')
   assigneeId: string;
 }
+
+export class SettleRewardDto {
+  @ApiPropertyOptional({ description: 'UTR / NEFT / bank payout reference' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  paymentRef?: string;
+
+  @ApiPropertyOptional({ description: 'Optional finance settlement notes' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  notes?: string;
+}

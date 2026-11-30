@@ -1,7 +1,12 @@
-import { Injectable, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { MandateStatus } from '@prisma/client';
+import { MandateStatus, RewardStatus } from '@prisma/client';
 import { Auth0ManagementService } from '../../auth/auth0-management.service';
 import { syncAuth0ActivationState } from '../../auth/auth0-activation.util';
 
@@ -344,6 +349,7 @@ export class PlatformMarketplaceService {
         eligibleAt: r.eligibleAt,
         approvedAt: r.approvedAt,
         paidAt: r.paidAt,
+        paymentRef: r.paymentRef ?? null,
         recruiterName: r.recruiter.name,
         recruiterEmail: r.recruiter.email,
         mandateTitle: r.referral.mandate.title,
@@ -354,6 +360,93 @@ export class PlatformMarketplaceService {
         createdAt: r.createdAt,
       })),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async settleReward(
+    rewardId: string,
+    actorId: string,
+    dto: { paymentRef?: string; notes?: string },
+  ) {
+    const reward = await this.prisma.rewardTracking.findUnique({
+      where: { id: rewardId },
+      include: {
+        recruiter: { select: { id: true, name: true, email: true } },
+      },
+    });
+    if (!reward) {
+      throw new NotFoundException('Reward record not found');
+    }
+    if (reward.status !== RewardStatus.APPROVED) {
+      throw new BadRequestException(
+        `Only APPROVED rewards can be settled as PAID (current status: ${reward.status})`,
+      );
+    }
+
+    const settledAt = new Date();
+    const resolvedRef =
+      dto.paymentRef?.trim() || `PAY-${settledAt.getTime().toString().slice(-6)}`;
+    const noteText = dto.notes?.trim() || undefined;
+
+    let existingMeta: any = {};
+    try {
+      if (reward.notes && reward.notes.startsWith('{')) {
+        existingMeta = JSON.parse(reward.notes);
+      } else if (reward.notes) {
+        existingMeta = { legacyNotes: reward.notes };
+      }
+    } catch {
+      existingMeta = { rawNotes: reward.notes };
+    }
+    existingMeta.history = Array.isArray(existingMeta.history)
+      ? existingMeta.history
+      : [];
+    existingMeta.history.push({
+      action: 'PAYOUT_SETTLED',
+      timestamp: settledAt.toISOString(),
+      actorId,
+      paymentRef: resolvedRef,
+      ...(noteText ? { notes: noteText } : {}),
+    });
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.rewardTracking.update({
+        where: { id: rewardId },
+        data: {
+          status: RewardStatus.PAID,
+          paidAt: settledAt,
+          paymentRef: resolvedRef,
+          notes: JSON.stringify(existingMeta),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          orgId: reward.orgId,
+          userId: actorId,
+          action: 'REWARD_PAYOUT_SETTLED',
+          entityType: 'REWARD_TRACKING',
+          entityId: rewardId,
+          changes: {
+            before: { status: reward.status },
+            after: { status: RewardStatus.PAID, paymentRef: resolvedRef },
+            recruiterEmail: reward.recruiter?.email,
+            recruiterName: reward.recruiter?.name,
+            ...(noteText ? { notes: noteText } : {}),
+          },
+        },
+      });
+
+      return saved;
+    });
+
+    return {
+      success: true,
+      id: updated.id,
+      status: updated.status,
+      paidAt: updated.paidAt,
+      paymentRef: updated.paymentRef,
+      message: `Reward marked as paid (${updated.paymentRef})`,
     };
   }
 
