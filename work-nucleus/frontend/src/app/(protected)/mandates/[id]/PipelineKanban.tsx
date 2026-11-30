@@ -533,7 +533,7 @@ export function PipelineKanban({
               <div
                 key={stage.id}
                 className={cn(
-                  "flex-shrink-0 min-w-[248px] flex-1 max-w-[340px] h-[min(640px,calc(100vh-20rem))] min-h-[420px] bg-slate-50 rounded-xl border border-slate-200 flex flex-col transition-all",
+                  "flex-shrink-0 min-w-[236px] flex-1 basis-0 h-[min(640px,calc(100vh-20rem))] min-h-[420px] bg-slate-50 rounded-xl border border-slate-200 flex flex-col transition-all",
                   isDropTarget && "ring-2 ring-indigo-500 border-indigo-400 bg-indigo-50/40",
                 )}
                 onDragOver={(e) => handleDragOver(e, stage.id)}
@@ -558,7 +558,7 @@ export function PipelineKanban({
                   className="p-2.5 flex-1 min-h-0 overflow-y-auto space-y-2.5"
                 >
                   {stageApps.length === 0 ? (
-                    <div className="h-28 rounded-lg border border-dashed border-slate-200 flex items-center justify-center text-center p-3">
+                    <div className="h-[184px] rounded-lg border border-dashed border-slate-200 flex items-center justify-center text-center p-3">
                       <p className="text-xs text-slate-400">
                         {hasActiveFilter ? "No matching candidates" : "Drag candidates here"}
                       </p>
@@ -575,9 +575,9 @@ export function PipelineKanban({
                             hiringPlanId: app.hiringPlanId,
                           })
                         }
-                        className="group relative bg-white rounded-lg p-3 shadow-sm border border-slate-200 cursor-pointer hover:border-indigo-300 hover:shadow-md transition-all"
+                        className="group relative h-[184px] flex flex-col bg-white rounded-lg p-3 shadow-sm border border-slate-200 cursor-pointer hover:border-indigo-300 hover:shadow-md transition-all"
                       >
-                        <div className="flex justify-between items-start gap-2 mb-1">
+                        <div className="flex justify-between items-center gap-2 mb-1 h-6 shrink-0">
                           <h4 className="font-bold text-slate-900 text-sm group-hover:text-indigo-600 transition-colors truncate">
                             {app.candidateProfile.name}
                           </h4>
@@ -591,12 +591,12 @@ export function PipelineKanban({
                           </button>
                         </div>
 
-                        <p className="text-xs text-slate-500 mb-2 line-clamp-2">
+                        <p className="text-xs text-slate-500 mb-2 line-clamp-2 min-h-[2rem] shrink-0">
                           {app.candidateProfile.headline || "No headline provided"}
                         </p>
 
                         {/* Metadata & workflow tags */}
-                        <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                        <div className="h-[44px] flex flex-wrap content-start items-start gap-1.5 overflow-hidden mb-2 shrink-0">
                           <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                             <Award className="h-3 w-3" />{" "}
                             {app.candidateProfile.experienceYears || 0} yrs exp
@@ -610,7 +610,7 @@ export function PipelineKanban({
                         </div>
 
                         {/* Source badge & quick actions */}
-                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5">
+                        <div className="mt-auto pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5 shrink-0">
                           {app.referral ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md truncate border border-emerald-100 flex-1">
                               ✨ {app.referral.recruiter.name}
