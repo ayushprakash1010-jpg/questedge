@@ -221,7 +221,7 @@ export default function HRCandidateJoiningPage() {
                         {sub.fileUrl && !sub.fileUrl.startsWith("pending-upload://") ? (
                           <button
                             type="button"
-                            className="text-blue-600 underline"
+                            className="cursor-pointer text-blue-600 underline hover:text-blue-800 transition-colors"
                             onClick={() => openSubmittedDoc(item.key, sub.fileUrl!)}
                           >
                             view file
