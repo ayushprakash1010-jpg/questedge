@@ -42,6 +42,14 @@ interface RepPerformance {
 
 const PIE_COLORS = ["#3b82f6", "#ef4444", "#f59e0b", "#10b981", "#8b5cf6", "#ec4899"];
 
+function EmptyChart({ message = "No ticket data recorded for this period yet." }: { message?: string }) {
+  return (
+    <div className="flex h-[300px] items-center justify-center rounded-lg border border-dashed border-muted-foreground/25 text-sm text-muted-foreground">
+      {message}
+    </div>
+  );
+}
+
 export default function MetricsPage() {
   const [tab, setTab] = useState<"overview" | "sla" | "health" | "reps">("overview");
   const [volume, setVolume] = useState<TicketVolume | null>(null);
@@ -161,66 +169,82 @@ export default function MetricsPage() {
           <Card>
             <CardHeader><CardTitle>Ticket Volume Trend</CardTitle></CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={volume.trend}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="month" />
-                  <YAxis />
-                  <Tooltip />
-                  <Line type="monotone" dataKey="count" stroke="#3b82f6" strokeWidth={2} />
-                </LineChart>
-              </ResponsiveContainer>
+              {volume.trend.length === 0 ? (
+                <EmptyChart />
+              ) : (
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={volume.trend}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="month" />
+                    <YAxis />
+                    <Tooltip />
+                    <Line type="monotone" dataKey="count" stroke="#3b82f6" strokeWidth={2} />
+                  </LineChart>
+                </ResponsiveContainer>
+              )}
             </CardContent>
           </Card>
           <Card>
             <CardHeader><CardTitle>By Category</CardTitle></CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={volume.byCategory}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="category" tick={{ fontSize: 11 }} />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              {volume.byCategory.length === 0 ? (
+                <EmptyChart />
+              ) : (
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={volume.byCategory}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="category" tick={{ fontSize: 11 }} />
+                    <YAxis />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </CardContent>
           </Card>
           <Card>
             <CardHeader><CardTitle>By Priority</CardTitle></CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <PieChart>
-                  <Pie
-                    data={volume.byPriority}
-                    dataKey="count"
-                    nameKey="priority"
-                    cx="50%" cy="50%"
-                    outerRadius={100}
-                    label={({ priority, count }) => `${priority}: ${count}`}
-                  >
-                    {volume.byPriority.map((_, i) => (
-                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+              {volume.byPriority.length === 0 ? (
+                <EmptyChart />
+              ) : (
+                <ResponsiveContainer width="100%" height={300}>
+                  <PieChart>
+                    <Pie
+                      data={volume.byPriority}
+                      dataKey="count"
+                      nameKey="priority"
+                      cx="50%" cy="50%"
+                      outerRadius={100}
+                      label={({ priority, count }) => `${priority}: ${count}`}
+                    >
+                      {volume.byPriority.map((_, i) => (
+                        <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </CardContent>
           </Card>
           <Card>
             <CardHeader><CardTitle>Response & Resolution Time by Priority</CardTitle></CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={responseTime}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="group" />
-                  <YAxis label={{ value: "Hours", angle: -90, position: "insideLeft" }} />
-                  <Tooltip />
-                  <Bar dataKey="avgResponseHours" fill="#3b82f6" name="Avg Response" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="avgResolutionHours" fill="#10b981" name="Avg Resolution" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              {responseTime.length === 0 ? (
+                <EmptyChart />
+              ) : (
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={responseTime}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="group" />
+                    <YAxis label={{ value: "Hours", angle: -90, position: "insideLeft" }} />
+                    <Tooltip />
+                    <Bar dataKey="avgResponseHours" fill="#3b82f6" name="Avg Response" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="avgResolutionHours" fill="#10b981" name="Avg Resolution" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -260,16 +284,20 @@ export default function MetricsPage() {
           <Card>
             <CardHeader><CardTitle>SLA by Priority</CardTitle></CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={sla.byPriority}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="priority" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="met" stackId="a" fill="#10b981" name="Met" />
-                  <Bar dataKey="breached" stackId="a" fill="#ef4444" name="Breached" />
-                </BarChart>
-              </ResponsiveContainer>
+              {sla.byPriority.length === 0 ? (
+                <EmptyChart message="No SLA data recorded yet." />
+              ) : (
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={sla.byPriority}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="priority" />
+                    <YAxis />
+                    <Tooltip />
+                    <Bar dataKey="met" stackId="a" fill="#10b981" name="Met" />
+                    <Bar dataKey="breached" stackId="a" fill="#ef4444" name="Breached" />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </CardContent>
           </Card>
         </div>

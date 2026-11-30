@@ -1,27 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth0 } from "@/lib/auth0";
-import { getApiUrl } from "@/lib/api-url";
+import { proxySupportJson } from "@/lib/bff-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const API_URL = getApiUrl();
-  try {
-    const session = await auth0.getSession();
-    if (!session) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    const { token } = await auth0.getAccessToken();
-    const body = await req.json();
-    const res = await fetch(`${API_URL}/api/v1/support/users/admins`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json().catch(() => ({}));
-    return NextResponse.json(data, { status: res.status });
-  } catch (e: any) {
-    return NextResponse.json({ error: e?.message || "Failed to process" }, { status: 500 });
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
+  return proxySupportJson("/api/v1/support/users/admins", {
+    method: "POST",
+    body,
+    allowedRoles: ["SUPPORT_ADMIN"],
+    fallbackError: "Failed to add support admin",
+  });
 }

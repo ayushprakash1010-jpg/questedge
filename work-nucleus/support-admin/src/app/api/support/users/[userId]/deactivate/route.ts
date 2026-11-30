@@ -1,20 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth0 } from "@/lib/auth0";
-import { getApiUrl } from "@/lib/api-url";
-const API_URL = getApiUrl();
-export async function PATCH(req: NextRequest, { params }: { params: { userId: string } }) {
-  try {
-    const session = await auth0.getSession();
-    if (!session) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    const { token } = await auth0.getAccessToken();
-    const body = await req.json();
-    const res = await fetch(`${API_URL}/api/v1/support/users/${params.userId}/deactivate`, {
-      method: "PATCH",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    return NextResponse.json(await res.json(), { status: res.status });
-  } catch {
-    return NextResponse.json({ error: "Failed to process" }, { status: 500 });
+import { proxySupportJson } from "@/lib/bff-auth";
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ userId: string }> | { userId: string } },
+) {
+  const { userId } = await Promise.resolve(params);
+  const body = await req.json().catch(() => ({}));
+  if (body !== null && typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
+  return proxySupportJson(
+    `/api/v1/support/users/${encodeURIComponent(userId)}/deactivate`,
+    {
+      method: "PATCH",
+      body,
+      allowedRoles: ["SUPPORT_ADMIN"],
+      fallbackError: "Failed to deactivate user",
+    },
+  );
 }

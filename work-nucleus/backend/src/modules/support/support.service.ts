@@ -1,10 +1,20 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { HiringPlanStatus, ApplicationStatus } from '@prisma/client';
+import { HiringPlanStatus, ApplicationStatus, Prisma } from '@prisma/client';
+import { SupportAnalyticsService } from './support-analytics.service';
 
 @Injectable()
 export class SupportService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly analyticsService?: SupportAnalyticsService,
+  ) {}
+
+  private async computeMissingOrgHealth(orgIds: string[]) {
+    if (!orgIds.length || !this.analyticsService) return [];
+    const { results } = await this.analyticsService.computeOrgHealth(orgIds);
+    return results;
+  }
 
   async getDashboard() {
     const [
@@ -100,7 +110,14 @@ export class SupportService {
       select: { orgId: true, healthScore: true, riskFlags: true },
     });
 
-    const healthMap = new Map(latestHealth.map((h) => [h.orgId, h]));
+    const healthMap = new Map<string, { healthScore: number; riskFlags: Prisma.JsonValue }>(
+      latestHealth.map((h) => [h.orgId, h]),
+    );
+
+    const missingOrgIds = orgIds.filter((id) => !healthMap.has(id));
+    for (const computed of await this.computeMissingOrgHealth(missingOrgIds)) {
+      healthMap.set(computed.orgId, computed);
+    }
 
     const data = orgs.map((org) => ({
       ...org,
@@ -155,12 +172,15 @@ export class SupportService {
         }),
       ]);
 
+    const resolvedHealth =
+      latestHealth ?? (await this.computeMissingOrgHealth([orgId]))[0] ?? null;
+
     return {
       ...org,
       activePlans,
       activeUsers,
       openTickets,
-      latestHealth,
+      latestHealth: resolvedHealth,
     };
   }
 
@@ -247,7 +267,8 @@ export class SupportService {
       where: { orgId, metricDate: { gte: startDate } },
       orderBy: { metricDate: 'asc' },
     });
+    if (metrics.length > 0) return metrics;
 
-    return metrics;
+    return this.computeMissingOrgHealth([orgId]);
   }
 }

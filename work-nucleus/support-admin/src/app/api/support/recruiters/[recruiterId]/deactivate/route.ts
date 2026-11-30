@@ -16,6 +16,7 @@ export async function PATCH(
     {
       method: "PATCH",
       body,
+      allowedRoles: ["SUPPORT_ADMIN"],
       fallbackError: "Failed to deactivate recruiter",
     },
   );

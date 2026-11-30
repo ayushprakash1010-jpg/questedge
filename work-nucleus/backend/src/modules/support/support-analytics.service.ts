@@ -185,6 +185,16 @@ export class SupportAnalyticsService {
     });
 
     const metricsMap = new Map(latestMetrics.map((m) => [m.orgId, m]));
+    const missingOrgIds = orgs
+      .filter((o) => !metricsMap.has(o.id))
+      .map((o) => o.id);
+
+    if (missingOrgIds.length > 0) {
+      const { results } = await this.computeOrgHealth(missingOrgIds);
+      for (const metric of results) {
+        metricsMap.set(metric.orgId, metric);
+      }
+    }
 
     return orgs.map((org) => ({
       ...org,
@@ -196,10 +206,14 @@ export class SupportAnalyticsService {
     const sixMonthsAgo = new Date();
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
-    return this.prisma.orgHealthMetric.findMany({
+    const metrics = await this.prisma.orgHealthMetric.findMany({
       where: { orgId, metricDate: { gte: sixMonthsAgo } },
       orderBy: { metricDate: 'asc' },
     });
+    if (metrics.length > 0) return metrics;
+
+    const { results } = await this.computeOrgHealth([orgId]);
+    return results;
   }
 
   async getRepPerformance() {
@@ -251,8 +265,13 @@ export class SupportAnalyticsService {
     return repStats.sort((a, b) => b.resolvedTickets - a.resolvedTickets);
   }
 
-  async computeOrgHealth() {
+  async computeOrgHealth(orgIds?: string[]) {
+    if (orgIds !== undefined && orgIds.length === 0) {
+      return { computed: 0, results: [] };
+    }
+
     const orgs = await this.prisma.organization.findMany({
+      ...(orgIds ? { where: { id: { in: orgIds } } } : {}),
       select: { id: true },
     });
 
@@ -322,27 +341,35 @@ export class SupportAnalyticsService {
 
         score = Math.max(0, Math.min(100, score));
 
-        return this.prisma.orgHealthMetric.upsert({
-          where: { orgId_metricDate: { orgId: org.id, metricDate: today } },
-          create: {
-            orgId: org.id,
-            metricDate: today,
-            activeUsers,
-            hiringPlanCount: hiringPlans,
-            openRoles: totalRoles - filledRoles,
-            fillRate,
-            healthScore: score,
-            riskFlags,
-          },
-          update: {
-            activeUsers,
-            hiringPlanCount: hiringPlans,
-            openRoles: totalRoles - filledRoles,
-            fillRate,
-            healthScore: score,
-            riskFlags,
-          },
-        });
+        const payload = {
+          activeUsers,
+          hiringPlanCount: hiringPlans,
+          openRoles: totalRoles - filledRoles,
+          fillRate,
+          healthScore: score,
+          riskFlags,
+        };
+
+        try {
+          return await this.prisma.orgHealthMetric.upsert({
+            where: { orgId_metricDate: { orgId: org.id, metricDate: today } },
+            create: {
+              orgId: org.id,
+              metricDate: today,
+              ...payload,
+            },
+            update: payload,
+          });
+        } catch (err: any) {
+          // Concurrent first-time requests on the same day can race on insert.
+          if (err?.code === 'P2002') {
+            return this.prisma.orgHealthMetric.update({
+              where: { orgId_metricDate: { orgId: org.id, metricDate: today } },
+              data: payload,
+            });
+          }
+          throw err;
+        }
       }),
     );
 

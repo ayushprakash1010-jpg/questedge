@@ -74,15 +74,15 @@ export function SupportSidebar() {
   const isAdmin = profile?.role === "SUPPORT_ADMIN";
 
   return (
-    <aside className="flex h-full w-64 flex-col border-r bg-card">
-      <div className="flex h-16 items-center border-b px-6">
+    <aside className="flex h-full w-64 shrink-0 flex-col overflow-hidden border-r bg-card">
+      <div className="flex h-14 shrink-0 items-center border-b px-6">
         <Link href="/" className="flex items-center gap-2">
           <Headset className="h-5 w-5 text-primary" />
           <span className="text-xl font-bold">QuestEdge Admin</span>
         </Link>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-4 space-y-5">
+      <nav className="min-h-0 flex-1 overflow-y-auto p-3 space-y-4">
         {navGroups.map((group) => (
           <div key={group.label ?? "root"}>
             {group.label && (
@@ -119,9 +119,9 @@ export function SupportSidebar() {
         ))}
       </nav>
 
-      <div className="space-y-2 border-t p-4">
+      <div className="shrink-0 space-y-1.5 border-t p-3">
         {profile && (
-          <div className="mb-3 px-1 text-xs text-muted-foreground">
+          <div className="mb-2 px-1 text-xs text-muted-foreground">
             <p className="font-medium text-foreground truncate">{profile.name}</p>
             <p className="truncate">{profile.role}</p>
           </div>

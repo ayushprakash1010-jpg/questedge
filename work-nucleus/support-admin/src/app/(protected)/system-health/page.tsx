@@ -14,7 +14,7 @@ interface HealthStatus {
 
 function StatusIcon({ status }: { status?: string }) {
   const s = status?.toLowerCase();
-  if (!s || s === "ok" || s === "up" || s === "healthy" || s === "in-memory")
+  if (!s || s === "ok" || s === "up" || s === "healthy" || s === "in-memory" || s === "configured")
     return <CheckCircle2 className="h-5 w-5 text-green-500" />;
   if (status === "degraded" || status === "not_configured")
     return <AlertTriangle className="h-5 w-5 text-amber-500" />;
@@ -25,6 +25,8 @@ function StatusBadge({ status }: { status?: string }) {
   const s = status?.toLowerCase() ?? "unknown";
   if (s === "ok" || s === "up" || s === "healthy")
     return <span className="inline-flex items-center rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-xs font-medium text-green-700">Healthy</span>;
+  if (s === "configured")
+    return <span className="inline-flex items-center rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-xs font-medium text-green-700">Configured</span>;
   if (s === "in-memory")
     return <span className="inline-flex items-center rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-medium text-blue-700">In-Memory (Active)</span>;
   if (s === "not_configured")
