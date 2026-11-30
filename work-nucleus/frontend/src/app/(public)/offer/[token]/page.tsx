@@ -205,9 +205,30 @@ function PublicOfferContent() {
             {comp ? (
               <div className="grid sm:grid-cols-2 gap-4">
                 <CompRow label="Fixed (annual)" value={`${comp.currency} ${formatINR(comp.fixedAnnual)}`} />
-                <CompRow label="Variable (annual)" value={`${comp.currency} ${formatINR(comp.variableAnnual)}`} />
-                <CompRow label="Joining bonus" value={`${comp.currency} ${formatINR(comp.joiningBonus)}`} />
-                <CompRow label="Retention bonus" value={`${comp.currency} ${formatINR(comp.retentionBonus)}`} />
+                {Number(comp.variableAnnual) > 0 && (
+                  <CompRow label="Variable (annual)" value={`${comp.currency} ${formatINR(comp.variableAnnual)}`} />
+                )}
+                {Number(comp.joiningBonus) > 0 && (
+                  <CompRow label="Joining bonus" value={`${comp.currency} ${formatINR(comp.joiningBonus)}`} />
+                )}
+                {Number(comp.retentionBonus) > 0 && (
+                  <CompRow label="Retention bonus" value={`${comp.currency} ${formatINR(comp.retentionBonus)}`} />
+                )}
+                <CompRow
+                  label={
+                    Number(comp.joiningBonus) > 0 || Number(comp.retentionBonus) > 0
+                      ? "Total compensation"
+                      : "Total annual CTC"
+                  }
+                  value={`${comp.currency} ${formatINR(
+                    String(
+                      Number(comp.fixedAnnual || 0) +
+                        Number(comp.variableAnnual || 0) +
+                        Number(comp.joiningBonus || 0) +
+                        Number(comp.retentionBonus || 0)
+                    )
+                  )}`}
+                />
               </div>
             ) : (
               <p className="text-slate-500">Compensation details will be shared in the formal letter.</p>

@@ -129,7 +129,15 @@ export class OfferRenderService {
         ctx,
       );
       const compHtml = offer.compensation
-        ? `<p><strong>Fixed Annual:</strong> ${offer.compensation.currency} ${offer.compensation.fixedAnnual.toString()} | <strong>Variable:</strong> ${offer.compensation.currency} ${offer.compensation.variableAnnual.toString()}</p>`
+        ? `<p><strong>Fixed Annual:</strong> ${offer.compensation.currency} ${Number(offer.compensation.fixedAnnual).toLocaleString('en-IN')}${
+            Number(offer.compensation.variableAnnual || 0) > 0
+              ? ` | <strong>Variable:</strong> ${offer.compensation.currency} ${Number(offer.compensation.variableAnnual).toLocaleString('en-IN')}`
+              : ''
+          }${
+            Number(offer.compensation.joiningBonus || 0) > 0
+              ? ` | <strong>Joining Bonus:</strong> ${offer.compensation.currency} ${Number(offer.compensation.joiningBonus).toLocaleString('en-IN')}`
+              : ''
+          }</p>`
         : '';
       bodyHtml = `${renderedCustom}${compHtml}`;
     }

@@ -200,28 +200,43 @@ export async function renderOfferPdfBuffer(
   // Render structured compensation table only if body text does not already spell it out
   const rawPlain = blocks.map((b) => b.text).join(' ');
   if (args.compensation && !/fixed annual/i.test(rawPlain)) {
+    const fmt = (raw: string | undefined) => {
+      const n = Number(raw || 0);
+      return Number.isFinite(n) ? n.toLocaleString('en-IN') : String(raw || '0');
+    };
     const compRows: Array<[string, string]> = [
-      [
-        'Fixed Annual',
-        `${args.compensation.currency} ${args.compensation.fixedAnnual}`,
-      ],
-      [
-        'Variable Annual',
-        `${args.compensation.currency} ${args.compensation.variableAnnual}`,
-      ],
+      ['Fixed Annual', `${args.compensation.currency} ${fmt(args.compensation.fixedAnnual)}`],
     ];
+    if (Number(args.compensation.variableAnnual) > 0) {
+      compRows.push([
+        'Variable Annual',
+        `${args.compensation.currency} ${fmt(args.compensation.variableAnnual)}`,
+      ]);
+    }
     if (Number(args.compensation.joiningBonus) > 0) {
       compRows.push([
         'Joining Bonus',
-        `${args.compensation.currency} ${args.compensation.joiningBonus}`,
+        `${args.compensation.currency} ${fmt(args.compensation.joiningBonus)}`,
       ]);
     }
     if (Number(args.compensation.retentionBonus) > 0) {
       compRows.push([
         'Retention Bonus',
-        `${args.compensation.currency} ${args.compensation.retentionBonus}`,
+        `${args.compensation.currency} ${fmt(args.compensation.retentionBonus)}`,
       ]);
     }
+    const totalPackage =
+      Number(args.compensation.fixedAnnual || 0) +
+      Number(args.compensation.variableAnnual || 0) +
+      Number(args.compensation.joiningBonus || 0) +
+      Number(args.compensation.retentionBonus || 0);
+    const hasOneTimeBonus =
+      Number(args.compensation.joiningBonus || 0) > 0 ||
+      Number(args.compensation.retentionBonus || 0) > 0;
+    compRows.push([
+      hasOneTimeBonus ? 'Total Compensation' : 'Total Annual CTC',
+      `${args.compensation.currency} ${totalPackage.toLocaleString('en-IN')}`,
+    ]);
 
     const rowHeight = 18;
     const boxHeight = compRows.length * rowHeight + 28;

@@ -24,7 +24,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 
 // Offer detail surface — design-system-v2/ui-kit/07-Offer-Letter.html.
 // Two-pane layout: 340 px form/metadata column on the left, serif letter
@@ -131,6 +130,12 @@ export default function OfferDetailPage() {
       const data = await res.json().catch(() => null);
       if (path === "/send") {
         toast.success(data?.message || "Offer sent to candidate");
+      } else if (path === "/render") {
+        toast.success(`Rendered offer PDF v${data?.version ?? ""}`.trim());
+      } else if (path === "/submit") {
+        toast.success("Offer submitted for approval");
+      } else if (path === "/approve") {
+        toast.success("Approval action recorded");
       }
       await refresh();
     } catch (err) {
@@ -333,11 +338,11 @@ function FormColumn({
             <>
               <div className="grid grid-cols-2 gap-2">
                 <FormField
-                  label="Fixed (LPA)"
+                  label="Fixed (Annual)"
                   value={`${comp.currency} ${money(comp.fixedAnnual)}`}
                 />
                 <FormField
-                  label="Variable (LPA)"
+                  label="Variable (Annual)"
                   value={`${comp.currency} ${money(comp.variableAnnual)}`}
                 />
               </div>
@@ -733,9 +738,17 @@ function LetterPreviewColumn({
       }),
     []
   );
-  const totalFixed = comp
-    ? Number(comp.fixedAnnual) + Number(comp.variableAnnual)
+  const totalCompensation = comp
+    ? Number(comp.fixedAnnual || 0) +
+      Number(comp.variableAnnual || 0) +
+      Number(comp.joiningBonus || 0) +
+      Number(comp.retentionBonus || 0)
     : 0;
+  const hasOneTimeBonus = comp
+    ? Number(comp.joiningBonus || 0) > 0 || Number(comp.retentionBonus || 0) > 0
+    : false;
+  const orgDisplayName = offer.organization?.name || "our team";
+  const aiHasGreeting = Boolean(aiBody && /^\s*dear\b/i.test(aiBody));
 
   return (
     <div className="flex flex-1 overflow-y-auto bg-slate-100 p-8 lg:p-10">
@@ -793,9 +806,12 @@ function LetterPreviewColumn({
           </p>
 
           {/* Greeting + paragraph */}
-          <p className="mb-4 text-sm leading-loose text-slate-700">
-            Dear <PlaceholderField>{c.name.split(" ")[0]}</PlaceholderField>,
-          </p>
+          {!aiHasGreeting && (
+            <p className="mb-4 text-sm leading-loose text-slate-700">
+              Dear{" "}
+              <PlaceholderField>{c.name.split(" ")[0]}</PlaceholderField>,
+            </p>
+          )}
 
           {/* AI-drafted body (editable) — replaces the static paragraph when present */}
           {aiBody !== null ? (
@@ -841,10 +857,12 @@ function LetterPreviewColumn({
               </thead>
               <tbody>
                 <CompRow label="Fixed Base Salary" value={comp.fixedAnnual} />
-                <CompRow
-                  label="Variable Performance Pay"
-                  value={comp.variableAnnual}
-                />
+                {Number(comp.variableAnnual) > 0 && (
+                  <CompRow
+                    label="Variable Performance Pay"
+                    value={comp.variableAnnual}
+                  />
+                )}
                 {Number(comp.joiningBonus) > 0 && (
                   <CompRow
                     label="Joining Bonus (one-time)"
@@ -859,10 +877,10 @@ function LetterPreviewColumn({
                 )}
                 <tr>
                   <td className="px-3.5 py-2.5 text-sm font-bold text-indigo-700">
-                    Total Fixed CTC
+                    {hasOneTimeBonus ? "Total Compensation" : "Total Annual CTC"}
                   </td>
                   <td className="px-3.5 py-2.5 text-right text-sm font-bold text-indigo-700">
-                    {money(String(totalFixed))}
+                    {money(String(totalCompensation))}
                   </td>
                 </tr>
               </tbody>
@@ -885,7 +903,7 @@ function LetterPreviewColumn({
           )}
           <p className="mb-4 text-sm leading-loose text-slate-700">
             We look forward to having you on the team and are confident you will
-            make a significant contribution to QuestEdge.
+            make a significant contribution to {orgDisplayName}.
           </p>
 
           {/* Signature */}
@@ -898,12 +916,14 @@ function LetterPreviewColumn({
             >
               Authorised Signatory
             </p>
-            <p
-              className="text-xs text-slate-400"
-              style={{ fontFamily: "var(--font-sans)" }}
-            >
-              QuestEdge Technologies
-            </p>
+            {offer.organization?.name && (
+              <p
+                className="text-xs text-slate-400"
+                style={{ fontFamily: "var(--font-sans)" }}
+              >
+                {offer.organization.name}
+              </p>
+            )}
           </div>
 
           <div
@@ -921,7 +941,7 @@ function LetterPreviewColumn({
 
 function PlaceholderField({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-[3px] bg-gradient-to-r from-indigo-50 to-indigo-100 px-1 font-semibold text-indigo-700">
+    <span className="rounded-[3px] bg-gradient-to-r from-indigo-50 to-indigo-100 px-0.5 font-semibold text-indigo-700">
       {children}
     </span>
   );
