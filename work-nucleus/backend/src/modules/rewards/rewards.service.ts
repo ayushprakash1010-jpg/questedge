@@ -279,7 +279,7 @@ export class RewardsService {
             recruiterId: ref.recruiterId,
             mandateId: ref.mandateId,
             orgId: ref.mandate.orgId,
-            rewardAmount: ref.mandate.referralRewardAmount || 20000,
+            rewardAmount: calculateReferralReward(ref.mandate) || 20000,
             currency: ref.mandate.currency || 'INR',
             status: 'PENDING_APPROVAL',
             hiredAt: ref.updatedAt,

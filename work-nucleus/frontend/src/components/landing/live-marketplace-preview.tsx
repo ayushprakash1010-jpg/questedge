@@ -4,7 +4,11 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { AnimatePresence } from "framer-motion";
 import { Search, ArrowRight } from "lucide-react";
-import { publicDiscoverMandates, Mandate } from "@/lib/marketplace-api";
+import {
+  formatMandateRewardLabel,
+  publicDiscoverMandates,
+  Mandate,
+} from "@/lib/marketplace-api";
 import { MarketplaceCard } from "./marketplace-card";
 import { MarketplaceModal } from "./marketplace-modal";
 
@@ -127,10 +131,16 @@ export function LiveMarketplacePreview() {
     return `₹${(minVal / 100000).toFixed(0)}L - ₹${(maxVal / 100000).toFixed(0)}L`;
   };
 
-  const formatBounty = (reward?: number | null) => {
+  const formatBounty = (
+    reward?: number | null,
+    _max?: number | null,
+    _fallbackIndex?: number,
+    rewardType?: string | null,
+    currency?: string | null,
+  ) => {
     const val = Number(reward || 0);
     if (val <= 0) return "Bounty on Hire";
-    return `₹${val.toLocaleString("en-IN")}`;
+    return formatMandateRewardLabel(val, rewardType, currency);
   };
 
   useEffect(() => {
@@ -168,7 +178,13 @@ export function LiveMarketplacePreview() {
         (m.organization?.name && m.organization.name.toLowerCase().includes(searchQuery.toLowerCase()));
 
       if (activeCategory === "high-bounty") {
-        return matchesSearch && (Number(m.referralRewardAmount) || 0) >= 90000;
+        const rawReward = Number(m.referralRewardAmount) || 0;
+        const compBase = Number(m.compensationMax || m.compensationMin || 0);
+        const estimatedReward =
+          m.referralRewardType === "PERCENTAGE" && compBase > 0
+            ? (rawReward / 100) * compBase
+            : rawReward;
+        return matchesSearch && estimatedReward >= 90000;
       }
       if (activeCategory === "remote") {
         return matchesSearch && m.workModel?.toLowerCase() === "remote";

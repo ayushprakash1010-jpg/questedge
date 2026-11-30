@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  formatMandateRewardLabel,
   getPendingConsents,
   getMyApplications,
   respondToConsent,
@@ -274,12 +275,16 @@ export default function CandidateReferralsPage() {
                               </div>
                             </div>
 
-                            {mandate?.referralRewardAmount && (
+                            {Number(mandate?.referralRewardAmount) > 0 && (
                               <div className="mt-3 flex items-center gap-2 text-sm">
                                 <span className="text-amber-600 font-medium">
-                                  {mandate.referralRewardType === "PERCENTAGE"
-                                    ? `🏆 ${mandate.referralRewardAmount}% of CTC referral reward if hired`
-                                    : `🏆 ₹${mandate.referralRewardAmount.toLocaleString()} referral reward if hired`}
+                                  🏆{" "}
+                                  {formatMandateRewardLabel(
+                                    mandate.referralRewardAmount,
+                                    mandate.referralRewardType,
+                                    mandate.currency,
+                                  )}{" "}
+                                  referral reward if hired
                                 </span>
                               </div>
                             )}

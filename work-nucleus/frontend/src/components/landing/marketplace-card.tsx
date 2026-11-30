@@ -9,7 +9,13 @@ interface MarketplaceCardProps {
   index: number;
   onViewRole: (mandate: Mandate) => void;
   formatCtc: (min?: number | null, max?: number | null, fallbackIndex?: number) => string;
-  formatBounty: (reward?: number | null, max?: number | null, fallbackIndex?: number) => string;
+  formatBounty: (
+    reward?: number | null,
+    max?: number | null,
+    fallbackIndex?: number,
+    rewardType?: string | null,
+    currency?: string | null,
+  ) => string;
 }
 
 function formatLocationLine(location?: string | null, workModel?: string | null) {
@@ -106,7 +112,13 @@ export function MarketplaceCard({
               Referral Bounty
             </span>
             <span className="text-sm font-extrabold text-indigo-600">
-              {formatBounty(mandate.referralRewardAmount, mandate.compensationMax, index)}
+              {formatBounty(
+                mandate.referralRewardAmount,
+                mandate.compensationMax,
+                index,
+                mandate.referralRewardType,
+                mandate.currency,
+              )}
             </span>
           </div>
         </div>

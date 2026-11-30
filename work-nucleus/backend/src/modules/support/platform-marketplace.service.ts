@@ -57,6 +57,8 @@ export class PlatformMarketplaceService {
         status: m.status,
         participationType: m.participationType,
         referralRewardAmount: m.referralRewardAmount,
+        referralRewardType: m.referralRewardType,
+        currency: m.currency,
         numberOfOpenings: m.numberOfOpenings,
         location: m.location,
         workModel: m.workModel,

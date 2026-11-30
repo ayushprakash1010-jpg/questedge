@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  formatMandateRewardLabel,
   getCandidateProfile,
   getMyApplications,
   getPendingConsents,
@@ -126,10 +127,12 @@ function SavedJobRow({ job }: { job: any }) {
         </p>
         <p className="truncate text-[11px] text-slate-400">
           {mandate.organization?.name}
-          {mandate.referralRewardAmount
-            ? mandate.referralRewardType === "PERCENTAGE"
-              ? ` · ${mandate.referralRewardAmount}% reward`
-              : ` · ₹${mandate.referralRewardAmount.toLocaleString()} reward`
+          {Number(mandate.referralRewardAmount) > 0
+            ? ` · ${formatMandateRewardLabel(
+                mandate.referralRewardAmount,
+                mandate.referralRewardType,
+                mandate.currency,
+              )} reward`
             : ""}
         </p>
       </div>

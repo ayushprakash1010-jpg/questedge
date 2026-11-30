@@ -277,7 +277,10 @@ export class RecruiterService {
             select: {
               id: true,
               title: true,
+              compensationMin: true,
+              compensationMax: true,
               referralRewardAmount: true,
+              referralRewardType: true,
               currency: true,
               status: true,
               organization: { select: { name: true } },

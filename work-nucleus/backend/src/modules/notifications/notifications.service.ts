@@ -1342,6 +1342,8 @@ export class NotificationsService {
                 status: true,
                 numberOfOpenings: true,
                 referralRewardAmount: true,
+                referralRewardType: true,
+                currency: true,
                 publishedAt: true,
                 filledAt: true,
                 createdAt: true,
@@ -1652,17 +1654,26 @@ export class NotificationsService {
           m.referralRewardAmount !== null &&
           m.referralRewardAmount !== undefined &&
           Number(m.referralRewardAmount) > 0;
+        const currSymbol =
+          m.currency === 'USD'
+            ? '$'
+            : m.currency === 'GBP'
+              ? '£'
+              : m.currency === 'EUR'
+                ? '€'
+                : '₹';
+        const bountyLabel = hasBounty
+          ? m.referralRewardType === 'PERCENTAGE'
+            ? ` and ${Number(m.referralRewardAmount)}% of CTC referral bounty`
+            : ` and ${currSymbol}${Number(m.referralRewardAmount).toLocaleString('en-IN')} referral bounty`
+          : '';
         items.push({
           id: `comp-mandate-active-${m.id}`,
           type: 'MANDATE',
           title: `Mandate Live: ${m.title}`,
           body: `${m.title} is published with ${openings} ${
             openings === 1 ? 'opening' : 'openings'
-          }${
-            hasBounty
-              ? ` and ₹${Number(m.referralRewardAmount).toLocaleString('en-IN')} referral bounty`
-              : ''
-          }.`,
+          }${bountyLabel}.`,
           read: false,
           entityType: 'MANDATE',
           entityId: m.id,

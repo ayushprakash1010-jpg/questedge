@@ -9,7 +9,13 @@ interface MarketplaceModalProps {
   mandate: Mandate;
   onClose: () => void;
   formatCtc: (min?: number | null, max?: number | null, fallbackIndex?: number) => string;
-  formatBounty: (reward?: number | null, max?: number | null, fallbackIndex?: number) => string;
+  formatBounty: (
+    reward?: number | null,
+    max?: number | null,
+    fallbackIndex?: number,
+    rewardType?: string | null,
+    currency?: string | null,
+  ) => string;
 }
 
 export function MarketplaceModal({
@@ -141,7 +147,13 @@ export function MarketplaceModal({
               Referral Bounty Pool
             </span>
             <span className="text-base font-extrabold text-indigo-600">
-              {formatBounty(mandate.referralRewardAmount, mandate.compensationMax)}
+              {formatBounty(
+                mandate.referralRewardAmount,
+                mandate.compensationMax,
+                undefined,
+                mandate.referralRewardType,
+                mandate.currency,
+              )}
             </span>
           </div>
         </div>

@@ -30,6 +30,9 @@ export interface MandateMatchItem {
     mandatorySkills: string[];
     preferredSkills: string[];
     referralRewardAmount: number | null;
+    referralRewardType?: string | null;
+    compensationMin?: number | null;
+    compensationMax?: number | null;
     currency: string;
     status?: string;
     acceptsDirectApply?: boolean;

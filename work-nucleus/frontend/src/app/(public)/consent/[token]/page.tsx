@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { respondToConsent } from "@/lib/marketplace-api";
+import { formatMandateRewardLabel, respondToConsent } from "@/lib/marketplace-api";
 import { getClientApiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { BrandLoader } from "@/components/ui/brand-loader";
@@ -37,6 +37,7 @@ interface ConsentData {
       location?: string;
       workModel?: string;
       referralRewardAmount?: number;
+      referralRewardType?: string;
       currency?: string;
       organization: { name: string };
     };
@@ -232,18 +233,15 @@ export default function ConsentPage() {
             </div>
 
             {/* Reward info */}
-            {mandate.referralRewardAmount && (
+            {Number(mandate.referralRewardAmount) > 0 && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800 flex items-center gap-2">
                 🏆 The recruiter earns{" "}
                 <strong>
-                  {mandate.currency === "USD"
-                    ? "$"
-                    : mandate.currency === "GBP"
-                    ? "£"
-                    : mandate.currency === "EUR"
-                    ? "€"
-                    : "₹"}
-                  {Number(mandate.referralRewardAmount).toLocaleString("en-IN")}
+                  {formatMandateRewardLabel(
+                    mandate.referralRewardAmount,
+                    mandate.referralRewardType,
+                    mandate.currency,
+                  )}
                 </strong>{" "}
                 if you are successfully hired
               </div>

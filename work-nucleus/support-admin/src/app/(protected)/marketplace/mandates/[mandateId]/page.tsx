@@ -16,7 +16,11 @@ interface MandateDetail {
   salaryMin?: number;
   salaryMax?: number;
   salaryCurrency?: string;
+  compensationMin?: number;
+  compensationMax?: number;
+  currency?: string;
   referralRewardAmount?: number;
+  referralRewardType?: string;
   numberOfOpenings: number;
   publishedAt?: string;
   createdAt: string;
@@ -127,13 +131,17 @@ export default function MandateDetailPage() {
                 { label: "Location", value: mandate.location ?? "—" },
                 {
                   label: "Salary Range",
-                  value: mandate.salaryMin && mandate.salaryMax
-                    ? `₹${mandate.salaryMin.toLocaleString()} – ₹${mandate.salaryMax.toLocaleString()} ${mandate.salaryCurrency ?? ""}`
+                  value: (mandate.salaryMin ?? mandate.compensationMin) && (mandate.salaryMax ?? mandate.compensationMax)
+                    ? `₹${Number(mandate.salaryMin ?? mandate.compensationMin).toLocaleString("en-IN")} – ₹${Number(mandate.salaryMax ?? mandate.compensationMax).toLocaleString("en-IN")} ${mandate.salaryCurrency ?? mandate.currency ?? ""}`
                     : "—",
                 },
                 {
                   label: "Referral Reward",
-                  value: mandate.referralRewardAmount ? `₹${mandate.referralRewardAmount.toLocaleString()}` : "—",
+                  value: mandate.referralRewardAmount
+                    ? mandate.referralRewardType === "PERCENTAGE"
+                      ? `${Number(mandate.referralRewardAmount)}% of CTC`
+                      : `${(mandate.salaryCurrency ?? mandate.currency) === "USD" ? "$" : (mandate.salaryCurrency ?? mandate.currency) === "GBP" ? "£" : (mandate.salaryCurrency ?? mandate.currency) === "EUR" ? "€" : "₹"}${Number(mandate.referralRewardAmount).toLocaleString("en-IN")}`
+                    : "—",
                 },
                 { label: "Published", value: mandate.publishedAt ? new Date(mandate.publishedAt).toLocaleDateString() : "Not published" },
                 { label: "Created", value: new Date(mandate.createdAt).toLocaleDateString() },

@@ -12,6 +12,8 @@ interface Mandate {
   status: string;
   participationType: string;
   referralRewardAmount?: number;
+  referralRewardType?: string;
+  currency?: string;
   numberOfOpenings: number;
   participationCount: number;
   referralCount: number;
@@ -110,7 +112,11 @@ export default function MandatesPage() {
                       <td className="px-4 py-3 text-center text-muted-foreground">{m.numberOfOpenings}</td>
                       <td className="px-4 py-3 text-center text-muted-foreground">{m.referralCount}</td>
                       <td className="px-4 py-3 text-muted-foreground text-xs">
-                        {m.referralRewardAmount ? `₹${m.referralRewardAmount.toLocaleString()}` : "—"}
+                        {m.referralRewardAmount
+                          ? m.referralRewardType === "PERCENTAGE"
+                            ? `${Number(m.referralRewardAmount)}% of CTC`
+                            : `${m.currency === "USD" ? "$" : m.currency === "GBP" ? "£" : m.currency === "EUR" ? "€" : "₹"}${Number(m.referralRewardAmount).toLocaleString("en-IN")}`
+                          : "—"}
                       </td>
                       <td className="px-4 py-3">
                         <Link href={`/marketplace/mandates/${m.id}`} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">

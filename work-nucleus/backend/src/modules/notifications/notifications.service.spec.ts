@@ -774,5 +774,36 @@ describe('NotificationsService', () => {
       const compAfterRestart = await fourthService.getUnreadCount(companyAdmin);
       expect(compAfterRestart.unreadCount).toBe(0);
     });
+
+    it('formats PERCENTAGE referral bounties as % of CTC instead of currency in mandate notifications', async () => {
+      prisma.mandate.findMany.mockResolvedValue([
+        {
+          id: 'm-pct-1',
+          title: 'Senior Frontend Engineer',
+          status: 'ACTIVE',
+          numberOfOpenings: 1,
+          referralRewardAmount: 8.33,
+          referralRewardType: 'PERCENTAGE',
+          currency: 'INR',
+          publishedAt: new Date('2026-11-30T05:00:00Z'),
+          createdAt: new Date('2026-11-30T05:00:00Z'),
+          updatedAt: new Date('2026-11-30T05:00:00Z'),
+        },
+      ]);
+
+      const feed = await service.findAll(
+        {
+          id: 'comp-user-pct',
+          orgId: 'org-pct',
+          role: 'ADMIN',
+          userType: 'COMPANY_ADMIN',
+        },
+        { page: 1, limit: 30 },
+      );
+
+      const liveNotice = feed.data.find((i: any) => i.id === 'comp-mandate-active-m-pct-1');
+      expect(liveNotice?.body).toContain('8.33% of CTC referral bounty');
+      expect(liveNotice?.body).not.toContain('₹8.33');
+    });
   });
 });

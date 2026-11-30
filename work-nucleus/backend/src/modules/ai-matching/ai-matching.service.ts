@@ -184,6 +184,13 @@ export class AiMatchingService {
             referralRewardAmount: mandate.referralRewardAmount
               ? Number(mandate.referralRewardAmount)
               : null,
+            referralRewardType: mandate.referralRewardType || 'FIXED',
+            compensationMin: mandate.compensationMin
+              ? Number(mandate.compensationMin)
+              : null,
+            compensationMax: mandate.compensationMax
+              ? Number(mandate.compensationMax)
+              : null,
             currency: mandate.currency || 'INR',
             organization: mandate.organization,
           },

@@ -480,7 +480,10 @@ export class ReferralsService {
           select: {
             title: true,
             organization: { select: { name: true } },
+            compensationMin: true,
+            compensationMax: true,
             referralRewardAmount: true,
+            referralRewardType: true,
             currency: true,
           },
         },

@@ -1,5 +1,31 @@
 import { apiClient } from "@/lib/api";
 
+export function getCurrencySymbol(currency?: string | null): string {
+  switch ((currency || "INR").toUpperCase()) {
+    case "USD":
+      return "$";
+    case "GBP":
+      return "£";
+    case "EUR":
+      return "€";
+    default:
+      return "₹";
+  }
+}
+
+export function formatMandateRewardLabel(
+  amount?: number | string | null,
+  rewardType?: string | null,
+  currency?: string | null,
+): string {
+  const numeric = Number(amount || 0);
+  if (!Number.isFinite(numeric) || numeric <= 0) return "";
+  if (rewardType === "PERCENTAGE") {
+    return `${numeric}% of CTC`;
+  }
+  return `${getCurrencySymbol(currency)}${numeric.toLocaleString("en-IN")}`;
+}
+
 // ── Mandate Types ────────────────────────────────────────────────
 
 export interface Mandate {

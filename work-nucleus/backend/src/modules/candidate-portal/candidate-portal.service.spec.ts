@@ -743,5 +743,57 @@ describe('CandidatePortalService', () => {
         }),
       );
     });
+
+    it('includes referralRewardType and currency in getPendingConsents and previewConsent selects', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValue({
+        id: 'profile-uuid-1',
+        emailHash: null,
+        email: 'kushikumarithin@gmail.com',
+      });
+      prisma.candidateConsent.findMany = jest.fn().mockResolvedValue([]);
+      await service.getPendingConsents('profile-uuid-1');
+
+      expect(prisma.candidateConsent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            referral: expect.objectContaining({
+              include: expect.objectContaining({
+                mandate: expect.objectContaining({
+                  select: expect.objectContaining({
+                    referralRewardAmount: true,
+                    referralRewardType: true,
+                    currency: true,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      );
+
+      prisma.candidateConsent.findUnique.mockResolvedValueOnce({
+        id: 'c-prev-1',
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+      await service.previewConsent('tok-prev-1');
+
+      expect(prisma.candidateConsent.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            referral: expect.objectContaining({
+              include: expect.objectContaining({
+                mandate: expect.objectContaining({
+                  select: expect.objectContaining({
+                    referralRewardAmount: true,
+                    referralRewardType: true,
+                    currency: true,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      );
+    });
   });
 });
