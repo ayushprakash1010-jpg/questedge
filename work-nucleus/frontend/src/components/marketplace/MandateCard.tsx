@@ -4,17 +4,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getCandidateApplyState, getMandateDeadlineState } from "@/lib/mandate-utils";
+import { formatWebsiteDisplay, getSafeExternalUrl } from "@/lib/organization-utils";
 import { cn } from "@/lib/utils";
 import {
   MapPin,
   Briefcase,
   Users,
-  IndianRupee,
   Clock,
   Calendar,
   CheckCircle2,
   Building2,
   Sparkles,
+  Bookmark,
+  Globe,
+  ExternalLink,
+  ChevronRight,
 } from "lucide-react";
 
 export type MandateStatus = "DRAFT" | "ACTIVE" | "PAUSED" | "FILLED" | "CLOSED";
@@ -204,6 +208,8 @@ export function MandateCard({
     : null;
 
   const { isDeadlinePassed, deadlineText } = getMandateDeadlineState(applicationDeadline);
+  const safeWebsite = getSafeExternalUrl(organization?.website);
+  const companyPreview = viewAs !== "company" ? organization?.description?.trim() || "" : "";
   const candidateApplyState = getCandidateApplyState({
     status,
     applicationDeadline,
@@ -246,6 +252,23 @@ export function MandateCard({
                 <span className="text-xs text-slate-400">{department}</span>
               </>
             )}
+            {safeWebsite && viewAs !== "company" && (
+              <>
+                <span className="text-slate-300">·</span>
+                <a
+                  href={safeWebsite}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  title={`Visit ${formatWebsiteDisplay(safeWebsite)}`}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 hover:underline transition-colors"
+                >
+                  <Globe className="h-3 w-3 shrink-0" />
+                  <span className="truncate max-w-[130px]">{formatWebsiteDisplay(safeWebsite)}</span>
+                  <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-75" />
+                </a>
+              </>
+            )}
             {aiMatchScore !== undefined && (
               <span
                 className={cn(
@@ -265,8 +288,32 @@ export function MandateCard({
           <h3 className="font-semibold text-slate-900 text-base leading-tight truncate group-hover:text-indigo-700 transition-colors">
             {title}
           </h3>
+          {companyPreview && (
+            <p className="mt-1 text-xs text-slate-500 line-clamp-1">
+              {companyPreview}
+            </p>
+          )}
         </div>
-        <div className="flex-shrink-0">
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {viewAs === "candidate" && onSave && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSave(id);
+              }}
+              aria-label={isSaved ? "Remove from saved jobs" : "Save job"}
+              title={isSaved ? "Saved" : "Save job"}
+              className={cn(
+                "inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors",
+                isSaved
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                  : "border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-700"
+              )}
+            >
+              <Bookmark className={cn("h-3.5 w-3.5", isSaved && "fill-current")} />
+            </button>
+          )}
           <MandateStatusBadge status={status} isDeadlinePassed={isDeadlinePassed} />
         </div>
       </div>
@@ -330,7 +377,7 @@ export function MandateCard({
       </div>
 
       {/* Bottom row */}
-      <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
         <div className="flex items-center gap-3">
           {referralRewardAmount && referralRewardAmount > 0 ? (
             <RewardBadge
@@ -401,19 +448,34 @@ export function MandateCard({
 
           {viewAs === "candidate" && (
             <div className="flex items-center gap-1.5">
-              <Button
-                size="sm"
-                variant="outline"
-                className={cn(
-                  "h-7 px-2.5 text-xs font-semibold transition-all",
-                  isSaved
-                    ? "border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
-                    : "border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-                )}
-                onClick={() => onSave?.(id)}
-              >
-                {isSaved ? "Saved ✓" : "Save"}
-              </Button>
+              {onClick ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  title="View company profile, requirements & AI match"
+                  className="h-7 px-2.5 text-xs font-semibold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 hover:border-indigo-300 transition-all"
+                  onClick={() => onClick(id)}
+                >
+                  <span>Details</span>
+                  <ChevronRight className="h-3 w-3 ml-0.5" />
+                </Button>
+              ) : (
+                onSave && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className={cn(
+                      "h-7 px-2.5 text-xs font-semibold transition-all",
+                      isSaved
+                        ? "border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
+                        : "border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                    )}
+                    onClick={() => onSave(id)}
+                  >
+                    {isSaved ? "Saved ✓" : "Save"}
+                  </Button>
+                )
+              )}
               <Button
                 size="sm"
                 disabled={candidateApplyState.disabled}

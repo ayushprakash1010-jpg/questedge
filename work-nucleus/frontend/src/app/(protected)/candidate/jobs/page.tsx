@@ -13,6 +13,7 @@ import {
 } from "@/lib/marketplace-api";
 import { MandateCard } from "@/components/marketplace/MandateCard";
 import { AiMatchModal } from "@/components/marketplace/ai-match-modal";
+import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 import {
   Loader2,
   Search,
@@ -324,10 +325,10 @@ export default function CandidateJobsPage() {
               </h1>
               <p className="text-slate-400 text-sm md:text-base max-w-xl">
                 {viewMode === "saved"
-                  ? "Jobs you've bookmarked to revisit later. Click any card to inspect AI competency fit."
+                  ? "Jobs you've bookmarked to revisit later. Open any card to inspect company details and AI competency fit."
                   : viewMode === "ai"
-                  ? "Ranked in real time by QuestEdge AI based on your skills, experience, CTC expectations, and notice period."
-                  : "Browse top opportunities across verified companies. Click any job to see your instant AI match score."}
+                  ? "Ranked in real time by QuestEdge AI based on your skills, experience, CTC expectations, and notice period. Open any card for company info and match breakdown."
+                  : "Browse top opportunities across verified companies. Open any job card to view company details, requirements, and your instant AI match score."}
               </p>
             </div>
 
@@ -487,11 +488,11 @@ export default function CandidateJobsPage() {
           onClick={() => setApplyModalJob(null)}
         >
           <div
-            className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-100"
+            className="relative w-full max-w-lg max-h-[90vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-100"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="px-6 py-5 border-b border-slate-100 flex items-start justify-between bg-gradient-to-r from-emerald-50/50 to-white">
+            <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-start justify-between bg-gradient-to-r from-emerald-50/50 to-white">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-lg shrink-0">
                   {applyModalJob.organization?.name?.[0] || "C"}
@@ -520,7 +521,12 @@ export default function CandidateJobsPage() {
             </div>
 
             {/* Body */}
-            <div className="p-6 space-y-4">
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              <OrganizationOverviewCard
+                organization={applyModalJob.organization}
+                variant="compact"
+              />
+
               <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3.5 flex items-start gap-3">
                 <Sparkles className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
                 <div className="text-xs text-emerald-900 leading-relaxed">
@@ -536,7 +542,7 @@ export default function CandidateJobsPage() {
                   value={coverLetter}
                   onChange={(e) => setCoverLetter(e.target.value)}
                   placeholder="Share a brief note about why you're a great fit for this position or any relevant projects..."
-                  rows={4}
+                  rows={3}
                   className="w-full text-sm rounded-xl border border-slate-200 p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent placeholder:text-slate-400 resize-none"
                 />
               </div>
@@ -556,7 +562,7 @@ export default function CandidateJobsPage() {
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+            <div className="shrink-0 px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => setApplyModalJob(null)}
