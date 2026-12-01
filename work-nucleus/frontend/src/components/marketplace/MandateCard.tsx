@@ -99,6 +99,9 @@ export function MandateStatusBadge({
   );
 }
 
+const REWARD_BADGE_CLASS =
+  "inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-700 group-hover:bg-amber-100 transition-colors";
+
 export function RewardBadge({
   amount,
   rewardType,
@@ -140,8 +143,8 @@ export function RewardBadge({
     }
 
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-sm font-bold text-indigo-700 group-hover:bg-indigo-100 transition-colors">
-        <span className="text-indigo-500">🏆</span>
+      <span className={REWARD_BADGE_CLASS}>
+        <span className="text-amber-500">🏆</span>
         {amount}% of CTC{estRange}
       </span>
     );
@@ -154,7 +157,7 @@ export function RewardBadge({
   }).format(amount);
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-sm font-bold text-amber-700 group-hover:bg-amber-100 transition-colors">
+    <span className={REWARD_BADGE_CLASS}>
       <span className="text-amber-500">🏆</span>
       {formatted} reward
     </span>
@@ -163,8 +166,11 @@ export function RewardBadge({
 
 export function SkillChip({ skill }: { skill: string }) {
   return (
-    <span className="inline-flex items-center rounded-md bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700">
-      {skill}
+    <span
+      title={skill}
+      className="inline-flex items-center max-w-[175px] rounded-md bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
+    >
+      <span className="truncate">{skill}</span>
     </span>
   );
 }
@@ -210,6 +216,7 @@ export function MandateCard({
   const { isDeadlinePassed, deadlineText } = getMandateDeadlineState(applicationDeadline);
   const safeWebsite = getSafeExternalUrl(organization?.website);
   const companyPreview = viewAs !== "company" ? organization?.description?.trim() || "" : "";
+  const hasActionBar = viewAs === "candidate" || viewAs === "recruiter";
   const candidateApplyState = getCandidateApplyState({
     status,
     applicationDeadline,
@@ -222,7 +229,7 @@ export function MandateCard({
   return (
     <Card
       className={cn(
-        "group relative flex flex-col gap-4 p-5 cursor-pointer border border-slate-200 bg-white rounded-xl",
+        "group relative flex flex-col gap-3 p-5 cursor-pointer border border-slate-200 bg-white rounded-xl",
         "transition-all duration-200 ease-out",
         "hover:border-indigo-200 hover:shadow-[0_4px_24px_rgba(79,70,229,0.08)] hover:-translate-y-0.5",
         onClick && "cursor-pointer"
@@ -371,9 +378,14 @@ export function MandateCard({
         )}
       </div>
 
-      {/* Bottom row */}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-        <div className="flex items-center gap-3">
+      {/* Reward & stats row */}
+      <div
+        className={cn(
+          "mt-auto flex flex-wrap items-center justify-between gap-2",
+          hasActionBar ? "pt-1" : "pt-3 border-t border-slate-100"
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
           {referralRewardAmount && referralRewardAmount > 0 ? (
             <RewardBadge
               amount={referralRewardAmount}
@@ -383,7 +395,9 @@ export function MandateCard({
               compensationMax={compensationMax}
             />
           ) : (
-            <span className="text-xs text-slate-400">No referral reward</span>
+            <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-500">
+              No referral reward
+            </span>
           )}
           {referralCount !== undefined && (
             <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
@@ -398,9 +412,14 @@ export function MandateCard({
             </span>
           )}
         </div>
+      </div>
 
-        {/* Action buttons based on viewAs */}
-        <div className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+      {/* Dedicated action bar based on viewAs */}
+      {hasActionBar && (
+        <div
+          className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-100"
+          onClick={(e) => e.stopPropagation()}
+        >
           {viewAs === "recruiter" && (
             <div className="flex items-center gap-1.5">
               {acceptsDirectApply && onApply && (
@@ -488,7 +507,7 @@ export function MandateCard({
             </div>
           )}
         </div>
-      </div>
+      )}
     </Card>
   );
 }
