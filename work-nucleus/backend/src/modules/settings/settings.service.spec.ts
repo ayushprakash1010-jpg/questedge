@@ -36,4 +36,63 @@ describe('SettingsService validation', () => {
     expect((updated.settings as any).bgvProvider).toBe('ongrid');
     expect((updated.settings as any).maxInterviewRounds).toBe(5);
   });
+
+  it('updates organization profile fields safely and normalizes/validates website URLs', async () => {
+    const prisma: any = {
+      organization: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'org-1',
+          name: 'GrowYT Consulting LLP',
+          industry: 'General',
+          description: null,
+          website: null,
+          location: null,
+          companySize: null,
+        }),
+        update: jest.fn().mockImplementation(({ data }) =>
+          Promise.resolve({
+            id: 'org-1',
+            name: 'GrowYT Consulting LLP',
+            industry: 'General',
+            description: null,
+            website: null,
+            location: null,
+            companySize: null,
+            ...data,
+          }),
+        ),
+      },
+    };
+    const svc = new SettingsService(prisma);
+
+    await expect(
+      svc.updateOrganization('org-1', { website: 'javascript:alert(1)' }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      svc.updateOrganization('org-1', { name: '   ' }),
+    ).rejects.toThrow(BadRequestException);
+
+    const updated = await svc.updateOrganization('org-1', {
+      name: '  GrowYT AI  ',
+      industry: 'AI & Consulting',
+      description: '  Boutique AI engineering & advisory firm.  ',
+      website: 'growyt.in',
+      location: 'Bengaluru, India',
+      companySize: '11-50',
+    });
+
+    expect(updated.name).toBe('GrowYT AI');
+    expect(updated.website).toBe('https://growyt.in');
+    expect(updated.description).toBe('Boutique AI engineering & advisory firm.');
+    expect(updated.location).toBe('Bengaluru, India');
+    expect(updated.companySize).toBe('11-50');
+
+    const cleared = await svc.updateOrganization('org-1', {
+      website: '   ',
+      description: '',
+    });
+    expect(cleared.website).toBeNull();
+    expect(cleared.description).toBeNull();
+  });
 });

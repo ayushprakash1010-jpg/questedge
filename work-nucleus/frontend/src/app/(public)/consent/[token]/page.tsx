@@ -6,6 +6,8 @@ import { formatMandateRewardLabel, respondToConsent } from "@/lib/marketplace-ap
 import { getClientApiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
+import type { PublicOrganizationProfile } from "@/lib/organization-utils";
 import {
   Building2,
   MapPin,
@@ -39,7 +41,7 @@ interface ConsentData {
       referralRewardAmount?: number;
       referralRewardType?: string;
       currency?: string;
-      organization: { name: string };
+      organization: PublicOrganizationProfile & { name: string };
     };
   };
 }
@@ -212,6 +214,12 @@ export default function ConsentPage() {
             </div>
 
             {/* What you're consenting to */}
+            <OrganizationOverviewCard
+              organization={mandate.organization}
+              variant="compact"
+            />
+
+            {/* Consent points */}
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <Shield className="h-4 w-4 text-slate-400" />

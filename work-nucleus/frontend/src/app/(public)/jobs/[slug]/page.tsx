@@ -8,6 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
+import type { PublicOrganizationProfile } from "@/lib/organization-utils";
 import {
   Briefcase,
   MapPin,
@@ -23,6 +25,7 @@ import {
 interface JobData {
   slug: string;
   organization: string;
+  organizationProfile?: PublicOrganizationProfile;
   title: string;
   department: string;
   designation: string;
@@ -278,16 +281,11 @@ export default function PublicJobPage() {
       )}
 
       {/* About Company */}
-      {job.aboutCompany && (
-        <Card className="mb-8 border-slate-200">
-          <CardHeader>
-            <CardTitle className="text-lg">About {job.organization}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm leading-relaxed text-slate-600">{job.aboutCompany}</p>
-          </CardContent>
-        </Card>
-      )}
+      <OrganizationOverviewCard
+        organization={job.organizationProfile ?? { name: job.organization }}
+        fallbackDescription={job.aboutCompany}
+        className="mb-8"
+      />
 
       {/* Application Form */}
       {showForm && (

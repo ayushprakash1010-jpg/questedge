@@ -19,6 +19,7 @@ import { formatDistanceToNow } from "date-fns";
 import { getReferralStatusMeta } from "@/lib/referral-status";
 import { ReferralProgressBar } from "@/components/marketplace/referral-progress-bar";
 import { CandidateOfferActions } from "@/components/candidate/candidate-offer-actions";
+import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 
 export default function CandidateReferralsPage() {
   const router = useRouter();
@@ -257,6 +258,12 @@ export default function CandidateReferralsPage() {
                                 {daysLeft === 0 ? "Expires today" : `${daysLeft} days left`}
                               </span>
                             </div>
+
+                            <OrganizationOverviewCard
+                              organization={mandate?.organization}
+                              variant="compact"
+                              className="mt-3"
+                            />
 
                             <div className="mt-3 bg-slate-50 rounded-xl p-3 border border-slate-100">
                               <p className="text-xs font-semibold text-slate-500 mb-1">Referred by</p>

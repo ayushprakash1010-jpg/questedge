@@ -59,7 +59,15 @@ export interface Mandate {
   publishedAt?: string;
   createdAt: string;
   updatedAt: string;
-  organization: { id: string; name: string };
+  organization: {
+    id: string;
+    name: string;
+    industry?: string | null;
+    description?: string | null;
+    website?: string | null;
+    location?: string | null;
+    companySize?: string | null;
+  };
   _count?: { referrals: number; applications: number; participations: number };
   // Recruiter view additions
   isJoined?: boolean;

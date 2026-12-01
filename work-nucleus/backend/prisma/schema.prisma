@@ -504,11 +504,15 @@ enum TrustLevel {
 // ── Core Models ─────────────────────────────────────────────────
 
 model Organization {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String
-  industry  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  industry    String?
+  description String?  @db.Text
+  website     String?
+  location    String?
+  companySize String?  @map("company_size")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   users                 User[]
   hiringPlans           HiringPlan[]

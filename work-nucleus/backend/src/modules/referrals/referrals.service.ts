@@ -19,6 +19,7 @@ import {
   SourceType,
   ConsentStatus,
 } from '@prisma/client';
+import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 
 @Injectable()
 export class ReferralsService {
@@ -479,7 +480,7 @@ export class ReferralsService {
         mandate: {
           select: {
             title: true,
-            organization: { select: { name: true } },
+            organization: { select: PUBLIC_ORG_SELECT },
             compensationMin: true,
             compensationMax: true,
             referralRewardAmount: true,

@@ -23,7 +23,15 @@ interface MandateCardProps {
   id: string;
   title: string;
   department?: string;
-  organization: { id: string; name: string };
+  organization: {
+    id: string;
+    name: string;
+    industry?: string | null;
+    description?: string | null;
+    website?: string | null;
+    location?: string | null;
+    companySize?: string | null;
+  };
   location?: string;
   workModel?: string;
   mandatorySkills: string[];
@@ -223,6 +231,15 @@ export function MandateCard({
               <Building2 className="h-3 w-3" />
               {organization?.name || "Company"}
             </span>
+            {organization?.industry &&
+              organization.industry.toLowerCase() !== "general" && (
+                <>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-xs text-slate-500">
+                    {organization.industry}
+                  </span>
+                </>
+              )}
             {department && (
               <>
                 <span className="text-slate-300">·</span>

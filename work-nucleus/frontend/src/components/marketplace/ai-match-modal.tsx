@@ -24,6 +24,7 @@ import {
 } from "@/lib/marketplace-api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { getCandidateApplyState } from "@/lib/mandate-utils";
 
@@ -211,6 +212,10 @@ export function AiMatchModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <OrganizationOverviewCard
+            organization={mandate.organization}
+            variant="compact"
+          />
           {mandate.educationRequirement && (
             <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-700">

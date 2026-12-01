@@ -15,7 +15,11 @@ export interface UserProfile {
   organization?: {
     id: string;
     name: string;
-    industry?: string;
+    industry?: string | null;
+    description?: string | null;
+    website?: string | null;
+    location?: string | null;
+    companySize?: string | null;
   };
   phone?: string;
   headline?: string;

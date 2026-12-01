@@ -11,6 +11,7 @@ import { GenerateJdDto } from './dto/generate-jd.dto';
 import { UpdateJdDto } from './dto/update-jd.dto';
 import { JdStatus } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
+import { serializePublicOrganization } from '../../common/organization-profile';
 
 @Injectable()
 export class JobDescriptionsService {
@@ -78,6 +79,10 @@ export class JobDescriptionsService {
         teamSize: plan.teamSize,
         teamLevels: plan.teamLevels,
         organizationName: plan.organization?.name,
+        organizationDescription:
+          (plan.organization as any)?.description ?? undefined,
+        organizationWebsite:
+          (plan.organization as any)?.website ?? undefined,
       },
       skills: plan.skills.map((s) => ({
         name: s.skill.name,
@@ -93,6 +98,7 @@ export class JobDescriptionsService {
     let startedAtMs = 0;
     const model =
       this.config.get<string>('GEMINI_MODEL') || 'gemini-flash-latest';
+    const orgProfile = serializePublicOrganization(plan.organization as any);
     const structuredFallback = {
       content: {
         title: plan.designation || plan.title,
@@ -107,7 +113,9 @@ export class JobDescriptionsService {
           ),
           preferred: [],
         },
-        aboutCompany: `${plan.organization?.name || 'Our organization'} operates in the ${plan.industry} industry.`,
+        aboutCompany:
+          orgProfile?.description ||
+          `${plan.organization?.name || 'Our organization'} operates in the ${plan.industry} industry.`,
         workMode: 'Hybrid',
       },
       fitmentMapping: {

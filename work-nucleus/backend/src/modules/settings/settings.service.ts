@@ -1,6 +1,18 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
+import {
+  PUBLIC_ORG_SELECT,
+  normalizeOrganizationWebsite,
+  trimNullableOrgField,
+} from '../../common/organization-profile';
+import { UpdateOrganizationDto } from './dto/update-organization.dto';
 
 const ALLOWED_SETTING_KEYS = new Set([
   'scoringWeights',
@@ -187,6 +199,71 @@ export class SettingsService {
       entityType: 'ORG_SETTINGS',
       entityId: updated.id,
       changes: filtered,
+    });
+
+    return updated;
+  }
+
+  async getOrganization(orgId: string) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+      select: PUBLIC_ORG_SELECT,
+    });
+    if (!org) {
+      throw new NotFoundException('Organization not found');
+    }
+    return org;
+  }
+
+  async updateOrganization(
+    orgId: string,
+    dto: UpdateOrganizationDto,
+    actorUserId?: string,
+  ) {
+    const data: Record<string, any> = {};
+
+    if (dto.name !== undefined) {
+      const trimmedName = dto.name.trim();
+      if (!trimmedName) {
+        throw new BadRequestException('Organization name cannot be empty.');
+      }
+      data.name = trimmedName;
+    }
+
+    const industry = trimNullableOrgField(dto.industry);
+    if (industry !== undefined) data.industry = industry;
+
+    const description = trimNullableOrgField(dto.description);
+    if (description !== undefined) data.description = description;
+
+    const website = normalizeOrganizationWebsite(dto.website);
+    if (website !== undefined) data.website = website;
+
+    const location = trimNullableOrgField(dto.location);
+    if (location !== undefined) data.location = location;
+
+    const companySize = trimNullableOrgField(dto.companySize);
+    if (companySize !== undefined) data.companySize = companySize;
+
+    if (Object.keys(data).length === 0) {
+      return this.getOrganization(orgId);
+    }
+
+    const updated = await this.prisma.organization.update({
+      where: { id: orgId },
+      data,
+      select: PUBLIC_ORG_SELECT,
+    });
+
+    Auth0JwtStrategy.invalidateCache();
+
+    await this.audit?.logSafe({
+      orgId,
+      userId: actorUserId,
+      action: 'ORGANIZATION_PROFILE_UPDATED',
+      entityType: 'ORGANIZATION',
+      entityId: updated.id,
+      changes: data,
     });
 
     return updated;

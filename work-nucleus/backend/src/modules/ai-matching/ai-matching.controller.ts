@@ -20,6 +20,7 @@ import { UserTypes } from '../../auth/decorators/user-types.decorator';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 
 @ApiTags('AI Matching')
 @ApiBearerAuth()
@@ -44,7 +45,7 @@ export class AiMatchingController {
 
     const mandate = await this.prisma.mandate.findUnique({
       where: { id: mandateId },
-      include: { organization: { select: { id: true, name: true } } },
+      include: { organization: { select: PUBLIC_ORG_SELECT } },
     });
     if (!mandate) {
       throw new NotFoundException(`Job mandate ${mandateId} not found`);

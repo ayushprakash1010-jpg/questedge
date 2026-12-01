@@ -16,6 +16,7 @@ import {
 } from './dto/filter-mandate.dto';
 import { UPDATABLE_REFERRAL_STATUSES } from './dto/update-referral-status.dto';
 import { calculateReferralReward } from '../rewards/rewards.service';
+import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 
 // ── Shared response shapes ───────────────────────────────────────
 
@@ -498,7 +499,7 @@ export class MandatesService {
     const mandate = await this.prisma.mandate.findUnique({
       where: { id, status: 'ACTIVE' },
       include: {
-        organization: { select: { id: true, name: true, industry: true } },
+        organization: { select: PUBLIC_ORG_SELECT },
         _count: { select: { participations: true } },
       },
     });
@@ -663,7 +664,7 @@ export class MandatesService {
         take: limit,
         orderBy: this.resolveOrderBy(filter.sortBy, filter.sortOrder, 'publishedAt'),
         include: {
-          organization: { select: { id: true, name: true } },
+          organization: { select: PUBLIC_ORG_SELECT },
           _count: { select: { referrals: true, participations: true } },
         },
       }),
@@ -703,7 +704,7 @@ export class MandatesService {
         take: limit,
         orderBy: this.resolveOrderBy(filter.sortBy, filter.sortOrder, 'publishedAt'),
         include: {
-          organization: { select: { id: true, name: true } },
+          organization: { select: PUBLIC_ORG_SELECT },
           _count: { select: { referrals: true, participations: true } },
         },
       }),
@@ -751,7 +752,7 @@ export class MandatesService {
         include: {
           mandate: {
             include: {
-              organization: { select: { id: true, name: true } },
+              organization: { select: PUBLIC_ORG_SELECT },
               _count: { select: { referrals: true } },
             },
           },

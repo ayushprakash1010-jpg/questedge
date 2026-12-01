@@ -14,6 +14,11 @@ import { createHash, timingSafeEqual } from 'crypto';
 import { DemoProvisionDto } from './dto/demo-provision.dto';
 import { DemoRoleTarget } from './dto/demo-switch-role.dto';
 import { Auth0JwtStrategy } from './strategies/auth0-jwt.strategy';
+import {
+  normalizeOrganizationWebsite,
+  serializePublicOrganization,
+  trimNullableOrgField,
+} from '../common/organization-profile';
 
 @Injectable()
 export class AuthService {
@@ -67,12 +72,20 @@ export class AuthService {
       throw new ConflictException('User is already registered as a candidate');
     }
 
+    const normalizedWebsite = normalizeOrganizationWebsite(dto.website);
+    const trimmedOrgName = dto.orgName.trim();
+    const trimmedUserName = dto.name.trim();
+
     // Create org + admin user in a transaction
     const result = await this.prisma.$transaction(async (tx) => {
       const organization = await tx.organization.create({
         data: {
-          name: dto.orgName,
-          industry: dto.industry,
+          name: trimmedOrgName,
+          industry: trimNullableOrgField(dto.industry),
+          description: trimNullableOrgField(dto.description),
+          website: normalizedWebsite,
+          location: trimNullableOrgField(dto.location),
+          companySize: trimNullableOrgField(dto.companySize),
         },
       });
 
@@ -81,7 +94,7 @@ export class AuthService {
           orgId: organization.id,
           email: normalizedEmail,
           auth0Sub,
-          name: dto.name,
+          name: trimmedUserName,
           role: Role.ADMIN,
         },
       });
@@ -473,11 +486,7 @@ export class AuthService {
       avatarUrl: user.avatarUrl,
       isActive: user.isActive,
       isDemoAccount: user.isDemoAccount,
-      organization: {
-        id: user.organization.id,
-        name: user.organization.name,
-        industry: user.organization.industry,
-      },
+      organization: serializePublicOrganization(user.organization),
     };
   }
 
@@ -795,10 +804,7 @@ export class AuthService {
         userType: result.companyUser.userType,
         isDemoAccount: true,
       },
-      organization: {
-        id: result.organization.id,
-        name: result.organization.name,
-      },
+      organization: serializePublicOrganization(result.organization),
       recruiterProfile: {
         id: result.recruiterProfile.id,
         email: result.recruiterProfile.email,
@@ -832,11 +838,7 @@ export class AuthService {
             avatarUrl: user.avatarUrl,
             isActive: user.isActive,
 isDemoAccount: true,
-            organization: {
-              id: user.organization.id,
-              name: user.organization.name,
-              industry: user.organization.industry,
-            },
+            organization: serializePublicOrganization(user.organization),
           },
         };
       }

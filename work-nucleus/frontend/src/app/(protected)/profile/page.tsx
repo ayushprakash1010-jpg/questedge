@@ -11,8 +11,18 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/shared/page-header";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  OrganizationProfileFields,
+  orgToFormValues,
+  saveOrganizationProfile,
+  type OrganizationProfileFormValues,
+} from "@/components/shared/organization-profile-form";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
+import {
+  formatWebsiteDisplay,
+  getSafeExternalUrl,
+} from "@/lib/organization-utils";
 import {
   User,
   Building2,
@@ -28,15 +38,22 @@ import {
   UserCircle,
   FileText,
   Sparkles,
+  Globe,
+  Pencil,
 } from "lucide-react";
 
 export default function UnifiedProfilePage() {
   const router = useRouter();
   const { user } = useUser();
-  const { profile, isLoading } = useProfile();
+  const { profile, isLoading, refreshProfile } = useProfile();
   const shell = useOptionalWorkspaceShell();
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [orgEditOpen, setOrgEditOpen] = useState(false);
+  const [orgSaving, setOrgSaving] = useState(false);
+  const [orgForm, setOrgForm] = useState<OrganizationProfileFormValues>(() =>
+    orgToFormValues(null),
+  );
 
   if (isLoading) {
     return (
@@ -416,17 +433,79 @@ export default function UnifiedProfilePage() {
           </Card>
         ) : (
           <Card className="border-slate-200/80 shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-indigo-600" />
-                Active Organization
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Tenant workspace and company associations
-              </CardDescription>
+            <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+              <div>
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <Building2 className={`h-4 w-4 ${theme.cardIcon}`} />
+                  Active Organization
+                </CardTitle>
+                <CardDescription className="text-xs mt-1">
+                  Tenant workspace and company profile shown to candidates &amp; talent scouts
+                </CardDescription>
+              </div>
+              {isAdmin && org && !orgEditOpen && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs shrink-0"
+                  onClick={() => {
+                    setOrgForm(orgToFormValues(org));
+                    setOrgEditOpen(true);
+                  }}
+                >
+                  <Pencil className="h-3 w-3 mr-1" />
+                  Edit Details
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               {org ? (
+                orgEditOpen ? (
+                  <form
+                    className="space-y-4"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setOrgSaving(true);
+                      try {
+                        await saveOrganizationProfile(orgForm);
+                        await refreshProfile();
+                        setOrgEditOpen(false);
+                        toast.success("Organization profile updated");
+                      } catch (err: any) {
+                        toast.error(
+                          err?.message || "Failed to update organization details",
+                        );
+                      } finally {
+                        setOrgSaving(false);
+                      }
+                    }}
+                  >
+                    <OrganizationProfileFields
+                      values={orgForm}
+                      onChange={setOrgForm}
+                      idPrefix="profile-org"
+                    />
+                    <div className="flex justify-end gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={orgSaving}
+                        onClick={() => setOrgEditOpen(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={orgSaving}
+                        className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                      >
+                        {orgSaving ? "Saving..." : "Save Organization"}
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
                 <>
                   <div className="flex justify-between py-2 border-b border-slate-100">
                     <span className="text-slate-500">Company Name</span>
@@ -435,6 +514,49 @@ export default function UnifiedProfilePage() {
                   <div className="flex justify-between py-2 border-b border-slate-100">
                     <span className="text-slate-500">Industry</span>
                     <span className="font-medium text-slate-900">{org.industry || "General"}</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-slate-100 gap-4">
+                    <span className="text-slate-500 shrink-0">Website</span>
+                    {getSafeExternalUrl(org.website) ? (
+                      <a
+                        href={getSafeExternalUrl(org.website)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-indigo-600 hover:underline inline-flex items-center gap-1 truncate"
+                      >
+                        <Globe className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{formatWebsiteDisplay(org.website)}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    ) : (
+                      <span className="text-slate-400">Not added</span>
+                    )}
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-slate-100">
+                    <span className="text-slate-500">Headquarters</span>
+                    <span className="font-medium text-slate-900">
+                      {org.location || <span className="text-slate-400 font-normal">Not specified</span>}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-slate-100">
+                    <span className="text-slate-500">Company Size</span>
+                    <span className="font-medium text-slate-900">
+                      {org.companySize || <span className="text-slate-400 font-normal">Not specified</span>}
+                    </span>
+                  </div>
+                  <div className="py-2 border-b border-slate-100 space-y-1.5">
+                    <span className="text-slate-500 block">About Organization</span>
+                    {org.description ? (
+                      <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                        {org.description}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-slate-400">
+                        {isAdmin
+                          ? "Add a short organization overview & website so candidates and talent scouts can learn about your company."
+                          : "No organization description added yet."}
+                      </p>
+                    )}
                   </div>
                   <div className="flex justify-between py-2 border-b border-slate-100">
                     <span className="text-slate-500">Tenant ID</span>
@@ -467,6 +589,7 @@ export default function UnifiedProfilePage() {
                     </p>
                   )}
                 </>
+                )
               ) : (
                 <div className="py-8 text-center text-slate-500 text-sm">
                   <p>No organization assigned yet.</p>

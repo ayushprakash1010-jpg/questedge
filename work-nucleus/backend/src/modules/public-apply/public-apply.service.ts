@@ -10,6 +10,10 @@ import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { SubmitApplicationDto } from './dto/submit-application.dto';
 import { CandidateSource } from '@prisma/client';
+import {
+  PUBLIC_ORG_SELECT,
+  serializePublicOrganization,
+} from '../../common/organization-profile';
 
 @Injectable()
 export class PublicApplyService {
@@ -28,7 +32,7 @@ export class PublicApplyService {
         jobDescription: true,
         hiringPlan: {
           include: {
-            organization: { select: { id: true, name: true } },
+            organization: { select: PUBLIC_ORG_SELECT },
             skills: { include: { skill: true } },
           },
         },
@@ -42,10 +46,12 @@ export class PublicApplyService {
     const jd = publishing.jobDescription;
     const plan = publishing.hiringPlan;
     const content = jd.content as Record<string, unknown>;
+    const organizationProfile = serializePublicOrganization(plan.organization);
 
     return {
       slug: publishing.publicSlug,
       organization: plan.organization.name,
+      organizationProfile,
       title: content.title || plan.title,
       department: plan.department,
       designation: plan.designation,
@@ -53,7 +59,7 @@ export class PublicApplyService {
       responsibilities: content.responsibilities,
       qualifications: content.qualifications,
       workMode: content.workMode,
-      aboutCompany: content.aboutCompany,
+      aboutCompany: content.aboutCompany || plan.organization.description || '',
       skills: plan.skills.map((s) => ({
         name: s.skill.name,
         category: s.skill.category,

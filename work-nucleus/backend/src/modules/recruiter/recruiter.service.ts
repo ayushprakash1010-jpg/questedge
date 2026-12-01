@@ -11,6 +11,7 @@ import {
   UpdateRecruiterProfileDto,
 } from './dto/recruiter-profile.dto';
 import { RecruiterProfile } from '@prisma/client';
+import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 
 export interface RecruiterDashboard {
   profile: RecruiterProfile;
@@ -259,7 +260,7 @@ export class RecruiterService {
             select: {
               id: true,
               title: true,
-              organization: { select: { name: true } },
+              organization: { select: PUBLIC_ORG_SELECT },
             },
           },
           candidateProfile: {
@@ -283,7 +284,7 @@ export class RecruiterService {
               referralRewardType: true,
               currency: true,
               status: true,
-              organization: { select: { name: true } },
+              organization: { select: PUBLIC_ORG_SELECT },
               _count: { select: { referrals: true } },
             },
           },

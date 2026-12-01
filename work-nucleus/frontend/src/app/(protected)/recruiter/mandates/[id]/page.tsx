@@ -21,6 +21,7 @@ import {
 } from "@/lib/marketplace-api";
 import { apiClient } from "@/lib/api";
 import { MandateStatusBadge, RewardBadge, SkillChip } from "@/components/marketplace/MandateCard";
+import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 import {
   Loader2,
   ArrowLeft,
@@ -747,6 +748,8 @@ export default function RecruiterMandateDetail() {
               ))}
             </div>
           </div>
+
+          <OrganizationOverviewCard organization={mandate.organization} />
 
           {(mandate.hiringManagerName || mandate.teamDescription) && (
             <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs">

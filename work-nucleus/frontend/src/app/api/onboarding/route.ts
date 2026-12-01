@@ -71,6 +71,10 @@ export async function POST(req: NextRequest) {
       payload = {
         orgName: trimOrUndefined(body.orgName) || "",
         industry: trimOrUndefined(body.industry),
+        description: trimOrUndefined(body.description),
+        website: trimOrUndefined(body.website),
+        location: trimOrUndefined(body.location),
+        companySize: trimOrUndefined(body.companySize),
         name: trimOrUndefined(body.name) || session.user.name,
         email: session.user.email,
       };

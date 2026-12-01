@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
+import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import {
   MatchEvaluationResult,
   MatchScoreBreakdown,
@@ -138,7 +139,7 @@ export class AiMatchingService {
       take: 100,
       orderBy: { createdAt: 'desc' },
       include: {
-        organization: { select: { id: true, name: true } },
+        organization: { select: PUBLIC_ORG_SELECT },
       },
     });
 
@@ -213,7 +214,7 @@ export class AiMatchingService {
   ): Promise<CandidateMatchItem[]> {
     const mandate = await this.prisma.mandate.findUnique({
       where: { id: mandateId },
-      include: { organization: { select: { id: true, name: true } } },
+      include: { organization: { select: PUBLIC_ORG_SELECT } },
     });
 
     if (!mandate) {

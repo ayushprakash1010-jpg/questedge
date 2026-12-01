@@ -29,6 +29,7 @@ import { FilterMandateDto } from '../mandates/dto/filter-mandate.dto';
 import { PaginatedResult } from '../mandates/mandates.service';
 import { calculateReferralReward } from '../rewards/rewards.service';
 import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
+import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 
 @Injectable()
 export class CandidatePortalService {
@@ -699,7 +700,7 @@ export class CandidatePortalService {
         take: limit,
         orderBy: { publishedAt: 'desc' },
         include: {
-          organization: { select: { id: true, name: true } },
+          organization: { select: PUBLIC_ORG_SELECT },
           _count: { select: { participations: true } },
         },
       }),
@@ -763,7 +764,7 @@ export class CandidatePortalService {
       orderBy: { savedAt: 'desc' },
       include: {
         mandate: {
-          include: { organization: { select: { id: true, name: true } } },
+          include: { organization: { select: PUBLIC_ORG_SELECT } },
         },
       },
     });
@@ -1068,7 +1069,7 @@ export class CandidatePortalService {
             select: {
               id: true,
               title: true,
-              organization: { select: { name: true } },
+              organization: { select: PUBLIC_ORG_SELECT },
               location: true,
               workModel: true,
             },
@@ -1093,7 +1094,7 @@ export class CandidatePortalService {
             select: {
               id: true,
               title: true,
-              organization: { select: { name: true } },
+              organization: { select: PUBLIC_ORG_SELECT },
               location: true,
               workModel: true,
             },
@@ -1292,7 +1293,7 @@ export class CandidatePortalService {
                 referralRewardAmount: true,
                 referralRewardType: true,
                 currency: true,
-                organization: { select: { id: true, name: true } },
+                organization: { select: PUBLIC_ORG_SELECT },
               },
             },
             recruiter: {
@@ -1327,7 +1328,7 @@ export class CandidatePortalService {
                 referralRewardAmount: true,
                 referralRewardType: true,
                 currency: true,
-                organization: { select: { name: true } },
+                organization: { select: PUBLIC_ORG_SELECT },
               },
             },
             recruiter: {

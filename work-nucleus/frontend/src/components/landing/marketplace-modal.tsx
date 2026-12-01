@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Building2, X, Lock, ArrowRight } from "lucide-react";
 import { Mandate } from "@/lib/marketplace-api";
+import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 
 interface MarketplaceModalProps {
   mandate: Mandate;
@@ -167,6 +168,12 @@ export function MarketplaceModal({
             {mandate.description}
           </p>
         </div>
+
+        <OrganizationOverviewCard
+          organization={mandate.organization}
+          variant="compact"
+          className="mt-5"
+        />
 
         {/* Required Skills */}
         <div className="mt-6 space-y-2">

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Save } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Building2, Save } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,6 +10,12 @@ import { Select } from "@/components/ui/select";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { toast } from "@/components/ui/toaster";
 import { PageHeader } from "@/components/shared/page-header";
+import {
+  OrganizationProfileFields,
+  orgToFormValues,
+  saveOrganizationProfile,
+  type OrganizationProfileFormValues,
+} from "@/components/shared/organization-profile-form";
 import { readResponseError } from "@/lib/api";
 
 interface Settings {
@@ -24,20 +30,34 @@ interface Settings {
 
 export default function OrgSettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [orgForm, setOrgForm] = useState<OrganizationProfileFormValues>(
+    orgToFormValues(null),
+  );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [savingOrg, setSavingOrg] = useState(false);
 
   const loadSettings = async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await fetch("/api/admin/settings");
-      if (!res.ok) {
-        throw new Error(await readResponseError(res, "Failed to load organization settings"));
+      const [settingsRes, orgRes] = await Promise.all([
+        fetch("/api/admin/settings"),
+        fetch("/api/admin/organization"),
+      ]);
+      if (!settingsRes.ok) {
+        throw new Error(
+          await readResponseError(settingsRes, "Failed to load organization settings"),
+        );
       }
-      const data = await res.json();
+      const data = await settingsRes.json();
       setSettings(data.settings || {});
+
+      if (orgRes.ok) {
+        const orgData = await orgRes.json();
+        setOrgForm(orgToFormValues(orgData));
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to load organization settings";
       setLoadError(msg);
@@ -50,6 +70,22 @@ export default function OrgSettingsPage() {
   useEffect(() => {
     loadSettings();
   }, []);
+
+  const handleSaveOrg = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingOrg(true);
+    try {
+      const updated = await saveOrganizationProfile(orgForm);
+      setOrgForm(orgToFormValues(updated));
+      toast.success("Organization profile saved");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to update organization profile",
+      );
+    } finally {
+      setSavingOrg(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -84,7 +120,7 @@ export default function OrgSettingsPage() {
     <div className="max-w-4xl">
       <PageHeader
         title="Organization Settings"
-        subtitle="Configure scoring, pipelines, and preferences."
+        subtitle="Manage your company profile, scoring, pipelines, and preferences."
         actions={
           <Button size="sm" onClick={handleSave} disabled={saving || !isWeightValid}>
             <Save className="h-4 w-4" />
@@ -102,6 +138,38 @@ export default function OrgSettingsPage() {
             </Button>
           </div>
         )}
+        <Card>
+          <form onSubmit={handleSaveOrg}>
+            <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-4">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-indigo-600" />
+                  Organization Profile
+                </CardTitle>
+                <CardDescription className="text-xs mt-1">
+                  Public company details displayed to candidates and talent scouts on active mandates and consent invites.
+                </CardDescription>
+              </div>
+              <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                disabled={savingOrg}
+                className="shrink-0"
+              >
+                <Save className="h-3.5 w-3.5 mr-1.5" />
+                {savingOrg ? "Saving..." : "Save Profile"}
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <OrganizationProfileFields
+                values={orgForm}
+                onChange={setOrgForm}
+                idPrefix="settings-org"
+              />
+            </CardContent>
+          </form>
+        </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
             <CardTitle className="text-base">

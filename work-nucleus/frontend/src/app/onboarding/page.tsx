@@ -21,7 +21,14 @@ import {
   Plus,
   X,
   Compass,
+  Globe,
+  MapPin,
+  Users,
 } from "lucide-react";
+import {
+  COMPANY_SIZE_OPTIONS,
+  getSafeExternalUrl,
+} from "@/lib/organization-utils";
 
 const RECRUITER_SPECIALIZATIONS = [
   "Software Engineering",
@@ -78,6 +85,10 @@ function OnboardingContent() {
   // Company Form State
   const [orgName, setOrgName] = useState("");
   const [industry, setIndustry] = useState("");
+  const [companyWebsite, setCompanyWebsite] = useState("");
+  const [companyLocation, setCompanyLocation] = useState("");
+  const [companySize, setCompanySize] = useState("");
+  const [companyDescription, setCompanyDescription] = useState("");
 
   // Recruiter Form State
   const [recruiterHeadline, setRecruiterHeadline] = useState("");
@@ -167,9 +178,15 @@ function OnboardingContent() {
       setError("Please enter your full name.");
       return;
     }
-    if (selectedRole === "company" && !orgName.trim()) {
-      setError("Please enter your organization name.");
-      return;
+    if (selectedRole === "company") {
+      if (!orgName.trim()) {
+        setError("Please enter your organization name.");
+        return;
+      }
+      if (companyWebsite.trim() && !getSafeExternalUrl(companyWebsite)) {
+        setError("Please enter a valid company website URL (e.g. https://acme.com).");
+        return;
+      }
     }
 
     setLoading(true);
@@ -184,6 +201,10 @@ function OnboardingContent() {
           ...payload,
           orgName: orgName.trim(),
           industry: industry.trim() || undefined,
+          website: companyWebsite.trim() || undefined,
+          location: companyLocation.trim() || undefined,
+          companySize: companySize || undefined,
+          description: companyDescription.trim() || undefined,
         };
         targetDashboard = "/dashboard";
       } else if (selectedRole === "recruiter") {
@@ -436,6 +457,80 @@ function OnboardingContent() {
                         placeholder="e.g. FinTech / Enterprise SaaS"
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700">
+                      Company Website <span className="font-normal text-slate-400">(Optional)</span>
+                    </label>
+                    <div className="mt-1 relative">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <Globe className="h-4 w-4 text-slate-400" />
+                      </div>
+                      <input
+                        value={companyWebsite}
+                        maxLength={300}
+                        onChange={(e) => setCompanyWebsite(e.target.value)}
+                        className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        placeholder="e.g. https://acme.com"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700">
+                        Company Size <span className="font-normal text-slate-400">(Optional)</span>
+                      </label>
+                      <div className="mt-1 relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <Users className="h-4 w-4 text-slate-400" />
+                        </div>
+                        <select
+                          value={companySize}
+                          onChange={(e) => setCompanySize(e.target.value)}
+                          className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        >
+                          <option value="">Select size</option>
+                          {COMPANY_SIZE_OPTIONS.map((size) => (
+                            <option key={size} value={size}>
+                              {size}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700">
+                        Headquarters <span className="font-normal text-slate-400">(Optional)</span>
+                      </label>
+                      <div className="mt-1 relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <MapPin className="h-4 w-4 text-slate-400" />
+                        </div>
+                        <input
+                          value={companyLocation}
+                          maxLength={160}
+                          onChange={(e) => setCompanyLocation(e.target.value)}
+                          className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                          placeholder="e.g. Bengaluru, India"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700">
+                      About Organization <span className="font-normal text-slate-400">(Optional)</span>
+                    </label>
+                    <textarea
+                      rows={3}
+                      maxLength={2000}
+                      value={companyDescription}
+                      onChange={(e) => setCompanyDescription(e.target.value)}
+                      className="mt-1 block w-full rounded-xl border border-slate-200 bg-white p-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 resize-none"
+                      placeholder="Briefly describe your company, product, and culture for candidates & talent scouts..."
+                    />
                   </div>
 
                   {error && (
