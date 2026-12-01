@@ -3,7 +3,7 @@
 import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toaster";
-import { createMandate, publishMandate } from "@/lib/marketplace-api";
+import { createMandate, publishMandate, updateMandate } from "@/lib/marketplace-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -63,11 +63,13 @@ function FormField({
 
 function SkillTagInput({
   label,
+  required,
   skills,
   onChange,
   hint,
 }: {
   label: string;
+  required?: boolean;
   skills: string[];
   onChange: (s: string[]) => void;
   hint?: string;
@@ -83,14 +85,17 @@ function SkillTagInput({
   const remove = (s: string) => onChange(skills.filter((x) => x !== s));
 
   return (
-    <FormField label={label} hint={hint}>
+    <FormField label={label} required={required} hint={hint}>
       <div className="flex gap-2">
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
           placeholder="Type a skill and press Enter"
-          className="bg-white"
+          className={cn(
+            "bg-white",
+            required && skills.length === 0 && "border-amber-300"
+          )}
         />
         <Button type="button" variant="outline" size="sm" onClick={add}>
           <Plus className="h-4 w-4" />
@@ -103,7 +108,7 @@ function SkillTagInput({
             className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-100 px-2.5 py-1 text-xs font-medium text-indigo-700"
           >
             {s}
-            <button onClick={() => remove(s)} className="hover:text-red-500 transition-colors">
+            <button type="button" onClick={() => remove(s)} className="hover:text-red-500 transition-colors">
               <X className="h-3 w-3" />
             </button>
           </span>
@@ -496,44 +501,97 @@ export default function CreateMandatePage() {
     return accessToken;
   };
 
+  const validateStep = (targetStep: number): string | null => {
+    if (targetStep === 1) {
+      if (!form.title.trim()) return "Please enter a Job Title before continuing.";
+      if (!form.description.trim()) return "Please enter a Job Description before continuing.";
+    }
+    if (targetStep === 2) {
+      if (!form.workModel) return "Please select a Work Model (On-site, Hybrid, or Remote) before continuing.";
+      if (form.mandatorySkills.length === 0) {
+        return "Please add at least one Mandatory Skill (type a skill and press Enter or +) before continuing.";
+      }
+    }
+    if (targetStep === 3) {
+      if (form.compensationMin && form.compensationMax && Number(form.compensationMin) > Number(form.compensationMax)) {
+        return "Min Salary cannot be greater than Max Salary.";
+      }
+    }
+    if (targetStep === 4) {
+      if (form.referralRewardAmount) {
+        if (form.referralRewardType === "PERCENTAGE") {
+          const pct = Number(form.referralRewardAmount);
+          if (isNaN(pct) || pct <= 0 || pct > 100) {
+            return "Percentage referral reward must be between 0.5% and 100%.";
+          }
+        } else {
+          const amt = Number(form.referralRewardAmount);
+          if (isNaN(amt) || amt < 0) {
+            return "Referral reward amount must be a positive number.";
+          }
+        }
+      }
+      const lockDays = Number(form.ownershipPeriodDays);
+      if (isNaN(lockDays) || lockDays < 30) {
+        return "Ownership Lock Period must be at least 30 days.";
+      }
+    }
+    return null;
+  };
+
+  const buildMandatePayload = () => ({
+    ...form,
+    title: form.title.trim(),
+    description: form.description.trim(),
+    compensationMin: form.compensationMin ? Number(form.compensationMin) : undefined,
+    compensationMax: form.compensationMax ? Number(form.compensationMax) : undefined,
+    referralRewardAmount: form.referralRewardAmount ? Number(form.referralRewardAmount) : undefined,
+    numberOfOpenings: form.numberOfOpenings ? Number(form.numberOfOpenings) : undefined,
+    ownershipPeriodDays: form.ownershipPeriodDays ? Number(form.ownershipPeriodDays) : undefined,
+    applicationDeadline: form.applicationDeadline || undefined,
+    expectedTimeline: form.expectedTimeline || undefined,
+    noticePeriodPref: form.noticePeriodPref || undefined,
+    hiringManagerName: form.hiringManagerName || undefined,
+    hiringManagerTitle: form.hiringManagerTitle || undefined,
+    hiringManagerPhone: form.hiringManagerPhone || undefined,
+    teamDescription: form.teamDescription || undefined,
+  });
+
+  const persistPendingRanking = (mandateId: string, jobTitle: string) => {
+    if (!importedRankingData?.evaluatedCandidates?.length) return;
+    try {
+      sessionStorage.setItem(
+        `mandate_pending_ranking_${mandateId}`,
+        JSON.stringify({
+          rankings: importedRankingData.evaluatedCandidates,
+          candidates: importedRankingData.evaluatedCandidates,
+          candidateCount: importedRankingData.evaluatedCandidates.length,
+          jobTitle,
+          isQuickRank: false,
+        })
+      );
+    } catch (e) {}
+  };
+
   const handleSaveDraft = async () => {
+    const basicErr = validateStep(1);
+    if (basicErr) {
+      toast.error(basicErr);
+      setStep(1);
+      return;
+    }
     setSaving(true);
     try {
       const token = await getToken();
-      const payload = {
-        ...form,
-        compensationMin: form.compensationMin ? Number(form.compensationMin) : undefined,
-        compensationMax: form.compensationMax ? Number(form.compensationMax) : undefined,
-        referralRewardAmount: form.referralRewardAmount ? Number(form.referralRewardAmount) : undefined,
-        numberOfOpenings: form.numberOfOpenings ? Number(form.numberOfOpenings) : undefined,
-        ownershipPeriodDays: form.ownershipPeriodDays ? Number(form.ownershipPeriodDays) : undefined,
-        applicationDeadline: form.applicationDeadline || undefined,
-        expectedTimeline: form.expectedTimeline || undefined,
-        noticePeriodPref: form.noticePeriodPref || undefined,
-        hiringManagerName: form.hiringManagerName || undefined,
-        hiringManagerTitle: form.hiringManagerTitle || undefined,
-        hiringManagerPhone: form.hiringManagerPhone || undefined,
-        teamDescription: form.teamDescription || undefined,
-      };
-      
-      const mandate = await createMandate(token, payload);
+      const payload = buildMandatePayload();
+      const mandate = savedId
+        ? await updateMandate(token, savedId, payload)
+        : await createMandate(token, payload);
       setSavedId(mandate.id);
-      if (importedRankingData?.evaluatedCandidates?.length) {
-        try {
-          sessionStorage.setItem(
-            `mandate_pending_ranking_${mandate.id}`,
-            JSON.stringify({
-              rankings: importedRankingData.evaluatedCandidates,
-              candidates: importedRankingData.evaluatedCandidates,
-              candidateCount: importedRankingData.evaluatedCandidates.length,
-              jobTitle: mandate.title,
-              isQuickRank: false,
-            })
-          );
-        } catch (e) {}
-      }
+      persistPendingRanking(mandate.id, mandate.title);
       router.push(`/mandates/${mandate.id}`);
-    } catch (err) {
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save draft mandate. Please check required fields.");
       console.error(err);
     } finally {
       setSaving(false);
@@ -541,47 +599,31 @@ export default function CreateMandatePage() {
   };
 
   const handlePublish = async () => {
+    for (const s of [1, 2, 3, 4]) {
+      const stepError = validateStep(s);
+      if (stepError) {
+        toast.error(stepError);
+        setStep(s);
+        return;
+      }
+    }
     setSaving(true);
     try {
       const token = await getToken();
+      const payload = buildMandatePayload();
       let id = savedId;
       if (!id) {
-        const payload = {
-          ...form,
-          compensationMin: form.compensationMin ? Number(form.compensationMin) : undefined,
-          compensationMax: form.compensationMax ? Number(form.compensationMax) : undefined,
-          referralRewardAmount: form.referralRewardAmount ? Number(form.referralRewardAmount) : undefined,
-          numberOfOpenings: form.numberOfOpenings ? Number(form.numberOfOpenings) : undefined,
-          ownershipPeriodDays: form.ownershipPeriodDays ? Number(form.ownershipPeriodDays) : undefined,
-          applicationDeadline: form.applicationDeadline || undefined,
-          expectedTimeline: form.expectedTimeline || undefined,
-          noticePeriodPref: form.noticePeriodPref || undefined,
-          hiringManagerName: form.hiringManagerName || undefined,
-          hiringManagerTitle: form.hiringManagerTitle || undefined,
-          hiringManagerPhone: form.hiringManagerPhone || undefined,
-          teamDescription: form.teamDescription || undefined,
-        };
         const mandate = await createMandate(token, payload);
         id = mandate.id;
+        setSavedId(id);
+      } else {
+        await updateMandate(token, id, payload);
       }
-      if (importedRankingData?.evaluatedCandidates?.length) {
-        try {
-          sessionStorage.setItem(
-            `mandate_pending_ranking_${id}`,
-            JSON.stringify({
-              rankings: importedRankingData.evaluatedCandidates,
-              candidates: importedRankingData.evaluatedCandidates,
-              candidateCount: importedRankingData.evaluatedCandidates.length,
-              jobTitle: form.title,
-              isQuickRank: false,
-            })
-          );
-        } catch (e) {}
-      }
+      persistPendingRanking(id, payload.title);
       await publishMandate(token, id);
       router.push(`/mandates/${id}`);
     } catch (err: any) {
-      toast.error(err.message || "Failed to publish mandate. Please check all fields.");
+      toast.error(err?.message || "Failed to publish mandate. Please check all fields.");
       console.error(err);
     } finally {
       setSaving(false);
@@ -873,10 +915,15 @@ export default function CreateMandatePage() {
                 />
               </FormField>
               <SkillTagInput
-                label="Mandatory Skills *"
+                label="Mandatory Skills"
+                required
                 skills={form.mandatorySkills}
                 onChange={(s) => update("mandatorySkills", s)}
-                hint="Candidates MUST have these skills"
+                hint={
+                  form.mandatorySkills.length === 0
+                    ? "Add at least 1 required skill (type a skill and press Enter or +)"
+                    : "Candidates MUST have these skills"
+                }
               />
               <SkillTagInput
                 label="Preferred Skills"
@@ -1132,7 +1179,7 @@ export default function CreateMandatePage() {
                   <Button
                     className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-md gap-2"
                     onClick={handlePublish}
-                    disabled={saving || !form.title}
+                    disabled={saving}
                   >
                     {saving && <Loader2 className="h-3 w-3 animate-spin" />}
                     🚀 Publish to Marketplace
@@ -1142,28 +1189,14 @@ export default function CreateMandatePage() {
                 <Button
                   className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
                   onClick={() => {
-                    if (step === 2 && !form.workModel) {
-                      toast.error("Please select a Work Model (On-site, Hybrid, or Remote) before continuing.");
+                    const stepError = validateStep(step);
+                    if (stepError) {
+                      toast.error(stepError);
                       return;
-                    }
-                    if (step === 4 && form.referralRewardAmount) {
-                      if (form.referralRewardType === "PERCENTAGE") {
-                        const pct = Number(form.referralRewardAmount);
-                        if (isNaN(pct) || pct <= 0 || pct > 100) {
-                          toast.error("Percentage referral reward must be between 0.5% and 100%.");
-                          return;
-                        }
-                      } else {
-                        const amt = Number(form.referralRewardAmount);
-                        if (isNaN(amt) || amt < 0) {
-                          toast.error("Referral reward amount must be a positive number.");
-                          return;
-                        }
-                      }
                     }
                     setStep((s) => Math.min(STEPS.length, s + 1));
                   }}
-                  disabled={step === 1 && !form.title}
+                  disabled={isGenerating || isReadingJobDescription}
                 >
                   Continue
                   <ChevronRight className="h-4 w-4" />
