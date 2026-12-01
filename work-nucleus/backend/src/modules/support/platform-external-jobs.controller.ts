@@ -18,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { getSupportActorId, getSupportActorOrgId } from '../../auth/support-role.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AggregationService } from '../external-jobs/services/aggregation.service';
@@ -148,8 +149,9 @@ export class PlatformExternalJobsController {
     const result = await this.aggregation.verifyJobUrls(count);
     const durationMs = Date.now() - startTime;
 
-    if (req?.user?.id) {
-      let orgId = req.user.orgId;
+    const actorId = getSupportActorId(req?.user);
+    if (actorId) {
+      let orgId = getSupportActorOrgId(req?.user);
       if (!orgId) {
         const platformOrg = await this.prisma.organization.findFirst({ select: { id: true } });
         orgId = platformOrg?.id;
@@ -158,7 +160,7 @@ export class PlatformExternalJobsController {
         await this.audit
           .log({
             orgId,
-            userId: req.user.id,
+            userId: actorId,
             action: 'EXTERNAL_JOBS_VERIFY_URLS',
             entityType: 'EXTERNAL_JOB',
             entityId: 'batch',
@@ -181,8 +183,9 @@ export class PlatformExternalJobsController {
   async triggerSync(@Req() req?: any) {
     const result = await this.externalJobsService.triggerManualSync();
 
-    if (req?.user?.id) {
-      let orgId = req.user.orgId;
+    const actorId = getSupportActorId(req?.user);
+    if (actorId) {
+      let orgId = getSupportActorOrgId(req?.user);
       if (!orgId) {
         const platformOrg = await this.prisma.organization.findFirst({ select: { id: true } });
         orgId = platformOrg?.id;
@@ -191,7 +194,7 @@ export class PlatformExternalJobsController {
         await this.audit
           .log({
             orgId,
-            userId: req.user.id,
+            userId: actorId,
             action: 'EXTERNAL_JOBS_MANUAL_SYNC',
             entityType: 'EXTERNAL_JOB',
             entityId: 'sync',
@@ -232,11 +235,14 @@ export class PlatformExternalJobsController {
       },
     });
 
-    const actor = await this.prisma.user.findUnique({
-      where: { id: req.user?.id },
-      select: { orgId: true },
-    });
-    let orgId = actor?.orgId;
+    const actorId = getSupportActorId(req?.user);
+    const actor = actorId
+      ? await this.prisma.user.findUnique({
+          where: { id: actorId },
+          select: { orgId: true },
+        })
+      : null;
+    let orgId = actor?.orgId || getSupportActorOrgId(req?.user);
     if (!orgId) {
       const fallbackOrg = await this.prisma.organization.findFirst({
         select: { id: true },
@@ -244,10 +250,10 @@ export class PlatformExternalJobsController {
       orgId = fallbackOrg?.id;
     }
 
-    if (orgId && req.user?.id) {
+    if (orgId && actorId) {
       await this.audit.log({
         orgId,
-        userId: req.user.id,
+        userId: actorId,
         action: newStatus ? 'EXTERNAL_JOB_ACTIVATED' : 'EXTERNAL_JOB_DEACTIVATED',
         entityType: 'EXTERNAL_JOB',
         entityId: id,

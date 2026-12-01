@@ -11,6 +11,9 @@ export interface UserProfile {
   email: string;
   name?: string;
   role?: string;
+  supportRole?: "SUPPORT_ADMIN" | "SUPPORT_REP" | null;
+  supportUserId?: string;
+  isPlatformOnly?: boolean;
   avatarUrl?: string;
   organization?: {
     id: string;

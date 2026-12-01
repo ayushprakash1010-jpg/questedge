@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Eye, History, Database, Settings } from "lucide-react";
 import Link from "next/link";
 import { useProfile } from "@/hooks/use-profile";
+import { isSupportAdminProfile } from "@/lib/support-role";
 
 const tools = [
   {
@@ -34,7 +35,7 @@ const tools = [
 
 export default function ToolsPage() {
   const { profile } = useProfile();
-  const isAdmin = profile?.role === "SUPPORT_ADMIN";
+  const isAdmin = isSupportAdminProfile(profile);
   const visibleTools = tools.filter((t) => !t.adminOnly || isAdmin);
 
   return (

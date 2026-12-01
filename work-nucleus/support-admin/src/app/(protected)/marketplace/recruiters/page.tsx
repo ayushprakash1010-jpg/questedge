@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Search, BadgeCheck, BadgeX, ChevronRight } from "lucide-react";
 import { useProfile } from "@/hooks/use-profile";
+import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface Recruiter {
   id: string;
@@ -21,7 +22,7 @@ interface Recruiter {
 
 export default function RecruitersPage() {
   const { profile } = useProfile();
-  const isAdmin = profile?.role === "SUPPORT_ADMIN";
+  const isAdmin = isSupportAdminProfile(profile);
 
   const [recruiters, setRecruiters] = useState<Recruiter[]>([]);
   const [total, setTotal] = useState(0);

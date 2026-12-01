@@ -92,8 +92,75 @@ describe('PlatformUsersService - Admin Role Management', () => {
           action: 'GRANT_SUPPORT_ROLE',
           userId: 'actor-admin-id',
           changes: expect.objectContaining({
-            after: { role: Role.SUPPORT_ADMIN },
+            after: { role: Role.SUPPORT_ADMIN, supportRole: Role.SUPPORT_ADMIN },
+            preservedPortal: 'PLATFORM',
             reason: 'Onboarding platform lead',
+          }),
+        }),
+      );
+    });
+
+    it('preserves an existing recruiter portal via companion shadow User when granting support admin', async () => {
+      prismaMock.organization.findFirst.mockResolvedValueOnce({
+        id: 'platform-org-id',
+        name: 'QuestEdge Platform',
+      });
+      prismaMock.user.findUnique
+        .mockResolvedValueOnce(null) // no existing User row
+        .mockResolvedValueOnce({ orgId: 'actor-org-id' }); // getValidOrgId
+      prismaMock.recruiterProfile = {
+        findUnique: jest.fn().mockResolvedValueOnce({
+          id: 'rec-1',
+          auth0Sub: 'google-oauth2|rec-1',
+          email: 'scout@example.com',
+          name: 'Alex Scout',
+          isActive: true,
+        }),
+      };
+      prismaMock.candidateProfile = {
+        findUnique: jest.fn().mockResolvedValueOnce(null),
+      };
+      prismaMock.user.create.mockResolvedValueOnce({
+        id: 'shadow-user-id',
+        email: 'scout@example.com',
+        name: 'Alex Scout',
+        role: Role.VIEWER,
+        supportRole: Role.SUPPORT_ADMIN,
+        isPlatformOnly: true,
+        orgId: 'platform-org-id',
+        auth0Sub: 'google-oauth2|rec-1',
+        isActive: true,
+      });
+
+      const result = await service.addSupportAdmin(
+        {
+          email: 'scout@example.com',
+          role: Role.SUPPORT_ADMIN,
+          reason: 'Manager ops access without losing Recruiter portal',
+        },
+        'actor-admin-id',
+      );
+
+      expect(result.success).toBe(true);
+      expect(auditMock.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'GRANT_SUPPORT_ROLE',
+          changes: expect.objectContaining({
+            preservedPortal: 'RECRUITER',
+            after: { role: Role.VIEWER, supportRole: Role.SUPPORT_ADMIN },
+          }),
+        }),
+      );
+      expect(prismaMock.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            email: 'scout@example.com',
+            role: Role.VIEWER,
+            supportRole: Role.SUPPORT_ADMIN,
+            isPlatformOnly: true,
+            auth0Sub: 'google-oauth2|rec-1',
+            orgId: 'platform-org-id',
+            isActive: true,
           }),
         }),
       );
@@ -134,21 +201,23 @@ describe('PlatformUsersService - Admin Role Management', () => {
   });
 
   describe('updateUserRole', () => {
-    it('updates role and creates audit log', async () => {
+    it('preserves Company workspace role and sets supportRole when granting support role', async () => {
       const existingUser = {
         id: 'target-user-id',
         email: 'sarah@example.com',
         name: 'Sarah',
         role: Role.HR,
+        supportRole: null,
+        isPlatformOnly: false,
       };
 
       prismaMock.user.findUnique
-        .mockResolvedValueOnce(existingUser) // target user
+        .mockResolvedValueOnce(existingUser) // target user lookup in updateUserRole
         .mockResolvedValueOnce({ orgId: 'actor-org-id' }); // getValidOrgId
 
       prismaMock.user.update.mockResolvedValueOnce({
         ...existingUser,
-        role: Role.SUPPORT_ADMIN,
+        supportRole: Role.SUPPORT_ADMIN,
       });
 
       const result = await service.updateUserRole(
@@ -161,15 +230,15 @@ describe('PlatformUsersService - Admin Role Management', () => {
       expect(result.success).toBe(true);
       expect(prismaMock.user.update).toHaveBeenCalledWith({
         where: { id: 'target-user-id' },
-        data: { role: Role.SUPPORT_ADMIN },
+        data: { supportRole: Role.SUPPORT_ADMIN, name: 'Sarah' },
       });
       expect(auditMock.log).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'CHANGE_USER_ROLE',
           userId: 'actor-admin-id',
           changes: expect.objectContaining({
-            before: { role: Role.HR },
-            after: { role: Role.SUPPORT_ADMIN },
+            before: { role: Role.HR, supportRole: null },
+            after: { role: Role.HR, supportRole: Role.SUPPORT_ADMIN },
             reason: 'Promoted to platform support lead',
           }),
         }),
@@ -207,6 +276,131 @@ describe('PlatformUsersService - Admin Role Management', () => {
           Role.VIEWER,
           'my-admin-id', // self
           'Demoting myself',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('updateSupportRole', () => {
+    it('grants SUPPORT_ADMIN to an existing candidate via shadow User without overwriting Candidate portal', async () => {
+      prismaMock.organization.findFirst.mockResolvedValueOnce({
+        id: 'platform-org-id',
+        name: 'QuestEdge Platform',
+      });
+      prismaMock.user.findUnique
+        .mockResolvedValueOnce(null) // lookup by candidate ID
+        .mockResolvedValueOnce(null) // lookup by candidate email in updateSupportRole
+        .mockResolvedValueOnce(null) // lookup by email inside grantSupportAccessInternal
+        .mockResolvedValueOnce({ orgId: 'actor-org-id' }); // getValidOrgId
+      prismaMock.recruiterProfile = { findUnique: jest.fn().mockResolvedValue(null) };
+      prismaMock.candidateProfile = {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'cand-1',
+          auth0Sub: 'google-oauth2|cand-1',
+          email: 'cand@example.com',
+          name: 'Priya Candidate',
+          isActive: true,
+        }),
+      };
+      prismaMock.user.create.mockResolvedValueOnce({
+        id: 'shadow-cand-user',
+        email: 'cand@example.com',
+        name: 'Priya Candidate',
+        role: Role.VIEWER,
+        supportRole: Role.SUPPORT_ADMIN,
+        isPlatformOnly: true,
+        orgId: 'platform-org-id',
+        auth0Sub: 'google-oauth2|cand-1',
+        isActive: true,
+      });
+
+      const res = await service.updateSupportRole(
+        'cand-1',
+        Role.SUPPORT_ADMIN,
+        'actor-admin-id',
+        'Candidate ops support access',
+      );
+
+      expect(res.success).toBe(true);
+      expect(prismaMock.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            email: 'cand@example.com',
+            role: Role.VIEWER,
+            supportRole: Role.SUPPORT_ADMIN,
+            isPlatformOnly: true,
+            orgId: 'platform-org-id',
+          }),
+        }),
+      );
+      expect(auditMock.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'GRANT_SUPPORT_ROLE',
+          entityId: 'shadow-cand-user',
+        }),
+      );
+    });
+
+    it('revokes supportRole from a Company ADMIN while keeping their ADMIN tenant role intact', async () => {
+      const companyAdmin = {
+        id: 'comp-admin-1',
+        email: 'founder@acme.com',
+        name: 'Founder',
+        auth0Sub: 'auth0|founder',
+        role: Role.ADMIN,
+        supportRole: Role.SUPPORT_ADMIN,
+        isPlatformOnly: false,
+        orgId: 'acme-org-1',
+      };
+      prismaMock.user.findUnique
+        .mockResolvedValueOnce(companyAdmin)
+        .mockResolvedValueOnce({ orgId: 'actor-org-id' });
+      prismaMock.user.count.mockResolvedValueOnce(3);
+      prismaMock.user.update.mockResolvedValueOnce({
+        ...companyAdmin,
+        supportRole: null,
+      });
+
+      const res = await service.updateSupportRole(
+        'comp-admin-1',
+        null,
+        'other-support-admin',
+        'Support rotation ended',
+      );
+
+      expect(res.success).toBe(true);
+      expect(prismaMock.user.update).toHaveBeenCalledWith({
+        where: { id: 'comp-admin-1' },
+        data: { supportRole: null, role: Role.ADMIN },
+      });
+      expect(auditMock.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'REVOKE_SUPPORT_ROLE',
+          changes: expect.objectContaining({
+            before: { role: Role.ADMIN, supportRole: Role.SUPPORT_ADMIN },
+            after: { role: Role.ADMIN, supportRole: null },
+          }),
+        }),
+      );
+    });
+
+    it('blocks revoking supportRole for the last remaining active SUPPORT_ADMIN', async () => {
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+        id: 'sole-sup',
+        email: 'sole@questedge.in',
+        name: 'Sole Admin',
+        role: Role.ADMIN,
+        supportRole: Role.SUPPORT_ADMIN,
+        isPlatformOnly: false,
+      });
+      prismaMock.user.count.mockResolvedValueOnce(1);
+
+      await expect(
+        service.updateSupportRole(
+          'sole-sup',
+          null,
+          'other-actor',
+          'Removing last support admin',
         ),
       ).rejects.toThrow(BadRequestException);
     });

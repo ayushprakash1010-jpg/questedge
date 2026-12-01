@@ -9,6 +9,7 @@ import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { WorkspaceShellProvider, PortalRole } from "@/components/workspace-shell-context";
 import { useProfile } from "@/hooks/use-profile";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
+import { isPurePlatformAccount } from "@/lib/portal-access";
 import { registerServiceWorker } from "@/lib/pwa";
 import { BrandLoader } from "@/components/ui/brand-loader";
 
@@ -216,6 +217,14 @@ export default function ProtectedLayout({
         router.push("/candidate/dashboard");
         return;
       }
+      if (isPurePlatformAccount(profile)) {
+        const allowedPlatform =
+          pathname === "/dashboard" || matchesPrefix(pathname, "/dashboard");
+        if (!allowedPlatform) {
+          router.push("/dashboard");
+        }
+        return;
+      }
       if ((uType === "COMPANY_USER" || uType === "COMPANY_ADMIN") && (
         pathname.startsWith("/recruiter") ||
         pathname === "/candidate" ||
@@ -271,7 +280,11 @@ export default function ProtectedLayout({
     if (uType === "CANDIDATE" && !pathname.startsWith("/candidate")) {
       return <BrandLoader message="Opening Candidate Workspace..." />;
     }
-    if ((uType === "COMPANY_USER" || uType === "COMPANY_ADMIN") && (
+    if (isPurePlatformAccount(profile)) {
+      if (pathname !== "/dashboard" && !matchesPrefix(pathname, "/dashboard")) {
+        return <BrandLoader message="Opening Platform Overview..." />;
+      }
+    } else if ((uType === "COMPANY_USER" || uType === "COMPANY_ADMIN") && (
       pathname.startsWith("/recruiter") ||
       pathname === "/candidate" ||
       pathname.startsWith("/candidate/") ||

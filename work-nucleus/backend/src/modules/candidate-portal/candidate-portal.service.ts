@@ -14,6 +14,7 @@ import { AiScreeningService } from '../ai-screening/ai-screening.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
+import { hasSupportStaffPrivilege } from '../../auth/support-role.util';
 import {
   CandidateProfile,
   ConsentStatus,
@@ -619,7 +620,7 @@ export class CandidatePortalService {
       }
 
       // Platform / Support Admin
-      if (user.role === Role.SUPPORT_ADMIN || user.role === Role.SUPPORT_REP) {
+      if (hasSupportStaffPrivilege(user)) {
         return { resumeKey: profile.resumeUrl, candidateName };
       }
     }
@@ -634,7 +635,7 @@ export class CandidatePortalService {
       if (user.orgId && directCandidate.orgId === user.orgId) {
         return { resumeKey: directCandidate.resumeUrl, candidateName };
       }
-      if (user.role === Role.SUPPORT_ADMIN || user.role === Role.SUPPORT_REP) {
+      if (hasSupportStaffPrivilege(user)) {
         return { resumeKey: directCandidate.resumeUrl, candidateName };
       }
       if (

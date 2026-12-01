@@ -51,6 +51,11 @@ import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
 import { readResponseError } from "@/lib/api";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
+import {
+  getSupportPortalRole,
+  isPurePlatformAccount,
+  SUPPORT_ADMIN_URL,
+} from "@/lib/portal-access";
 import { cn } from "@/lib/utils";
 import {
   DataTable,
@@ -299,6 +304,50 @@ export default function DashboardPage() {
 
   if (profileLoading || shouldRedirect) {
     return <BrandLoader fullscreen={false} message="Loading dashboard..." />;
+  }
+
+  if (isPurePlatformAccount(profile)) {
+    const supportRole = getSupportPortalRole(profile);
+    return (
+      <div className="mx-auto max-w-3xl py-10 space-y-6">
+        <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-8 text-white shadow-xl">
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/20 px-3 py-1 text-xs font-semibold text-indigo-200">
+              Platform Operations Account
+            </span>
+            {supportRole && (
+              <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-500/20 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-200">
+                {supportRole}
+              </span>
+            )}
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            Welcome, {profile?.name || "Platform Administrator"}
+          </h1>
+          <p className="mt-2 text-sm text-slate-300 leading-relaxed max-w-2xl">
+            This email is provisioned for QuestEdge Platform Operations rather than an employer hiring workspace. Manage organizations, user roles, AI cost logs, reward settlements, and support tickets in the dedicated Support Admin Portal.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <a
+              href={SUPPORT_ADMIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-colors"
+            >
+              Open Support Admin Portal
+              <ExternalLink className="h-4 w-4" />
+            </a>
+            <Link
+              href="/profile"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-sm font-medium text-white transition-colors"
+            >
+              Account &amp; Profile
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

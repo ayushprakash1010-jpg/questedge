@@ -14,6 +14,7 @@ import { createHash, timingSafeEqual } from 'crypto';
 import { DemoProvisionDto } from './dto/demo-provision.dto';
 import { DemoRoleTarget } from './dto/demo-switch-role.dto';
 import { Auth0JwtStrategy } from './strategies/auth0-jwt.strategy';
+import { getEffectiveSupportRole } from './support-role.util';
 import {
   normalizeOrganizationWebsite,
   serializePublicOrganization,
@@ -478,11 +479,16 @@ export class AuthService {
       });
     }
 
+    const supportRole = getEffectiveSupportRole(user);
+
     return {
       id: user.id,
+      orgId: user.orgId,
       email: user.email,
       name: user.name,
       role: user.role,
+      supportRole,
+      isPlatformOnly: Boolean((user as any).isPlatformOnly),
       avatarUrl: user.avatarUrl,
       isActive: user.isActive,
       isDemoAccount: user.isDemoAccount,

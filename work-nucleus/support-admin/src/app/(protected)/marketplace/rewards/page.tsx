@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, IndianRupee, Trophy } from "lucide-react";
 import { useProfile } from "@/hooks/use-profile";
+import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface Reward {
   id: string;
@@ -35,7 +36,7 @@ const STATUSES = ["POTENTIAL", "PENDING_APPROVAL", "ELIGIBLE", "APPROVED", "PAID
 
 export default function RewardsPage() {
   const { profile } = useProfile();
-  const isAdmin = profile?.role === "SUPPORT_ADMIN";
+  const isAdmin = isSupportAdminProfile(profile);
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);

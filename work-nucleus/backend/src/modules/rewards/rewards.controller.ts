@@ -16,6 +16,11 @@ import { UserTypes } from '../../auth/decorators/user-types.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserType, Role } from '@prisma/client';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import {
+  getEffectiveSupportRole,
+  getSupportActorId,
+  hasSupportStaffPrivilege,
+} from '../../auth/support-role.util';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import {
   RaiseRewardDisputeDto,
@@ -140,9 +145,10 @@ export class RewardsController {
     return this.rewardsService.resolveDispute(
       id,
       {
-        userId: user.id,
-        orgId: user.orgId,
+        userId: getSupportActorId(user) || user.id,
+        orgId: user.supportOrgId || user.orgId,
         role: user.role,
+        supportRole: getEffectiveSupportRole(user) || undefined,
       },
       dto,
     );
@@ -168,6 +174,7 @@ export class RewardsController {
       userId: user.id,
       orgId: user.orgId,
       role: user.role,
+      supportRole: getEffectiveSupportRole(user) || undefined,
       userType: user.userType,
     });
   }
@@ -187,8 +194,7 @@ export class RewardsController {
   ) {
     if (
       user.userType === UserType.PLATFORM_ADMIN &&
-      user.role !== Role.SUPPORT_ADMIN &&
-      user.role !== Role.SUPPORT_REP
+      !hasSupportStaffPrivilege(user)
     ) {
       throw new ForbiddenException('Unauthorized to list all disputes.');
     }

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth0 } from "./auth0";
 import { getApiUrl } from "./api-url";
+import { getEffectiveSupportRole, type SupportRole } from "./support-role";
 
-export type SupportRole = "SUPPORT_REP" | "SUPPORT_ADMIN";
+export type { SupportRole };
 
 export interface VerifiedSupportSession {
   token: string;
@@ -51,10 +52,12 @@ export async function requireSupportSession(
     }
 
     const profile = await meRes.json().catch(() => null);
+    const effectiveRole = getEffectiveSupportRole(profile);
     if (
       !profile ||
       profile.isProvisioned === false ||
-      !allowedRoles.includes(profile.role as SupportRole)
+      !effectiveRole ||
+      !allowedRoles.includes(effectiveRole)
     ) {
       return NextResponse.json(
         { error: "Forbidden: insufficient support privileges" },
@@ -62,7 +65,7 @@ export async function requireSupportSession(
       );
     }
 
-    return { token, role: profile.role };
+    return { token, role: effectiveRole };
   } catch {
     return NextResponse.json({ error: "Authentication check failed" }, { status: 401 });
   }

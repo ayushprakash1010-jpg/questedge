@@ -11,6 +11,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TicketsService } from './tickets.service';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { getSupportActorId } from '../../auth/support-role.util';
 import { Role } from '@prisma/client';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
@@ -28,7 +29,7 @@ export class TicketsController {
   @Post()
   @ApiOperation({ summary: 'Create a support ticket' })
   createTicket(@Body() dto: CreateTicketDto, @Req() req: any) {
-    return this.ticketsService.createTicket(dto, req.user.id);
+    return this.ticketsService.createTicket(dto, getSupportActorId(req.user) || req.user.id);
   }
 
   @Get()
@@ -66,7 +67,7 @@ export class TicketsController {
     @Body() dto: UpdateTicketDto,
     @Req() req: any,
   ) {
-    return this.ticketsService.updateTicket(id, dto, req.user?.id);
+    return this.ticketsService.updateTicket(id, dto, getSupportActorId(req.user));
   }
 
   @Post(':id/notes')
@@ -76,7 +77,7 @@ export class TicketsController {
     @Body() dto: CreateNoteDto,
     @Req() req: any,
   ) {
-    return this.ticketsService.addNote(id, dto, req.user.id);
+    return this.ticketsService.addNote(id, dto, getSupportActorId(req.user) || req.user.id);
   }
 
   @Post(':id/assign')
@@ -86,7 +87,7 @@ export class TicketsController {
     @Body() body: AssignTicketDto,
     @Req() req: any,
   ) {
-    return this.ticketsService.assignTicket(id, body.assigneeId, req.user?.id);
+    return this.ticketsService.assignTicket(id, body.assigneeId, getSupportActorId(req.user));
   }
 
   @Post(':id/escalate')
@@ -96,18 +97,18 @@ export class TicketsController {
     @Body() dto: EscalateTicketDto,
     @Req() req: any,
   ) {
-    return this.ticketsService.escalateTicket(id, dto, req.user?.id);
+    return this.ticketsService.escalateTicket(id, dto, getSupportActorId(req.user) || req.user.id);
   }
 
   @Post(':id/resolve')
   @ApiOperation({ summary: 'Resolve a ticket' })
   resolveTicket(@Param('id') id: string, @Req() req: any) {
-    return this.ticketsService.resolveTicket(id, req.user?.id);
+    return this.ticketsService.resolveTicket(id, getSupportActorId(req.user));
   }
 
   @Post(':id/close')
   @ApiOperation({ summary: 'Close a ticket' })
   closeTicket(@Param('id') id: string, @Req() req: any) {
-    return this.ticketsService.closeTicket(id, req.user?.id);
+    return this.ticketsService.closeTicket(id, getSupportActorId(req.user));
   }
 }

@@ -218,7 +218,12 @@ export class SupportAnalyticsService {
 
   async getRepPerformance() {
     const reps = await this.prisma.user.findMany({
-      where: { role: { in: ['SUPPORT_REP', 'SUPPORT_ADMIN'] } },
+      where: {
+        OR: [
+          { role: { in: ['SUPPORT_REP', 'SUPPORT_ADMIN'] } },
+          { supportRole: { in: ['SUPPORT_REP', 'SUPPORT_ADMIN'] } },
+        ],
+      },
       select: { id: true, name: true, email: true },
     });
 

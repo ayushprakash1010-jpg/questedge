@@ -559,10 +559,12 @@ model User {
   orgId     String   @db.Uuid
   email     String   @unique
   auth0Sub  String   @unique @map("auth0_sub")
-  name      String
-  role      Role     @default(VIEWER)
-  userType  UserType @default(COMPANY_USER) @map("user_type")
-  avatarUrl String?  @map("avatar_url")
+  name           String
+  role           Role     @default(VIEWER)
+  supportRole    Role?    @map("support_role")
+  isPlatformOnly Boolean  @default(false) @map("is_platform_only")
+  userType       UserType @default(COMPANY_USER) @map("user_type")
+  avatarUrl      String?  @map("avatar_url")
   isActive      Boolean  @default(true) @map("is_active")
   isDemoAccount Boolean  @default(false) @map("is_demo_account")
   createdAt     DateTime @default(now())
@@ -615,6 +617,7 @@ model User {
 
   @@index([orgId])
   @@index([auth0Sub])
+  @@index([supportRole])
   @@index([orgId, isActive]) // Admin portal: cross-org user listing with active filter
   @@map("users")
 }

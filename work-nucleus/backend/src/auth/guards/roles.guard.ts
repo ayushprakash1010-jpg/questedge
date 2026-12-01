@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { Role, UserType } from '@prisma/client';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { USER_TYPES_KEY } from '../decorators/user-types.decorator';
+import { getEffectiveSupportRole, isPlatformSupportRole } from '../support-role.util';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -30,17 +31,29 @@ export class RolesGuard implements CanActivate {
       return false;
     }
 
+    const effectiveSupportRole = getEffectiveSupportRole(user);
     let hasRole = true;
     let hasUserType = true;
 
     if (requiredRoles?.length) {
-      hasRole = user.role ? requiredRoles.includes(user.role) : false;
+      const roleMatches = user.role ? requiredRoles.includes(user.role) : false;
+      const supportRoleMatches = Boolean(
+        effectiveSupportRole &&
+          isPlatformSupportRole(effectiveSupportRole) &&
+          requiredRoles.includes(effectiveSupportRole),
+      );
+      hasRole = roleMatches || supportRoleMatches;
     }
 
     if (requiredUserTypes?.length) {
-      hasUserType = user.userType
+      const userTypeMatches = user.userType
         ? requiredUserTypes.includes(user.userType)
         : false;
+      const platformTypeMatches = Boolean(
+        effectiveSupportRole === Role.SUPPORT_ADMIN &&
+          requiredUserTypes.includes(UserType.PLATFORM_ADMIN),
+      );
+      hasUserType = userTypeMatches || platformTypeMatches;
     }
 
     return hasRole && hasUserType;

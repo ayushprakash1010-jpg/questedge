@@ -30,3 +30,14 @@ export class UpdateUserRoleDto {
   @IsNotEmpty()
   reason: string;
 }
+
+export class UpdateSupportRoleDto {
+  @IsEnum(Role)
+  @IsOptional()
+  supportRole?: Role | null;
+
+  @IsString()
+  @MinLength(5)
+  @IsNotEmpty()
+  reason: string;
+}

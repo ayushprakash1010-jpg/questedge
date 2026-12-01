@@ -12,6 +12,10 @@ import { randomUUID } from 'crypto';
 import { AuditService } from '../audit/audit.service';
 import { SecurityService } from '../security/security.service';
 import {
+  hasSupportAdminPrivilege,
+  hasSupportStaffPrivilege,
+} from '../../auth/support-role.util';
+import {
   RaiseRewardDisputeDto,
   ResolveRewardDisputeDto,
   DisputeDecision,
@@ -514,10 +518,10 @@ export class RewardsService {
    */
   async resolveDispute(
     rewardId: string,
-    actor: { userId: string; orgId?: string; role?: string },
+    actor: { userId: string; orgId?: string; role?: string; supportRole?: string },
     dto: ResolveRewardDisputeDto,
   ) {
-    if (actor.role !== 'SUPPORT_ADMIN') {
+    if (!hasSupportAdminPrivilege(actor)) {
       throw new ForbiddenException(
         'Only Platform Support Admins can mediate and resolve reward disputes.',
       );
@@ -658,7 +662,13 @@ export class RewardsService {
    */
   async getRewardAuditTrail(
     rewardId: string,
-    actor?: { userId?: string; orgId?: string; role?: string; userType?: string },
+    actor?: {
+      userId?: string;
+      orgId?: string;
+      role?: string;
+      supportRole?: string;
+      userType?: string;
+    },
   ) {
     const reward = await this.prisma.rewardTracking.findUnique({
       where: { id: rewardId },
@@ -681,9 +691,7 @@ export class RewardsService {
 
     if (actor) {
       const isPlatformSupport =
-        actor.userType === 'PLATFORM_ADMIN' ||
-        actor.role === 'SUPPORT_ADMIN' ||
-        actor.role === 'SUPPORT_REP';
+        actor.userType === 'PLATFORM_ADMIN' || hasSupportStaffPrivilege(actor);
       const isCompanyActor =
         actor.userType === 'COMPANY_ADMIN' ||
         actor.userType === 'COMPANY_USER';

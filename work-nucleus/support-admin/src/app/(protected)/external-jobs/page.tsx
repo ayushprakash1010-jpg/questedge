@@ -20,6 +20,7 @@ import {
   Radio,
 } from "lucide-react";
 import { useProfile } from "@/hooks/use-profile";
+import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface ExternalJobItem {
   id: string;
@@ -52,7 +53,7 @@ interface StatsData {
 
 export default function ExternalJobsPage() {
   const { profile } = useProfile();
-  const isAdmin = profile?.role === "SUPPORT_ADMIN";
+  const isAdmin = isSupportAdminProfile(profile);
 
   const [stats, setStats] = useState<StatsData | null>(null);
   const [jobs, setJobs] = useState<ExternalJobItem[]>([]);

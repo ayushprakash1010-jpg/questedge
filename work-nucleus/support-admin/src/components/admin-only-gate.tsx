@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import { useProfile } from "@/hooks/use-profile";
+import { getEffectiveSupportRole, isSupportAdminProfile } from "@/lib/support-role";
 
 export function AdminOnlyGate({ children }: { children: React.ReactNode }) {
   const { profile, isLoading } = useProfile();
@@ -15,7 +16,8 @@ export function AdminOnlyGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (profile?.role !== "SUPPORT_ADMIN") {
+  if (!isSupportAdminProfile(profile)) {
+    const currentSupportRole = getEffectiveSupportRole(profile);
     return (
       <div className="mx-auto max-w-md py-16">
         <div className="rounded-xl border bg-card p-8 text-center shadow-sm space-y-4">
@@ -24,7 +26,7 @@ export function AdminOnlyGate({ children }: { children: React.ReactNode }) {
           </div>
           <h1 className="text-lg font-bold">Support Admin Privileges Required</h1>
           <p className="text-sm text-muted-foreground">
-            Your current role (<span className="font-mono">{profile?.role || "SUPPORT_REP"}</span>) has read/ticket support access. This section requires <span className="font-mono font-semibold">SUPPORT_ADMIN</span>.
+            Your current role (<span className="font-mono">{currentSupportRole || profile?.role || "SUPPORT_REP"}</span>) has read/ticket support access. This section requires <span className="font-mono font-semibold">SUPPORT_ADMIN</span>.
           </p>
           <Link
             href="/"

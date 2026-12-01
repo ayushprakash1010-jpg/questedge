@@ -34,14 +34,17 @@ import {
 } from "@/components/sidebar";
 import { useProfile } from "@/hooks/use-profile";
 import {
+  getSupportPortalRole,
+  isPurePlatformAccount,
+  SUPPORT_ADMIN_URL,
+} from "@/lib/portal-access";
+import {
   PortalRole,
   useOptionalWorkspaceShell,
 } from "@/components/workspace-shell-context";
 import { cn } from "@/lib/utils";
 
 const IS_MOCK = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
-const SUPPORT_ADMIN_URL =
-  process.env.NEXT_PUBLIC_SUPPORT_ADMIN_URL || "https://admin.questedge.in";
 
 export function TopBar() {
   const { user } = useUser();
@@ -62,14 +65,16 @@ export function TopBar() {
   const breadcrumb = resolveNavContext(portalRole, pathname || "/dashboard", searchString);
 
   const isDemo = Boolean((profile as any)?.isDemoAccount);
+  const supportPortalRole = getSupportPortalRole(profile);
+  const isPurePlatform = isPurePlatformAccount(profile);
 
-  const isSuperAdmin =
-    profile?.role === "SUPPORT_ADMIN" ||
-    (profile as any)?.userType === "PLATFORM_ADMIN";
+  const isSuperAdmin = supportPortalRole !== null;
+  const supportButtonLabel =
+    supportPortalRole === "SUPPORT_REP" ? "Support Portal" : "Support Admin";
 
   const isCompanyAdmin =
-    profile?.role === "ADMIN" ||
-    (profile as any)?.userType === "COMPANY_ADMIN";
+    !isPurePlatform &&
+    (profile?.role === "ADMIN" || (profile as any)?.userType === "COMPANY_ADMIN");
 
   const profileHref =
     isRecruiter || (profile as any)?.userType === "RECRUITER"
@@ -134,7 +139,7 @@ export function TopBar() {
             )}
           >
             <PortalIcon className="h-3 w-3" />
-            <span>{breadcrumb.portalLabel}</span>
+            <span>{isPurePlatform ? "Platform Ops" : breadcrumb.portalLabel}</span>
           </Link>
 
           {breadcrumb.sectionLabel && (
@@ -234,7 +239,7 @@ export function TopBar() {
             title="Switch to QuestEdge Support Admin Portal"
           >
             <Shield className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>Support Admin</span>
+            <span>{supportButtonLabel}</span>
             <ExternalLink className="h-3 w-3 opacity-60" />
           </a>
         )}

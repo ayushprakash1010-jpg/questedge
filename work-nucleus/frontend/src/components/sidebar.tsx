@@ -45,6 +45,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useProfile } from "@/hooks/use-profile";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
+import { isPurePlatformAccount } from "@/lib/portal-access";
 import {
   PortalRole,
   SIDEBAR_COLLAPSED_WIDTH,
@@ -164,6 +165,17 @@ const candidateNavSections: NavSection[] = [
         ? [{ label: "Notifications", href: "/notifications", icon: Bell, keywords: ["alerts", "inbox", "updates"] }]
         : []),
       { label: "Profile", href: "/candidate/profile", icon: UserCircle, keywords: ["resume", "skills", "account"] },
+      { label: "Support", href: "/support", icon: LifeBuoy, keywords: ["help", "ticket"] },
+    ],
+  },
+];
+
+const platformNavSections: NavSection[] = [
+  {
+    title: "Platform",
+    items: [
+      { label: "Overview", href: "/dashboard", icon: LayoutDashboard, keywords: ["overview", "platform", "admin"] },
+      { label: "Account & Profile", href: "/profile", icon: UserCircle, keywords: ["profile", "security", "support admin"] },
       { label: "Support", href: "/support", icon: LifeBuoy, keywords: ["help", "ticket"] },
     ],
   },
@@ -556,10 +568,18 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
 
   const effectiveRole: PortalRole = shell?.userType ?? userType;
   const config = roleConfig[effectiveRole] ?? roleConfig.company;
+  const isPurePlatform = isPurePlatformAccount(profile);
+  const portalTitleDisplay = isPurePlatform ? "Platform Portal" : config.portalTitle;
+  const portalSubtitleDisplay = isPurePlatform
+    ? "Support Admin Operations"
+    : config.portalSubtitle;
   const { sections: rawSections, homeHref, PortalIcon } = config;
   const sections = useMemo(() => {
     if (effectiveRole !== "company") {
       return rawSections;
+    }
+    if (isPurePlatform) {
+      return platformNavSections;
     }
     return rawSections
       .map((sec) => ({
@@ -571,7 +591,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
         ),
       }))
       .filter((sec) => sec.items.length > 0);
-  }, [rawSections, effectiveRole, profile?.role]);
+  }, [rawSections, effectiveRole, isPurePlatform, profile?.role]);
   const allItems = useMemo(
     () => sections.flatMap((section) => section.items),
     [sections]
@@ -1157,8 +1177,8 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
             collapsed
               ? (e) =>
                 handleRailItemEnter(e, {
-                  label: config.portalTitle,
-                  section: config.portalSubtitle,
+                  label: portalTitleDisplay,
+                  section: portalSubtitleDisplay,
                   icon: PortalIcon,
                   isPortal: true,
                 })
@@ -1169,8 +1189,8 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
             collapsed
               ? (e) =>
                 handleRailItemEnter(e, {
-                  label: config.portalTitle,
-                  section: config.portalSubtitle,
+                  label: portalTitleDisplay,
+                  section: portalSubtitleDisplay,
                   icon: PortalIcon,
                   isPortal: true,
                 })
@@ -1179,15 +1199,15 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           onBlur={collapsed ? handleRailItemLeave : undefined}
           aria-label={
             collapsed
-              ? `${config.portalTitle} — ${config.portalSubtitle}`
+              ? `${portalTitleDisplay} — ${portalSubtitleDisplay}`
               : undefined
           }
           title={
             collapsed
               ? autoPeek
-                ? `${config.portalTitle} — ${config.portalSubtitle}`
+                ? `${portalTitleDisplay} — ${portalSubtitleDisplay}`
                 : undefined
-              : `View ${effectiveRole} profile and settings`
+              : `View ${isPurePlatform ? "platform" : effectiveRole} profile and settings`
           }
           className={cn(
             "group relative flex items-center border transition-all duration-200 shadow-2xs hover:shadow-xs",
@@ -1227,11 +1247,11 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-xs font-bold uppercase tracking-wide text-slate-900 dark:text-slate-100">
-                    {config.portalTitle}
+                    {portalTitleDisplay}
                   </span>
                 </div>
                 <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                  {config.portalSubtitle}
+                  {portalSubtitleDisplay}
                 </p>
               </div>
             )}

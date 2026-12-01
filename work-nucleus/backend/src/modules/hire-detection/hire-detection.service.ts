@@ -1225,7 +1225,13 @@ export class HireDetectionService {
     // Fire-and-forget support team notification
     this.prisma.user
       .findMany({
-        where: { role: { in: ['SUPPORT_REP', 'SUPPORT_ADMIN'] } },
+        where: {
+          isActive: true,
+          OR: [
+            { role: { in: ['SUPPORT_REP', 'SUPPORT_ADMIN'] } },
+            { supportRole: { in: ['SUPPORT_REP', 'SUPPORT_ADMIN'] } },
+          ],
+        },
         select: { id: true, orgId: true },
         take: 10,
       })

@@ -15,12 +15,15 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { useProfile } from "@/hooks/use-profile";
+import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface UserDetail {
   id: string;
   name: string;
   email: string;
   role: string;
+  supportRole?: string | null;
+  isPlatformOnly?: boolean;
   userType: string;
   isActive: boolean;
   orgId: string;
@@ -49,7 +52,7 @@ export default function UserDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { profile } = useProfile();
-  const isAdmin = profile?.role === "SUPPORT_ADMIN";
+  const isAdmin = isSupportAdminProfile(profile);
 
   const [user, setUser] = useState<UserDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,21 +67,62 @@ export default function UserDetailPage() {
   });
   const [successMsg, setSuccessMsg] = useState("");
 
-  // Role update state
+  // Support portal role state (decoupled from workspace role)
+  const [targetSupportRole, setTargetSupportRole] = useState<string>("");
+  const [supportRoleReason, setSupportRoleReason] = useState<string>("");
+  const [supportRoleSubmitting, setSupportRoleSubmitting] = useState(false);
+  const [supportRoleError, setSupportRoleError] = useState<string | null>(null);
+
+  // Company workspace role state
   const [targetRole, setTargetRole] = useState<string>("");
   const [roleReason, setRoleReason] = useState<string>("");
   const [roleSubmitting, setRoleSubmitting] = useState(false);
   const [roleError, setRoleError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user?.role) {
+    if (user) {
+      const currentSupport =
+        user.supportRole ??
+        (user.role === "SUPPORT_ADMIN" || user.role === "SUPPORT_REP" ? user.role : "");
+      setTargetSupportRole(currentSupport);
       if (user.role === "CANDIDATE" || user.role === "RECRUITER") {
-        setTargetRole("SUPPORT_ADMIN");
+        setTargetRole("");
       } else {
         setTargetRole(user.role);
       }
     }
   }, [user]);
+
+  async function handleUpdateSupportRole(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supportRoleReason.trim() || supportRoleReason.trim().length < 5) {
+      setSupportRoleError("A reason (minimum 5 characters) is required.");
+      return;
+    }
+    setSupportRoleSubmitting(true);
+    setSupportRoleError(null);
+    try {
+      const res = await fetch(`/api/support/users/${params.userId}/support-role`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          supportRole: targetSupportRole || null,
+          reason: supportRoleReason.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || data.error || "Failed to update support portal access");
+      }
+      setSuccessMsg(data.message || "Support portal access updated");
+      setSupportRoleReason("");
+      await fetchUser();
+    } catch (e: any) {
+      setSupportRoleError(e.message || "Failed to update support portal access");
+    } finally {
+      setSupportRoleSubmitting(false);
+    }
+  }
 
   async function handleUpdateRole(e: React.FormEvent) {
     e.preventDefault();
@@ -216,7 +260,15 @@ export default function UserDetailPage() {
         <div className="rounded-xl border bg-card p-6 space-y-4">
           <div className="grid grid-cols-2 gap-4 text-sm">
             {[
-              { label: "Role", value: user.role },
+              { label: "Workspace Role", value: user.role },
+              {
+                label: "Support Admin Portal Access",
+                value:
+                  user.supportRole ??
+                  (user.role === "SUPPORT_ADMIN" || user.role === "SUPPORT_REP"
+                    ? user.role
+                    : "None"),
+              },
               { label: "User Type", value: user.userType },
               { label: "Organization", value: user.organization?.name ?? "—", link: user.orgId ? `/organizations/${user.orgId}` : undefined },
               { label: "Industry", value: user.organization?.industry ?? "—" },
@@ -276,57 +328,49 @@ export default function UserDetailPage() {
       {/* Actions Tab — SUPPORT_ADMIN only */}
       {tab === "actions" && isAdmin && (
         <div className="space-y-6">
-          {/* Change Role Card */}
+          {/* Platform Support Portal Access Card */}
           <div className="rounded-xl border bg-card p-6 space-y-4">
             <div className="flex items-center gap-2 text-foreground font-semibold text-sm">
               <ShieldCheck className="h-4 w-4 text-primary" />
-              Change User Role & Permissions
+              Admin Portal Access (Support Privileges)
             </div>
             <p className="text-xs text-muted-foreground">
-              Promote or change this user&apos;s platform access level. Changes take effect immediately upon next request and are logged in the audit trail.
+              Grant or revoke Support Admin Portal access without changing this user&apos;s existing Talent Scout, Candidate, or Company Workspace role.
             </p>
 
-            {roleError && (
+            {supportRoleError && (
               <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                {roleError}
+                {supportRoleError}
               </div>
             )}
 
-            <form onSubmit={handleUpdateRole} className="space-y-4 max-w-md">
+            <form onSubmit={handleUpdateSupportRole} className="space-y-4 max-w-md">
               <div>
                 <label className="block text-xs font-medium text-foreground mb-1">
-                  Assigned Role
+                  Admin Portal Privilege
                 </label>
                 <select
-                  value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value)}
+                  value={targetSupportRole}
+                  onChange={(e) => setTargetSupportRole(e.target.value)}
                   className="w-full h-9 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
-                  <optgroup label="Platform Support Roles (Admin Portal)">
-                    <option value="SUPPORT_ADMIN">SUPPORT_ADMIN (Full Platform Operations & Controls)</option>
-                    <option value="SUPPORT_REP">SUPPORT_REP (Customer Support Representative)</option>
-                  </optgroup>
-                  <optgroup label="Company Workspace Roles (Main App)">
-                    <option value="ADMIN">ADMIN (Company Workspace Owner)</option>
-                    <option value="HR">HR (Talent Acquisition)</option>
-                    <option value="HIRING_MANAGER">HIRING_MANAGER (Hiring Lead)</option>
-                    <option value="INTERVIEWER">INTERVIEWER (Scorecards & Evaluations)</option>
-                    <option value="VIEWER">VIEWER (Read-only)</option>
-                  </optgroup>
+                  <option value="">None (Main App Only — No Admin Portal Access)</option>
+                  <option value="SUPPORT_ADMIN">SUPPORT_ADMIN (Full Platform Operations &amp; Controls)</option>
+                  <option value="SUPPORT_REP">SUPPORT_REP (Customer Support Representative)</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-foreground mb-1">
-                  Reason for Role Change <span className="text-destructive">*</span>
+                  Reason <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   minLength={5}
-                  value={roleReason}
-                  onChange={(e) => setRoleReason(e.target.value)}
-                  placeholder="e.g. Promoted to Support Administrator"
+                  value={supportRoleReason}
+                  onChange={(e) => setSupportRoleReason(e.target.value)}
+                  placeholder="e.g. Granting platform operations access to hiring manager"
                   className="w-full h-9 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
@@ -334,18 +378,82 @@ export default function UserDetailPage() {
               <button
                 type="submit"
                 disabled={
-                  roleSubmitting ||
-                  !targetRole ||
-                  (user.role !== "CANDIDATE" &&
-                    user.role !== "RECRUITER" &&
-                    targetRole === user.role)
+                  supportRoleSubmitting ||
+                  targetSupportRole ===
+                    (user.supportRole ??
+                      (user.role === "SUPPORT_ADMIN" || user.role === "SUPPORT_REP"
+                        ? user.role
+                        : ""))
                 }
                 className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-1.5"
               >
-                {roleSubmitting ? "Updating..." : "Save Role"}
+                {supportRoleSubmitting ? "Saving..." : "Update Admin Portal Access"}
               </button>
             </form>
           </div>
+
+          {/* Company Workspace Role Card (for tenant Company users) */}
+          {!user.isPlatformOnly &&
+            user.userType !== "CANDIDATE" &&
+            user.userType !== "RECRUITER" && (
+              <div className="rounded-xl border bg-card p-6 space-y-4">
+                <div className="flex items-center gap-2 text-foreground font-semibold text-sm">
+                  <ShieldCheck className="h-4 w-4 text-primary" />
+                  Company Workspace Role
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Update this team member&apos;s role inside their company workspace ({user.organization?.name || "Organization"}).
+                </p>
+
+                {roleError && (
+                  <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    {roleError}
+                  </div>
+                )}
+
+                <form onSubmit={handleUpdateRole} className="space-y-4 max-w-md">
+                  <div>
+                    <label className="block text-xs font-medium text-foreground mb-1">
+                      Workspace Role
+                    </label>
+                    <select
+                      value={targetRole}
+                      onChange={(e) => setTargetRole(e.target.value)}
+                      className="w-full h-9 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    >
+                      <option value="ADMIN">ADMIN (Company Workspace Owner)</option>
+                      <option value="HR">HR (Talent Acquisition)</option>
+                      <option value="HIRING_MANAGER">HIRING_MANAGER (Hiring Lead)</option>
+                      <option value="INTERVIEWER">INTERVIEWER (Scorecards &amp; Evaluations)</option>
+                      <option value="VIEWER">VIEWER (Read-only)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-foreground mb-1">
+                      Reason for Role Change <span className="text-destructive">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={5}
+                      value={roleReason}
+                      onChange={(e) => setRoleReason(e.target.value)}
+                      placeholder="e.g. Updated workspace permissions"
+                      className="w-full h-9 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={roleSubmitting || !targetRole || targetRole === user.role}
+                    className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                  >
+                    {roleSubmitting ? "Updating..." : "Save Workspace Role"}
+                  </button>
+                </form>
+              </div>
+            )}
 
           {/* Account Status Card */}
           <div className="rounded-xl border bg-card p-6 space-y-4">

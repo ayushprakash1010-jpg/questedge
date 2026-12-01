@@ -86,4 +86,66 @@ describe('RolesGuard', () => {
 
     expect(allowed).toBe(false);
   });
+
+  it('allows dual-role RECRUITER with supportRole SUPPORT_ADMIN on support-admin and PLATFORM_ADMIN routes', () => {
+    reflector.getAllAndOverride
+      .mockReturnValueOnce([Role.SUPPORT_ADMIN])
+      .mockReturnValueOnce([UserType.PLATFORM_ADMIN]);
+
+    const allowed = guard.canActivate(
+      makeContext({
+        isProvisioned: true,
+        supportRole: Role.SUPPORT_ADMIN,
+        userType: UserType.RECRUITER,
+      }),
+    );
+
+    expect(allowed).toBe(true);
+  });
+
+  it('still denies dual-role RECRUITER with supportRole SUPPORT_ADMIN from company tenant ADMIN routes', () => {
+    reflector.getAllAndOverride
+      .mockReturnValueOnce([Role.ADMIN])
+      .mockReturnValueOnce([UserType.COMPANY_ADMIN, UserType.COMPANY_USER]);
+
+    const allowed = guard.canActivate(
+      makeContext({
+        isProvisioned: true,
+        supportRole: Role.SUPPORT_ADMIN,
+        userType: UserType.RECRUITER,
+      }),
+    );
+
+    expect(allowed).toBe(false);
+  });
+
+  it('allows company VIEWER with supportRole SUPPORT_REP on support routes but denies PLATFORM_ADMIN routes', () => {
+    reflector.getAllAndOverride
+      .mockReturnValueOnce([Role.SUPPORT_REP, Role.SUPPORT_ADMIN])
+      .mockReturnValueOnce(undefined);
+
+    const staffAllowed = guard.canActivate(
+      makeContext({
+        isProvisioned: true,
+        role: Role.VIEWER,
+        supportRole: Role.SUPPORT_REP,
+        userType: UserType.COMPANY_USER,
+      }),
+    );
+    expect(staffAllowed).toBe(true);
+
+    reflector.getAllAndOverride
+      .mockReturnValueOnce([Role.SUPPORT_ADMIN])
+      .mockReturnValueOnce([UserType.PLATFORM_ADMIN]);
+
+    const adminAllowed = guard.canActivate(
+      makeContext({
+        isProvisioned: true,
+        role: Role.VIEWER,
+        supportRole: Role.SUPPORT_REP,
+        userType: UserType.COMPANY_USER,
+      }),
+    );
+    expect(adminAllowed).toBe(false);
+  });
 });

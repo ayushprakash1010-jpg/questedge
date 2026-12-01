@@ -9,6 +9,9 @@ interface UserProfile {
   email: string;
   name?: string;
   role?: string;
+  supportRole?: string | null;
+  isPlatformOnly?: boolean;
+  userType?: string;
   avatarUrl?: string;
   organization?: {
     id: string;

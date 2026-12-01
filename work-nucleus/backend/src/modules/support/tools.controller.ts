@@ -2,6 +2,7 @@ import { Controller, Get, Post, Patch, Param, Body, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ToolsService } from './tools.service';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { getSupportActorId } from '../../auth/support-role.util';
 import { Role } from '@prisma/client';
 import {
   BulkToolActionDto,
@@ -20,7 +21,11 @@ export class ToolsController {
   @Roles(Role.SUPPORT_ADMIN)
   @ApiOperation({ summary: 'Export org data for compliance/GDPR requests' })
   exportData(@Body() body: ExportOrgDataDto, @Req() req: any) {
-    return this.toolsService.exportData(body.orgId, body.dataTypes, req.user?.id);
+    return this.toolsService.exportData(
+      body.orgId,
+      body.dataTypes,
+      getSupportActorId(req.user),
+    );
   }
 
   @Get('feature-flags/:orgId')
@@ -40,7 +45,11 @@ export class ToolsController {
     const cleanFlags = Object.fromEntries(
       Object.entries(flags).filter(([, v]) => typeof v === 'boolean'),
     ) as Record<string, boolean>;
-    return this.toolsService.updateFeatureFlags(orgId, cleanFlags, req.user?.id);
+    return this.toolsService.updateFeatureFlags(
+      orgId,
+      cleanFlags,
+      getSupportActorId(req.user),
+    );
   }
 
   @Post('bulk-action')
@@ -50,7 +59,7 @@ export class ToolsController {
     return this.toolsService.bulkAction(
       payload.action,
       payload.params,
-      req.user?.id,
+      getSupportActorId(req.user),
       payload.reason,
     );
   }

@@ -689,4 +689,153 @@ describe('AuthService - Admin Protection and Identity Verification', () => {
     expect(result).toBeNull();
     expect(prismaMock.recruiterProfile.update).not.toHaveBeenCalled();
   });
+
+  it('Auth0JwtStrategy preserves RECRUITER primary portal while attaching supportRole from platform-only shadow User', async () => {
+    const { Auth0JwtStrategy } = await import('./strategies/auth0-jwt.strategy');
+    const strategyPrisma: any = {
+      organization: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'org-platform', name: 'QuestEdge Platform' }),
+      },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'shadow-sup-1',
+          auth0Sub: 'auth0|dual-rec-1',
+          email: 'manager@recruiter.com',
+          name: 'Manager Scout',
+          role: Role.SUPPORT_ADMIN,
+          supportRole: Role.SUPPORT_ADMIN,
+          isPlatformOnly: true,
+          isActive: true,
+          isDemoAccount: false,
+          orgId: 'org-platform',
+          organization: { id: 'org-platform', name: 'QuestEdge Platform' },
+        }),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+      recruiterProfile: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'rec-dual-1',
+          auth0Sub: 'auth0|dual-rec-1',
+          email: 'manager@recruiter.com',
+          name: 'Manager Scout',
+          isActive: true,
+        }),
+      },
+      candidateProfile: {
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+    };
+    const strategy = new Auth0JwtStrategy(
+      strategyPrisma,
+      {
+        get: jest.fn((key: string) => {
+          if (key === 'AUTH0_DOMAIN') return 'auth.example.com';
+          if (key === 'AUTH0_AUDIENCE') return 'https://api.example.com';
+          return undefined;
+        }),
+      } as any,
+    );
+
+    const validated = await strategy.validate(
+      { headers: {} },
+      {
+        sub: 'auth0|dual-rec-1',
+        email: 'manager@recruiter.com',
+        email_verified: true,
+      },
+    );
+
+    expect(validated.id).toBe('rec-dual-1');
+    expect(validated.userType).toBe('RECRUITER');
+    expect(validated.isPlatformOnly).toBeUndefined();
+    expect(validated.supportRole).toBe(Role.SUPPORT_ADMIN);
+    expect(validated.supportUserId).toBe('shadow-sup-1');
+    expect(validated.supportOrgId).toBe('org-platform');
+  });
+
+  it('Auth0JwtStrategy keeps Company ADMIN tenant role while attaching supportRole when granted support access', async () => {
+    const { Auth0JwtStrategy } = await import('./strategies/auth0-jwt.strategy');
+    const strategyPrisma: any = {
+      organization: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'org-platform', name: 'QuestEdge Platform' }),
+      },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'u-dual-comp-1',
+          auth0Sub: 'auth0|dual-comp-1',
+          email: 'cto@acme.com',
+          name: 'Acme CTO',
+          role: Role.ADMIN,
+          supportRole: Role.SUPPORT_ADMIN,
+          isPlatformOnly: false,
+          isActive: true,
+          isDemoAccount: false,
+          orgId: 'org-acme',
+          organization: { id: 'org-acme', name: 'Acme Corp' },
+        }),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+    };
+    const strategy = new Auth0JwtStrategy(
+      strategyPrisma,
+      {
+        get: jest.fn((key: string) => {
+          if (key === 'AUTH0_DOMAIN') return 'auth.example.com';
+          if (key === 'AUTH0_AUDIENCE') return 'https://api.example.com';
+          return undefined;
+        }),
+      } as any,
+    );
+
+    const validated = await strategy.validate(
+      { headers: {} },
+      {
+        sub: 'auth0|dual-comp-1',
+        email: 'cto@acme.com',
+        email_verified: true,
+      },
+    );
+
+    expect(validated.role).toBe(Role.ADMIN);
+    expect(validated.userType).toBe('COMPANY_ADMIN');
+    expect(validated.isPlatformOnly).toBe(false);
+    expect(validated.supportRole).toBe(Role.SUPPORT_ADMIN);
+    expect(validated.supportUserId).toBe('u-dual-comp-1');
+    expect(validated.supportOrgId).toBe('org-acme');
+  });
+
+  it('AuthController.me keeps RECRUITER portal and returns supportRole metadata for shadow platform users', async () => {
+    const { AuthController } = await import('./auth.controller');
+    const mockAuthService: any = {
+      getMe: jest.fn().mockResolvedValueOnce({
+        id: 'shadow-sup-2',
+        orgId: 'org-platform',
+        role: Role.SUPPORT_ADMIN,
+        supportRole: Role.SUPPORT_ADMIN,
+        isPlatformOnly: true,
+        isDemoAccount: false,
+      }),
+      getRecruiterMe: jest.fn().mockResolvedValueOnce({
+        id: 'rec-dual-2',
+        email: 'manager@recruiter.com',
+        name: 'Manager Scout',
+        isActive: true,
+      }),
+      getCandidateMe: jest.fn().mockResolvedValue(null),
+    };
+    const controller = new AuthController(mockAuthService);
+
+    const result: any = await controller.me({
+      auth0Sub: 'auth0|dual-rec-2',
+      email: 'manager@recruiter.com',
+      emailVerified: true,
+    });
+
+    expect(result.userType).toBe('RECRUITER');
+    expect(result.id).toBe('rec-dual-2');
+    expect(result.supportRole).toBe(Role.SUPPORT_ADMIN);
+    expect(result.supportUserId).toBe('shadow-sup-2');
+    expect(result.supportOrgId).toBe('org-platform');
+    expect(result.isPlatformOnly).toBe(false);
+  });
 });

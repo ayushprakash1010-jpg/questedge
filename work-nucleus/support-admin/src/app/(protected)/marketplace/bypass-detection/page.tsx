@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useProfile } from "@/hooks/use-profile";
+import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface Signal {
   type: string;
@@ -126,7 +127,7 @@ function normalizeFlag(raw: BypassFlag): BypassFlag & {
 
 export default function BypassDetectionPage() {
   const { profile } = useProfile();
-  const isAdmin = profile?.role === "SUPPORT_ADMIN";
+  const isAdmin = isSupportAdminProfile(profile);
   const [activeTab, setActiveTab] = useState<"flags" | "trust">("flags");
   const [flags, setFlags] = useState<ReturnType<typeof normalizeFlag>[]>([]);
   const [stats, setStats] = useState<BypassStats | null>(null);

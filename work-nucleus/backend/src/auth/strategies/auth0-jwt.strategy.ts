@@ -11,6 +11,10 @@ import {
   resolveTrustedUserInfoOrigin,
 } from '../auth0-domain.util';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
+import {
+  getEffectiveSupportRole,
+  isPlatformSupportRole,
+} from '../support-role.util';
 
 interface Auth0JwtPayload {
   sub: string;
@@ -148,22 +152,33 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     // CRITICAL SECURITY GUARD:
     // Only strictly verified email (email_verified === true) or immutable sub can qualify for admin privileges.
     // Pre-provisioned SUPPORT_REP users must NOT be promoted to SUPPORT_ADMIN on login.
-    let isDesignatedAdmin =
+    const isEnvRootAdmin =
       supportAdminSubs.includes(auth0Sub) ||
       (Boolean(verifiedEmail) && supportAdminEmails.includes(verifiedEmail));
+    let isDesignatedAdmin = isEnvRootAdmin;
     let preProvisionedSupportRole: Role | null = null;
-    let emailLookupUser: { role: Role; isActive: boolean } | null = null;
+    let emailLookupUser: {
+      role: Role;
+      supportRole?: Role | null;
+      isPlatformOnly?: boolean;
+      isActive: boolean;
+    } | null = null;
 
     if (!isDesignatedAdmin && verifiedEmail) {
       emailLookupUser = await this.prisma.user.findUnique({
         where: { email: verifiedEmail },
-        select: { role: true, isActive: true },
+        select: { role: true, supportRole: true, isPlatformOnly: true, isActive: true },
       });
       if (emailLookupUser?.role === Role.SUPPORT_ADMIN) {
         isDesignatedAdmin = true;
         preProvisionedSupportRole = Role.SUPPORT_ADMIN;
       } else if (emailLookupUser?.role === Role.SUPPORT_REP) {
         preProvisionedSupportRole = Role.SUPPORT_REP;
+      } else {
+        const decoupledSupportRole = getEffectiveSupportRole(emailLookupUser);
+        if (decoupledSupportRole) {
+          preProvisionedSupportRole = decoupledSupportRole;
+        }
       }
     }
 
@@ -418,8 +433,13 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           if (existingUser.isActive === false) {
             throw new UnauthorizedException('User account is deactivated');
           }
-          const linkedRole =
-            existingUser.role === Role.SUPPORT_REP && !isSupportAdmin
+          const keepTenantRole =
+            !isEnvRootAdmin &&
+            Boolean(existingUser.supportRole) &&
+            !isPlatformSupportRole(existingUser.role);
+          const linkedRole = keepTenantRole
+            ? existingUser.role
+            : existingUser.role === Role.SUPPORT_REP && !isSupportAdmin
               ? Role.SUPPORT_REP
               : Role.SUPPORT_ADMIN;
           resolvedProfile = await this.prisma.user.update({
@@ -551,19 +571,90 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('User account is deactivated');
     }
 
+    const supportRole =
+      actualUserType === 'COMPANY_USER'
+        ? getEffectiveSupportRole(resolvedProfile)
+        : null;
+    let supportUserId =
+      actualUserType === 'COMPANY_USER' && supportRole
+        ? resolvedProfile.id
+        : undefined;
+    let supportOrgId =
+      actualUserType === 'COMPANY_USER' && supportRole
+        ? resolvedProfile.orgId
+        : undefined;
+    let isPlatformOnly =
+      actualUserType === 'COMPANY_USER' &&
+      Boolean((resolvedProfile as any).isPlatformOnly);
+
+    // If a shadow platform-only User row exists for an existing Recruiter or Candidate,
+    // keep their native Recruiter/Candidate portal active while preserving supportRole.
+    if (
+      actualUserType === 'COMPANY_USER' &&
+      isPlatformOnly &&
+      !isDemoAccount &&
+      !isEnvRootAdmin
+    ) {
+      const subMatches = Array.from(
+        new Set([resolvedProfile.auth0Sub, auth0Sub].filter(Boolean)),
+      );
+      const findActiveCompanion = async <
+        T extends { isActive?: boolean; auth0Sub?: string | null },
+      >(
+        delegate?: {
+          findUnique: (args: { where: { auth0Sub?: string; email?: string } }) => Promise<T | null>;
+        },
+      ): Promise<T | null> => {
+        if (!delegate) return null;
+        for (const sub of subMatches) {
+          const record = await delegate.findUnique({ where: { auth0Sub: sub } });
+          if (record && record.isActive !== false) return record;
+        }
+        if (isEmailVerified && verifiedEmail && !verifiedEmail.includes('@placeholder.com')) {
+          const byEmail = await delegate.findUnique({ where: { email: verifiedEmail } });
+          if (
+            byEmail &&
+            byEmail.isActive !== false &&
+            !byEmail.auth0Sub?.startsWith('unlinked_')
+          ) {
+            return byEmail;
+          }
+        }
+        return null;
+      };
+
+      const companionRecruiter = await findActiveCompanion(this.prisma.recruiterProfile);
+      if (companionRecruiter) {
+        resolvedProfile = companionRecruiter;
+        actualUserType = 'RECRUITER';
+        isPlatformOnly = false;
+      } else {
+        const companionCandidate = await findActiveCompanion(this.prisma.candidateProfile);
+        if (companionCandidate) {
+          resolvedProfile = companionCandidate;
+          actualUserType = 'CANDIDATE';
+          isPlatformOnly = false;
+        }
+      }
+    }
+
     const resolvedUserType =
-      'role' in resolvedProfile && resolvedProfile.role === Role.SUPPORT_ADMIN
-        ? 'PLATFORM_ADMIN'
-        : actualUserType === 'COMPANY_USER' &&
-          'role' in resolvedProfile &&
-          resolvedProfile.role === Role.ADMIN
-          ? 'COMPANY_ADMIN'
-          : actualUserType;
+      actualUserType === 'RECRUITER' || actualUserType === 'CANDIDATE'
+        ? actualUserType
+        : 'role' in resolvedProfile && resolvedProfile.role === Role.SUPPORT_ADMIN
+          ? 'PLATFORM_ADMIN'
+          : actualUserType === 'COMPANY_USER' &&
+              'role' in resolvedProfile &&
+              resolvedProfile.role === Role.ADMIN
+            ? 'COMPANY_ADMIN'
+            : actualUserType;
 
     const finalProfile = {
       ...resolvedProfile,
       emailVerified: isEmailVerified,
       userType: resolvedUserType,
+      ...(supportRole ? { supportRole, supportUserId, supportOrgId } : {}),
+      ...(actualUserType === 'COMPANY_USER' ? { isPlatformOnly } : {}),
       isProvisioned: true,
     };
 

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { SupportSidebar } from "@/components/support-sidebar";
 import { SupportTopBar } from "@/components/support-top-bar";
 import { useProfile } from "@/hooks/use-profile";
+import { getEffectiveSupportRole, isSupportStaffProfile } from "@/lib/support-role";
 
 const IS_MOCK =
   process.env.NODE_ENV !== "production" &&
@@ -43,7 +44,7 @@ export default function ProtectedLayout({
     if (IS_MOCK) return;
     if (!sessionChecked || !hasSession || profileLoading) return;
 
-    if (profile && profile.role && !["SUPPORT_REP", "SUPPORT_ADMIN"].includes(profile.role)) {
+    if (profile && !isSupportStaffProfile(profile)) {
       router.push("/login?error=unauthorized");
     }
   }, [profile, profileLoading, sessionChecked, hasSession, router]);
@@ -103,7 +104,7 @@ export default function ProtectedLayout({
     );
   }
 
-  if (!profile.isProvisioned || !["SUPPORT_REP", "SUPPORT_ADMIN"].includes(profile.role ?? "")) {
+  if (!profile.isProvisioned || !getEffectiveSupportRole(profile)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-white">
         <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center shadow-2xl">

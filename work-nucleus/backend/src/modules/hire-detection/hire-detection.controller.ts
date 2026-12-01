@@ -6,6 +6,7 @@ import {
   Body,
   Param,
   Query,
+  Req,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -13,6 +14,11 @@ import { HireDetectionService } from './hire-detection.service';
 import { Public } from '../../auth/decorators/public.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import {
+  getSupportActorId,
+  hasSupportStaffPrivilege,
+  isPlatformSupportRole,
+} from '../../auth/support-role.util';
 import { StatusCheckResponse, Role } from '@prisma/client';
 import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
@@ -115,9 +121,13 @@ export class HireDetectionController {
     @Query('isResolved') isResolved?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
+    @Req() req?: any,
   ) {
+    const isSupportPath = Boolean(req?.path?.includes('/support/'));
     const isPlatformRole =
-      user.role === Role.SUPPORT_REP || user.role === Role.SUPPORT_ADMIN;
+      isPlatformSupportRole(user.role) ||
+      (hasSupportStaffPrivilege(user) &&
+        (isSupportPath || user.isPlatformOnly || !user.orgId));
     const scopedOrgId = isPlatformRole ? orgId : user.orgId;
     if (!isPlatformRole && !scopedOrgId) {
       return { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } };
@@ -138,9 +148,12 @@ export class HireDetectionController {
 
   @Roles(Role.SUPPORT_REP, Role.SUPPORT_ADMIN, Role.ADMIN)
   @Get(['bypass-flags/stats', 'support/bypass-flags/stats'])
-  async getBypassStats(@CurrentUser() user: any) {
+  async getBypassStats(@CurrentUser() user: any, @Req() req?: any) {
+    const isSupportPath = Boolean(req?.path?.includes('/support/'));
     const isPlatformRole =
-      user.role === Role.SUPPORT_REP || user.role === Role.SUPPORT_ADMIN;
+      isPlatformSupportRole(user.role) ||
+      (hasSupportStaffPrivilege(user) &&
+        (isSupportPath || user.isPlatformOnly || !user.orgId));
     return this.hireDetection.getBypassStats(isPlatformRole ? undefined : user.orgId);
   }
 
@@ -155,7 +168,7 @@ export class HireDetectionController {
       flagId,
       dto.resolution,
       dto.notes,
-      user.id,
+      getSupportActorId(user) || user.id,
     );
   }
 

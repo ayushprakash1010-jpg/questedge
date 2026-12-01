@@ -20,8 +20,13 @@ import {
 } from '@nestjs/swagger';
 import { Role, UserType } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { getSupportActorId } from '../../auth/support-role.util';
 import { PlatformUsersService } from './platform-users.service';
-import { AddSupportAdminDto, UpdateUserRoleDto } from './dto/add-support-admin.dto';
+import {
+  AddSupportAdminDto,
+  UpdateSupportRoleDto,
+  UpdateUserRoleDto,
+} from './dto/add-support-admin.dto';
 import {
   ActivateAccountDto,
   BulkUpdateUsersDto,
@@ -117,7 +122,7 @@ export class PlatformUsersController {
     return this.platformUsersService.bulkUpdateUsers(
       body.userIds,
       body.action,
-      req.user.id,
+      getSupportActorId(req.user) || req.user.id,
       body.reason,
     );
   }
@@ -143,7 +148,7 @@ export class PlatformUsersController {
     }
     return this.platformUsersService.deactivateUser(
       userId,
-      req.user.id,
+      getSupportActorId(req.user) || req.user.id,
       body.reason,
     );
   }
@@ -163,7 +168,7 @@ export class PlatformUsersController {
     }
     return this.platformUsersService.activateUser(
       userId,
-      req.user.id,
+      getSupportActorId(req.user) || req.user.id,
       body.reason,
     );
   }
@@ -174,7 +179,10 @@ export class PlatformUsersController {
     summary: 'Platform: Add or pre-provision a Support Admin / Rep (SUPPORT_ADMIN only)',
   })
   addSupportAdmin(@Body() body: AddSupportAdminDto, @Req() req: any) {
-    return this.platformUsersService.addSupportAdmin(body, req.user.id);
+    return this.platformUsersService.addSupportAdmin(
+      body,
+      getSupportActorId(req.user) || req.user.id,
+    );
   }
 
   @Patch(':userId/role')
@@ -190,7 +198,25 @@ export class PlatformUsersController {
     return this.platformUsersService.updateUserRole(
       userId,
       body.role,
-      req.user.id,
+      getSupportActorId(req.user) || req.user.id,
+      body.reason,
+    );
+  }
+
+  @Patch(':userId/support-role')
+  @Roles(Role.SUPPORT_ADMIN)
+  @ApiOperation({
+    summary: 'Platform: Grant or revoke decoupled Admin Portal supportRole without overwriting tenant role',
+  })
+  updateSupportRole(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() body: UpdateSupportRoleDto,
+    @Req() req: any,
+  ) {
+    return this.platformUsersService.updateSupportRole(
+      userId,
+      body.supportRole ?? null,
+      getSupportActorId(req.user) || req.user.id,
       body.reason,
     );
   }

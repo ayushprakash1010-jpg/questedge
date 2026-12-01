@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
+import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface Org {
   id: string;
@@ -37,7 +38,7 @@ function HealthBadge({ score }: { score: number | null }) {
 
 export default function OrganizationsPage() {
   const { profile } = useProfile();
-  const isAdmin = profile?.role === "SUPPORT_ADMIN";
+  const isAdmin = isSupportAdminProfile(profile);
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);

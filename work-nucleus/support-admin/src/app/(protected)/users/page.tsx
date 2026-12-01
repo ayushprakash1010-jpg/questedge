@@ -11,12 +11,15 @@ import { TableSkeleton } from "@/components/skeletons";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
+import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface User {
   id: string;
   name: string;
   email: string;
   role: string;
+  supportRole?: string | null;
+  isPlatformOnly?: boolean;
   userType: string;
   isActive: boolean;
   orgId: string;
@@ -55,7 +58,7 @@ export default function UsersPage() {
 
   // Profile and Support Admin modal state
   const { profile } = useProfile();
-  const isSuperAdmin = profile?.role === "SUPPORT_ADMIN";
+  const isSuperAdmin = isSupportAdminProfile(profile);
   const [showAddAdminModal, setShowAddAdminModal] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
   const [adminName, setAdminName] = useState("");
@@ -485,7 +488,14 @@ export default function UsersPage() {
                       )
                     ) : <span className="text-muted-foreground">—</span>}
                   </td>
-                  <td className="px-4 py-3"><StatusBadge value={user.role} /></td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge value={user.role} />
+                      {user.supportRole && user.supportRole !== user.role && (
+                        <StatusBadge value={user.supportRole} />
+                      )}
+                    </div>
+                  </td>
                   <td className="px-4 py-3"><StatusBadge value={user.isActive ? "active" : "inactive"} /></td>
                   <td className="px-4 py-3">
                     <Link
@@ -641,8 +651,13 @@ export default function UsersPage() {
                 </p>
               </div>
 
-              <div className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">Important:</span> The user must log in via Auth0 using this exact email with a verified email address to claim admin access.
+              <div className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground space-y-1">
+                <p>
+                  <span className="font-medium text-foreground">Verified login required:</span> The user must log in via Auth0 using this exact email with a verified email address to claim admin access.
+                </p>
+                <p>
+                  Already-registered Company users, Talent Scouts, and Candidates keep their existing main-app portal &amp; role intact and gain Admin Portal access alongside it.
+                </p>
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t">

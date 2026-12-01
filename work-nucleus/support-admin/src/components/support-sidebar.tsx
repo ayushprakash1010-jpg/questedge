@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useProfile } from "@/hooks/use-profile";
+import { getEffectiveSupportRole, isSupportAdminProfile } from "@/lib/support-role";
 
 interface NavItem {
   label: string;
@@ -71,7 +72,8 @@ const MAIN_APP_URL = process.env.NEXT_PUBLIC_MAIN_APP_URL || "https://www.queste
 export function SupportSidebar() {
   const pathname = usePathname();
   const { profile } = useProfile();
-  const isAdmin = profile?.role === "SUPPORT_ADMIN";
+  const isAdmin = isSupportAdminProfile(profile);
+  const effectiveSupportRole = getEffectiveSupportRole(profile);
 
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col overflow-hidden border-r bg-card">
@@ -123,7 +125,7 @@ export function SupportSidebar() {
         {profile && (
           <div className="mb-2 px-1 text-xs text-muted-foreground">
             <p className="font-medium text-foreground truncate">{profile.name}</p>
-            <p className="truncate">{profile.role}</p>
+            <p className="truncate">{effectiveSupportRole || profile.role}</p>
           </div>
         )}
         <a

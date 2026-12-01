@@ -21,6 +21,7 @@ import {
 import { AuthService } from './auth.service';
 import { Role } from '@prisma/client';
 import { CurrentUser } from './decorators/current-user.decorator';
+import { getEffectiveSupportRole } from './support-role.util';
 import { Public } from './decorators/public.decorator';
 import { ProvisionDto } from './dto/provision.dto';
 import { SyncDto } from './dto/sync.dto';
@@ -127,10 +128,52 @@ export class AuthController {
       user.emailVerified === true,
     );
     if (profile) {
+      const supportRole = getEffectiveSupportRole(profile);
+      const supportMeta = supportRole
+        ? {
+            supportRole,
+            supportUserId: profile.id,
+            supportOrgId: (profile as any).orgId,
+          }
+        : {};
+
+      // Support-only shadow rows must preserve the caller's Recruiter or Candidate portal
+      if ((profile as any).isPlatformOnly && !profile.isDemoAccount) {
+        const recruiterProfile = await this.authService.getRecruiterMe(
+          user.auth0Sub,
+          user.email,
+          user.emailVerified === true,
+        );
+        if (recruiterProfile) {
+          return {
+            isProvisioned: true,
+            userType: 'RECRUITER',
+            ...recruiterProfile,
+            ...supportMeta,
+            isPlatformOnly: false,
+          };
+        }
+
+        const candidateProfile = await this.authService.getCandidateMe(
+          user.auth0Sub,
+          user.email,
+        );
+        if (candidateProfile) {
+          return {
+            isProvisioned: true,
+            userType: 'CANDIDATE',
+            ...candidateProfile,
+            ...supportMeta,
+            isPlatformOnly: false,
+          };
+        }
+      }
+
       return {
         isProvisioned: true,
         userType: this.resolveCompanyUserType(profile.role),
         ...profile,
+        ...supportMeta,
       };
     }
 

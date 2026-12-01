@@ -17,6 +17,10 @@ import {
 } from '@nestjs/swagger';
 import { Role, MandateStatus } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import {
+  getSupportActorId,
+  hasSupportAdminPrivilege,
+} from '../../auth/support-role.util';
 import { PlatformMarketplaceService } from './platform-marketplace.service';
 import {
   DeactivateAccountDto,
@@ -103,7 +107,10 @@ export class PlatformMarketplaceController {
     @Param('recruiterId', ParseUUIDPipe) recruiterId: string,
     @Req() req: any,
   ) {
-    return this.svc.verifyRecruiter(recruiterId, req.user.id);
+    return this.svc.verifyRecruiter(
+      recruiterId,
+      getSupportActorId(req.user) || req.user.id,
+    );
   }
 
   @Patch('recruiters/:recruiterId/deactivate')
@@ -119,7 +126,11 @@ export class PlatformMarketplaceController {
     if (!body.reason || body.reason.trim().length < 10) {
       throw new BadRequestException('Reason must be at least 10 characters');
     }
-    return this.svc.deactivateRecruiter(recruiterId, req.user.id, body.reason);
+    return this.svc.deactivateRecruiter(
+      recruiterId,
+      getSupportActorId(req.user) || req.user.id,
+      body.reason,
+    );
   }
 
   // ── Rewards ─────────────────────────────────────────────────────
@@ -139,7 +150,7 @@ export class PlatformMarketplaceController {
     @Query('recruiterId') recruiterId?: string,
     @Req() req?: any,
   ) {
-    const isAdmin = req?.user?.role === Role.SUPPORT_ADMIN;
+    const isAdmin = hasSupportAdminPrivilege(req?.user);
     return this.svc.listRewards({
       page: page ? parseInt(page) : 1,
       limit: limit ? parseInt(limit) : 20,
@@ -160,7 +171,11 @@ export class PlatformMarketplaceController {
     @Body() body: SettleRewardDto,
     @Req() req: any,
   ) {
-    return this.svc.settleReward(rewardId, req.user.id, body);
+    return this.svc.settleReward(
+      rewardId,
+      getSupportActorId(req.user) || req.user.id,
+      body,
+    );
   }
 
   // ── Claim Scopes ────────────────────────────────────────────────

@@ -14,8 +14,10 @@ import {
   ExternalLink,
   Trophy,
   Users,
+  ShieldCheck,
 } from "lucide-react";
 import { useProfile } from "@/hooks/use-profile";
+import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface RecruiterDetail {
   id: string;
@@ -62,7 +64,7 @@ interface ConfirmState {
 export default function RecruiterDetailPage() {
   const params = useParams();
   const { profile } = useProfile();
-  const isAdmin = profile?.role === "SUPPORT_ADMIN";
+  const isAdmin = isSupportAdminProfile(profile);
 
   const [recruiter, setRecruiter] = useState<RecruiterDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -309,6 +311,12 @@ export default function RecruiterDetailPage() {
                 <UserX className="h-4 w-4" /> Deactivate Profile
               </button>
             )}
+            <Link
+              href={`/users/${recruiter.id}`}
+              className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-accent transition-colors"
+            >
+              <ShieldCheck className="h-4 w-4 text-primary" /> Manage Admin Portal Access
+            </Link>
           </div>
           {!recruiter.isActive && (
             <p className="text-xs text-muted-foreground">This talent scout profile is already inactive.</p>

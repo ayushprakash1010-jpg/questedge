@@ -24,6 +24,11 @@ import {
   getSafeExternalUrl,
 } from "@/lib/organization-utils";
 import {
+  getSupportPortalRole,
+  isPurePlatformAccount,
+  SUPPORT_ADMIN_URL,
+} from "@/lib/portal-access";
+import {
   User,
   Building2,
   Shield,
@@ -76,9 +81,11 @@ export default function UnifiedProfilePage() {
   const isCompany = !isRecruiter && !isCandidate;
 
   const role = profile?.role || (isRecruiter ? "RECRUITER" : isCandidate ? "CANDIDATE" : "USER");
+  const supportPortalRole = getSupportPortalRole(profile);
+  const isPurePlatform = isPurePlatformAccount(profile);
   const org = profile?.organization;
-  const isSuperAdmin = role === "SUPPORT_ADMIN" || activeRole === "PLATFORM_ADMIN";
-  const isAdmin = role === "ADMIN" || isSuperAdmin;
+  const isSuperAdmin = supportPortalRole !== null;
+  const isAdmin = !isPurePlatform && role === "ADMIN";
   const isDemo = Boolean(profile?.isDemoAccount);
 
   const displayName = profile?.name || user?.name || "User";
@@ -92,8 +99,7 @@ export default function UnifiedProfilePage() {
     .toUpperCase()
     .slice(0, 2);
 
-  const supportAdminUrl =
-    process.env.NEXT_PUBLIC_SUPPORT_ADMIN_URL || "https://admin.questedge.in";
+  const supportAdminUrl = SUPPORT_ADMIN_URL;
 
   const theme = isRecruiter
     ? {
@@ -290,11 +296,19 @@ export default function UnifiedProfilePage() {
               </Badge>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-100">
-              <span className="text-slate-500">Platform Role</span>
+              <span className="text-slate-500">Workspace Role</span>
               <Badge className="bg-slate-100 text-slate-800 border-slate-200 text-xs font-semibold">
                 {role}
               </Badge>
             </div>
+            {supportPortalRole && (
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Admin Portal Access</span>
+                <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200 text-xs font-semibold">
+                  {supportPortalRole}
+                </Badge>
+              </div>
+            )}
             {profile?.id && (
               <div className="flex justify-between py-2">
                 <span className="text-slate-500 flex items-center gap-1">
@@ -429,6 +443,42 @@ export default function UnifiedProfilePage() {
                   For You AI Matches
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+        ) : isPurePlatform ? (
+          <Card className="border-slate-200/80 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Shield className="h-4 w-4 text-indigo-600" />
+                Platform Operations Workspace
+              </CardTitle>
+              <CardDescription className="text-xs mt-1">
+                Platform-wide administration &amp; cross-organization support portal access
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Organization</span>
+                <span className="font-medium text-slate-900">{org?.name || "QuestEdge Platform"}</span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Privilege Level</span>
+                <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200 text-xs font-semibold">
+                  {supportPortalRole || role}
+                </Badge>
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                This account is configured for QuestEdge Platform administration rather than a company hiring tenant. Use the Support Admin Portal to manage users, audit logs, rewards, and system health.
+              </p>
+              <Button
+                size="sm"
+                className="w-full text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                onClick={() => window.open(supportAdminUrl, "_blank")}
+              >
+                <Shield className="h-3.5 w-3.5 mr-1.5" />
+                Open Support Admin Portal
+                <ExternalLink className="h-3 w-3 ml-1.5" />
+              </Button>
             </CardContent>
           </Card>
         ) : (
@@ -619,7 +669,7 @@ export default function UnifiedProfilePage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {!isDemo && !(isCompany && isAdmin && org) && (
+          {!isDemo && !(isCompany && isAdmin && org) && !isSuperAdmin && (
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/60">
             <div className="space-y-1">
               <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">

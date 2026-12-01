@@ -2,6 +2,7 @@ import { Controller, Get, Post, Param, Query, Body, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SessionsService } from './sessions.service';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { getSupportActorId } from '../../auth/support-role.util';
 import { Role } from '@prisma/client';
 import { StartSessionDto } from './dto/start-session.dto';
 
@@ -18,7 +19,7 @@ export class SessionsController {
     return this.sessionsService.startSession({
       ...dto,
       sessionType: 'SHADOW',
-      supportUserId: req.user.id,
+      supportUserId: getSupportActorId(req.user) || req.user.id,
       ipAddress: req.ip,
     });
   }
@@ -30,7 +31,7 @@ export class SessionsController {
     return this.sessionsService.startSession({
       ...dto,
       sessionType: 'IMPERSONATE',
-      supportUserId: req.user.id,
+      supportUserId: getSupportActorId(req.user) || req.user.id,
       ipAddress: req.ip,
     });
   }
@@ -38,7 +39,7 @@ export class SessionsController {
   @Post(':id/end')
   @ApiOperation({ summary: 'End a session' })
   endSession(@Param('id') id: string, @Req() req: any) {
-    return this.sessionsService.endSession(id, req.user.id);
+    return this.sessionsService.endSession(id, getSupportActorId(req.user) || req.user.id);
   }
 
   @Get()
