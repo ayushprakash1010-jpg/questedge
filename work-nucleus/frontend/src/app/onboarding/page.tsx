@@ -93,10 +93,17 @@ function OnboardingContent() {
   const [customSkill, setCustomSkill] = useState("");
 
   const hasAutoAdvancedRef = useRef(false);
+  const hasPrefilledNameRef = useRef(false);
 
   useEffect(() => {
-    if (user?.name && !name) setName(user.name);
-  }, [user, name]);
+    if (hasPrefilledNameRef.current || !user?.name) return;
+    hasPrefilledNameRef.current = true;
+    const rawName = user.name.trim();
+    // Skip prefilling if Auth0 defaulted name to an email address (e.g. company@domain.com)
+    if (rawName && !rawName.includes("@")) {
+      setName((prev) => (prev ? prev : rawName));
+    }
+  }, [user]);
 
   // Redirect already-provisioned non-demo users directly to their portal instead of
   // letting them submit onboarding and hit a 409 Conflict.
@@ -155,18 +162,28 @@ function OnboardingContent() {
 
   async function handleProvisionSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setError("Please enter your full name.");
+      return;
+    }
+    if (selectedRole === "company" && !orgName.trim()) {
+      setError("Please enter your organization name.");
+      return;
+    }
+
     setLoading(true);
     setError("");
 
     try {
-      let payload: any = { role: selectedRole, name };
+      let payload: any = { role: selectedRole, name: trimmedName };
       let targetDashboard = "/dashboard";
 
       if (selectedRole === "company") {
         payload = {
           ...payload,
-          orgName,
-          industry: industry || undefined,
+          orgName: orgName.trim(),
+          industry: industry.trim() || undefined,
         };
         targetDashboard = "/dashboard";
       } else if (selectedRole === "recruiter") {
