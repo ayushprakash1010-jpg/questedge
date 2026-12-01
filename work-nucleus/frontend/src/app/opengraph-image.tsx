@@ -83,7 +83,7 @@ export default function Image() {
               margin: 0,
             }}
           >
-            Zero Retainers.
+            The Unified Workspace for
             <br />
             <span
               style={{
@@ -92,10 +92,8 @@ export default function Image() {
                 color: "transparent",
               }}
             >
-              Trusted Referrals.
+              High-Signal Hiring.
             </span>
-            <br />
-            Pay Only When They Stay.
           </h1>
           <p
             style={{

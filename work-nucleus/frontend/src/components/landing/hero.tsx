@@ -38,8 +38,8 @@ export function Hero() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.1 }}
             >
-              Zero Retainers. Trusted Referrals.{" "}
-              <span className="text-gradient">Pay Only When They Stay.</span>
+              The Unified Workspace for{" "}
+              <span className="text-gradient">High-Signal Hiring.</span>
             </motion.h1>
 
             {/* Subheadline */}
