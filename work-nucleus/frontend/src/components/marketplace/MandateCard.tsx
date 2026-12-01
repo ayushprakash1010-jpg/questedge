@@ -232,42 +232,37 @@ export function MandateCard({
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
+          <div className="flex items-center gap-x-2 gap-y-1 mb-1 flex-wrap">
             <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
-              <Building2 className="h-3 w-3" />
+              <Building2 className="h-3 w-3 shrink-0" />
               {organization?.name || "Company"}
             </span>
             {organization?.industry &&
               organization.industry.toLowerCase() !== "general" && (
-                <>
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
                   <span className="text-slate-300">·</span>
-                  <span className="text-xs text-slate-500">
-                    {organization.industry}
-                  </span>
-                </>
+                  <span>{organization.industry}</span>
+                </span>
               )}
             {department && (
-              <>
+              <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
                 <span className="text-slate-300">·</span>
-                <span className="text-xs text-slate-400">{department}</span>
-              </>
+                <span>{department}</span>
+              </span>
             )}
             {safeWebsite && viewAs !== "company" && (
-              <>
-                <span className="text-slate-300">·</span>
-                <a
-                  href={safeWebsite}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  title={`Visit ${formatWebsiteDisplay(safeWebsite)}`}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 hover:underline transition-colors"
-                >
-                  <Globe className="h-3 w-3 shrink-0" />
-                  <span className="truncate max-w-[130px]">{formatWebsiteDisplay(safeWebsite)}</span>
-                  <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-75" />
-                </a>
-              </>
+              <a
+                href={safeWebsite}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                title={`Visit ${formatWebsiteDisplay(safeWebsite)}`}
+                className="inline-flex items-center gap-1 rounded-md border border-indigo-100 bg-indigo-50/70 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 transition-colors"
+              >
+                <Globe className="h-2.5 w-2.5 shrink-0" />
+                <span className="truncate max-w-[130px]">{formatWebsiteDisplay(safeWebsite)}</span>
+                <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-75" />
+              </a>
             )}
             {aiMatchScore !== undefined && (
               <span
@@ -405,7 +400,7 @@ export function MandateCard({
         </div>
 
         {/* Action buttons based on viewAs */}
-        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        <div className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
           {viewAs === "recruiter" && (
             <div className="flex items-center gap-1.5">
               {acceptsDirectApply && onApply && (
