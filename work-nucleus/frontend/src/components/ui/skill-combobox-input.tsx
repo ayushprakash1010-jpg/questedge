@@ -57,7 +57,7 @@ const ACCENT_STYLES: Record<
   }
 > = {
   indigo: {
-    ring: "focus-within:ring-2 focus-within:ring-indigo-500/30 focus-within:border-indigo-400",
+    ring: "focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500",
     chip: "bg-indigo-50 border-indigo-100 text-indigo-700",
     chipRemove: "text-indigo-500 hover:text-red-500",
     highlightRow: "bg-indigo-50 text-indigo-900",
@@ -65,7 +65,7 @@ const ACCENT_STYLES: Record<
     customBadge: "text-indigo-600",
   },
   emerald: {
-    ring: "focus-within:ring-2 focus-within:ring-emerald-500/30 focus-within:border-emerald-400",
+    ring: "focus-within:ring-2 focus-within:ring-emerald-500/20 focus-within:border-emerald-500",
     chip: "bg-emerald-50 border-emerald-200 text-emerald-700",
     chipRemove: "text-emerald-600 hover:text-red-500",
     highlightRow: "bg-emerald-50 text-emerald-900",
@@ -73,7 +73,7 @@ const ACCENT_STYLES: Record<
     customBadge: "text-emerald-600",
   },
   sky: {
-    ring: "focus-within:ring-2 focus-within:ring-sky-500/30 focus-within:border-sky-400",
+    ring: "focus-within:ring-2 focus-within:ring-sky-500/20 focus-within:border-sky-500",
     chip: "bg-sky-50 border-sky-200/80 text-sky-800",
     chipRemove: "text-sky-500 hover:text-red-500",
     highlightRow: "bg-sky-50 text-sky-900",
@@ -81,7 +81,7 @@ const ACCENT_STYLES: Record<
     customBadge: "text-sky-600",
   },
   blue: {
-    ring: "focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-400",
+    ring: "focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500",
     chip: "bg-blue-50 border-blue-200 text-blue-700",
     chipRemove: "text-blue-500 hover:text-red-600",
     highlightRow: "bg-blue-50 text-blue-900",
@@ -89,7 +89,7 @@ const ACCENT_STYLES: Record<
     customBadge: "text-blue-600",
   },
   purple: {
-    ring: "focus-within:ring-2 focus-within:ring-purple-500/30 focus-within:border-purple-400",
+    ring: "focus-within:ring-2 focus-within:ring-purple-500/20 focus-within:border-purple-500",
     chip: "bg-purple-50 border-purple-200 text-purple-700",
     chipRemove: "text-purple-500 hover:text-red-600",
     highlightRow: "bg-purple-50 text-purple-900",
@@ -97,6 +97,15 @@ const ACCENT_STYLES: Record<
     customBadge: "text-purple-600",
   },
 };
+
+const CATEGORY_FILTER_TABS = [
+  { key: "ALL", label: "All" },
+  { key: "TECHNICAL", label: "Technical" },
+  { key: "DOMAIN", label: "Domain" },
+  { key: "LEADERSHIP", label: "Leadership" },
+  { key: "COMMUNICATION", label: "Communication" },
+  { key: "BEHAVIOURAL", label: "Behavioural" },
+] as const;
 
 const CATEGORY_BADGE: Record<string, string> = {
   TECHNICAL: "bg-indigo-50 text-indigo-700 border-indigo-200",
@@ -139,12 +148,24 @@ async function fetchStarterCatalog(): Promise<SkillOption[]> {
   return starterInFlight;
 }
 
-function rankSkills(options: SkillOption[], query: string, selected: string[]): SkillOption[] {
+function rankSkills(
+  options: SkillOption[],
+  query: string,
+  selected: string[],
+  categoryFilter: string
+): SkillOption[] {
   const selectedSet = new Set(selected.map((s) => s.trim().toLowerCase()));
   const q = query.trim().toLowerCase();
 
-  const available = options.filter((opt) => !selectedSet.has(opt.name.trim().toLowerCase()));
-  if (!q) return available.slice(0, 50);
+  const available = options
+    .filter(
+      (opt) =>
+        !selectedSet.has(opt.name.trim().toLowerCase()) &&
+        (categoryFilter === "ALL" || opt.category === categoryFilter)
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  if (!q) return available;
 
   const prefix: SkillOption[] = [];
   const contains: SkillOption[] = [];
@@ -153,7 +174,7 @@ function rankSkills(options: SkillOption[], query: string, selected: string[]): 
     if (lower.startsWith(q)) prefix.push(opt);
     else if (lower.includes(q)) contains.push(opt);
   }
-  return [...prefix, ...contains].slice(0, 40);
+  return [...prefix, ...contains];
 }
 
 export interface SkillComboboxInputProps {
@@ -193,6 +214,7 @@ export function SkillComboboxInput({
   const [remoteMatches, setRemoteMatches] = useState<SkillOption[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState<number>(-1);
+  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const containerRef = useRef<HTMLDivElement>(null);
 
   const theme = ACCENT_STYLES[accent];
@@ -260,8 +282,8 @@ export function SkillComboboxInput({
   }, [catalog, remoteMatches]);
 
   const suggestions = useMemo(
-    () => rankSkills(mergedOptions, query, values),
-    [mergedOptions, query, values]
+    () => rankSkills(mergedOptions, query, values, categoryFilter),
+    [mergedOptions, query, values, categoryFilter]
   );
 
   const trimmedQuery = query.trim();
@@ -339,6 +361,7 @@ export function SkillComboboxInput({
         <div
           className={cn(
             "relative flex flex-1 items-center rounded-lg border bg-white transition-colors",
+            compact ? "min-h-8" : "h-10 shadow-sm",
             hasWarningBorder ? "border-amber-300" : "border-slate-200",
             theme.ring,
             disabled && "opacity-60 pointer-events-none"
@@ -371,7 +394,7 @@ export function SkillComboboxInput({
             }}
             onKeyDown={handleKeyDown}
             className={cn(
-              "w-full bg-transparent outline-none placeholder:text-slate-400 text-slate-800",
+              "cmdk-input w-full bg-transparent outline-none focus:outline-none focus-visible:outline-none placeholder:text-slate-400 text-slate-800",
               compact ? "px-2 py-1.5 text-xs" : "px-2.5 py-2 text-sm"
             )}
           />
@@ -387,7 +410,7 @@ export function SkillComboboxInput({
                 ensureCatalogLoaded();
                 setOpen((prev) => !prev);
               }}
-              className="mr-2 rounded p-0.5 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
+              className="cmdk-input mr-2 rounded p-0.5 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
             >
               <ChevronDown
                 className={cn(
@@ -407,7 +430,7 @@ export function SkillComboboxInput({
             onClick={() => addSkillName(trimmedQuery)}
             className={cn(
               "inline-flex items-center justify-center rounded-lg border font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0",
-              compact ? "px-2.5 py-1.5 text-xs gap-1" : "px-3 py-2 text-sm gap-1",
+              compact ? "px-2.5 py-1.5 text-xs gap-1" : "h-10 w-10 text-sm",
               theme.addBtn
             )}
           >
@@ -418,15 +441,49 @@ export function SkillComboboxInput({
       </div>
 
       {/* Searchable dropdown menu */}
-      {open && (suggestions.length > 0 || canAddCustom) && (
+      {open && (suggestions.length > 0 || canAddCustom || categoryFilter !== "ALL") && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+          className="absolute left-0 right-0 z-30 mt-1.5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
         >
-          <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-            <span>{trimmedQuery ? "Matching Skills" : "Suggested Skills"}</span>
-            <span>Click or press Enter</span>
+          <div className="border-b border-slate-100 bg-slate-50/70 px-2.5 py-2 space-y-1.5">
+            <div className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+              <span>
+                {trimmedQuery
+                  ? `Matching Skills (${suggestions.length})`
+                  : `Catalog Skills (${suggestions.length})`}
+              </span>
+              <span>Click or press Enter</span>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {CATEGORY_FILTER_TABS.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setCategoryFilter(tab.key);
+                    setHighlightIndex(-1);
+                  }}
+                  className={cn(
+                    "cmdk-input rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors border",
+                    categoryFilter === tab.key
+                      ? theme.chip
+                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
+
+          <div className="max-h-60 overflow-y-auto py-1">
+          {suggestions.length === 0 && !canAddCustom && (
+            <p className="px-3 py-3 text-xs text-slate-400 text-center">
+              No matching skills in this category. Try &ldquo;All&rdquo; or type to add a custom skill.
+            </p>
+          )}
 
           {suggestions.map((option, idx) => {
             const isHighlighted = idx === highlightIndex;
@@ -487,6 +544,7 @@ export function SkillComboboxInput({
               </span>
             </button>
           )}
+          </div>
         </div>
       )}
 
