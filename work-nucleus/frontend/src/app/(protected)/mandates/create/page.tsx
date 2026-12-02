@@ -1,9 +1,17 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useRef, useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/components/ui/toaster";
-import { createMandate, publishMandate, updateMandate } from "@/lib/marketplace-api";
+import {
+  getMandate,
+  createMandate,
+  publishMandate,
+  updateMandate,
+  Mandate,
+} from "@/lib/marketplace-api";
+import { useProfile } from "@/hooks/use-profile";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
@@ -11,10 +19,10 @@ import { cn } from "@/lib/utils";
 import {
   ChevronRight,
   ChevronLeft,
+  ChevronDown,
+  ChevronUp,
   Briefcase,
-  Wrench,
   IndianRupee,
-  Gift,
   Eye,
   CheckCircle2,
   X,
@@ -22,19 +30,191 @@ import {
   Sparkles,
   UploadCloud,
   FileText,
+  Pencil,
+  RotateCcw,
+  ArrowRight,
+  Gift,
 } from "lucide-react";
 
 // ── Stepper config ────────────────────────────────────────────────
 
 const STEPS = [
-  { id: 1, title: "Basic Info", description: "Title & overview", icon: Briefcase },
-  { id: 2, title: "Requirements", description: "Skills & experience", icon: Wrench },
-  { id: 3, title: "Compensation", description: "Salary & benefits", icon: IndianRupee },
-  { id: 4, title: "Referral Config", description: "Reward & participation", icon: Gift },
-  { id: 5, title: "Review", description: "Preview & publish", icon: Eye },
+  { id: 1, title: "Job Details", description: "Role essentials, skills & description", icon: Briefcase },
+  { id: 2, title: "Pay & Bounty", description: "Salary, deadline & referral reward", icon: IndianRupee },
+  { id: 3, title: "Review & Publish", description: "Preview & go live", icon: Eye },
 ];
 
-// ── Reusable form field ───────────────────────────────────────────
+const DRAFT_AUTOSAVE_KEY = "mandate_create_autosave_v1";
+
+const STARTER_TEMPLATES = [
+  {
+    label: "Senior React Dev",
+    prompt: "Senior Frontend Engineer with React, TypeScript and Next.js, 4-7 years experience, Hybrid",
+  },
+  {
+    label: "Backend Node.js",
+    prompt: "Senior Backend Engineer with Node.js, PostgreSQL and AWS, 4-6 years experience, Remote",
+  },
+  {
+    label: "Product Manager",
+    prompt: "Product Manager for B2B SaaS workflows and analytics, 4-7 years experience, Hybrid",
+  },
+  {
+    label: "Enterprise AE",
+    prompt: "Enterprise Account Executive for B2B SaaS outbound sales, 5+ years experience, On-site",
+  },
+];
+
+// ── Form defaults & mapping helpers ───────────────────────────────
+
+interface MandateFormState {
+  title: string;
+  department: string;
+  description: string;
+  requiredExperience: string;
+  educationRequirement: string;
+  mandatorySkills: string[];
+  preferredSkills: string[];
+  numberOfOpenings: number | string;
+  location: string;
+  workModel: string;
+  employmentType: string;
+  compensationMin: string;
+  compensationMax: string;
+  currency: string;
+  applicationDeadline: string;
+  acceptsDirectApply: boolean;
+  acceptsReferrals: boolean;
+  participationType: string;
+  referralRewardAmount: string;
+  referralRewardType: string;
+  ownershipPeriodDays: number | string;
+  expectedTimeline: string;
+  noticePeriodPref: string;
+  hiringManagerName: string;
+  hiringManagerTitle: string;
+  hiringManagerPhone: string;
+  teamDescription: string;
+}
+
+const DEFAULT_FORM: MandateFormState = {
+  title: "",
+  department: "",
+  description: "",
+  requiredExperience: "",
+  educationRequirement: "",
+  mandatorySkills: [],
+  preferredSkills: [],
+  numberOfOpenings: 1,
+  location: "",
+  workModel: "",
+  employmentType: "Full-time",
+  compensationMin: "",
+  compensationMax: "",
+  currency: "INR",
+  applicationDeadline: "",
+  acceptsDirectApply: true,
+  acceptsReferrals: true,
+  participationType: "OPEN",
+  referralRewardAmount: "",
+  referralRewardType: "FIXED",
+  ownershipPeriodDays: 180,
+  expectedTimeline: "",
+  noticePeriodPref: "",
+  hiringManagerName: "",
+  hiringManagerTitle: "",
+  hiringManagerPhone: "",
+  teamDescription: "",
+};
+
+type ExtendedMandate = Mandate & {
+  hiringManagerPhone?: string | null;
+  expectedTimeline?: string | null;
+  noticePeriodPref?: string | null;
+};
+
+function toIstDateInput(value?: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+function mapMandateToForm(
+  mandate: ExtendedMandate,
+  isDuplicate: boolean
+): { form: MandateFormState; expiredDeadlineCleared: boolean } {
+  const deadlineMs = mandate.applicationDeadline
+    ? new Date(mandate.applicationDeadline).getTime()
+    : NaN;
+  const isExpiredDeadline = Number.isFinite(deadlineMs) && deadlineMs < Date.now();
+  const clearDeadline = isDuplicate && isExpiredDeadline;
+
+  return {
+    expiredDeadlineCleared: clearDeadline,
+    form: {
+      title: mandate.title || "",
+      department: mandate.department || "",
+      description: mandate.description || "",
+      requiredExperience: mandate.requiredExperience || "",
+      educationRequirement: mandate.educationRequirement || "",
+      mandatorySkills: Array.isArray(mandate.mandatorySkills) ? mandate.mandatorySkills : [],
+      preferredSkills: Array.isArray(mandate.preferredSkills) ? mandate.preferredSkills : [],
+      numberOfOpenings: mandate.numberOfOpenings ?? 1,
+      location: mandate.location || "",
+      workModel: mandate.workModel || "",
+      employmentType: mandate.employmentType || "Full-time",
+      compensationMin: mandate.compensationMin != null ? String(mandate.compensationMin) : "",
+      compensationMax: mandate.compensationMax != null ? String(mandate.compensationMax) : "",
+      currency: mandate.currency || "INR",
+      applicationDeadline: clearDeadline ? "" : toIstDateInput(mandate.applicationDeadline),
+      acceptsDirectApply: mandate.acceptsDirectApply ?? true,
+      acceptsReferrals: mandate.acceptsReferrals ?? true,
+      participationType: mandate.participationType || "OPEN",
+      referralRewardAmount:
+        mandate.referralRewardAmount != null ? String(mandate.referralRewardAmount) : "",
+      referralRewardType: mandate.referralRewardType || "FIXED",
+      ownershipPeriodDays: mandate.ownershipPeriodDays ?? 180,
+      expectedTimeline: mandate.expectedTimeline || "",
+      noticePeriodPref: mandate.noticePeriodPref || "",
+      hiringManagerName: mandate.hiringManagerName || "",
+      hiringManagerTitle: mandate.hiringManagerTitle || "",
+      hiringManagerPhone: mandate.hiringManagerPhone || "",
+      teamDescription: mandate.teamDescription || "",
+    },
+  };
+}
+
+function getCurrencySymbol(currency: string): string {
+  switch (currency) {
+    case "INR":
+      return "₹";
+    case "GBP":
+      return "£";
+    case "EUR":
+      return "€";
+    default:
+      return "$";
+  }
+}
+
+function hasAnyDraftContent(form: MandateFormState): boolean {
+  return Boolean(
+    form.title.trim() ||
+    form.department.trim() ||
+    form.description.trim() ||
+    form.mandatorySkills.length > 0 ||
+    form.preferredSkills.length > 0 ||
+    form.workModel ||
+    form.compensationMin ||
+    form.compensationMax ||
+    form.referralRewardAmount ||
+    form.hiringManagerName.trim() ||
+    form.teamDescription.trim()
+  );
+}
+
+// ── Reusable UI helpers ───────────────────────────────────────────
 
 function FormField({
   label,
@@ -55,6 +235,56 @@ function FormField({
       </label>
       {children}
       {hint && <p className="text-xs text-slate-400">{hint}</p>}
+    </div>
+  );
+}
+
+function AccordionSection({
+  title,
+  subtitle,
+  badge,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  badge?: string | null;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-slate-100/70 transition-colors"
+      >
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm font-semibold text-slate-800">{title}</span>
+            <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+              Optional
+            </span>
+            {badge && (
+              <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                {badge}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+        </div>
+        {open ? (
+          <ChevronUp className="h-4 w-4 text-slate-500 shrink-0" />
+        ) : (
+          <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+        )}
+      </button>
+      {open && (
+        <div className="border-t border-slate-200 bg-white px-4 py-5 space-y-5">{children}</div>
+      )}
     </div>
   );
 }
@@ -90,14 +320,14 @@ function SkillTagInput({
   );
 }
 
-// ── Review summary card ───────────────────────────────────────────
+// ── Review summary row ────────────────────────────────────────────
 
 function ReviewRow({ label, value }: { label: string; value?: string | number | null }) {
   if (!value) return null;
   return (
-    <div className="flex gap-4 py-3 border-b border-slate-100 last:border-0">
-      <span className="text-sm text-slate-500 w-40 shrink-0">{label}</span>
-      <span className="text-sm font-medium text-slate-800">{value}</span>
+    <div className="flex gap-4 py-2.5 border-b border-slate-100 last:border-0">
+      <span className="text-sm text-slate-500 w-44 shrink-0">{label}</span>
+      <span className="text-sm font-medium text-slate-800 whitespace-pre-wrap">{value}</span>
     </div>
   );
 }
@@ -187,55 +417,50 @@ async function extractJobDescriptionText(file: File): Promise<{ text: string; tr
   return { text, truncated };
 }
 
-// ── Page ──────────────────────────────────────────────────────────
+// ── Page Content ──────────────────────────────────────────────────
 
-export default function CreateMandatePage() {
+function CreateMandateContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { profile } = useProfile();
+
+  const editId = searchParams.get("edit");
+  const duplicateId = searchParams.get("duplicate");
+  const sourceMandateId = editId || duplicateId;
+  const isEditMode = Boolean(editId);
+  const isDuplicateMode = Boolean(duplicateId && !editId);
+
   const jobDescriptionFileInput = useRef<HTMLInputElement>(null);
+  const hydratedRef = useRef(false);
+  const rankerLoadedRef = useRef(false);
+  const locationPrefilledRef = useRef(false);
+
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(editId || null);
+  const [editingStatus, setEditingStatus] = useState<string | null>(null);
+  const [loadingMandate, setLoadingMandate] = useState(Boolean(sourceMandateId));
+  const [expiredDeadlineCleared, setExpiredDeadlineCleared] = useState(false);
+  const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
+  const [hasGeneratedOnce, setHasGeneratedOnce] = useState(false);
+
+  const [showQualifications, setShowQualifications] = useState(false);
+  const [showHiringTeam, setShowHiringTeam] = useState(false);
+  const [showAdvancedScout, setShowAdvancedScout] = useState(false);
+
   const [jobDescriptionFileName, setJobDescriptionFileName] = useState("");
   const [isReadingJobDescription, setIsReadingJobDescription] = useState(false);
 
-  // Form state
-  const [form, setForm] = useState({
-    title: "",
-    department: "",
-    description: "",
-    requiredExperience: "",
-    educationRequirement: "",
-    mandatorySkills: [] as string[],
-    preferredSkills: [] as string[],
-    numberOfOpenings: 1,
-    location: "",
-    workModel: "",
-    employmentType: "Full-time",
-    compensationMin: "",
-    compensationMax: "",
-    currency: "INR",
-    applicationDeadline: "",
-    acceptsDirectApply: true,
-    acceptsReferrals: true,
-    participationType: "OPEN",
-    referralRewardAmount: "",
-    referralRewardType: "FIXED",
-    ownershipPeriodDays: 180,
-    expectedTimeline: "",
-    noticePeriodPref: "",
-    hiringManagerName: "",
-    hiringManagerTitle: "",
-    hiringManagerPhone: "",
-    teamDescription: "",
-  });
+  const [form, setForm] = useState<MandateFormState>(DEFAULT_FORM);
 
-  const update = (key: string, value: any) => setForm((f) => ({ ...f, [key]: value }));
+  const update = <K extends keyof MandateFormState>(key: K, value: MandateFormState[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
 
   const isPercentageReward = form.referralRewardType === "PERCENTAGE";
   const rewardNum = Number(form.referralRewardAmount) || 0;
   const compMin = Number(form.compensationMin) || 0;
   const compMax = Number(form.compensationMax) || 0;
-  const currSymbol = form.currency === "INR" ? "₹" : "$";
+  const currSymbol = getCurrencySymbol(form.currency);
 
   let estimatedRewardText = "";
   if (isPercentageReward && rewardNum > 0) {
@@ -255,7 +480,7 @@ export default function CreateMandatePage() {
   const handleRewardTypeChange = (newType: string) => {
     if (newType === "PERCENTAGE") {
       const currentNum = Number(form.referralRewardAmount);
-      const nextVal = (!currentNum || currentNum > 100) ? "8.33" : form.referralRewardAmount;
+      const nextVal = !currentNum || currentNum > 100 ? "8.33" : form.referralRewardAmount;
       setForm((prev) => ({
         ...prev,
         referralRewardType: "PERCENTAGE",
@@ -263,7 +488,7 @@ export default function CreateMandatePage() {
       }));
     } else {
       const currentNum = Number(form.referralRewardAmount);
-      const nextVal = (!currentNum || currentNum <= 100) ? "50000" : form.referralRewardAmount;
+      const nextVal = !currentNum || currentNum <= 100 ? "50000" : form.referralRewardAmount;
       setForm((prev) => ({
         ...prev,
         referralRewardType: "FIXED",
@@ -277,41 +502,177 @@ export default function CreateMandatePage() {
     resumes?: any[];
   } | null>(null);
 
+  const getToken = async () => {
+    const res = await fetch("/api/auth/token");
+    const { accessToken } = await res.json();
+    return accessToken;
+  };
+
+  // Hydrate initial form from: (1) ?edit / ?duplicate -> (2) Resume Ranker prefill -> (3) localStorage autosave
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem("mandate_draft_prefill");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        sessionStorage.removeItem("mandate_draft_prefill");
-        if (parsed.evaluatedCandidates?.length || parsed.resumes?.length) {
-          setImportedRankingData({
-            evaluatedCandidates: parsed.evaluatedCandidates || [],
-            resumes: parsed.resumes || [],
-          });
+    let cancelled = false;
+
+    const hydrate = async () => {
+      if (sourceMandateId) {
+        setLoadingMandate(true);
+        try {
+          const token = await getToken();
+          const mandate = await getMandate(token, sourceMandateId);
+          if (cancelled) return;
+
+          if (isEditMode && (mandate.status === "CLOSED" || mandate.status === "FILLED")) {
+            toast.info("Closed or filled mandates cannot be edited directly. Opened a duplicate draft instead.");
+            router.replace(`/mandates/create?duplicate=${mandate.id}`);
+            return;
+          }
+
+          const mapped = mapMandateToForm(mandate as ExtendedMandate, isDuplicateMode);
+          setForm(mapped.form);
+          setExpiredDeadlineCleared(mapped.expiredDeadlineCleared);
+          if (isEditMode) {
+            setSavedId(mandate.id);
+            setEditingStatus(mandate.status);
+          } else {
+            setSavedId(null);
+            setEditingStatus(null);
+          }
+          hydratedRef.current = true;
+        } catch (err: any) {
+          if (!cancelled) {
+            toast.error(err?.message || "Failed to load mandate details.");
+            hydratedRef.current = true;
+          }
+        } finally {
+          if (!cancelled) setLoadingMandate(false);
         }
-        setForm((prev) => ({
-          ...prev,
-          title: parsed.title || prev.title,
-          department: parsed.department || prev.department,
-          description: parsed.description || prev.description,
-          location: parsed.location || prev.location,
-          workModel: parsed.workModel || prev.workModel,
-          requiredExperience: formatExperience(parsed.requiredExperience) || prev.requiredExperience,
-          educationRequirement: parsed.educationRequirement || prev.educationRequirement,
-          mandatorySkills: Array.isArray(parsed.mandatorySkills) && parsed.mandatorySkills.length
-            ? parsed.mandatorySkills
-            : prev.mandatorySkills,
-          preferredSkills: Array.isArray(parsed.preferredSkills) && parsed.preferredSkills.length
-            ? parsed.preferredSkills
-            : prev.preferredSkills,
-        }));
-        setJobDescriptionFileName("Imported from Resume Ranker");
-        toast.success("Job description and candidate evaluation imported from Resume Ranker!");
+        return;
       }
-    } catch (e) {
-      console.warn("Failed to read mandate_draft_prefill from sessionStorage", e);
+
+      // Check Resume Ranker prefill in sessionStorage
+      try {
+        const rankerSaved = sessionStorage.getItem("mandate_draft_prefill");
+        if (rankerSaved) {
+          const parsed = JSON.parse(rankerSaved);
+          sessionStorage.removeItem("mandate_draft_prefill");
+          rankerLoadedRef.current = true;
+          if (parsed.evaluatedCandidates?.length || parsed.resumes?.length) {
+            setImportedRankingData({
+              evaluatedCandidates: parsed.evaluatedCandidates || [],
+              resumes: parsed.resumes || [],
+            });
+          }
+          setForm((prev) => ({
+            ...prev,
+            title: parsed.title || prev.title,
+            department: parsed.department || prev.department,
+            description: parsed.description || prev.description,
+            location: parsed.location || prev.location,
+            workModel: parsed.workModel || prev.workModel,
+            requiredExperience: formatExperience(parsed.requiredExperience) || prev.requiredExperience,
+            educationRequirement: parsed.educationRequirement || prev.educationRequirement,
+            mandatorySkills:
+              Array.isArray(parsed.mandatorySkills) && parsed.mandatorySkills.length
+                ? parsed.mandatorySkills
+                : prev.mandatorySkills,
+            preferredSkills:
+              Array.isArray(parsed.preferredSkills) && parsed.preferredSkills.length
+                ? parsed.preferredSkills
+                : prev.preferredSkills,
+          }));
+          setJobDescriptionFileName("Imported from Resume Ranker");
+          toast.success("Job description and candidate evaluation imported from Resume Ranker!");
+          hydratedRef.current = true;
+          setLoadingMandate(false);
+          return;
+        }
+      } catch (e) {
+        console.warn("Failed to read mandate_draft_prefill from sessionStorage", e);
+      }
+
+      // Check localStorage autosave only on fresh new mandate creation
+      try {
+        const rawDraft = localStorage.getItem(DRAFT_AUTOSAVE_KEY);
+        if (rawDraft) {
+          const parsed = JSON.parse(rawDraft);
+          if (parsed?.form && hasAnyDraftContent(parsed.form)) {
+            setForm({ ...DEFAULT_FORM, ...parsed.form });
+            const restoredStep = Number(parsed.step);
+            if (Number.isInteger(restoredStep) && restoredStep >= 1 && restoredStep <= STEPS.length) {
+              setStep(restoredStep);
+            }
+            setHasRestoredDraft(true);
+          }
+        }
+      } catch (e) {
+        console.warn("Failed to restore mandate draft from localStorage", e);
+      } finally {
+        hydratedRef.current = true;
+        setLoadingMandate(false);
+      }
+    };
+
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceMandateId, isEditMode, isDuplicateMode, router]);
+
+  // Auto-prefill Location from company HQ profile once when blank in fresh create mode
+  useEffect(() => {
+    const hqLocation = profile?.organization?.location?.trim();
+    if (!hqLocation || sourceMandateId || loadingMandate || !hydratedRef.current || locationPrefilledRef.current) {
+      return;
     }
-  }, []);
+    locationPrefilledRef.current = true;
+    setForm((prev) => (prev.location.trim() ? prev : { ...prev, location: hqLocation }));
+  }, [profile?.organization?.location, sourceMandateId, loadingMandate]);
+
+  // Autosave fresh mandate progress to localStorage
+  useEffect(() => {
+    if (
+      !hydratedRef.current ||
+      sourceMandateId ||
+      loadingMandate ||
+      rankerLoadedRef.current
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        if (hasAnyDraftContent(form)) {
+          localStorage.setItem(
+            DRAFT_AUTOSAVE_KEY,
+            JSON.stringify({ form, step, updatedAt: Date.now() })
+          );
+        } else {
+          localStorage.removeItem(DRAFT_AUTOSAVE_KEY);
+        }
+      } catch {
+        // Ignore storage quota / private mode failures
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [form, step, sourceMandateId, loadingMandate]);
+
+  const clearAutosavedDraft = () => {
+    try {
+      localStorage.removeItem(DRAFT_AUTOSAVE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    setHasRestoredDraft(false);
+  };
+
+  const handleResetDraft = () => {
+    clearAutosavedDraft();
+    const hqLocation = profile?.organization?.location?.trim() || "";
+    setForm({ ...DEFAULT_FORM, location: hqLocation });
+    setStep(1);
+    setAiPrompt("");
+    setJobDescriptionFileName("");
+    setHasGeneratedOnce(false);
+    toast.info("Cleared unsaved draft.");
+  };
 
   const [aiPrompt, setAiPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
@@ -336,8 +697,9 @@ export default function CreateMandatePage() {
     };
     const workModel = getText(data?.workModel);
     let normalizedWorkModel = ["Remote", "Hybrid", "On-site"].find(
-      (option) => option.toLowerCase() === workModel.toLowerCase() ||
-        (option === "On-site" && ["onsite", "on site"].includes(workModel.toLowerCase())),
+      (option) =>
+        option.toLowerCase() === workModel.toLowerCase() ||
+        (option === "On-site" && ["onsite", "on site"].includes(workModel.toLowerCase()))
     );
 
     // Smart context inference if AI didn't explicitly identify the work model
@@ -345,7 +707,10 @@ export default function CreateMandatePage() {
       const fullText = `${sourceDescription || ""} ${getText(data?.description)} ${getText(data?.title)}`.toLowerCase();
       const locText = getText(data?.location).toLowerCase();
 
-      if (/\b(?:remote|wfh|work from home|work from anywhere|distributed team)\b/i.test(fullText) || locText.includes("remote")) {
+      if (
+        /\b(?:remote|wfh|work from home|work from anywhere|distributed team)\b/i.test(fullText) ||
+        locText.includes("remote")
+      ) {
         normalizedWorkModel = "Remote";
       } else if (/\b(?:hybrid|flexible work|days in office|days office|days remote)\b/i.test(fullText)) {
         normalizedWorkModel = "Hybrid";
@@ -358,20 +723,23 @@ export default function CreateMandatePage() {
     }
     const employmentType = getText(data?.employmentType);
     const normalizedEmploymentType = ["Full-time", "Contract", "Part-time", "Internship"].find(
-      (option) => option.toLowerCase() === employmentType.toLowerCase(),
+      (option) => option.toLowerCase() === employmentType.toLowerCase()
     );
     const currency = getText(data?.currency).toUpperCase();
     const normalizedCurrency = ["INR", "USD", "GBP", "EUR"].find((option) => option === currency);
-    const openings = data?.numberOfOpenings === null || data?.numberOfOpenings === ""
-      ? NaN
-      : Number(data?.numberOfOpenings);
+    const openings =
+      data?.numberOfOpenings === null || data?.numberOfOpenings === ""
+        ? NaN
+        : Number(data?.numberOfOpenings);
 
     setForm((current) => ({
       ...current,
       title: getText(data?.title, 200) || current.title,
       department: getText(data?.department, 100) || current.department,
-      description: sourceDescription?.slice(0, MAX_JOB_DESCRIPTION_TEXT_LENGTH) ||
-        getText(data?.description, MAX_JOB_DESCRIPTION_TEXT_LENGTH) || current.description,
+      description:
+        sourceDescription?.slice(0, MAX_JOB_DESCRIPTION_TEXT_LENGTH) ||
+        getText(data?.description, MAX_JOB_DESCRIPTION_TEXT_LENGTH) ||
+        current.description,
       requiredExperience: formatExperience(data?.requiredExperience) || current.requiredExperience,
       educationRequirement: getText(data?.educationRequirement, 500) || current.educationRequirement,
       mandatorySkills: getSkills(data?.mandatorySkills).length
@@ -383,9 +751,10 @@ export default function CreateMandatePage() {
       workModel: normalizedWorkModel || current.workModel,
       employmentType: normalizedEmploymentType || current.employmentType,
       location: getText(data?.location, 200) || current.location,
-      numberOfOpenings: Number.isSafeInteger(openings) && openings > 0 && openings <= 2_147_483_647
-        ? openings
-        : current.numberOfOpenings,
+      numberOfOpenings:
+        Number.isSafeInteger(openings) && openings > 0 && openings <= 2_147_483_647
+          ? openings
+          : current.numberOfOpenings,
       compensationMin: getAmount(data?.compensationMin) || current.compensationMin,
       compensationMax: getAmount(data?.compensationMax) || current.compensationMax,
       currency: normalizedCurrency || current.currency,
@@ -414,9 +783,12 @@ export default function CreateMandatePage() {
       }
       const data = await res.json();
       applyGeneratedMandate(data, sourceDescription);
-      toast.success(sourceDescription
-        ? "Job description extracted. Review and edit the fields before continuing."
-        : "Mandate generated successfully! Please review the details.");
+      setHasGeneratedOnce(true);
+      toast.success(
+        sourceDescription
+          ? "Job description extracted! Review the fields or skip straight to Preview & Publish."
+          : "Mandate generated! Review the fields or skip straight to Preview & Publish."
+      );
     } catch (err: any) {
       toast.error(err.message || "Failed to generate mandate");
     } finally {
@@ -428,6 +800,12 @@ export default function CreateMandatePage() {
     if (isGenerating || isReadingJobDescription) return;
     if (!aiPrompt.trim()) return toast.error("Please enter a prompt first.");
     await generateMandateFromPrompt(aiPrompt.trim());
+  };
+
+  const handleStarterTemplateClick = async (templatePrompt: string) => {
+    if (isGenerating || isReadingJobDescription) return;
+    setAiPrompt(templatePrompt);
+    await generateMandateFromPrompt(templatePrompt);
   };
 
   const handleJobDescriptionFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -442,6 +820,7 @@ export default function CreateMandatePage() {
 
     setIsReadingJobDescription(true);
     setJobDescriptionFileName(file.name);
+
     try {
       const { text, truncated } = await extractJobDescriptionText(file);
       const prompt = [
@@ -467,29 +846,25 @@ export default function CreateMandatePage() {
     }
   };
 
-  const getToken = async () => {
-    const res = await fetch("/api/auth/token");
-    const { accessToken } = await res.json();
-    return accessToken;
-  };
-
   const validateStep = (targetStep: number): string | null => {
     if (targetStep === 1) {
       if (!form.title.trim()) return "Please enter a Job Title before continuing.";
-      if (!form.description.trim()) return "Please enter a Job Description before continuing.";
-    }
-    if (targetStep === 2) {
-      if (!form.workModel) return "Please select a Work Model (On-site, Hybrid, or Remote) before continuing.";
+      if (!form.workModel) {
+        return "Please select a Work Model (On-site, Hybrid, or Remote) before continuing.";
+      }
       if (form.mandatorySkills.length === 0) {
         return "Please add at least one Mandatory Skill (type a skill and press Enter or +) before continuing.";
       }
+      if (!form.description.trim()) return "Please enter a Job Description before continuing.";
     }
-    if (targetStep === 3) {
-      if (form.compensationMin && form.compensationMax && Number(form.compensationMin) > Number(form.compensationMax)) {
+    if (targetStep === 2) {
+      if (
+        form.compensationMin &&
+        form.compensationMax &&
+        Number(form.compensationMin) > Number(form.compensationMax)
+      ) {
         return "Min Annual Salary cannot be greater than Max Annual Salary.";
       }
-    }
-    if (targetStep === 4) {
       if (form.referralRewardAmount) {
         if (form.referralRewardType === "PERCENTAGE") {
           const pct = Number(form.referralRewardAmount);
@@ -509,6 +884,23 @@ export default function CreateMandatePage() {
       }
     }
     return null;
+  };
+
+  const navigateToStep = (targetStep: number) => {
+    if (isGenerating || isReadingJobDescription) return;
+    if (targetStep <= step) {
+      setStep(targetStep);
+      return;
+    }
+    for (let s = 1; s < targetStep; s += 1) {
+      const err = validateStep(s);
+      if (err) {
+        toast.error(err);
+        setStep(s);
+        return;
+      }
+    }
+    setStep(targetStep);
   };
 
   const buildMandatePayload = () => ({
@@ -545,12 +937,14 @@ export default function CreateMandatePage() {
     } catch (e) { }
   };
 
-  const handleSaveDraft = async () => {
-    const basicErr = validateStep(1);
-    if (basicErr) {
-      toast.error(basicErr);
-      setStep(1);
-      return;
+  const handleSaveDraftOrChanges = async () => {
+    for (const s of [1, 2]) {
+      const err = validateStep(s);
+      if (err) {
+        toast.error(err);
+        setStep(s);
+        return;
+      }
     }
     setSaving(true);
     try {
@@ -561,9 +955,13 @@ export default function CreateMandatePage() {
         : await createMandate(token, payload);
       setSavedId(mandate.id);
       persistPendingRanking(mandate.id, mandate.title);
+      clearAutosavedDraft();
+      if (isEditMode) {
+        toast.success("Mandate updated successfully.");
+      }
       router.push(`/mandates/${mandate.id}`);
     } catch (err: any) {
-      toast.error(err?.message || "Failed to save draft mandate. Please check required fields.");
+      toast.error(err?.message || "Failed to save mandate. Please check required fields.");
       console.error(err);
     } finally {
       setSaving(false);
@@ -571,7 +969,7 @@ export default function CreateMandatePage() {
   };
 
   const handlePublish = async () => {
-    for (const s of [1, 2, 3, 4]) {
+    for (const s of [1, 2]) {
       const stepError = validateStep(s);
       if (stepError) {
         toast.error(stepError);
@@ -592,7 +990,10 @@ export default function CreateMandatePage() {
         await updateMandate(token, id, payload);
       }
       persistPendingRanking(id, payload.title);
-      await publishMandate(token, id);
+      if (editingStatus !== "ACTIVE") {
+        await publishMandate(token, id);
+      }
+      clearAutosavedDraft();
       router.push(`/mandates/${id}`);
     } catch (err: any) {
       toast.error(err?.message || "Failed to publish mandate. Please check all fields.");
@@ -602,59 +1003,179 @@ export default function CreateMandatePage() {
     }
   };
 
+  if (loadingMandate) {
+    return (
+      <BrandLoader
+        message={
+          isEditMode
+            ? "Loading mandate details..."
+            : isDuplicateMode
+              ? "Preparing duplicate mandate..."
+              : "Preparing workspace..."
+        }
+      />
+    );
+  }
+
+  const hasRequiredEssentials = Boolean(
+    form.title.trim() &&
+    form.workModel &&
+    form.mandatorySkills.length > 0 &&
+    form.description.trim()
+  );
+
+  const qualificationsFilledCount = [
+    form.requiredExperience.trim(),
+    form.noticePeriodPref.trim(),
+    form.educationRequirement.trim(),
+    form.preferredSkills.length > 0 ? "skills" : "",
+  ].filter(Boolean).length;
+
+  const hiringTeamFilledCount = [
+    form.hiringManagerName.trim(),
+    form.hiringManagerTitle.trim(),
+    form.hiringManagerPhone.trim(),
+    form.teamDescription.trim(),
+  ].filter(Boolean).length;
+
+  const hasCustomScoutSettings =
+    form.participationType !== "OPEN" || Number(form.ownershipPeriodDays) !== 180;
+
+  const isEditingActiveMandate = isEditMode && editingStatus === "ACTIVE";
+
+  const pageTitle = isEditMode
+    ? "Edit Mandate"
+    : isDuplicateMode
+      ? "Duplicate & Repost Mandate"
+      : "Create Mandate";
+
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Header */}
       <div className="bg-white border-b border-slate-200 px-6 py-4">
-        <div className="max-w-4xl mx-auto flex items-center gap-4">
-          <button
-            onClick={() => router.back()}
-            className="text-slate-400 hover:text-slate-600 transition-colors"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Create Mandate</h1>
-            <p className="text-xs text-slate-400">
-              Step {step} of {STEPS.length} — {STEPS[step - 1].description}
-            </p>
+        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="text-slate-400 hover:text-slate-600 transition-colors"
+              aria-label="Go back"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-xl font-bold text-slate-900">{pageTitle}</h1>
+                {isEditMode && editingStatus && (
+                  <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                    {editingStatus}
+                  </span>
+                )}
+                {isDuplicateMode && (
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                    New Copy
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Step {step} of {STEPS.length} — {STEPS[step - 1].description}
+              </p>
+            </div>
           </div>
+
+          {!sourceMandateId && (hasRestoredDraft || hasAnyDraftContent(form)) && (
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <span>{hasRestoredDraft ? "Restored unsaved draft" : "Autosaved locally"}</span>
+              <button
+                type="button"
+                onClick={handleResetDraft}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reset
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="max-w-4xl mx-auto px-6 py-8">
-        {/* Stepper */}
-        <div className="flex items-center mb-10">
+        {/* Clickable 3-Step Horizontal Stepper */}
+        <div className="flex items-center mb-8">
           {STEPS.map((s, idx) => {
             const Icon = s.icon;
             const isDone = step > s.id;
             const isCurrent = step === s.id;
             return (
               <div key={s.id} className="flex items-center flex-1">
-                <div className="flex flex-col items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => navigateToStep(s.id)}
+                  className="group flex flex-col items-center gap-1.5 focus:outline-none"
+                >
                   <div
                     className={cn(
                       "flex h-9 w-9 items-center justify-center rounded-full border-2 transition-all",
-                      isDone ? "bg-indigo-600 border-indigo-600" : isCurrent ? "border-indigo-600 bg-white" : "border-slate-200 bg-white"
+                      isDone
+                        ? "bg-indigo-600 border-indigo-600 group-hover:bg-indigo-700"
+                        : isCurrent
+                          ? "border-indigo-600 bg-white shadow-xs"
+                          : "border-slate-200 bg-white group-hover:border-indigo-300"
                     )}
                   >
                     {isDone ? (
                       <CheckCircle2 className="h-5 w-5 text-white" />
                     ) : (
-                      <Icon className={cn("h-4 w-4", isCurrent ? "text-indigo-600" : "text-slate-300")} />
+                      <Icon
+                        className={cn(
+                          "h-4 w-4 transition-colors",
+                          isCurrent ? "text-indigo-600" : "text-slate-400 group-hover:text-indigo-500"
+                        )}
+                      />
                     )}
                   </div>
-                  <span className={cn("text-xs font-medium hidden sm:block", isCurrent ? "text-indigo-700" : "text-slate-400")}>
+                  <span
+                    className={cn(
+                      "text-xs font-medium transition-colors",
+                      isCurrent
+                        ? "text-indigo-700 font-semibold"
+                        : isDone
+                          ? "text-slate-700"
+                          : "text-slate-400 group-hover:text-slate-600"
+                    )}
+                  >
                     {s.title}
                   </span>
-                </div>
+                </button>
                 {idx < STEPS.length - 1 && (
-                  <div className={cn("flex-1 h-0.5 mx-2 mt-[-14px]", step > s.id ? "bg-indigo-600" : "bg-slate-200")} />
+                  <div
+                    className={cn(
+                      "flex-1 h-0.5 mx-3 mt-[-18px] transition-colors",
+                      step > s.id ? "bg-indigo-600" : "bg-slate-200"
+                    )}
+                  />
                 )}
               </div>
             );
           })}
         </div>
+
+        {/* Duplicate expired deadline notice */}
+        {isDuplicateMode && expiredDeadlineCleared && (
+          <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 flex items-center justify-between gap-3">
+            <span>
+              The original mandate&apos;s expired deadline was cleared. Leave open or set a fresh deadline in{" "}
+              <button
+                type="button"
+                onClick={() => navigateToStep(2)}
+                className="font-semibold underline hover:text-amber-700"
+              >
+                Pay &amp; Bounty
+              </button>
+              .
+            </span>
+          </div>
+        )}
 
         {/* Quick Rank Continuity Banner */}
         {importedRankingData?.evaluatedCandidates && importedRankingData.evaluatedCandidates.length > 0 && (
@@ -663,10 +1184,12 @@ export default function CreateMandatePage() {
               <Sparkles className="w-5 h-5 text-indigo-600 shrink-0" />
               <div>
                 <p className="text-sm font-semibold text-indigo-900">
-                  Carrying forward {importedRankingData.evaluatedCandidates.length} evaluated candidate{importedRankingData.evaluatedCandidates.length > 1 ? "s" : ""} from Resume Ranker
+                  Carrying forward {importedRankingData.evaluatedCandidates.length} evaluated candidate
+                  {importedRankingData.evaluatedCandidates.length > 1 ? "s" : ""} from Resume Ranker
                 </p>
                 <p className="text-xs text-indigo-700 mt-0.5">
-                  AI ranking scores, fit verdicts, and detailed breakdowns will be immediately viewable in this mandate&apos;s AI Ranking dashboard upon creation.
+                  AI ranking scores, fit verdicts, and detailed breakdowns will be immediately viewable in this
+                  mandate&apos;s AI Ranking dashboard upon creation.
                 </p>
               </div>
             </div>
@@ -677,57 +1200,109 @@ export default function CreateMandatePage() {
         )}
 
         {/* Step content */}
-        <div className="bg-white rounded-xl border border-slate-200 p-8 space-y-6">
-
-          {/* Step 1: Basic Info */}
+        <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 space-y-6">
+          {/* Step 1: Job Details */}
           {step === 1 && (
             <>
-              {/* Job description import */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-indigo-600 shadow-sm border border-slate-200">
-                      <FileText className="h-5 w-5" />
+              {/* Quick-Start AI + Import JD Box */}
+              <div className="rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50/60 to-violet-50/50 p-5 relative overflow-hidden space-y-4">
+                <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm shrink-0">
+                      <Sparkles className="h-4 w-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-slate-900">Import a job description</h3>
-                      <p className="mt-1 text-xs leading-5 text-slate-500">
-                        Choose a PDF, DOCX, or TXT file to extract the role details and fill the mandate fields.
+                      <h3 className="text-sm font-bold text-indigo-950">Quick-Start with AI or a JD File</h3>
+                      <p className="text-xs text-indigo-700/80">
+                        Describe the role in one line, pick a template, or upload a PDF/DOCX/TXT JD.
                       </p>
                     </div>
                   </div>
-                  <input
-                    ref={jobDescriptionFileInput}
-                    type="file"
-                    accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-                    onChange={handleJobDescriptionFile}
-                    className="sr-only"
-                    aria-label="Choose a PDF, DOCX, or TXT job description"
+
+                  <div className="shrink-0">
+                    <input
+                      ref={jobDescriptionFileInput}
+                      type="file"
+                      accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                      onChange={handleJobDescriptionFile}
+                      className="sr-only"
+                      aria-label="Choose a PDF, DOCX, or TXT job description"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => jobDescriptionFileInput.current?.click()}
+                      disabled={isReadingJobDescription || isGenerating}
+                      className="bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                    >
+                      {isReadingJobDescription ? (
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <UploadCloud className="mr-1.5 h-3.5 w-3.5" />
+                      )}
+                      {isReadingJobDescription ? "Reading JD..." : "Import JD File"}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <Input
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    placeholder="e.g., Need a senior frontend dev with React, Tailwind & Node for a hybrid role paying 30-40 LPA"
+                    className="bg-white border-indigo-200 focus-visible:ring-indigo-500 text-sm"
+                    disabled={isGenerating || isReadingJobDescription}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleGenerate();
+                      }
+                    }}
                   />
                   <Button
                     type="button"
-                    variant="outline"
-                    onClick={() => jobDescriptionFileInput.current?.click()}
-                    disabled={isReadingJobDescription || isGenerating}
-                    className="shrink-0"
+                    onClick={handleGenerate}
+                    disabled={isGenerating || isReadingJobDescription}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white shrink-0 shadow-sm"
                   >
-                    {isReadingJobDescription || isGenerating ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {isGenerating ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Generating...
+                      </>
                     ) : (
-                      <UploadCloud className="mr-2 h-4 w-4" />
+                      <>
+                        <Sparkles className="mr-2 h-4 w-4" />
+                        Magic Generate
+                      </>
                     )}
-                    {isReadingJobDescription
-                      ? "Reading file..."
-                      : isGenerating
-                        ? "Extracting details..."
-                        : "Choose file"}
                   </Button>
                 </div>
+
+                {/* One-click starter templates */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] font-semibold text-indigo-700/70 mr-1">
+                    Templates:
+                  </span>
+                  {STARTER_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      disabled={isGenerating || isReadingJobDescription}
+                      onClick={() => handleStarterTemplateClick(tpl.prompt)}
+                      className="text-xs px-2.5 py-1 rounded-full bg-white/90 border border-indigo-200/80 text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 transition-colors disabled:opacity-50"
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
+
                 {jobDescriptionFileName && (
-                  <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-indigo-100 bg-white px-3 py-2">
-                    <div className="flex min-w-0 items-center gap-2 text-sm text-slate-700">
-                      <FileText className="h-4 w-4 shrink-0 text-indigo-500" />
-                      <span className="truncate">{jobDescriptionFileName}</span>
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-white px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-2 text-xs text-slate-700">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                      <span className="truncate font-medium">{jobDescriptionFileName}</span>
                     </div>
                     <button
                       type="button"
@@ -736,179 +1311,233 @@ export default function CreateMandatePage() {
                       aria-label="Clear selected job description"
                       className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 )}
-                <p className="mt-3 text-xs text-slate-400">
-                  Up to 10 MB. Text is read in your browser; the file is not saved or attached. Scanned PDFs without selectable text may need manual entry.
-                </p>
               </div>
 
-              {/* AI Generator Box */}
-              <div className="mb-8 rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50/50 to-violet-50/50 p-6 relative overflow-hidden">
-                <div className="absolute top-0 right-0 -mt-4 -mr-4 h-24 w-24 rounded-full bg-indigo-500/10 blur-xl" />
-                <div className="absolute bottom-0 left-0 -mb-4 -ml-4 h-24 w-24 rounded-full bg-violet-500/10 blur-xl" />
-                <div className="relative flex flex-col gap-3">
-                  <div className="flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
-                      <Sparkles className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-indigo-900">AI Mandate Generator</h3>
-                      <p className="text-xs text-indigo-600/80">Describe the role in one sentence and let AI do the rest.</p>
-                    </div>
+              {/* AI Ready shortcut */}
+              {hasGeneratedOnce && hasRequiredEssentials && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-sm text-emerald-900">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>
+                      <strong>Essentials filled!</strong> Review below or jump straight to Preview &amp; Publish.
+                    </span>
                   </div>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <Input
-                      value={aiPrompt}
-                      onChange={(e) => setAiPrompt(e.target.value)}
-                      placeholder="e.g., Need a senior frontend dev who knows React, Tailwind, and Node for a remote role paying up to 40LPA"
-                      className="bg-white border-indigo-200 focus-visible:ring-indigo-500 text-sm"
-                      disabled={isGenerating || isReadingJobDescription}
-                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleGenerate(); } }}
-                    />
-                    <Button
-                      onClick={handleGenerate}
-                      disabled={isGenerating || isReadingJobDescription}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white shrink-0 shadow-sm"
-                    >
-                      {isGenerating ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Generating...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="mr-2 h-4 w-4" />
-                          Magic Generate
-                        </>
-                      )}
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => navigateToStep(3)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 gap-1.5"
+                  >
+                    Review &amp; Publish
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
-              </div>
-              <FormField label="Job Title" required>
-                <Input value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="e.g. Senior Backend Engineer" className="bg-slate-50 text-lg font-medium" />
-              </FormField>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField label="Department">
-                  <Input value={form.department} onChange={(e) => update("department", e.target.value)} placeholder="Engineering" />
-                </FormField>
-                <FormField label="Number of Openings">
-                  <Input type="number" min="1" value={form.numberOfOpenings} onChange={(e) => update("numberOfOpenings", e.target.value)} />
-                </FormField>
-              </div>
-              <FormField label="Job Description" required hint="Markdown is supported. Be specific about responsibilities and expectations.">
-                <textarea
-                  value={form.description}
-                  onChange={(e) => update("description", e.target.value)}
-                  rows={8}
-                  placeholder="Describe the role, responsibilities, team culture..."
-                  className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
-                />
-              </FormField>
+              )}
 
-              <div className="pt-4 border-t border-slate-100">
-                <h4 className="text-sm font-bold text-slate-800 mb-4">Reporting & Team Details</h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                  <FormField label="Hiring Manager Name" hint="Who will they report to?">
-                    <Input value={form.hiringManagerName} onChange={(e) => update("hiringManagerName", e.target.value)} placeholder="e.g. Rahul Sharma" />
-                  </FormField>
-                  <FormField label="Hiring Manager Title">
-                    <Input value={form.hiringManagerTitle} onChange={(e) => update("hiringManagerTitle", e.target.value)} placeholder="e.g. VP of Engineering" />
-                  </FormField>
-                  <FormField label="Hiring Manager Phone" hint="For WhatsApp alerts">
-                    <Input value={form.hiringManagerPhone} onChange={(e) => update("hiringManagerPhone", e.target.value)} placeholder="e.g. +919876543210" />
-                  </FormField>
-                </div>
-                <FormField label="Team Description" hint="Briefly describe the team size, goals, or culture.">
-                  <textarea
-                    value={form.teamDescription}
-                    onChange={(e) => update("teamDescription", e.target.value)}
-                    rows={3}
-                    placeholder="e.g. You'll be joining a fast-paced 5-person squad building our core payments infrastructure..."
-                    className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
+              {/* Core Job Essentials */}
+              <div className="space-y-5">
+                <FormField label="Job Title" required>
+                  <Input
+                    value={form.title}
+                    onChange={(e) => update("title", e.target.value)}
+                    placeholder="e.g. Senior Backend Engineer"
+                    className="bg-slate-50/70 text-base font-medium"
                   />
                 </FormField>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField label="Department">
+                    <Input
+                      value={form.department}
+                      onChange={(e) => update("department", e.target.value)}
+                      placeholder="e.g. Engineering"
+                    />
+                  </FormField>
+                  <FormField label="Number of Openings">
+                    <Input
+                      type="number"
+                      min="1"
+                      value={form.numberOfOpenings}
+                      onChange={(e) => update("numberOfOpenings", e.target.value)}
+                    />
+                  </FormField>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <FormField
+                    label="Work Model"
+                    required
+                    hint={!form.workModel ? "Select On-site, Hybrid, or Remote" : undefined}
+                  >
+                    <select
+                      value={form.workModel}
+                      onChange={(e) => update("workModel", e.target.value)}
+                      className={cn(
+                        "w-full rounded-md border bg-white px-3 py-2 text-sm transition-colors",
+                        !form.workModel
+                          ? "border-amber-300 text-slate-400 font-normal"
+                          : "border-slate-200 text-slate-800 font-medium"
+                      )}
+                    >
+                      <option value="" disabled>
+                        -- Select Work Model --
+                      </option>
+                      <option value="On-site">On-site</option>
+                      <option value="Hybrid">Hybrid</option>
+                      <option value="Remote">Remote</option>
+                    </select>
+                  </FormField>
+
+                  <FormField label="Location">
+                    <Input
+                      value={form.location}
+                      onChange={(e) => update("location", e.target.value)}
+                      placeholder="Bangalore, India"
+                    />
+                  </FormField>
+
+                  <FormField label="Employment Type">
+                    <select
+                      value={form.employmentType}
+                      onChange={(e) => update("employmentType", e.target.value)}
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                    >
+                      <option>Full-time</option>
+                      <option>Contract</option>
+                      <option>Part-time</option>
+                      <option>Internship</option>
+                    </select>
+                  </FormField>
+                </div>
+
+                <SkillTagInput
+                  label="Mandatory Skills"
+                  required
+                  skills={form.mandatorySkills}
+                  onChange={(s) => update("mandatorySkills", s)}
+                  hint={
+                    form.mandatorySkills.length === 0
+                      ? "Add at least 1 required skill (search catalog or type & press Enter)"
+                      : "Candidates must have these skills"
+                  }
+                />
+
+                <FormField
+                  label="Job Description"
+                  required
+                  hint="Markdown is supported. Be specific about responsibilities and expectations."
+                >
+                  <textarea
+                    value={form.description}
+                    onChange={(e) => update("description", e.target.value)}
+                    rows={7}
+                    placeholder="Describe the role, key responsibilities, and what success looks like..."
+                    className="w-full rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
+                  />
+                </FormField>
+              </div>
+
+              {/* Collapsed Optional Accordions */}
+              <div className="space-y-3 pt-2">
+                <AccordionSection
+                  title="Qualifications & Nice-to-Have Skills"
+                  subtitle="Required experience, notice period preference, education & preferred skills"
+                  badge={qualificationsFilledCount > 0 ? `${qualificationsFilledCount} filled` : null}
+                  open={showQualifications}
+                  onToggle={() => setShowQualifications((v) => !v)}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField label="Required Experience">
+                      <Input
+                        value={form.requiredExperience}
+                        onChange={(e) => update("requiredExperience", e.target.value.slice(0, 40))}
+                        maxLength={40}
+                        placeholder="e.g. 4-7 years"
+                      />
+                    </FormField>
+                    <FormField label="Notice Period Preference">
+                      <Input
+                        value={form.noticePeriodPref}
+                        onChange={(e) => update("noticePeriodPref", e.target.value)}
+                        placeholder="e.g. 30 days or less"
+                      />
+                    </FormField>
+                  </div>
+                  <FormField
+                    label="Education / Minimum Qualification"
+                    hint="Add an explicit degree, education level, or equivalent-experience requirement."
+                  >
+                    <Input
+                      value={form.educationRequirement}
+                      onChange={(e) => update("educationRequirement", e.target.value)}
+                      maxLength={500}
+                      placeholder="e.g. Bachelor's degree in Computer Science or equivalent experience"
+                    />
+                  </FormField>
+                  <SkillTagInput
+                    label="Preferred Skills"
+                    skills={form.preferredSkills}
+                    onChange={(s) => update("preferredSkills", s)}
+                    hint="Nice-to-have — not required"
+                  />
+                </AccordionSection>
+
+                <AccordionSection
+                  title="Hiring Manager Alerts & Team Info"
+                  subtitle="Reporting manager details, WhatsApp alert number & team overview"
+                  badge={hiringTeamFilledCount > 0 ? `${hiringTeamFilledCount} filled` : null}
+                  open={showHiringTeam}
+                  onToggle={() => setShowHiringTeam((v) => !v)}
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <FormField label="Hiring Manager Name" hint="Who will they report to?">
+                      <Input
+                        value={form.hiringManagerName}
+                        onChange={(e) => update("hiringManagerName", e.target.value)}
+                        placeholder="e.g. Rahul Sharma"
+                      />
+                    </FormField>
+                    <FormField label="Hiring Manager Title">
+                      <Input
+                        value={form.hiringManagerTitle}
+                        onChange={(e) => update("hiringManagerTitle", e.target.value)}
+                        placeholder="e.g. VP of Engineering"
+                      />
+                    </FormField>
+                    <FormField label="Hiring Manager Phone" hint="For WhatsApp alerts">
+                      <Input
+                        value={form.hiringManagerPhone}
+                        onChange={(e) => update("hiringManagerPhone", e.target.value)}
+                        placeholder="e.g. +919876543210"
+                      />
+                    </FormField>
+                  </div>
+                  <FormField label="Team Description" hint="Briefly describe the team size, goals, or culture.">
+                    <textarea
+                      value={form.teamDescription}
+                      onChange={(e) => update("teamDescription", e.target.value)}
+                      rows={3}
+                      placeholder="e.g. You'll be joining a fast-paced 5-person squad building our core payments infrastructure..."
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
+                    />
+                  </FormField>
+                </AccordionSection>
               </div>
             </>
           )}
 
-          {/* Step 2: Requirements */}
+          {/* Step 2: Pay & Bounty */}
           {step === 2 && (
             <>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField label="Location">
-                  <Input value={form.location} onChange={(e) => update("location", e.target.value)} placeholder="Bangalore, India" />
-                </FormField>
-                <FormField
-                  label="Work Model"
-                  required
-                  hint={!form.workModel ? "Please select whether this role is On-site, Hybrid, or Remote" : undefined}
-                >
-                  <select
-                    value={form.workModel}
-                    onChange={(e) => update("workModel", e.target.value)}
-                    className={cn(
-                      "w-full rounded-md border bg-white px-3 py-2 text-sm transition-colors",
-                      !form.workModel ? "border-amber-300 text-slate-400 font-normal" : "border-slate-200 text-slate-800 font-medium"
-                    )}
-                  >
-                    <option value="" disabled>-- Select Work Model --</option>
-                    <option value="On-site">On-site</option>
-                    <option value="Hybrid">Hybrid</option>
-                    <option value="Remote">Remote</option>
-                  </select>
-                </FormField>
+              <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 px-4 py-3 text-xs text-indigo-900">
+                Everything here is optional — transparent CTC bands and an attractive referral reward help your
+                role get prioritized by top Talent Scouts.
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField label="Required Experience">
-                  <Input
-                    value={form.requiredExperience}
-                    onChange={(e) => update("requiredExperience", e.target.value.slice(0, 40))}
-                    maxLength={40}
-                    placeholder="e.g. 4-7 years"
-                  />
-                </FormField>
-                <FormField label="Notice Period Preference">
-                  <Input value={form.noticePeriodPref} onChange={(e) => update("noticePeriodPref", e.target.value)} placeholder="e.g. 30 days or less" />
-                </FormField>
-              </div>
-              <FormField
-                label="Education / Minimum Qualification"
-                hint="Add an explicit degree, education level, or equivalent-experience requirement."
-              >
-                <Input
-                  value={form.educationRequirement}
-                  onChange={(e) => update("educationRequirement", e.target.value)}
-                  maxLength={500}
-                  placeholder="e.g. Bachelor's degree in Computer Science or equivalent experience"
-                />
-              </FormField>
-              <SkillTagInput
-                label="Mandatory Skills"
-                required
-                skills={form.mandatorySkills}
-                onChange={(s) => update("mandatorySkills", s)}
-                hint={
-                  form.mandatorySkills.length === 0
-                    ? "Add at least 1 required skill (type a skill and press Enter or +)"
-                    : "Candidates MUST have these skills"
-                }
-              />
-              <SkillTagInput
-                label="Preferred Skills"
-                skills={form.preferredSkills}
-                onChange={(s) => update("preferredSkills", s)}
-                hint="Nice-to-have — not required"
-              />
-            </>
-          )}
 
-          {/* Step 3: Compensation */}
-          {step === 3 && (
-            <>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormField
                   label="Min Annual Salary (CTC)"
@@ -942,11 +1571,12 @@ export default function CreateMandatePage() {
                     placeholder={form.currency === "INR" ? "2000000" : "160000"}
                   />
                 </FormField>
-                <FormField
-                  label="Currency"
-                  hint="Applied to annual salary & referral rewards"
-                >
-                  <select value={form.currency} onChange={(e) => update("currency", e.target.value)} className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
+                <FormField label="Currency" hint="Applied to annual salary & referral rewards">
+                  <select
+                    value={form.currency}
+                    onChange={(e) => update("currency", e.target.value)}
+                    className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                  >
                     <option>INR</option>
                     <option>USD</option>
                     <option>GBP</option>
@@ -954,181 +1584,322 @@ export default function CreateMandatePage() {
                   </select>
                 </FormField>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField label="Employment Type">
-                  <select value={form.employmentType} onChange={(e) => update("employmentType", e.target.value)} className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
-                    <option>Full-time</option>
-                    <option>Contract</option>
-                    <option>Part-time</option>
-                    <option>Internship</option>
-                  </select>
-                </FormField>
-                <FormField label="Application Deadline">
-                  <Input type="date" value={form.applicationDeadline} onChange={(e) => update("applicationDeadline", e.target.value)} />
-                </FormField>
-              </div>
-              <div className="flex items-center gap-6">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={form.acceptsDirectApply} onChange={(e) => update("acceptsDirectApply", e.target.checked)} className="rounded" />
-                  <span className="text-sm font-medium text-slate-700">Accept Direct Applications</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={form.acceptsReferrals} onChange={(e) => update("acceptsReferrals", e.target.checked)} className="rounded" />
-                  <span className="text-sm font-medium text-slate-700">Accept Talent Scout Referrals</span>
-                </label>
-              </div>
-            </>
-          )}
 
-          {/* Step 4: Referral Config */}
-          {step === 4 && (
-            <>
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
-                💡 Setting an attractive reward amount significantly increases talent scout participation and the quality of referrals you receive.
-              </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                 <FormField
-                  label={isPercentageReward ? "Referral Reward (% of CTC)" : "Referral Reward (Fixed Bounty)"}
-                  hint={
-                    isPercentageReward
-                      ? "Percentage of candidate's hired annual CTC. Standard industry benchmark is 8.33% (1 month CTC)."
-                      : "Fixed cash bounty paid to talent scout upon candidate hiring & tenure completion."
-                  }
+                  label="Application Deadline"
+                  hint="Leave blank to keep the role open until filled"
                 >
-                  <div className="space-y-2">
-                    <div className="relative">
-                      {!isPercentageReward && (
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-medium">
-                          {currSymbol}
-                        </span>
-                      )}
-                      <Input
-                        type="number"
-                        min={isPercentageReward ? "0.5" : "1000"}
-                        max={isPercentageReward ? "100" : undefined}
-                        step={isPercentageReward ? "0.01" : "5000"}
-                        value={form.referralRewardAmount}
-                        onChange={(e) => update("referralRewardAmount", e.target.value)}
-                        placeholder={isPercentageReward ? "e.g. 8.33 or 10" : "50000"}
-                        className={isPercentageReward ? "pr-8 font-medium" : "pl-7 font-medium"}
-                      />
-                      {isPercentageReward && (
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-sm">
-                          %
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Quick Preset Chips */}
-                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                      <span className="text-[11px] font-semibold text-slate-400 mr-1">Presets:</span>
-                      {isPercentageReward ? (
-                        [
-                          { label: "8.33% (1 mo)", val: "8.33" },
-                          { label: "10%", val: "10" },
-                          { label: "12.5%", val: "12.5" },
-                          { label: "15%", val: "15" },
-                        ].map((chip) => (
-                          <button
-                            key={chip.val}
-                            type="button"
-                            onClick={() => update("referralRewardAmount", chip.val)}
-                            className={cn(
-                              "text-xs px-2 py-0.5 rounded-md border transition-all font-medium",
-                              form.referralRewardAmount === chip.val
-                                ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold shadow-2xs"
-                                : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                            )}
-                          >
-                            {chip.label}
-                          </button>
-                        ))
-                      ) : (
-                        (form.currency === "INR"
-                          ? [
-                            { label: "₹25K", val: "25000" },
-                            { label: "₹50K", val: "50000" },
-                            { label: "₹1L", val: "100000" },
-                            { label: "₹1.5L", val: "150000" },
-                          ]
-                          : [
-                            { label: "$1,000", val: "1000" },
-                            { label: "$2,000", val: "2000" },
-                            { label: "$3,000", val: "3000" },
-                            { label: "$5,000", val: "5000" },
-                          ]
-                        ).map((chip) => (
-                          <button
-                            key={chip.val}
-                            type="button"
-                            onClick={() => update("referralRewardAmount", chip.val)}
-                            className={cn(
-                              "text-xs px-2 py-0.5 rounded-md border transition-all font-medium",
-                              form.referralRewardAmount === chip.val
-                                ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold shadow-2xs"
-                                : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                            )}
-                          >
-                            {chip.label}
-                          </button>
-                        ))
-                      )}
-                    </div>
-
-                    {/* Live Estimated Payout Banner */}
-                    {isPercentageReward && estimatedRewardText && (
-                      <div className="rounded-lg bg-indigo-50/70 border border-indigo-200/80 px-3 py-2 text-xs text-indigo-950 flex items-center justify-between">
-                        <span className="font-medium text-slate-600">Estimated Talent Scout Payout:</span>
-                        <span className="font-bold text-indigo-700">
-                          {estimatedRewardText}
-                          <span className="text-slate-400 font-normal ml-1">(based on your CTC band)</span>
-                        </span>
-                      </div>
-                    )}
-                  </div>
+                  <Input
+                    type="date"
+                    value={form.applicationDeadline}
+                    onChange={(e) => update("applicationDeadline", e.target.value)}
+                  />
                 </FormField>
+                <div className="flex flex-wrap items-center gap-5 pb-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.acceptsDirectApply}
+                      onChange={(e) => update("acceptsDirectApply", e.target.checked)}
+                      className="rounded"
+                    />
+                    <span className="text-sm font-medium text-slate-700">Accept Direct Applications</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.acceptsReferrals}
+                      onChange={(e) => update("acceptsReferrals", e.target.checked)}
+                      className="rounded"
+                    />
+                    <span className="text-sm font-medium text-slate-700">Accept Talent Scout Referrals</span>
+                  </label>
+                </div>
+              </div>
 
-                <FormField label="Reward Type" hint="Choose flat cash bounty or percentage of hired salary">
-                  <select
-                    value={form.referralRewardType}
-                    onChange={(e) => handleRewardTypeChange(e.target.value)}
-                    className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800"
+              {/* Referral Reward Card */}
+              <div className="pt-4 border-t border-slate-100 space-y-4">
+                <div className="flex items-center gap-2">
+                  <Gift className="h-4 w-4 text-indigo-600" />
+                  <h3 className="text-sm font-bold text-slate-900">Talent Scout Referral Bounty</h3>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    label={isPercentageReward ? "Referral Reward (% of CTC)" : "Referral Reward (Fixed Bounty)"}
+                    hint={
+                      isPercentageReward
+                        ? "Percentage of candidate's hired annual CTC. Industry benchmark is 8.33% (1 month CTC)."
+                        : "Fixed cash bounty paid to talent scout upon hiring & tenure completion."
+                    }
                   >
-                    <option value="FIXED">Fixed Amount (Flat Cash Bounty)</option>
-                    <option value="PERCENTAGE">% of Hired Annual CTC</option>
-                  </select>
-                </FormField>
+                    <div className="space-y-2">
+                      <div className="relative">
+                        {!isPercentageReward && (
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-medium">
+                            {currSymbol}
+                          </span>
+                        )}
+                        <Input
+                          type="number"
+                          min={isPercentageReward ? "0.5" : "1000"}
+                          max={isPercentageReward ? "100" : undefined}
+                          step={isPercentageReward ? "0.01" : "5000"}
+                          value={form.referralRewardAmount}
+                          onChange={(e) => update("referralRewardAmount", e.target.value)}
+                          placeholder={isPercentageReward ? "e.g. 8.33 or 10" : "50000"}
+                          className={isPercentageReward ? "pr-8 font-medium" : "pl-7 font-medium"}
+                        />
+                        {isPercentageReward && (
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-sm">
+                            %
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Quick Preset Chips */}
+                      <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                        <span className="text-[11px] font-semibold text-slate-400 mr-1">Presets:</span>
+                        {isPercentageReward
+                          ? [
+                            { label: "8.33% (1 mo)", val: "8.33" },
+                            { label: "10%", val: "10" },
+                            { label: "12.5%", val: "12.5" },
+                            { label: "15%", val: "15" },
+                          ].map((chip) => (
+                            <button
+                              key={chip.val}
+                              type="button"
+                              onClick={() => update("referralRewardAmount", chip.val)}
+                              className={cn(
+                                "text-xs px-2 py-0.5 rounded-md border transition-all font-medium",
+                                form.referralRewardAmount === chip.val
+                                  ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold shadow-2xs"
+                                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                              )}
+                            >
+                              {chip.label}
+                            </button>
+                          ))
+                          : (form.currency === "INR"
+                            ? [
+                              { label: "₹25K", val: "25000" },
+                              { label: "₹50K", val: "50000" },
+                              { label: "₹1L", val: "100000" },
+                              { label: "₹1.5L", val: "150000" },
+                            ]
+                            : [
+                              { label: `${currSymbol}1,000`, val: "1000" },
+                              { label: `${currSymbol}2,000`, val: "2000" },
+                              { label: `${currSymbol}3,000`, val: "3000" },
+                              { label: `${currSymbol}5,000`, val: "5000" },
+                            ]
+                          ).map((chip) => (
+                            <button
+                              key={chip.val}
+                              type="button"
+                              onClick={() => update("referralRewardAmount", chip.val)}
+                              className={cn(
+                                "text-xs px-2 py-0.5 rounded-md border transition-all font-medium",
+                                form.referralRewardAmount === chip.val
+                                  ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold shadow-2xs"
+                                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                              )}
+                            >
+                              {chip.label}
+                            </button>
+                          ))}
+                      </div>
+
+                      {/* Live Estimated Payout Banner */}
+                      {isPercentageReward && estimatedRewardText && (
+                        <div className="rounded-lg bg-indigo-50/70 border border-indigo-200/80 px-3 py-2 text-xs text-indigo-950 flex items-center justify-between">
+                          <span className="font-medium text-slate-600">Estimated Talent Scout Payout:</span>
+                          <span className="font-bold text-indigo-700">
+                            {estimatedRewardText}
+                            <span className="text-slate-400 font-normal ml-1">(based on your CTC band)</span>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </FormField>
+
+                  <FormField label="Reward Type" hint="Choose flat cash bounty or percentage of hired salary">
+                    <select
+                      value={form.referralRewardType}
+                      onChange={(e) => handleRewardTypeChange(e.target.value)}
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800"
+                    >
+                      <option value="FIXED">Fixed Amount (Flat Cash Bounty)</option>
+                      <option value="PERCENTAGE">% of Hired Annual CTC</option>
+                    </select>
+                  </FormField>
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField label="Talent Scout Participation" hint="Who can refer candidates for this mandate">
-                  <select value={form.participationType} onChange={(e) => update("participationType", e.target.value)} className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
-                    <option value="OPEN">Open — Any talent scout can join</option>
-                    <option value="APPROVAL_BASED">Approval-Based — You approve talent scouts</option>
-                    <option value="INVITE_ONLY">Invite Only — You invite specific talent scouts</option>
-                  </select>
-                </FormField>
-                <FormField label="Ownership Lock Period (days)" hint="How long a talent scout 'owns' a candidate they referred">
-                  <Input type="number" min="30" value={form.ownershipPeriodDays} onChange={(e) => update("ownershipPeriodDays", e.target.value)} />
-                </FormField>
-              </div>
+
+              <AccordionSection
+                title="Advanced Scout Settings"
+                subtitle="Talent scout approval rules and referral candidate ownership duration"
+                badge={hasCustomScoutSettings ? "Customized" : null}
+                open={showAdvancedScout}
+                onToggle={() => setShowAdvancedScout((v) => !v)}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField label="Talent Scout Participation" hint="Who can refer candidates for this mandate">
+                    <select
+                      value={form.participationType}
+                      onChange={(e) => update("participationType", e.target.value)}
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                    >
+                      <option value="OPEN">Open — Any talent scout can join</option>
+                      <option value="APPROVAL_BASED">Approval-Based — You approve talent scouts</option>
+                      <option value="INVITE_ONLY">Invite Only — You invite specific talent scouts</option>
+                    </select>
+                  </FormField>
+                  <FormField
+                    label="Ownership Lock Period (days)"
+                    hint="How long a talent scout 'owns' a candidate they referred"
+                  >
+                    <Input
+                      type="number"
+                      min="30"
+                      value={form.ownershipPeriodDays}
+                      onChange={(e) => update("ownershipPeriodDays", e.target.value)}
+                    />
+                  </FormField>
+                </div>
+              </AccordionSection>
             </>
           )}
 
-          {/* Step 5: Review */}
-          {step === 5 && (
-            <div className="space-y-6">
-              <div className="bg-slate-50 rounded-lg border border-slate-200 divide-y divide-slate-100">
-                <div className="px-5 py-4">
-                  <h2 className="text-xl font-bold text-slate-900">{form.title || "Untitled Mandate"}</h2>
-                  {form.department && <p className="text-sm text-slate-500 mt-0.5">{form.department}</p>}
+          {/* Step 3: Review & Publish */}
+          {step === 3 && (
+            <div className="space-y-5">
+              {/* Gentle 1-click Referral Reward nudge if unset */}
+              {form.acceptsReferrals && !form.referralRewardAmount && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs text-amber-900">
+                    💡 <strong>No referral bounty set yet</strong> — adding one boosts Talent Scout visibility.
+                  </p>
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        update("referralRewardType", "PERCENTAGE");
+                        update("referralRewardAmount", "8.33");
+                        toast.success("Set referral reward to 8.33% of CTC");
+                      }}
+                      className="text-xs font-semibold px-2.5 py-1 rounded-md bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 transition-colors"
+                    >
+                      + Set 8.33% CTC
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const quickAmt = form.currency === "INR" ? "25000" : "1000";
+                        update("referralRewardType", "FIXED");
+                        update("referralRewardAmount", quickAmt);
+                        toast.success(
+                          `Set referral reward to ${currSymbol}${Number(quickAmt).toLocaleString()}`
+                        );
+                      }}
+                      className="text-xs font-semibold px-2.5 py-1 rounded-md bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 transition-colors"
+                    >
+                      + Set {form.currency === "INR" ? "₹25K" : `${currSymbol}1,000`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStep(2)}
+                      className="text-xs font-medium text-amber-800 underline hover:text-amber-950 ml-1"
+                    >
+                      Customize
+                    </button>
+                  </div>
                 </div>
-                <div className="px-5 py-3 space-y-0">
-                  <ReviewRow label="Location" value={`${form.location || "Not set"} · ${form.workModel || "Not specified"}`} />
-                  <ReviewRow label="Experience" value={form.requiredExperience} />
-                  <ReviewRow label="Education / Qualification" value={form.educationRequirement} />
-                  <ReviewRow label="Employment" value={form.employmentType} />
+              )}
+
+              <div className="bg-slate-50 rounded-xl border border-slate-200 divide-y divide-slate-200/80">
+                <div className="px-5 py-4 flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900">{form.title || "Untitled Mandate"}</h2>
+                    <p className="text-sm text-slate-500 mt-0.5">
+                      {[form.department, form.workModel, form.employmentType]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 shrink-0"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    Edit Details
+                  </button>
+                </div>
+
+                <div className="px-5 py-3">
+                  <ReviewRow
+                    label="Location"
+                    value={`${form.location || "Not set"} · ${form.workModel || "Not specified"}`}
+                  />
                   <ReviewRow label="Openings" value={form.numberOfOpenings} />
-                  <ReviewRow label="Annual Salary (CTC)" value={form.compensationMin && form.compensationMax ? `${form.currency} ${Number(form.compensationMin).toLocaleString()} – ${Number(form.compensationMax).toLocaleString()} / yr` : undefined} />
+                  <ReviewRow label="Experience" value={form.requiredExperience} />
+                  <ReviewRow label="Notice Period" value={form.noticePeriodPref} />
+                  <ReviewRow label="Education / Qualification" value={form.educationRequirement} />
+                  <ReviewRow
+                    label="Hiring Manager"
+                    value={[form.hiringManagerName, form.hiringManagerTitle, form.hiringManagerPhone]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  />
+                  <ReviewRow label="Team Overview" value={form.teamDescription} />
+                </div>
+
+                <div className="px-5 py-3">
+                  <div className="flex items-center justify-between py-1 mb-1">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Pay, Channels &amp; Bounty
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setStep(2)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      Edit Pay &amp; Bounty
+                    </button>
+                  </div>
+                  <ReviewRow
+                    label="Annual Salary (CTC)"
+                    value={
+                      form.compensationMin && form.compensationMax
+                        ? `${form.currency} ${Number(form.compensationMin).toLocaleString()} – ${Number(
+                          form.compensationMax
+                        ).toLocaleString()} / yr`
+                        : form.compensationMin
+                          ? `From ${form.currency} ${Number(form.compensationMin).toLocaleString()} / yr`
+                          : form.compensationMax
+                            ? `Up to ${form.currency} ${Number(form.compensationMax).toLocaleString()} / yr`
+                            : "Not disclosed"
+                    }
+                  />
+                  <ReviewRow
+                    label="Application Deadline"
+                    value={form.applicationDeadline || "None (Open until filled)"}
+                  />
+                  <ReviewRow
+                    label="Channels"
+                    value={
+                      [
+                        form.acceptsDirectApply && "Direct Applications",
+                        form.acceptsReferrals && "Talent Scout Referrals",
+                      ]
+                        .filter(Boolean)
+                        .join(", ") || "None enabled"
+                    }
+                  />
                   <ReviewRow
                     label="Referral Reward"
                     value={
@@ -1143,69 +1914,151 @@ export default function CreateMandatePage() {
                   <ReviewRow label="Participation" value={form.participationType.replace("_", " ")} />
                   <ReviewRow label="Ownership Lock" value={`${form.ownershipPeriodDays} days`} />
                 </div>
-                {form.mandatorySkills.length > 0 && (
+
+                {(form.mandatorySkills.length > 0 || form.preferredSkills.length > 0) && (
+                  <div className="px-5 py-4 space-y-3">
+                    {form.mandatorySkills.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold text-slate-500 mb-1.5">Mandatory Skills</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {form.mandatorySkills.map((s) => (
+                            <span
+                              key={s}
+                              className="rounded-full bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-700"
+                            >
+                              {s}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {form.preferredSkills.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold text-slate-500 mb-1.5">Preferred Skills</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {form.preferredSkills.map((s) => (
+                            <span
+                              key={s}
+                              className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600"
+                            >
+                              {s}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {form.description && (
                   <div className="px-5 py-4">
-                    <p className="text-sm text-slate-500 mb-2">Required Skills</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {form.mandatorySkills.map((s) => (
-                        <span key={s} className="rounded-full bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-700">{s}</span>
-                      ))}
-                    </div>
+                    <p className="text-xs font-semibold text-slate-500 mb-1.5">Job Description Preview</p>
+                    <p className="text-sm text-slate-700 whitespace-pre-wrap line-clamp-6">
+                      {form.description}
+                    </p>
                   </div>
                 )}
               </div>
             </div>
           )}
 
-          {/* Navigation */}
-          <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+          {/* Navigation Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
             <Button
+              type="button"
               variant="outline"
               onClick={() => setStep((s) => Math.max(1, s - 1))}
-              disabled={step === 1}
+              disabled={step === 1 || saving}
               className="gap-2"
             >
               <ChevronLeft className="h-4 w-4" />
               Back
             </Button>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               {step === STEPS.length ? (
-                <>
-                  <Button variant="outline" onClick={handleSaveDraft} disabled={saving}>
-                    {saving && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
-                    Save as Draft
-                  </Button>
+                isEditingActiveMandate ? (
                   <Button
+                    type="button"
                     className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-md gap-2"
-                    onClick={handlePublish}
+                    onClick={handleSaveDraftOrChanges}
                     disabled={saving}
                   >
-                    {saving && <Loader2 className="h-3 w-3 animate-spin" />}
-                    🚀 Publish to Marketplace
+                    {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Save Changes
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleSaveDraftOrChanges}
+                      disabled={saving}
+                    >
+                      {saving && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
+                      {isEditMode ? "Save Changes" : "Save as Draft"}
+                    </Button>
+                    <Button
+                      type="button"
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-md gap-2"
+                      onClick={handlePublish}
+                      disabled={saving}
+                    >
+                      {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {editingStatus === "PAUSED"
+                        ? "🚀 Save & Reactivate Mandate"
+                        : "🚀 Publish to Marketplace"}
+                    </Button>
+                  </>
+                )
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSaveDraftOrChanges}
+                    disabled={saving || isGenerating || isReadingJobDescription}
+                  >
+                    {saving && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
+                    {isEditMode ? "Save Changes" : "Save as Draft"}
+                  </Button>
+
+                  {step === 1 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => navigateToStep(3)}
+                      disabled={saving || isGenerating || isReadingJobDescription}
+                      className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 gap-1.5"
+                    >
+                      Skip to Review
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+
+                  <Button
+                    type="button"
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
+                    onClick={() => navigateToStep(step + 1)}
+                    disabled={saving || isGenerating || isReadingJobDescription}
+                  >
+                    {step === 1 ? "Pay & Bounty" : "Review & Publish"}
+                    <ChevronRight className="h-4 w-4" />
                   </Button>
                 </>
-              ) : (
-                <Button
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
-                  onClick={() => {
-                    const stepError = validateStep(step);
-                    if (stepError) {
-                      toast.error(stepError);
-                      return;
-                    }
-                    setStep((s) => Math.min(STEPS.length, s + 1));
-                  }}
-                  disabled={isGenerating || isReadingJobDescription}
-                >
-                  Continue
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
               )}
             </div>
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CreateMandatePage() {
+  return (
+    <Suspense fallback={<BrandLoader message="Loading mandate workspace..." />}>
+      <CreateMandateContent />
+    </Suspense>
   );
 }
