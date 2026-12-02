@@ -44,6 +44,9 @@ const STEPS = [
   { id: 3, title: "Review & Publish", description: "Preview & go live", icon: Eye },
 ];
 
+const SELECT_INPUT_CLASS =
+  "flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500";
+
 const DRAFT_AUTOSAVE_KEY = "mandate_create_autosave_v1";
 
 const STARTER_TEMPLATES = [
@@ -1107,11 +1110,14 @@ function CreateMandateContent() {
             const isDone = step > s.id;
             const isCurrent = step === s.id;
             return (
-              <div key={s.id} className="flex items-center flex-1">
+              <div
+                key={s.id}
+                className={cn("flex items-center", idx < STEPS.length - 1 ? "flex-1" : "flex-none")}
+              >
                 <button
                   type="button"
                   onClick={() => navigateToStep(s.id)}
-                  className="group flex flex-col items-center gap-1.5 focus:outline-none"
+                  className="group flex w-24 shrink-0 flex-col items-center gap-1.5 focus:outline-none"
                 >
                   <div
                     className={cn(
@@ -1377,10 +1383,10 @@ function CreateMandateContent() {
                       value={form.workModel}
                       onChange={(e) => update("workModel", e.target.value)}
                       className={cn(
-                        "w-full rounded-md border bg-white px-3 py-2 text-sm transition-colors",
+                        SELECT_INPUT_CLASS,
                         !form.workModel
                           ? "border-amber-300 text-slate-400 font-normal"
-                          : "border-slate-200 text-slate-800 font-medium"
+                          : "font-medium"
                       )}
                     >
                       <option value="" disabled>
@@ -1404,7 +1410,7 @@ function CreateMandateContent() {
                     <select
                       value={form.employmentType}
                       onChange={(e) => update("employmentType", e.target.value)}
-                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                      className={SELECT_INPUT_CLASS}
                     >
                       <option>Full-time</option>
                       <option>Contract</option>
@@ -1575,7 +1581,7 @@ function CreateMandateContent() {
                   <select
                     value={form.currency}
                     onChange={(e) => update("currency", e.target.value)}
-                    className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                    className={SELECT_INPUT_CLASS}
                   >
                     <option>INR</option>
                     <option>USD</option>
@@ -1729,7 +1735,7 @@ function CreateMandateContent() {
                     <select
                       value={form.referralRewardType}
                       onChange={(e) => handleRewardTypeChange(e.target.value)}
-                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800"
+                      className={cn(SELECT_INPUT_CLASS, "font-medium text-slate-800")}
                     >
                       <option value="FIXED">Fixed Amount (Flat Cash Bounty)</option>
                       <option value="PERCENTAGE">% of Hired Annual CTC</option>
@@ -1750,7 +1756,7 @@ function CreateMandateContent() {
                     <select
                       value={form.participationType}
                       onChange={(e) => update("participationType", e.target.value)}
-                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                      className={SELECT_INPUT_CLASS}
                     >
                       <option value="OPEN">Open — Any talent scout can join</option>
                       <option value="APPROVAL_BASED">Approval-Based — You approve talent scouts</option>
