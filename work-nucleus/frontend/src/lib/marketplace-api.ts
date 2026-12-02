@@ -91,12 +91,15 @@ export interface MandateFilters {
   q?: string;
   location?: string;
   workModel?: string;
+  employmentType?: string;
   department?: string;
   industry?: string;
   skills?: string;
   status?: string;
   minReward?: number;
   maxReward?: number;
+  sortBy?: string;
+  sortOrder?: "asc" | "desc";
   page?: number;
   limit?: number;
 }

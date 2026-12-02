@@ -154,7 +154,7 @@ export class MandatesService {
     }
 
     if (filter.department) {
-      where.department = { equals: filter.department, mode: 'insensitive' };
+      where.department = { contains: filter.department, mode: 'insensitive' };
     }
 
     if (filter.industry) {

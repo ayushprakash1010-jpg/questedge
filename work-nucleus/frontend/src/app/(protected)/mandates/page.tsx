@@ -8,15 +8,17 @@ import { MandateCard } from "@/components/marketplace/MandateCard";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 import {
   Plus,
   Search,
-  Filter,
+  SlidersHorizontal,
+  ArrowUpDown,
+  X,
   TrendingUp,
   Users,
   FileText,
   CheckCircle2,
-  Loader2,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
@@ -66,6 +68,17 @@ const STATUS_OPTIONS = [
   { label: "Closed", value: "CLOSED" },
 ];
 
+const WORK_MODEL_OPTIONS = ["Remote", "Hybrid", "On-site"] as const;
+const EMPLOYMENT_TYPE_OPTIONS = ["Full-time", "Contract", "Part-time", "Internship"] as const;
+
+const SORT_OPTIONS: Record<string, { label: string; sortBy: string; sortOrder: "asc" | "desc" }> = {
+  newest: { label: "Newest created", sortBy: "createdAt", sortOrder: "desc" },
+  updated: { label: "Recently updated", sortBy: "updatedAt", sortOrder: "desc" },
+  deadline: { label: "Deadline soonest", sortBy: "applicationDeadline", sortOrder: "asc" },
+  reward: { label: "Highest reward", sortBy: "referralRewardAmount", sortOrder: "desc" },
+  title: { label: "Title (A–Z)", sortBy: "title", sortOrder: "asc" },
+};
+
 // ── Page ─────────────────────────────────────────────────────────
 
 export default function MandatesPage() {
@@ -77,18 +90,52 @@ export default function MandatesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [workModelFilter, setWorkModelFilter] = useState("");
+  const [employmentTypeFilter, setEmploymentTypeFilter] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const [debouncedDepartment, setDebouncedDepartment] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [debouncedLocation, setDebouncedLocation] = useState("");
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [sortOption, setSortOption] = useState<string>("newest");
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  // Debounce search query to prevent backend request storms
+  // Debounce text filters to avoid redundant requests while typing
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchQuery);
+      setDebouncedDepartment(departmentFilter);
+      setDebouncedLocation(locationFilter);
       setPage(1);
     }, 350);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, departmentFilter, locationFilter]);
+
+  const advancedFilterCount =
+    (workModelFilter ? 1 : 0) +
+    (employmentTypeFilter ? 1 : 0) +
+    (departmentFilter.trim() ? 1 : 0) +
+    (locationFilter.trim() ? 1 : 0) +
+    selectedSkills.length;
+
+  const hasAnyFilter = Boolean(searchQuery.trim() || statusFilter || advancedFilterCount > 0);
+
+  const resetAllFilters = () => {
+    setSearchQuery("");
+    setDebouncedSearch("");
+    setStatusFilter("");
+    setWorkModelFilter("");
+    setEmploymentTypeFilter("");
+    setDepartmentFilter("");
+    setDebouncedDepartment("");
+    setLocationFilter("");
+    setDebouncedLocation("");
+    setSelectedSkills([]);
+    setPage(1);
+  };
 
   const fetchMandates = useCallback(async (silent = false) => {
     try {
@@ -99,10 +146,18 @@ export default function MandatesPage() {
       // Get token from Auth0 session
       const tokenRes = await fetch("/api/auth/token");
       const { accessToken } = await tokenRes.json();
+      const sort = SORT_OPTIONS[sortOption] || SORT_OPTIONS.newest;
 
       const result = await getOrgMandates(accessToken, {
-        q: debouncedSearch || undefined,
-        status: (statusFilter as any) || undefined,
+        q: debouncedSearch.trim() || undefined,
+        status: statusFilter || undefined,
+        workModel: workModelFilter || undefined,
+        employmentType: employmentTypeFilter || undefined,
+        department: debouncedDepartment.trim() || undefined,
+        location: debouncedLocation.trim() || undefined,
+        skills: selectedSkills.length > 0 ? selectedSkills.join(",") : undefined,
+        sortBy: sort.sortBy,
+        sortOrder: sort.sortOrder,
         page,
         limit: 12,
       });
@@ -119,7 +174,17 @@ export default function MandatesPage() {
         setLoading(false);
       }
     }
-  }, [debouncedSearch, statusFilter, page]);
+  }, [
+    debouncedSearch,
+    statusFilter,
+    workModelFilter,
+    employmentTypeFilter,
+    debouncedDepartment,
+    debouncedLocation,
+    selectedSkills,
+    sortOption,
+    page,
+  ]);
 
   useEffect(() => {
     fetchMandates();
@@ -210,32 +275,211 @@ export default function MandatesPage() {
           />
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <Input
-              className="pl-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
-              placeholder="Search mandates..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {STATUS_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                onClick={() => { setStatusFilter(opt.value); setPage(1); }}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${
-                  statusFilter === opt.value
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300 hover:text-indigo-600"
-                }`}
+        {/* Filters & Sort */}
+        <div className="space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                className="pl-9 pr-8 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+                placeholder="Search title, description, or department..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDebouncedSearch("");
+                    setPage(1);
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap flex-1">
+              {STATUS_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(opt.value);
+                    setPage(1);
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${
+                    statusFilter === opt.value
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300 hover:text-indigo-600"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="relative flex items-center">
+                <ArrowUpDown className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+                <select
+                  aria-label="Sort mandates"
+                  value={sortOption}
+                  onChange={(e) => {
+                    setSortOption(e.target.value);
+                    setPage(1);
+                  }}
+                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-8 pr-3 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                >
+                  {Object.entries(SORT_OPTIONS).map(([key, cfg]) => (
+                    <option key={key} value={key}>
+                      {cfg.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowFilters((prev) => !prev)}
+                className={
+                  showFilters || advancedFilterCount > 0
+                    ? "border-indigo-300 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100/70"
+                    : ""
+                }
               >
-                {opt.label}
-              </button>
-            ))}
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>Filters</span>
+                {advancedFilterCount > 0 && (
+                  <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-bold text-white">
+                    {advancedFilterCount}
+                  </span>
+                )}
+              </Button>
+              {!showFilters && advancedFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="text-xs font-medium text-slate-500 hover:text-indigo-600 px-1.5 py-1 transition-colors"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Collapsible advanced filter drawer */}
+          {showFilters && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                    Work Model
+                  </label>
+                  <select
+                    aria-label="Filter by work model"
+                    value={workModelFilter}
+                    onChange={(e) => {
+                      setWorkModelFilter(e.target.value);
+                      setPage(1);
+                    }}
+                    className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-200"
+                  >
+                    <option value="">All Work Models</option>
+                    {WORK_MODEL_OPTIONS.map((wm) => (
+                      <option key={wm} value={wm}>
+                        {wm}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                    Employment Type
+                  </label>
+                  <select
+                    aria-label="Filter by employment type"
+                    value={employmentTypeFilter}
+                    onChange={(e) => {
+                      setEmploymentTypeFilter(e.target.value);
+                      setPage(1);
+                    }}
+                    className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-200"
+                  >
+                    <option value="">All Types</option>
+                    {EMPLOYMENT_TYPE_OPTIONS.map((emp) => (
+                      <option key={emp} value={emp}>
+                        {emp}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                    Department
+                  </label>
+                  <Input
+                    className="h-9 text-xs"
+                    placeholder="e.g. Engineering, Sales"
+                    value={departmentFilter}
+                    onChange={(e) => setDepartmentFilter(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                    Location
+                  </label>
+                  <Input
+                    className="h-9 text-xs"
+                    placeholder="e.g. Bengaluru, Remote"
+                    value={locationFilter}
+                    onChange={(e) => setLocationFilter(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div className="flex-1 max-w-xl">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                    Required Skills
+                  </label>
+                  <SkillComboboxInput
+                    values={selectedSkills}
+                    onChange={(next) => {
+                      setSelectedSkills(next);
+                      setPage(1);
+                    }}
+                    accent="indigo"
+                    showAddButton={false}
+                    compact
+                    placeholder="Filter by mandatory skills..."
+                    ariaLabel="Filter mandates by required skills"
+                  />
+                </div>
+
+                {hasAnyFilter && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={resetAllFilters}
+                    className="text-xs text-slate-500 hover:text-indigo-600 shrink-0"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Reset all filters
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Error state */}
@@ -244,14 +488,7 @@ export default function MandatesPage() {
             <ErrorBanner
               message={error}
               onRetry={fetchMandates}
-              onResetFilters={
-                searchQuery || statusFilter
-                  ? () => {
-                      setSearchQuery("");
-                      setStatusFilter("");
-                    }
-                  : undefined
-              }
+              onResetFilters={hasAnyFilter ? resetAllFilters : undefined}
             />
           </div>
         )}
@@ -271,17 +508,14 @@ export default function MandatesPage() {
         {loading && mandates.length === 0 ? (
           <CardGridSkeleton count={6} columns={3} />
         ) : mandates.length === 0 ? (
-          debouncedSearch || statusFilter ? (
+          hasAnyFilter ? (
             <MarketplaceEmptyState
               preset="search"
               title="No Mandates Found"
-              description="No mandates match your active search keyword or status filter. Try clearing filters to see all postings."
+              description="No mandates match your active search or filter criteria. Try clearing filters to see all postings."
               secondaryAction={{
                 label: "Clear filters",
-                onClick: () => {
-                  setSearchQuery("");
-                  setStatusFilter("");
-                },
+                onClick: resetAllFilters,
               }}
             />
           ) : (

@@ -417,4 +417,29 @@ describe('MandatesService', () => {
     // Second global autoClose call within 60s window is throttled
     expect(prisma.mandate.updateMany).toHaveBeenCalledTimes(1);
   });
+
+  it('applies partial insensitive department matching and custom sort in findByOrg', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    prisma.mandate.findMany = jest.fn().mockResolvedValue([]);
+    prisma.mandate.count = jest.fn().mockResolvedValue(0);
+
+    await service.findByOrg('org-1', {
+      department: 'Eng',
+      workModel: 'Hybrid',
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    } as any);
+
+    expect(prisma.mandate.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          orgId: 'org-1',
+          department: { contains: 'Eng', mode: 'insensitive' },
+          workModel: { equals: 'Hybrid', mode: 'insensitive' },
+        }),
+        orderBy: { createdAt: 'desc' },
+      }),
+    );
+  });
 });
