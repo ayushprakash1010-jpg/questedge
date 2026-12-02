@@ -1117,7 +1117,7 @@ function CreateMandateContent() {
                 <button
                   type="button"
                   onClick={() => navigateToStep(s.id)}
-                  className="group flex w-24 shrink-0 flex-col items-center gap-1.5 focus:outline-none"
+                  className="group flex w-24 sm:w-32 shrink-0 flex-col items-center gap-1.5 focus:outline-none"
                 >
                   <div
                     className={cn(
@@ -1142,7 +1142,7 @@ function CreateMandateContent() {
                   </div>
                   <span
                     className={cn(
-                      "text-xs font-medium transition-colors",
+                      "text-xs font-medium transition-colors text-center sm:whitespace-nowrap",
                       isCurrent
                         ? "text-indigo-700 font-semibold"
                         : isDone
