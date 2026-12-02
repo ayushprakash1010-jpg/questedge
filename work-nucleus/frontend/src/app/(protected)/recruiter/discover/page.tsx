@@ -6,6 +6,7 @@ import { discoverMandates, getMyApplications, joinMandate, leaveMandate, Mandate
 import { MandateCard } from "@/components/marketplace/MandateCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 import { cn } from "@/lib/utils";
 import {
   Search,
@@ -276,10 +277,25 @@ export default function RecruiterDiscoverPage() {
             {/* Skills */}
             <div>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Skills</p>
+              <SkillComboboxInput
+                values={selectedSkills}
+                onChange={(next) => {
+                  setSelectedSkills(next);
+                  setPage(1);
+                }}
+                accent="sky"
+                showChips={false}
+                showAddButton={false}
+                compact
+                placeholder="Search any skill to filter..."
+                ariaLabel="Filter mandates by skill"
+                className="mb-2"
+              />
               <div className="flex flex-wrap gap-1.5">
                 {SKILLS_SUGGESTIONS.map((skill) => (
                   <button
                     key={skill}
+                    type="button"
                     onClick={() => toggleSkill(skill)}
                     className={cn(
                       "text-xs px-2.5 py-1 rounded-full border transition-all",
@@ -291,6 +307,18 @@ export default function RecruiterDiscoverPage() {
                     {skill}
                   </button>
                 ))}
+                {selectedSkills
+                  .filter((skill) => !SKILLS_SUGGESTIONS.some((s) => s.toLowerCase() === skill.toLowerCase()))
+                  .map((skill) => (
+                    <button
+                      key={skill}
+                      type="button"
+                      onClick={() => toggleSkill(skill)}
+                      className="text-xs px-2.5 py-1 rounded-full border bg-sky-600 text-white border-sky-600 transition-all"
+                    >
+                      {skill} ×
+                    </button>
+                  ))}
               </div>
             </div>
 

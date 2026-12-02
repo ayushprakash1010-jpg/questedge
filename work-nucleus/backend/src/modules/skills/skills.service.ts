@@ -17,7 +17,7 @@ export class SkillsService implements OnModuleInit {
   private catalogChecked = false;
   private seedInFlight: Promise<void> | null = null;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async onModuleInit() {
     await this.ensureDefaultCatalog().catch((err) => {
@@ -66,7 +66,7 @@ export class SkillsService implements OnModuleInit {
     return this.prisma.skill.findMany({
       where,
       orderBy: [{ category: 'asc' }, { name: 'asc' }],
-      take: 100,
+      take: 250,
     });
   }
 

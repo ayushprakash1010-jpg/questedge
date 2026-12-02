@@ -1,0 +1,519 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Loader2, Plus, Search, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export interface SkillOption {
+  id: string;
+  name: string;
+  category?: string;
+  industry?: string | null;
+}
+
+const FALLBACK_SKILLS: SkillOption[] = [
+  { id: "fb-ts", name: "TypeScript", category: "TECHNICAL" },
+  { id: "fb-js", name: "JavaScript", category: "TECHNICAL" },
+  { id: "fb-react", name: "React", category: "TECHNICAL" },
+  { id: "fb-nextjs", name: "Next.js", category: "TECHNICAL" },
+  { id: "fb-tw", name: "Tailwind CSS", category: "TECHNICAL" },
+  { id: "fb-node", name: "Node.js", category: "TECHNICAL" },
+  { id: "fb-python", name: "Python", category: "TECHNICAL" },
+  { id: "fb-java", name: "Java", category: "TECHNICAL" },
+  { id: "fb-go", name: "Go", category: "TECHNICAL" },
+  { id: "fb-sql", name: "SQL", category: "TECHNICAL" },
+  { id: "fb-pg", name: "PostgreSQL", category: "TECHNICAL" },
+  { id: "fb-mongo", name: "MongoDB", category: "TECHNICAL" },
+  { id: "fb-aws", name: "AWS", category: "TECHNICAL" },
+  { id: "fb-docker", name: "Docker", category: "TECHNICAL" },
+  { id: "fb-k8s", name: "Kubernetes", category: "TECHNICAL" },
+  { id: "fb-graphql", name: "GraphQL", category: "TECHNICAL" },
+  { id: "fb-rest", name: "REST API Design", category: "TECHNICAL" },
+  { id: "fb-sys", name: "System Design", category: "TECHNICAL" },
+  { id: "fb-ml", name: "Machine Learning", category: "TECHNICAL" },
+  { id: "fb-genai", name: "Generative AI / LLMs", category: "TECHNICAL" },
+  { id: "fb-figma", name: "Figma", category: "TECHNICAL" },
+  { id: "fb-pm", name: "Product Management", category: "DOMAIN" },
+  { id: "fb-da", name: "Data Analysis", category: "DOMAIN" },
+  { id: "fb-uiux", name: "UX/UI Design", category: "DOMAIN" },
+  { id: "fb-b2b", name: "B2B Sales", category: "DOMAIN" },
+  { id: "fb-ta", name: "Talent Acquisition", category: "DOMAIN" },
+  { id: "fb-comm", name: "Written Communication", category: "COMMUNICATION" },
+  { id: "fb-lead", name: "Stakeholder Management", category: "LEADERSHIP" },
+  { id: "fb-prob", name: "Problem Solving", category: "BEHAVIOURAL" },
+];
+
+type AccentTheme = "indigo" | "emerald" | "sky" | "blue" | "purple";
+
+const ACCENT_STYLES: Record<
+  AccentTheme,
+  {
+    ring: string;
+    chip: string;
+    chipRemove: string;
+    highlightRow: string;
+    addBtn: string;
+    customBadge: string;
+  }
+> = {
+  indigo: {
+    ring: "focus-within:ring-2 focus-within:ring-indigo-500/30 focus-within:border-indigo-400",
+    chip: "bg-indigo-50 border-indigo-100 text-indigo-700",
+    chipRemove: "text-indigo-500 hover:text-red-500",
+    highlightRow: "bg-indigo-50 text-indigo-900",
+    addBtn: "border-slate-200 bg-white text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-700",
+    customBadge: "text-indigo-600",
+  },
+  emerald: {
+    ring: "focus-within:ring-2 focus-within:ring-emerald-500/30 focus-within:border-emerald-400",
+    chip: "bg-emerald-50 border-emerald-200 text-emerald-700",
+    chipRemove: "text-emerald-600 hover:text-red-500",
+    highlightRow: "bg-emerald-50 text-emerald-900",
+    addBtn: "border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700",
+    customBadge: "text-emerald-600",
+  },
+  sky: {
+    ring: "focus-within:ring-2 focus-within:ring-sky-500/30 focus-within:border-sky-400",
+    chip: "bg-sky-50 border-sky-200/80 text-sky-800",
+    chipRemove: "text-sky-500 hover:text-red-500",
+    highlightRow: "bg-sky-50 text-sky-900",
+    addBtn: "bg-sky-600 border-sky-600 text-white hover:bg-sky-700",
+    customBadge: "text-sky-600",
+  },
+  blue: {
+    ring: "focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-400",
+    chip: "bg-blue-50 border-blue-200 text-blue-700",
+    chipRemove: "text-blue-500 hover:text-red-600",
+    highlightRow: "bg-blue-50 text-blue-900",
+    addBtn: "border-gray-200 bg-white text-blue-600 hover:bg-blue-50 hover:border-blue-300",
+    customBadge: "text-blue-600",
+  },
+  purple: {
+    ring: "focus-within:ring-2 focus-within:ring-purple-500/30 focus-within:border-purple-400",
+    chip: "bg-purple-50 border-purple-200 text-purple-700",
+    chipRemove: "text-purple-500 hover:text-red-600",
+    highlightRow: "bg-purple-50 text-purple-900",
+    addBtn: "border-gray-200 bg-white text-purple-600 hover:bg-purple-50 hover:border-purple-300",
+    customBadge: "text-purple-600",
+  },
+};
+
+const CATEGORY_BADGE: Record<string, string> = {
+  TECHNICAL: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  LEADERSHIP: "bg-amber-50 text-amber-700 border-amber-200",
+  BEHAVIOURAL: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  COMMUNICATION: "bg-sky-50 text-sky-700 border-sky-200",
+  DOMAIN: "bg-purple-50 text-purple-700 border-purple-200",
+};
+
+// Module-level starter cache so multiple SkillComboboxInputs on the same page
+// share one /api/skills/search fetch without redundant requests.
+let cachedStarterCatalog: SkillOption[] | null = null;
+let starterCatalogFetchedAt = 0;
+let starterInFlight: Promise<SkillOption[]> | null = null;
+const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+
+async function fetchStarterCatalog(): Promise<SkillOption[]> {
+  if (cachedStarterCatalog && Date.now() - starterCatalogFetchedAt < CATALOG_CACHE_TTL_MS) {
+    return cachedStarterCatalog;
+  }
+  if (!starterInFlight) {
+    starterInFlight = (async () => {
+      try {
+        const res = await fetch("/api/skills/search");
+        if (!res.ok) return FALLBACK_SKILLS;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          cachedStarterCatalog = data;
+          starterCatalogFetchedAt = Date.now();
+          return data as SkillOption[];
+        }
+        return FALLBACK_SKILLS;
+      } catch {
+        return FALLBACK_SKILLS;
+      } finally {
+        starterInFlight = null;
+      }
+    })();
+  }
+  return starterInFlight;
+}
+
+function rankSkills(options: SkillOption[], query: string, selected: string[]): SkillOption[] {
+  const selectedSet = new Set(selected.map((s) => s.trim().toLowerCase()));
+  const q = query.trim().toLowerCase();
+
+  const available = options.filter((opt) => !selectedSet.has(opt.name.trim().toLowerCase()));
+  if (!q) return available.slice(0, 50);
+
+  const prefix: SkillOption[] = [];
+  const contains: SkillOption[] = [];
+  for (const opt of available) {
+    const lower = opt.name.toLowerCase();
+    if (lower.startsWith(q)) prefix.push(opt);
+    else if (lower.includes(q)) contains.push(opt);
+  }
+  return [...prefix, ...contains].slice(0, 40);
+}
+
+export interface SkillComboboxInputProps {
+  values: string[];
+  onChange: (skills: string[]) => void;
+  placeholder?: string;
+  accent?: AccentTheme;
+  hasWarningBorder?: boolean;
+  showChips?: boolean;
+  showAddButton?: boolean;
+  compact?: boolean;
+  disabled?: boolean;
+  ariaLabel?: string;
+  className?: string;
+}
+
+/**
+ * Reusable searchable skill picker backed by `/api/skills/search` with
+ * keyboard navigation and custom free-text fallback.
+ */
+export function SkillComboboxInput({
+  values,
+  onChange,
+  placeholder = "Search or type a skill and press Enter",
+  accent = "indigo",
+  hasWarningBorder = false,
+  showChips = true,
+  showAddButton = true,
+  compact = false,
+  disabled = false,
+  ariaLabel = "Search or add skill",
+  className,
+}: SkillComboboxInputProps) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [catalog, setCatalog] = useState<SkillOption[]>(cachedStarterCatalog || FALLBACK_SKILLS);
+  const [remoteMatches, setRemoteMatches] = useState<SkillOption[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [highlightIndex, setHighlightIndex] = useState<number>(-1);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const theme = ACCENT_STYLES[accent];
+
+  // Ensure catalog loads cleanly once on mount / focus
+  const ensureCatalogLoaded = () => {
+    void fetchStarterCatalog().then((items) => {
+      if (items.length > 0) setCatalog(items);
+    });
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+        setHighlightIndex(-1);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Query backend search when catalog reaches the 250-item limit and user searches
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!open || trimmed.length < 2 || catalog.length < 250) {
+      setRemoteMatches(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await fetch(`/api/skills/search?q=${encodeURIComponent(trimmed)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data)) {
+          setRemoteMatches(data as SkillOption[]);
+        }
+      } catch {
+        // local catalog filtering stays active
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, open, catalog.length]);
+
+  const mergedOptions = useMemo(() => {
+    if (!remoteMatches || remoteMatches.length === 0) return catalog;
+    const seen = new Set(catalog.map((s) => s.name.toLowerCase()));
+    const combined = [...catalog];
+    for (const item of remoteMatches) {
+      if (!seen.has(item.name.toLowerCase())) {
+        seen.add(item.name.toLowerCase());
+        combined.push(item);
+      }
+    }
+    return combined;
+  }, [catalog, remoteMatches]);
+
+  const suggestions = useMemo(
+    () => rankSkills(mergedOptions, query, values),
+    [mergedOptions, query, values]
+  );
+
+  const trimmedQuery = query.trim();
+  const alreadySelectedExact = values.some(
+    (s) => s.trim().toLowerCase() === trimmedQuery.toLowerCase()
+  );
+  const matchesSuggestionExact = suggestions.some(
+    (s) => s.name.trim().toLowerCase() === trimmedQuery.toLowerCase()
+  );
+  const canAddCustom =
+    trimmedQuery.length > 0 && !alreadySelectedExact && !matchesSuggestionExact;
+
+  const addSkillName = (rawName: string) => {
+    const trimmed = rawName.trim();
+    if (!trimmed) return;
+    if (!values.some((existing) => existing.trim().toLowerCase() === trimmed.toLowerCase())) {
+      onChange([...values, trimmed]);
+    }
+    setQuery("");
+    setHighlightIndex(-1);
+  };
+
+  const removeSkillName = (target: string) => {
+    onChange(values.filter((x) => x !== target));
+  };
+
+  const totalItems = suggestions.length + (canAddCustom ? 1 : 0);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      setOpen(false);
+      setHighlightIndex(-1);
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!open) {
+        ensureCatalogLoaded();
+        setOpen(true);
+      }
+      if (totalItems > 0) {
+        setHighlightIndex((prev) => (prev + 1) % totalItems);
+      }
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (totalItems > 0) {
+        setHighlightIndex((prev) => (prev <= 0 ? totalItems - 1 : prev - 1));
+      }
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (open && highlightIndex >= 0 && highlightIndex < suggestions.length) {
+        addSkillName(suggestions[highlightIndex].name);
+        return;
+      }
+      if (open && highlightIndex === suggestions.length && canAddCustom) {
+        addSkillName(trimmedQuery);
+        return;
+      }
+      if (trimmedQuery) {
+        const exactSuggestion = suggestions.find(
+          (s) => s.name.toLowerCase() === trimmedQuery.toLowerCase()
+        );
+        addSkillName(exactSuggestion ? exactSuggestion.name : trimmedQuery);
+      }
+    }
+  };
+
+  return (
+    <div ref={containerRef} className={cn("relative", className)}>
+      <div className="flex gap-2">
+        <div
+          className={cn(
+            "relative flex flex-1 items-center rounded-lg border bg-white transition-colors",
+            hasWarningBorder ? "border-amber-300" : "border-slate-200",
+            theme.ring,
+            disabled && "opacity-60 pointer-events-none"
+          )}
+        >
+          <Search
+            className={cn(
+              "pointer-events-none shrink-0 text-slate-400",
+              compact ? "ml-2.5 h-3.5 w-3.5" : "ml-3 h-4 w-4"
+            )}
+          />
+          <input
+            type="text"
+            value={query}
+            disabled={disabled}
+            aria-label={ariaLabel}
+            aria-expanded={open}
+            role="combobox"
+            aria-autocomplete="list"
+            placeholder={placeholder}
+            onFocus={() => {
+              ensureCatalogLoaded();
+              setOpen(true);
+            }}
+            onChange={(e) => {
+              ensureCatalogLoaded();
+              setQuery(e.target.value);
+              setOpen(true);
+              setHighlightIndex(-1);
+            }}
+            onKeyDown={handleKeyDown}
+            className={cn(
+              "w-full bg-transparent outline-none placeholder:text-slate-400 text-slate-800",
+              compact ? "px-2 py-1.5 text-xs" : "px-2.5 py-2 text-sm"
+            )}
+          />
+          {searching ? (
+            <Loader2 className="mr-2.5 h-3.5 w-3.5 animate-spin text-slate-400 shrink-0" />
+          ) : (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Toggle skills dropdown"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                ensureCatalogLoaded();
+                setOpen((prev) => !prev);
+              }}
+              className="mr-2 rounded p-0.5 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
+            >
+              <ChevronDown
+                className={cn(
+                  "transition-transform",
+                  compact ? "h-3.5 w-3.5" : "h-4 w-4",
+                  open && "rotate-180"
+                )}
+              />
+            </button>
+          )}
+        </div>
+
+        {showAddButton && (
+          <button
+            type="button"
+            disabled={disabled || !trimmedQuery}
+            onClick={() => addSkillName(trimmedQuery)}
+            className={cn(
+              "inline-flex items-center justify-center rounded-lg border font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0",
+              compact ? "px-2.5 py-1.5 text-xs gap-1" : "px-3 py-2 text-sm gap-1",
+              theme.addBtn
+            )}
+          >
+            <Plus className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+            {compact && <span>Add</span>}
+          </button>
+        )}
+      </div>
+
+      {/* Searchable dropdown menu */}
+      {open && (suggestions.length > 0 || canAddCustom) && (
+        <div
+          role="listbox"
+          className="absolute left-0 right-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+        >
+          <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            <span>{trimmedQuery ? "Matching Skills" : "Suggested Skills"}</span>
+            <span>Click or press Enter</span>
+          </div>
+
+          {suggestions.map((option, idx) => {
+            const isHighlighted = idx === highlightIndex;
+            const categoryStyle =
+              (option.category && CATEGORY_BADGE[option.category]) ||
+              "bg-slate-50 text-slate-600 border-slate-200";
+            return (
+              <button
+                key={`${option.id}-${option.name}`}
+                type="button"
+                role="option"
+                aria-selected={isHighlighted}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  addSkillName(option.name);
+                }}
+                onMouseEnter={() => setHighlightIndex(idx)}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors",
+                  isHighlighted ? theme.highlightRow : "text-slate-700 hover:bg-slate-50"
+                )}
+              >
+                <span className="truncate font-medium">{option.name}</span>
+                {option.category && (
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                      categoryStyle
+                    )}
+                  >
+                    {option.category}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          {canAddCustom && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={highlightIndex === suggestions.length}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                addSkillName(trimmedQuery);
+              }}
+              onMouseEnter={() => setHighlightIndex(suggestions.length)}
+              className={cn(
+                "flex w-full items-center gap-2 px-3 py-2 text-left text-sm border-t border-slate-100 transition-colors",
+                highlightIndex === suggestions.length
+                  ? theme.highlightRow
+                  : "bg-slate-50/70 text-slate-700 hover:bg-slate-100/80"
+              )}
+            >
+              <Plus className={cn("h-3.5 w-3.5 shrink-0", theme.customBadge)} />
+              <span>
+                Add <strong>&ldquo;{trimmedQuery}&rdquo;</strong> as custom skill
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Selected skill chips */}
+      {showChips && values.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {values.map((skill) => (
+            <span
+              key={skill}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium",
+                theme.chip
+              )}
+            >
+              {skill}
+              <button
+                type="button"
+                aria-label={`Remove ${skill}`}
+                onClick={() => removeSkillName(skill)}
+                className={cn("transition-colors", theme.chipRemove)}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

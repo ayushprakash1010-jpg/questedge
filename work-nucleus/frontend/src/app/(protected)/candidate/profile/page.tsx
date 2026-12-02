@@ -6,6 +6,7 @@ import { getClientApiUrl, getDemoRole } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 import {
   Loader2, Save, CheckCircle2, User, Briefcase, GraduationCap,
   MapPin, ChevronRight, ChevronLeft, Plus, X, ArrowRight, Sparkles,
@@ -293,12 +294,16 @@ function ProjectsEditor({
                   className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white placeholder:text-slate-400"
                 />
               </Field>
-              <TagInput
-                label="Technologies Used"
-                values={project.technologies}
-                onChange={(technologies) => updateProject(index, { technologies })}
-                placeholder="e.g. React, PostgreSQL, AWS"
-              />
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-700">Technologies Used</label>
+                <SkillComboboxInput
+                  values={project.technologies}
+                  onChange={(technologies) => updateProject(index, { technologies })}
+                  accent="emerald"
+                  placeholder="Search or add technology (e.g. React, PostgreSQL, AWS)..."
+                  ariaLabel="Technologies Used"
+                />
+              </div>
               <Field label="Project Link (optional)">
                 <Input
                   value={project.projectUrl}
@@ -896,12 +901,16 @@ export default function CandidateProfilePage() {
                 <h2 className="text-lg font-bold text-slate-900">Skills & Education</h2>
                 <p className="text-sm text-slate-500 mt-1">Add your technical and professional skills.</p>
               </div>
-              <TagInput
-                label="Your Skills"
-                values={profile.skills}
-                onChange={(v) => set("skills", v)}
-                placeholder="e.g. React, Node.js, Python..."
-              />
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-700">Your Skills</label>
+                <SkillComboboxInput
+                  values={profile.skills}
+                  onChange={(v) => set("skills", v)}
+                  accent="emerald"
+                  placeholder="Search catalog or add a skill (e.g. React, Node.js, Python)..."
+                  ariaLabel="Your Skills"
+                />
+              </div>
               <div className="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4">
                 <p className="text-xs text-emerald-700 font-medium mb-2">💡 Tip: Be specific with skills</p>
                 <p className="text-xs text-emerald-600">Use exact skill names like "React 18", "PostgreSQL", "System Design" to match more job requirements.</p>

@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { useProfile } from "@/hooks/use-profile";
+import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 import {
   Building2,
   Target,
@@ -18,7 +19,6 @@ import {
   Sparkles,
   Phone,
   Layers,
-  Plus,
   X,
   Compass,
   Globe,
@@ -101,7 +101,6 @@ function OnboardingContent() {
   const [candidateExp, setCandidateExp] = useState("");
   const [candidateWorkModel, setCandidateWorkModel] = useState("REMOTE");
   const [candidateSkills, setCandidateSkills] = useState<string[]>([]);
-  const [customSkill, setCustomSkill] = useState("");
 
   const hasAutoAdvancedRef = useRef(false);
   const hasPrefilledNameRef = useRef(false);
@@ -159,16 +158,6 @@ function OnboardingContent() {
     setCandidateSkills((prev) =>
       prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill]
     );
-  };
-
-  const addCustomSkill = (e: React.KeyboardEvent | React.MouseEvent) => {
-    if ("key" in e && e.key !== "Enter") return;
-    e.preventDefault();
-    const trimmed = customSkill.trim();
-    if (trimmed && !candidateSkills.includes(trimmed)) {
-      setCandidateSkills([...candidateSkills, trimmed]);
-      setCustomSkill("");
-    }
   };
 
   async function handleProvisionSubmit(e: React.FormEvent) {
@@ -815,23 +804,29 @@ function OnboardingContent() {
                           </button>
                         );
                       })}
+                      {candidateSkills
+                        .filter((sk) => !CANDIDATE_POPULAR_SKILLS.some((p) => p.toLowerCase() === sk.toLowerCase()))
+                        .map((sk) => (
+                          <button
+                            type="button"
+                            key={sk}
+                            onClick={() => toggleCandidateSkill(sk)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition-all"
+                          >
+                            {sk}
+                            <X className="h-3 w-3" />
+                          </button>
+                        ))}
                     </div>
-                    <div className="flex gap-2">
-                      <input
-                        value={customSkill}
-                        onChange={(e) => setCustomSkill(e.target.value)}
-                        onKeyDown={addCustomSkill}
-                        placeholder="Add another skill & press Enter"
-                        className="flex-1 rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                      />
-                      <button
-                        type="button"
-                        onClick={addCustomSkill}
-                        className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 text-xs font-semibold"
-                      >
-                        Add
-                      </button>
-                    </div>
+                    <SkillComboboxInput
+                      values={candidateSkills}
+                      onChange={setCandidateSkills}
+                      accent="emerald"
+                      showChips={false}
+                      compact
+                      placeholder="Search skills or type another skill..."
+                      ariaLabel="Search or add top skills"
+                    />
                   </div>
 
                   {error && (

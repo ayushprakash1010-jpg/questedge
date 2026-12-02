@@ -22,10 +22,10 @@ import {
   UploadCloud,
   Sparkles,
   ExternalLink,
-  Plus,
   X,
 } from "lucide-react";
 import { toast } from "@/components/ui/toaster";
+import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 
 async function extractTextFromPDF(file: File): Promise<string> {
   const pdfjsLib = await import("pdfjs-dist");
@@ -111,7 +111,6 @@ export default function RecruiterProfilePage() {
   const [resumeUrl, setResumeUrl] = useState<string | null>(null);
   const [pendingResumeFile, setPendingResumeFile] = useState<File | null>(null);
   const [candidateSkills, setCandidateSkills] = useState<string[]>([]);
-  const [newSkillInput, setNewSkillInput] = useState("");
   const [currentDesignation, setCurrentDesignation] = useState("");
   const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [isDraggingResume, setIsDraggingResume] = useState(false);
@@ -292,15 +291,6 @@ export default function RecruiterProfilePage() {
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
     await processResumeFile(file);
-  };
-
-  const handleAddSkill = () => {
-    if (!newSkillInput.trim()) return;
-    const skill = newSkillInput.trim();
-    if (!candidateSkills.includes(skill)) {
-      setCandidateSkills((prev) => [...prev, skill]);
-    }
-    setNewSkillInput("");
   };
 
   const handleRemoveSkill = (skillToRemove: string) => {
@@ -523,28 +513,17 @@ export default function RecruiterProfilePage() {
                 ))}
               </div>
 
-              {/* Add custom skill input */}
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  value={newSkillInput}
-                  onChange={(e) => setNewSkillInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddSkill();
-                    }
-                  }}
-                  placeholder="Add another skill (e.g. Next.js, Docker)..."
-                  className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-sky-500"
+              {/* Searchable skill selector */}
+              <div className="pt-1">
+                <SkillComboboxInput
+                  values={candidateSkills}
+                  onChange={setCandidateSkills}
+                  accent="sky"
+                  showChips={false}
+                  compact
+                  placeholder="Search catalog or add another skill (e.g. Next.js, Docker)..."
+                  ariaLabel="Add technical skill"
                 />
-                <button
-                  type="button"
-                  onClick={handleAddSkill}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700 transition-colors"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add
-                </button>
               </div>
             </div>
           )}

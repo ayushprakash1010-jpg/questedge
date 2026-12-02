@@ -76,4 +76,22 @@ describe('SkillsService', () => {
       isGlobal: true,
     });
   });
+
+  it('contains unique case-insensitive names across DEFAULT_SKILLS and queries up to 250 entries', async () => {
+    const seen = new Set<string>();
+    for (const s of DEFAULT_SKILLS) {
+      const key = s.name.trim().toLowerCase();
+      expect(seen.has(key)).toBe(false);
+      seen.add(key);
+    }
+
+    const prisma = makePrisma(DEFAULT_SKILLS.length);
+    const service = new SkillsService(prisma as any);
+    await service.search({});
+    expect(prisma.skill.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        take: 250,
+      }),
+    );
+  });
 });

@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@auth0/nextjs-auth0/client";
+import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 import {
   Trophy,
   Upload,
@@ -341,8 +342,6 @@ export default function ResumeRankerPage() {
   const [educationRequirement, setEducationRequirement] = useState("");
   const [mandatorySkills, setMandatorySkills] = useState<string[]>([]);
   const [preferredSkills, setPreferredSkills] = useState<string[]>([]);
-  const [newMandatorySkill, setNewMandatorySkill] = useState("");
-  const [newPreferredSkill, setNewPreferredSkill] = useState("");
   const [showAdvancedJd, setShowAdvancedJd] = useState(false);
 
   const [jdFileName, setJdFileName] = useState("");
@@ -502,31 +501,6 @@ export default function ResumeRankerPage() {
       }
       return part;
     });
-  };
-
-  // Helper to add skill tags
-  const addMandatorySkill = () => {
-    const s = newMandatorySkill.trim();
-    if (s && !mandatorySkills.includes(s)) {
-      setMandatorySkills((prev) => [...prev, s]);
-    }
-    setNewMandatorySkill("");
-  };
-
-  const removeMandatorySkill = (skill: string) => {
-    setMandatorySkills((prev) => prev.filter((s) => s !== skill));
-  };
-
-  const addPreferredSkill = () => {
-    const s = newPreferredSkill.trim();
-    if (s && !preferredSkills.includes(s)) {
-      setPreferredSkills((prev) => [...prev, s]);
-    }
-    setNewPreferredSkill("");
-  };
-
-  const removePreferredSkill = (skill: string) => {
-    setPreferredSkills((prev) => prev.filter((s) => s !== skill));
   };
 
   // Extract JD fields using AI
@@ -1280,47 +1254,14 @@ export default function ResumeRankerPage() {
                 <label className="block text-[11px] font-semibold text-gray-600">
                   Mandatory Skills (Extracted from JD)
                 </label>
-                <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2 rounded-lg border border-gray-200 bg-gray-50/50">
-                  {mandatorySkills.map((s) => (
-                    <span
-                      key={s}
-                      className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-medium text-blue-700"
-                    >
-                      {s}
-                      <button
-                        type="button"
-                        onClick={() => removeMandatorySkill(s)}
-                        className="hover:text-red-600 ml-0.5"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                  <div className="inline-flex items-center gap-1">
-                    <input
-                      type="text"
-                      placeholder="Add skill + Enter"
-                      value={newMandatorySkill}
-                      onChange={(e) => setNewMandatorySkill(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          addMandatorySkill();
-                        }
-                      }}
-                      className="text-xs bg-transparent outline-none px-1 text-gray-700 placeholder-gray-400 min-w-[110px]"
-                    />
-                    {newMandatorySkill.trim() && (
-                      <button
-                        type="button"
-                        onClick={addMandatorySkill}
-                        className="text-xs text-blue-600 font-semibold px-1"
-                      >
-                        Add
-                      </button>
-                    )}
-                  </div>
-                </div>
+                <SkillComboboxInput
+                  values={mandatorySkills}
+                  onChange={setMandatorySkills}
+                  accent="blue"
+                  compact
+                  placeholder="Search skills or type mandatory skill..."
+                  ariaLabel="Mandatory Skills"
+                />
               </div>
 
               {/* Preferred Skills */}
@@ -1328,47 +1269,14 @@ export default function ResumeRankerPage() {
                 <label className="block text-[11px] font-semibold text-gray-600">
                   Preferred / Nice-to-Have Skills
                 </label>
-                <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2 rounded-lg border border-gray-200 bg-gray-50/50">
-                  {preferredSkills.map((s) => (
-                    <span
-                      key={s}
-                      className="inline-flex items-center gap-1 rounded-full bg-purple-50 border border-purple-200 px-2.5 py-0.5 text-xs font-medium text-purple-700"
-                    >
-                      {s}
-                      <button
-                        type="button"
-                        onClick={() => removePreferredSkill(s)}
-                        className="hover:text-red-600 ml-0.5"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                  <div className="inline-flex items-center gap-1">
-                    <input
-                      type="text"
-                      placeholder="Add preferred skill + Enter"
-                      value={newPreferredSkill}
-                      onChange={(e) => setNewPreferredSkill(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          addPreferredSkill();
-                        }
-                      }}
-                      className="text-xs bg-transparent outline-none px-1 text-gray-700 placeholder-gray-400 min-w-[150px]"
-                    />
-                    {newPreferredSkill.trim() && (
-                      <button
-                        type="button"
-                        onClick={addPreferredSkill}
-                        className="text-xs text-purple-600 font-semibold px-1"
-                      >
-                        Add
-                      </button>
-                    )}
-                  </div>
-                </div>
+                <SkillComboboxInput
+                  values={preferredSkills}
+                  onChange={setPreferredSkills}
+                  accent="purple"
+                  compact
+                  placeholder="Search skills or type preferred skill..."
+                  ariaLabel="Preferred Skills"
+                />
               </div>
 
               {/* Full JD Text Area */}

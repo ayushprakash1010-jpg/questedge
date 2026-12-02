@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/toaster";
 import { createMandate, publishMandate, updateMandate } from "@/lib/marketplace-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 import { cn } from "@/lib/utils";
 import {
   ChevronRight,
@@ -16,7 +17,6 @@ import {
   Gift,
   Eye,
   CheckCircle2,
-  Plus,
   X,
   Loader2,
   Sparkles,
@@ -67,53 +67,25 @@ function SkillTagInput({
   skills,
   onChange,
   hint,
+  placeholder = "Search or type a skill and press Enter",
 }: {
   label: string;
   required?: boolean;
   skills: string[];
   onChange: (s: string[]) => void;
   hint?: string;
+  placeholder?: string;
 }) {
-  const [input, setInput] = useState("");
-
-  const add = () => {
-    const v = input.trim();
-    if (v && !skills.includes(v)) onChange([...skills, v]);
-    setInput("");
-  };
-
-  const remove = (s: string) => onChange(skills.filter((x) => x !== s));
-
   return (
     <FormField label={label} required={required} hint={hint}>
-      <div className="flex gap-2">
-        <Input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
-          placeholder="Type a skill and press Enter"
-          className={cn(
-            "bg-white",
-            required && skills.length === 0 && "border-amber-300"
-          )}
-        />
-        <Button type="button" variant="outline" size="sm" onClick={add}>
-          <Plus className="h-4 w-4" />
-        </Button>
-      </div>
-      <div className="flex flex-wrap gap-1.5 mt-2">
-        {skills.map((s) => (
-          <span
-            key={s}
-            className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-100 px-2.5 py-1 text-xs font-medium text-indigo-700"
-          >
-            {s}
-            <button type="button" onClick={() => remove(s)} className="hover:text-red-500 transition-colors">
-              <X className="h-3 w-3" />
-            </button>
-          </span>
-        ))}
-      </div>
+      <SkillComboboxInput
+        values={skills}
+        onChange={onChange}
+        accent="indigo"
+        hasWarningBorder={Boolean(required && skills.length === 0)}
+        placeholder={placeholder}
+        ariaLabel={label}
+      />
     </FormField>
   );
 }
@@ -350,10 +322,10 @@ export default function CreateMandatePage() {
     const getSkills = (value: unknown) =>
       Array.isArray(value)
         ? value
-            .filter((skill): skill is string => typeof skill === "string")
-            .map((skill) => skill.trim().slice(0, 100))
-            .filter(Boolean)
-            .slice(0, 30)
+          .filter((skill): skill is string => typeof skill === "string")
+          .map((skill) => skill.trim().slice(0, 100))
+          .filter(Boolean)
+          .slice(0, 30)
         : [];
     const getAmount = (value: unknown) => {
       if (value === null || value === undefined || value === "") return "";
@@ -437,7 +409,7 @@ export default function CreateMandatePage() {
         try {
           const errData = await res.json();
           errStr = errData?.error?.message || errData?.message || errStr;
-        } catch (_) {}
+        } catch (_) { }
         throw new Error(errStr);
       }
       const data = await res.json();
@@ -514,7 +486,7 @@ export default function CreateMandatePage() {
     }
     if (targetStep === 3) {
       if (form.compensationMin && form.compensationMax && Number(form.compensationMin) > Number(form.compensationMax)) {
-        return "Min Salary cannot be greater than Max Salary.";
+        return "Min Annual Salary cannot be greater than Max Annual Salary.";
       }
     }
     if (targetStep === 4) {
@@ -570,7 +542,7 @@ export default function CreateMandatePage() {
           isQuickRank: false,
         })
       );
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const handleSaveDraft = async () => {
@@ -937,14 +909,43 @@ export default function CreateMandatePage() {
           {/* Step 3: Compensation */}
           {step === 3 && (
             <>
-              <div className="grid grid-cols-3 gap-4">
-                <FormField label="Min Salary">
-                  <Input type="number" value={form.compensationMin} onChange={(e) => update("compensationMin", e.target.value)} placeholder="1500000" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <FormField
+                  label="Min Annual Salary (CTC)"
+                  hint={
+                    form.currency === "INR"
+                      ? "Annual CTC in INR (e.g. 1500000 = ₹15 LPA)"
+                      : `Total annual salary in ${form.currency}`
+                  }
+                >
+                  <Input
+                    type="number"
+                    min="0"
+                    value={form.compensationMin}
+                    onChange={(e) => update("compensationMin", e.target.value)}
+                    placeholder={form.currency === "INR" ? "1500000" : "120000"}
+                  />
                 </FormField>
-                <FormField label="Max Salary">
-                  <Input type="number" value={form.compensationMax} onChange={(e) => update("compensationMax", e.target.value)} placeholder="2000000" />
+                <FormField
+                  label="Max Annual Salary (CTC)"
+                  hint={
+                    form.currency === "INR"
+                      ? "Annual CTC in INR (e.g. 2000000 = ₹20 LPA)"
+                      : `Total annual salary in ${form.currency}`
+                  }
+                >
+                  <Input
+                    type="number"
+                    min="0"
+                    value={form.compensationMax}
+                    onChange={(e) => update("compensationMax", e.target.value)}
+                    placeholder={form.currency === "INR" ? "2000000" : "160000"}
+                  />
                 </FormField>
-                <FormField label="Currency">
+                <FormField
+                  label="Currency"
+                  hint="Applied to annual salary & referral rewards"
+                >
                   <select value={form.currency} onChange={(e) => update("currency", e.target.value)} className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
                     <option>INR</option>
                     <option>USD</option>
@@ -1045,17 +1046,17 @@ export default function CreateMandatePage() {
                       ) : (
                         (form.currency === "INR"
                           ? [
-                              { label: "₹25K", val: "25000" },
-                              { label: "₹50K", val: "50000" },
-                              { label: "₹1L", val: "100000" },
-                              { label: "₹1.5L", val: "150000" },
-                            ]
+                            { label: "₹25K", val: "25000" },
+                            { label: "₹50K", val: "50000" },
+                            { label: "₹1L", val: "100000" },
+                            { label: "₹1.5L", val: "150000" },
+                          ]
                           : [
-                              { label: "$1,000", val: "1000" },
-                              { label: "$2,000", val: "2000" },
-                              { label: "$3,000", val: "3000" },
-                              { label: "$5,000", val: "5000" },
-                            ]
+                            { label: "$1,000", val: "1000" },
+                            { label: "$2,000", val: "2000" },
+                            { label: "$3,000", val: "3000" },
+                            { label: "$5,000", val: "5000" },
+                          ]
                         ).map((chip) => (
                           <button
                             key={chip.val}
@@ -1127,15 +1128,14 @@ export default function CreateMandatePage() {
                   <ReviewRow label="Education / Qualification" value={form.educationRequirement} />
                   <ReviewRow label="Employment" value={form.employmentType} />
                   <ReviewRow label="Openings" value={form.numberOfOpenings} />
-                  <ReviewRow label="Salary Range" value={form.compensationMin && form.compensationMax ? `${form.currency} ${Number(form.compensationMin).toLocaleString()} – ${Number(form.compensationMax).toLocaleString()}` : undefined} />
+                  <ReviewRow label="Annual Salary (CTC)" value={form.compensationMin && form.compensationMax ? `${form.currency} ${Number(form.compensationMin).toLocaleString()} – ${Number(form.compensationMax).toLocaleString()} / yr` : undefined} />
                   <ReviewRow
                     label="Referral Reward"
                     value={
                       form.referralRewardAmount
                         ? form.referralRewardType === "PERCENTAGE"
-                          ? `${form.referralRewardAmount}% of candidate's annual CTC${
-                              estimatedRewardText ? ` (≈ ${estimatedRewardText})` : ""
-                            }`
+                          ? `${form.referralRewardAmount}% of candidate's annual CTC${estimatedRewardText ? ` (≈ ${estimatedRewardText})` : ""
+                          }`
                           : `${currSymbol}${Number(form.referralRewardAmount).toLocaleString()} (Fixed bounty)`
                         : "No reward set"
                     }
