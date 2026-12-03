@@ -79,7 +79,7 @@ export function ExternalJobMarket() {
   return (
     <section
       id="external-job-market"
-      className="relative overflow-hidden bg-gradient-to-b from-slate-900 via-slate-900 to-slate-800 py-14 sm:py-16"
+      className="scroll-mt-16 relative overflow-hidden bg-gradient-to-b from-slate-900 via-slate-900 to-slate-800 py-12 sm:py-14"
     >
       {/* Ambient glow decorations */}
       <div className="absolute -top-40 -right-40 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
@@ -99,14 +99,14 @@ export function ExternalJobMarket() {
             <Globe className="h-3.5 w-3.5" />
             External Job Market
           </span>
-          <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
+          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             Explore{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">
               thousands of live jobs
             </span>{" "}
             from top hiring platforms
           </h2>
-          <p className="mt-5 text-base sm:text-lg leading-relaxed text-slate-400">
+          <p className="mt-3 text-sm sm:text-base leading-relaxed text-slate-300">
             Discover roles from Greenhouse, Lever, Ashby, Jobicy, Remotive,
             RemoteOK, Careerjet &amp; JSearch — all aggregated in one place with
             AI-powered recommendations personalized for your profile.
@@ -115,7 +115,7 @@ export function ExternalJobMarket() {
 
         {/* Source Badges Strip */}
         <motion.div
-          className="mt-8 flex flex-wrap items-center justify-center gap-2.5"
+          className="mt-6 flex flex-wrap items-center justify-center gap-2"
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -124,7 +124,7 @@ export function ExternalJobMarket() {
           {jobSources.map((source) => (
             <span
               key={source.name}
-              className="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800/80 px-3.5 py-1.5 text-xs font-semibold text-slate-300 backdrop-blur-sm"
+              className="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-semibold text-slate-300 backdrop-blur-sm"
             >
               <span
                 className={`h-2 w-2 rounded-full ${source.color}`}
@@ -137,11 +137,11 @@ export function ExternalJobMarket() {
           </span>
         </motion.div>
 
-        {/* Content Grid: Preview Cards + Features */}
-        <div className="mt-10 grid items-stretch gap-8 lg:grid-cols-12">
+        {/* Content Grid: Preview Cards + Clean Feature List */}
+        <div className="mt-8 grid items-center gap-8 lg:grid-cols-12">
           {/* Left: Job Preview Cards */}
           <motion.div
-            className="lg:col-span-7 flex"
+            className="lg:col-span-7"
             initial={{ opacity: 0, x: -20 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
@@ -178,11 +178,11 @@ export function ExternalJobMarket() {
               </div>
 
               {/* Job Cards */}
-              <div className="space-y-2 p-4 pt-2">
+              <div className="space-y-2 p-3 pt-2">
                 {sampleJobs.map((job, i) => (
                   <div
                     key={i}
-                    className="rounded-2xl border border-slate-700/50 bg-slate-800/80 p-4 transition-all hover:border-slate-600"
+                    className="rounded-xl border border-slate-700/50 bg-slate-800/80 p-3 transition-all hover:border-slate-600"
                   >
                     <div className="flex items-start justify-between">
                       <div>
@@ -234,46 +234,43 @@ export function ExternalJobMarket() {
             </div>
           </motion.div>
 
-          {/* Right: Feature Highlights */}
+          {/* Right: Borderless Editorial Feature Highlights */}
           <motion.div
-            className="lg:col-span-5 flex flex-col justify-between gap-3.5"
+            className="lg:col-span-5 flex flex-col justify-center gap-6"
             initial={{ opacity: 0, x: 20 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.3 }}
           >
-            {features.map((feat) => (
-              <div
-                key={feat.title}
-                className="rounded-2xl border border-slate-700/50 bg-slate-800/40 p-4.5 backdrop-blur-sm transition-all hover:border-emerald-500/30 hover:bg-slate-800/60"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
-                    <feat.icon className="h-5 w-5" />
+            <div className="space-y-5">
+              {features.map((feat) => (
+                <div key={feat.title} className="flex items-start gap-3.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+                    <feat.icon className="h-4.5 w-4.5" />
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-white">
                       {feat.title}
                     </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    <p className="mt-1 text-xs leading-relaxed text-slate-300/90">
                       {feat.desc}
                     </p>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
 
             {/* CTA */}
             <div className="pt-2">
               <a
                 href="/auth/login?returnTo=/candidate/external-jobs"
-                className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-6 py-4 text-sm font-bold text-white shadow-lg shadow-emerald-500/20 transition-all hover:shadow-xl hover:shadow-emerald-500/30 hover:gap-3"
+                className="group flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-500/20 transition-all hover:shadow-xl hover:shadow-emerald-500/30 hover:gap-3"
               >
                 Explore the Job Market
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </a>
-              <p className="mt-3 text-center text-[11px] text-slate-400">
-                Free for all candidates — sign in to browse, save, and unlock AI recommendations
+              <p className="mt-2.5 text-center text-[11px] text-slate-400">
+                Free for candidates — sign in to browse, save, and unlock AI matches
               </p>
             </div>
           </motion.div>

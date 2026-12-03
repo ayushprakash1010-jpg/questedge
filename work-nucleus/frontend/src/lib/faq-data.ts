@@ -51,7 +51,7 @@ export const faqs: FaqItem[] = [
     id: "pricing-and-plans",
     question: "How does QuestEdge pricing work? Are there any upfront fees?",
     answer:
-      "During Early Access, QuestEdge charges ₹0 platform subscription fees and zero upfront retainers. Companies set their own mandate referral bounty pool (fixed cash or percentage of CTC) and pay only after a referred hire completes their verified tenure period. Independent talent scouts and candidates join and use QuestEdge completely free.",
+      "During Early Access, QuestEdge has no platform subscription fees and zero upfront retainers. Companies set their own mandate referral bounty pool (fixed cash or percentage of CTC) and pay only after a referred hire completes their verified tenure period. Independent talent scouts and candidates join and use QuestEdge completely free.",
     categories: ["companies", "recruiters", "candidates"],
   },
   {

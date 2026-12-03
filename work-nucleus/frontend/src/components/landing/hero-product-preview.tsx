@@ -76,7 +76,7 @@ export function HeroProductPreview() {
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.2 }}
-        className="relative rounded-3xl border border-slate-200/90 bg-white/95 p-4 sm:p-6 shadow-2xl backdrop-blur-md"
+        className="relative flex sm:min-h-[452px] flex-col justify-between rounded-3xl border border-slate-200/90 bg-white/95 p-4 sm:p-6 shadow-2xl backdrop-blur-md"
       >
         <AnimatePresence mode="wait">
           {/* ==================== 1. COMPANY VIEW ==================== */}
@@ -93,16 +93,16 @@ export function HeroProductPreview() {
               className="space-y-4"
             >
               {/* Header Bar */}
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600">
+              <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600">
                     <Building2 className="h-5 w-5" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs font-bold text-slate-900">FinCore Payments</span>
                       {/* Active Mandate with Radar Pulse Ring */}
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
+                      <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
                         <span className="relative flex h-2 w-2">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
@@ -110,10 +110,10 @@ export function HeroProductPreview() {
                         Active Mandate
                       </span>
                     </div>
-                    <span className="text-[11px] text-slate-500">Hiring Lead: Vikram Rao • Hybrid (Bangalore)</span>
+                    <span className="block text-[11px] text-slate-500">Hiring Lead: Vikram Rao • Hybrid (Bangalore)</span>
                   </div>
                 </div>
-                <span className="font-mono text-[11px] text-slate-600 bg-slate-50 px-2 py-1 rounded-md border border-slate-200">
+                <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-slate-600 bg-slate-50 px-2 py-1 rounded-md border border-slate-200">
                   #MND-842
                 </span>
               </div>
@@ -188,9 +188,9 @@ export function HeroProductPreview() {
               <div className="flex items-center justify-between rounded-xl border border-emerald-100 bg-emerald-50/60 px-3.5 py-2 text-[11px] text-emerald-900">
                 <span className="font-semibold flex items-center gap-1">
                   <Award className="h-3.5 w-3.5 text-emerald-600" />
-                  ₹0 Upfront Retainer Paid
+                  Pay Only on Verified Hire
                 </span>
-                <span className="font-bold text-emerald-700">Saved ₹4.8L vs 20% Agency</span>
+                <span className="font-bold text-emerald-700">Zero Upfront Retainer</span>
               </div>
             </motion.div>
           )}
@@ -245,11 +245,11 @@ export function HeroProductPreview() {
                     <span className="h-2 w-2 rounded-full bg-violet-600 animate-pulse" />
                   </div>
                   <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="font-mono text-base font-extrabold text-violet-900">178d 14h</span>
-                    <span className="text-[10px] text-violet-700">remaining</span>
+                    <span className="font-mono text-base font-extrabold text-violet-900">Protected</span>
+                    <span className="text-[10px] text-violet-700">active window</span>
                   </div>
                   <div className="text-[10px] text-violet-700 font-medium mt-0.5">
-                    Default 180-day ownership lock active
+                    Exclusive referral ownership lock
                   </div>
                 </div>
 

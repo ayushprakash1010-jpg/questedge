@@ -28,31 +28,30 @@ export function CTABanner() {
 
             <a
               href="/auth/login?returnTo=/recruiter/dashboard"
-              className="group inline-flex items-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-500/20 transition-all hover:bg-violet-500"
+              className="group inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-6 py-3 text-sm font-semibold text-slate-100 transition-all hover:border-violet-400/60 hover:bg-slate-800"
             >
-              <Target className="h-4 w-4" aria-hidden="true" />
+              <Target className="h-4 w-4 text-violet-400" aria-hidden="true" />
               <span>Join as Talent Scout</span>
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-            </a>
-
-            <a
-              href="/auth/login?returnTo=/candidate/external-jobs"
-              className="group inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-6 py-3 text-sm font-semibold text-emerald-300 transition-all hover:bg-emerald-500/25"
-            >
-              <Globe className="h-4 w-4" aria-hidden="true" />
-              <span>Explore Job Market</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
             </a>
           </div>
 
-          <div className="mt-7">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-400">
+            <a
+              href="/auth/login?returnTo=/candidate/external-jobs"
+              className="inline-flex items-center gap-1.5 hover:text-emerald-300 transition-colors"
+            >
+              <Globe className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              <span>Explore Live Job Market</span>
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </a>
             <Link
               href="/jobs"
-              className="inline-flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 hover:text-slate-200 transition-colors"
             >
-              <UserCircle className="h-4 w-4" aria-hidden="true" />
-              <span>Or browse open referral mandates directly</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <UserCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Browse open referral mandates</span>
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </Link>
           </div>
         </div>

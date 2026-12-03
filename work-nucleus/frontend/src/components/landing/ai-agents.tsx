@@ -30,7 +30,7 @@ const agents: Agent[] = [
     id: "screening",
     name: "AI Screening & Fit Engine",
     description:
-      "Evaluates candidate resumes against mandate rubrics using QuestEdge AI. Computes fit percentages, identifies core skill strengths, and flags capability gaps before talent scout handoff.",
+      "Scores candidate resumes against mandate rubrics with fit percentages and clear skill gap flags.",
     tag: "Candidate Screening",
     icon: Sparkles,
     latency: "340ms • QuestEdge AI Engine",
@@ -52,7 +52,7 @@ const agents: Agent[] = [
     id: "mandate",
     name: "Smart Mandate & JD Drafter",
     description:
-      "Generates structured, inclusive job descriptions and market-calibrated salary benchmarks from minimal inputs in under 10 seconds.",
+      "Drafts structured job descriptions and calibrated CTC ranges from a short prompt in seconds.",
     tag: "Mandate Generation",
     icon: Bot,
     latency: "410ms • QuestEdge AI Engine",
@@ -73,7 +73,7 @@ const agents: Agent[] = [
     id: "bgv",
     name: "AI-Assisted BGV Risk Evaluator",
     description:
-      "Synthesizes multi-vendor background check reports with automated discrepancy detection, compliance flags, and advisory risk summaries.",
+      "Synthesizes multi-vendor background check reports with compliance flags and risk summaries.",
     tag: "Compliance & Safety",
     icon: ShieldCheck,
     latency: "520ms • Multi-Vendor Adapter",
@@ -94,7 +94,7 @@ const agents: Agent[] = [
     id: "offer",
     name: "Offer & Compensation Drafter",
     description:
-      "Creates personalized, legally compliant offer letters with customized fixed/variable splits, ESOP vesting schedules, and joining bonus clauses.",
+      "Generates compliant offer letters with customized fixed/variable splits and ESOP vesting schedules.",
     tag: "Compensation Modeling",
     icon: FileSpreadsheet,
     latency: "380ms • Legal AI Template",
@@ -121,7 +121,7 @@ export function AIAgents() {
   return (
     <section
       id="ai-agents"
-      className="relative overflow-hidden bg-slate-900 py-14 sm:py-16"
+      className="scroll-mt-16 relative overflow-hidden bg-slate-900 py-14 sm:py-16"
     >
       {/* Background ambient lighting */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(99,102,241,0.22),transparent)]" />
@@ -148,7 +148,7 @@ export function AIAgents() {
           <div
             role="tablist"
             aria-label="AI talent engines"
-            className="lg:col-span-5 flex flex-col justify-between gap-3"
+            className="lg:col-span-5 min-w-0 flex flex-col justify-between gap-3"
           >
             {agents.map((agent) => {
               const AgentIcon = agent.icon;
@@ -162,31 +162,29 @@ export function AIAgents() {
                   aria-selected={isSelected}
                   aria-controls={`agent-panel-${agent.id}`}
                   onClick={() => setSelectedAgentId(agent.id)}
-                  className={`w-full text-left rounded-2xl p-4 border transition-all flex items-start gap-3.5 ${
-                    isSelected
-                      ? "border-indigo-500 bg-slate-800/90 shadow-lg shadow-indigo-500/10 ring-1 ring-indigo-500/50"
-                      : "border-slate-800 bg-slate-800/40 hover:bg-slate-800/70 hover:border-slate-700"
-                  }`}
+                  className={`w-full min-w-0 text-left rounded-2xl p-4 border transition-all flex items-start gap-3.5 ${isSelected
+                    ? "border-indigo-500 bg-slate-800/90 shadow-lg shadow-indigo-500/10 ring-1 ring-indigo-500/50"
+                    : "border-slate-800 bg-slate-800/40 hover:bg-slate-800/70 hover:border-slate-700"
+                    }`}
                 >
                   <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all ${
-                      isSelected
-                        ? "bg-gradient-to-br from-indigo-500 to-cyan-500 text-white shadow-md"
-                        : "bg-slate-700/60 text-slate-300"
-                    }`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all ${isSelected
+                      ? "bg-gradient-to-br from-indigo-500 to-cyan-500 text-white shadow-md"
+                      : "bg-slate-700/60 text-slate-300"
+                      }`}
                   >
                     <AgentIcon className="h-5 w-5" />
                   </div>
-                  <div className="overflow-hidden">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className={`text-sm font-bold truncate ${isSelected ? "text-white" : "text-slate-200"}`}>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <h3 className={`text-sm font-bold leading-snug ${isSelected ? "text-white" : "text-slate-200"}`}>
                         {agent.name}
                       </h3>
                       <span className="text-[10px] font-semibold text-indigo-400 shrink-0">
                         {agent.tag}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                    <p className="mt-1 text-xs text-slate-400 leading-relaxed">
                       {agent.description}
                     </p>
                   </div>
@@ -196,7 +194,7 @@ export function AIAgents() {
           </div>
 
           {/* Right Column: Interactive AI Terminal Simulation */}
-          <div className="lg:col-span-7 flex">
+          <div className="lg:col-span-7 flex min-w-0">
             <AnimatePresence mode="wait">
               <motion.div
                 key={selectedAgent.id}
@@ -208,29 +206,29 @@ export function AIAgents() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.98 }}
                 transition={{ duration: 0.25 }}
-                className="flex h-full w-full flex-col rounded-3xl border border-slate-700/80 bg-slate-950/90 shadow-2xl backdrop-blur-md overflow-hidden"
+                className="flex h-full min-w-0 w-full flex-col rounded-3xl border border-slate-700/80 bg-slate-950/90 shadow-2xl backdrop-blur-md overflow-hidden"
               >
                 {/* Terminal Header */}
-                <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-5 py-3.5">
-                  <div className="flex items-center gap-2">
-                    <div className="h-3 w-3 rounded-full bg-rose-500/80" />
-                    <div className="h-3 w-3 rounded-full bg-amber-500/80" />
-                    <div className="h-3 w-3 rounded-full bg-emerald-500/80" />
-                    <span className="ml-2 font-mono text-xs text-slate-400 flex items-center gap-1.5">
-                      <Terminal className="h-3.5 w-3.5 text-indigo-400" />
-                      {selectedAgent.outputTitle}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/80 px-4 sm:px-5 py-3.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <div className="h-3 w-3 shrink-0 rounded-full bg-rose-500/80" />
+                    <div className="h-3 w-3 shrink-0 rounded-full bg-amber-500/80" />
+                    <div className="h-3 w-3 shrink-0 rounded-full bg-emerald-500/80" />
+                    <span className="ml-2 font-mono text-xs text-slate-400 flex min-w-0 items-center gap-1.5">
+                      <Terminal className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                      <span className="truncate">{selectedAgent.outputTitle}</span>
                     </span>
                   </div>
-                  <span className="rounded-full bg-indigo-950 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-indigo-300 border border-indigo-800/80">
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-indigo-950 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-indigo-300 border border-indigo-800/80">
                     {selectedAgent.latency}
                   </span>
                 </div>
 
                 {/* Terminal Body */}
-                <div className="flex flex-1 flex-col justify-between p-6 space-y-5">
+                <div className="flex flex-1 flex-col justify-between p-4 sm:p-6 space-y-5">
                   {/* Summary & Badge */}
-                  <div className="flex items-start justify-between gap-4 border-b border-slate-800/80 pb-4">
-                    <div>
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 border-b border-slate-800/80 pb-4">
+                    <div className="min-w-0">
                       <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-400">
                         Live Agent Evaluation Output
                       </span>
@@ -238,19 +236,19 @@ export function AIAgents() {
                         {selectedAgent.preview.summary}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 border border-emerald-500/30">
+                    <span className="shrink-0 whitespace-nowrap self-start rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 border border-emerald-500/30">
                       {selectedAgent.preview.badge}
                     </span>
                   </div>
 
                   {/* Key Output Points Table */}
-                  <div className="space-y-2.5 font-mono text-xs">
+                  <div className="space-y-2.5 text-xs">
                     {selectedAgent.preview.keyPoints.map((point) => (
                       <div
                         key={point.label}
                         className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 rounded-xl bg-slate-900/60 p-3 border border-slate-800/70"
                       >
-                        <span className="text-slate-400 text-[11px]">{point.label}:</span>
+                        <span className="text-slate-400 text-xs">{point.label}:</span>
                         <div className="flex items-center gap-1.5">
                           {point.status === "success" && (
                             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
@@ -258,13 +256,12 @@ export function AIAgents() {
                           {point.status === "warning" && (
                             <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
                           )}
-                          <span className={`text-[11px] font-bold ${
-                            point.status === "success"
-                              ? "text-emerald-300"
-                              : point.status === "warning"
+                          <span className={`text-xs font-semibold ${point.status === "success"
+                            ? "text-emerald-300"
+                            : point.status === "warning"
                               ? "text-amber-300"
                               : "text-slate-200"
-                          }`}>
+                            }`}>
                             {point.value}
                           </span>
                         </div>
@@ -273,7 +270,7 @@ export function AIAgents() {
                   </div>
 
                   {/* Terminal Footer Note */}
-                  <div className="flex items-center justify-between border-t border-slate-800/80 pt-3 text-[11px] text-slate-400 font-sans">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3 text-[11px] text-slate-400 font-sans">
                     <span className="flex items-center gap-1.5 text-indigo-300">
                       <Cpu className="h-3.5 w-3.5 text-indigo-400" />
                       {selectedAgent.preview.footerNote}

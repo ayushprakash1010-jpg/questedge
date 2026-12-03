@@ -76,7 +76,7 @@ const flows: Flow[] = [
         description: "Independent talent scouts review open roles, lock exclusive claim scopes for the mandate's lock window, and submit pre-screened talent with candidate consent already verified.",
         illustration: {
           title: "Scope Lock: #MND-842",
-          tag: "⏱ 180d Lock",
+          tag: "Claim Lock",
           tagColor: "bg-amber-100 text-amber-800",
           line1Label: "Candidate Consent",
           line1Value: "Verified via Magic Link",
@@ -100,7 +100,7 @@ const flows: Flow[] = [
           line1Label: "Milestone Payout",
           line1Value: "₹1,50,000 Disbursed",
           line2Label: "Upfront Retainer",
-          line2Value: "₹0 Retainer Paid",
+          line2Value: "None (Pay on Hire)",
           footerText: "Net Savings vs Agency",
           footerHighlight: "Saved ₹4,50,000",
           footerHighlightColor: "text-emerald-600",
@@ -140,7 +140,7 @@ const flows: Flow[] = [
         icon: Users,
         badge: "Ownership Lock",
         title: "Refer with Collision Shield",
-        description: "Lock exclusive referral ownership for the mandate's configured period with SHA-256 duplicate collision protection. Candidate receives a secure consent invite to review before sharing.",
+        description: "Lock exclusive referral ownership with SHA-256 duplicate collision protection. Candidates grant private consent before sharing.",
         illustration: {
           title: "Referral Lock Granted",
           tag: "Scope Locked",
@@ -255,7 +255,7 @@ export function HowItWorks() {
   const flow = flows[active];
 
   return (
-    <section id="how-it-works" className="bg-slate-50/70 border-t border-slate-200/80 py-14 sm:py-16">
+    <section id="how-it-works" className="scroll-mt-16 bg-slate-50/70 border-t border-slate-200/80 py-14 sm:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="mx-auto max-w-2xl text-center">
@@ -266,7 +266,7 @@ export function HowItWorks() {
             How QuestEdge works
           </h2>
           <p className="mt-3 text-base text-slate-600">
-            Three simple, transparent steps tailored for every stakeholder in the referral hiring marketplace.
+            Three transparent steps tailored for every stakeholder in your hiring ecosystem.
           </p>
         </div>
 
@@ -284,11 +284,10 @@ export function HowItWorks() {
               aria-selected={active === i}
               aria-controls={`flow-panel-${f.role.toLowerCase().replace(/\s+/g, "-")}`}
               onClick={() => setActive(i)}
-              className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all ${
-                active === i
-                  ? `${f.activeBg} text-white shadow-lg shadow-indigo-500/20`
-                  : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-              }`}
+              className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all ${active === i
+                ? `${f.activeBg} text-white shadow-lg shadow-indigo-500/20`
+                : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                }`}
             >
               <f.icon className="h-4 w-4" />
               For {f.role}
@@ -307,7 +306,7 @@ export function HowItWorks() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.35 }}
-            className="mt-10 grid gap-8 lg:grid-cols-3"
+            className="mt-8 grid gap-6 lg:grid-cols-3"
           >
             {flow.steps.map((s) => (
               <div
@@ -365,7 +364,7 @@ export function HowItWorks() {
         </AnimatePresence>
 
         {/* Contextual Action Callout */}
-        <div className="mt-10 text-center">
+        <div className="mt-8 text-center">
           {flow.ctaHref.startsWith("/auth") ? (
             <a
               href={flow.ctaHref}

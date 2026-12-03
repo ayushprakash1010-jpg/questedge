@@ -7,13 +7,16 @@ import { HeroProductPreview } from "./hero-product-preview";
 
 export function Hero() {
   return (
-    <section aria-labelledby="hero-heading" className="dot-grid relative overflow-hidden bg-gradient-to-b from-indigo-50/80 via-white to-white">
+    <section
+      aria-labelledby="hero-heading"
+      className="dot-grid relative flex min-h-[calc(100vh-4rem)] items-center overflow-hidden bg-gradient-to-b from-indigo-50/80 via-white to-white"
+    >
       {/* Ambient gradient glow orbs */}
       <div className="absolute -top-32 right-0 h-96 w-96 rounded-full bg-indigo-200/40 blur-3xl pointer-events-none" />
       <div className="absolute bottom-10 left-0 h-80 w-80 rounded-full bg-violet-200/40 blur-3xl pointer-events-none" />
       <div className="absolute top-1/2 left-1/3 -translate-y-1/2 h-72 w-72 rounded-full bg-cyan-200/30 blur-3xl pointer-events-none" />
 
-      <div className="relative mx-auto max-w-7xl px-4 pt-10 pb-14 sm:px-6 sm:pt-14 sm:pb-16 lg:px-8 lg:pt-16 lg:pb-20">
+      <div className="relative mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
         {/* Two-Column Asymmetric Hero Split */}
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-8">
           {/* Left Column: Core Value Proposition */}

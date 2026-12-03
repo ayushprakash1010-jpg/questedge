@@ -69,7 +69,7 @@ export function RoiCalculator() {
     if (placements <= 1) {
       return {
         label: "Part-Time Talent Scout",
-        sub: "Monetize trusted relationships on your own schedule",
+        sub: "Monetize trusted relationships flexibly",
         icon: "🌱",
         color: "text-violet-700 bg-violet-50 border-violet-200",
       };
@@ -77,14 +77,14 @@ export function RoiCalculator() {
     if (placements <= 3) {
       return {
         label: "Active Talent Partner",
-        sub: "Top 20% marketplace earner with protected claim scopes",
+        sub: "Protected claim scopes on every referral",
         icon: "🚀",
         color: "text-emerald-700 bg-emerald-50 border-emerald-200",
       };
     }
     return {
-      label: "Elite Executive Talent Scout",
-      sub: "Top 2% marketplace performer with six-figure monthly wallet payouts",
+      label: "Elite Talent Scout",
+      sub: "Priority payouts & verified partner tier",
       icon: "👑",
       color: "text-amber-700 bg-amber-50 border-amber-200",
     };
@@ -96,7 +96,7 @@ export function RoiCalculator() {
   const isHighRecruiterEarnings = annualEarnings >= 1000000;
 
   return (
-    <section id="roi-calculator" className="bg-slate-50/70 border-t border-slate-200/80 py-14 sm:py-16">
+    <section id="roi-calculator" className="scroll-mt-16 bg-slate-50/70 border-t border-slate-200/80 py-14 sm:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mx-auto max-w-3xl text-center">
@@ -124,11 +124,10 @@ export function RoiCalculator() {
               aria-selected={calculatorMode === "company"}
               aria-controls="calc-panel-company"
               onClick={() => setCalculatorMode("company")}
-              className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all ${
-                calculatorMode === "company"
-                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/20"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
+              className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all ${calculatorMode === "company"
+                ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/20"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
             >
               <Building2 className="h-4 w-4" />
               For Companies (Cost Savings)
@@ -139,11 +138,10 @@ export function RoiCalculator() {
               aria-selected={calculatorMode === "recruiter"}
               aria-controls="calc-panel-recruiter"
               onClick={() => setCalculatorMode("recruiter")}
-              className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all ${
-                calculatorMode === "recruiter"
-                  ? "bg-violet-600 text-white shadow-md shadow-violet-500/20"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
+              className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all ${calculatorMode === "recruiter"
+                ? "bg-violet-600 text-white shadow-md shadow-violet-500/20"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
             >
               <Target className="h-4 w-4" />
               For Talent Scouts (Earnings Potential)
@@ -164,7 +162,7 @@ export function RoiCalculator() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.98 }}
                 transition={{ duration: 0.3 }}
-                className="grid gap-8 md:grid-cols-12 rounded-3xl border border-slate-200 bg-white p-8 md:p-10 shadow-lg"
+                className="grid gap-8 md:grid-cols-12 md:items-stretch rounded-3xl border border-slate-200 bg-white p-8 md:p-10 shadow-lg"
               >
                 {/* Inputs Column */}
                 <div className="md:col-span-6 space-y-6">
@@ -241,24 +239,23 @@ export function RoiCalculator() {
                   <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 text-xs text-slate-600 space-y-2">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <span>Traditional Agency Fee: <strong>20% of CTC</strong> (₹{(agencyCostPerHire / 100000).toFixed(1)}L per hire)</span>
+                      <span>Traditional Agency: <strong>20% of CTC</strong> (₹{(agencyCostPerHire / 100000).toFixed(1)}L/hire)</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0" />
-                      <span>QuestEdge Benchmark Bounty: <strong>~8.33% of CTC</strong> (₹{(questedgeBounty / 100000).toFixed(2)}L per hire)</span>
+                      <span>QuestEdge Benchmark: <strong>~8.33% of CTC</strong> (₹{(questedgeBounty / 100000).toFixed(2)}L/hire)</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-cyan-600 shrink-0" />
-                      <span>Zero retainers: Disbursed only after 60-90 days tenure completion</span>
+                      <span>No upfront retainers — paid only after 60–90 day tenure</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Results Column with Glowing Milestone Pulse */}
                 <div
-                  className={`md:col-span-6 flex flex-col justify-between rounded-2xl bg-gradient-to-br from-indigo-900 via-slate-900 to-indigo-950 p-7 text-white shadow-xl relative overflow-hidden transition-all duration-300 ${
-                    isHighCompanySavings ? "ring-2 ring-emerald-400/50 shadow-emerald-500/20" : ""
-                  }`}
+                  className={`md:col-span-6 flex flex-col justify-between rounded-2xl bg-gradient-to-br from-indigo-900 via-slate-900 to-indigo-950 p-7 text-white shadow-xl relative overflow-hidden transition-all duration-300 ${isHighCompanySavings ? "ring-2 ring-emerald-400/50 shadow-emerald-500/20" : ""
+                    }`}
                 >
                   {isHighCompanySavings && (
                     <div className="absolute -top-12 -right-12 h-36 w-36 rounded-full bg-emerald-500/20 blur-2xl pointer-events-none animate-pulse" />
@@ -297,7 +294,7 @@ export function RoiCalculator() {
                       <div>
                         <div className="text-slate-400">Upfront Retainers</div>
                         <div className="text-base font-bold text-emerald-400 mt-0.5">
-                          ₹0 (Zero Risk)
+                          None (Pay on Hire)
                         </div>
                       </div>
                     </div>
@@ -324,7 +321,7 @@ export function RoiCalculator() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.98 }}
                 transition={{ duration: 0.3 }}
-                className="grid gap-8 md:grid-cols-12 rounded-3xl border border-slate-200 bg-white p-8 md:p-10 shadow-lg"
+                className="grid gap-8 md:grid-cols-12 md:items-stretch rounded-3xl border border-slate-200 bg-white p-8 md:p-10 shadow-lg"
               >
                 {/* Recruiter Inputs Column */}
                 <div className="md:col-span-6 space-y-6">
@@ -401,24 +398,23 @@ export function RoiCalculator() {
                   <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 text-xs text-slate-600 space-y-2">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-violet-600 shrink-0" />
-                      <span><strong>Claim Scope Lock:</strong> Protects your exclusive placement rights</span>
+                      <span><strong>Claim Scope Lock:</strong> Exclusive placement credit protection</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-violet-600 shrink-0" />
-                      <span><strong>SHA-256 Collision Guard:</strong> Eliminates duplicate candidate disputes</span>
+                      <span><strong>Collision Guard:</strong> Eliminates duplicate submission disputes</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <span><strong>Real-Time Bounty Wallet:</strong> Direct disbursement to registered bank</span>
+                      <span><strong>Bounty Wallet:</strong> Direct payout to your bank account</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Recruiter Results Column with Glowing Violet Aura */}
                 <div
-                  className={`md:col-span-6 flex flex-col justify-between rounded-2xl bg-gradient-to-br from-violet-950 via-slate-900 to-violet-900 p-7 text-white shadow-xl relative overflow-hidden transition-all duration-300 ${
-                    isHighRecruiterEarnings ? "ring-2 ring-violet-400/50 shadow-violet-500/20" : ""
-                  }`}
+                  className={`md:col-span-6 flex flex-col justify-between rounded-2xl bg-gradient-to-br from-violet-950 via-slate-900 to-violet-900 p-7 text-white shadow-xl relative overflow-hidden transition-all duration-300 ${isHighRecruiterEarnings ? "ring-2 ring-violet-400/50 shadow-violet-500/20" : ""
+                    }`}
                 >
                   {isHighRecruiterEarnings && (
                     <div className="absolute -top-12 -right-12 h-36 w-36 rounded-full bg-violet-500/20 blur-2xl pointer-events-none animate-pulse" />
@@ -457,7 +453,7 @@ export function RoiCalculator() {
                       <div>
                         <div className="text-slate-400">Joining Fee</div>
                         <div className="text-base font-bold text-emerald-400 mt-0.5">
-                          ₹0 (Free to Join)
+                          Free to Join
                         </div>
                       </div>
                     </div>
