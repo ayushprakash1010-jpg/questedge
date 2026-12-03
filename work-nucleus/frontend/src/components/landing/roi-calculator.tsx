@@ -21,7 +21,7 @@ export function RoiCalculator() {
   // Calculations for Company
   const agencyRate = 0.20; // 20% typical agency commission
   const agencyCostPerHire = candidateCtc * agencyRate;
-  const questedgeBounty = Math.round(candidateCtc * 0.035); // ~3.5% typical bounty or fixed ~1L
+  const questedgeBounty = Math.round(candidateCtc * 0.0833); // Standard 8.33% (1 month CTC benchmark)
   const savingsPerHire = agencyCostPerHire - questedgeBounty;
   const totalAnnualSavings = savingsPerHire * annualHires;
   const percentageSaved = Math.round((savingsPerHire / agencyCostPerHire) * 100);
@@ -43,7 +43,7 @@ export function RoiCalculator() {
     if (ctc < 4500000) {
       return {
         label: "Senior Engineering Tier",
-        sub: "₹5L+ typical fee eliminated per hire",
+        sub: "Save ₹2.9L–₹5.1L per hire vs agencies",
         icon: "🚀",
         color: "text-emerald-700 bg-emerald-50 border-emerald-200",
       };
@@ -51,14 +51,14 @@ export function RoiCalculator() {
     if (ctc < 6000000) {
       return {
         label: "Staff & Principal Specialist",
-        sub: "Massive ₹8L+ saved per hire with milestone security",
+        sub: "Save ₹5.2L–₹6.9L per hire with milestone security",
         icon: "💎",
         color: "text-cyan-700 bg-cyan-50 border-cyan-200",
       };
     }
     return {
       label: "Executive Leadership Tier",
-      sub: "Maximum capital efficiency with 80% cost reduction",
+      sub: "Save ₹7L+ per hire with zero upfront retainers",
       icon: "👑",
       color: "text-amber-700 bg-amber-50 border-amber-200",
     };
@@ -96,7 +96,7 @@ export function RoiCalculator() {
   const isHighRecruiterEarnings = annualEarnings >= 1000000;
 
   return (
-    <section id="roi-calculator" className="bg-slate-50/70 border-t border-slate-200/80 py-16 sm:py-20">
+    <section id="roi-calculator" className="bg-slate-50/70 border-t border-slate-200/80 py-14 sm:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mx-auto max-w-3xl text-center">
@@ -106,13 +106,13 @@ export function RoiCalculator() {
           <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
             Calculate your referral marketplace advantage
           </h2>
-          <p className="mt-4 text-base sm:text-lg text-slate-600">
+          <p className="mt-3 text-base text-slate-600">
             Compare QuestEdge performance bounties against conventional 20% recruitment agency retainers.
           </p>
         </div>
 
         {/* Mode Switcher */}
-        <div className="mt-12 flex justify-center">
+        <div className="mt-8 flex justify-center">
           <div
             role="tablist"
             aria-label="Calculator perspective"
@@ -152,7 +152,7 @@ export function RoiCalculator() {
         </div>
 
         {/* Calculator Body */}
-        <div className="mt-12 max-w-4xl mx-auto">
+        <div className="mt-8 max-w-4xl mx-auto">
           <AnimatePresence mode="wait">
             {calculatorMode === "company" ? (
               <motion.div
@@ -245,7 +245,7 @@ export function RoiCalculator() {
                     </div>
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0" />
-                      <span>QuestEdge Performance Bounty: <strong>~3.5% of CTC</strong> (₹{(questedgeBounty / 100000).toFixed(1)}L per hire)</span>
+                      <span>QuestEdge Benchmark Bounty: <strong>~8.33% of CTC</strong> (₹{(questedgeBounty / 100000).toFixed(2)}L per hire)</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 text-cyan-600 shrink-0" />

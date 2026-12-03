@@ -59,10 +59,10 @@ const agents: Agent[] = [
     outputTitle: "Generated Mandate Spec: Principal Cloud Architect",
     preview: {
       badge: "Market Calibrated",
-      summary: "Synthesized from 3 hiring manager bullet points into full inclusive mandate with market-indexed CTC benchmarks and 90-day retention reward terms.",
+      summary: "Synthesized from 3 hiring manager bullet points into a structured mandate with market-indexed CTC benchmarks and 60–90 day retention reward terms.",
       keyPoints: [
         { label: "Suggested CTC Range", value: "₹50,00,000 - ₹72,00,000 Fixed + ESOP", status: "neutral" },
-        { label: "Recommended Bounty", value: "₹1,50,000 (3.5% of CTC vs 20% Headhunter fee)", status: "success" },
+        { label: "Recommended Bounty", value: "8.33% of CTC (vs 20% Headhunter Fee)", status: "success" },
         { label: "Inclusivity Index", value: "98/100 (Bias-free language verified)", status: "success" },
         { label: "SLA Review Window", value: "3-Day Review SLA & <48h Consent Alerts", status: "neutral" },
       ],
@@ -121,7 +121,7 @@ export function AIAgents() {
   return (
     <section
       id="ai-agents"
-      className="relative overflow-hidden bg-slate-900 py-16 sm:py-20"
+      className="relative overflow-hidden bg-slate-900 py-14 sm:py-16"
     >
       {/* Background ambient lighting */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(99,102,241,0.22),transparent)]" />
@@ -137,18 +137,18 @@ export function AIAgents() {
           <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             AI talent engines built for precision hiring
           </h2>
-          <p className="mt-4 text-base sm:text-lg text-slate-400">
+          <p className="mt-3 text-base text-slate-400">
             Automate screening, mandate drafting, and verification with purpose-built AI engines embedded directly into the referral hiring pipeline.
           </p>
         </div>
 
         {/* Interactive Split Playground Layout */}
-        <div className="mt-16 grid gap-8 lg:grid-cols-12 items-start">
+        <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-stretch">
           {/* Left Column: 4 Selectable Agent Cards */}
           <div
             role="tablist"
             aria-label="AI talent engines"
-            className="lg:col-span-5 space-y-3.5"
+            className="lg:col-span-5 flex flex-col justify-between gap-3"
           >
             {agents.map((agent) => {
               const AgentIcon = agent.icon;
@@ -162,7 +162,7 @@ export function AIAgents() {
                   aria-selected={isSelected}
                   aria-controls={`agent-panel-${agent.id}`}
                   onClick={() => setSelectedAgentId(agent.id)}
-                  className={`w-full text-left rounded-2xl p-4.5 border transition-all flex items-start gap-3.5 ${
+                  className={`w-full text-left rounded-2xl p-4 border transition-all flex items-start gap-3.5 ${
                     isSelected
                       ? "border-indigo-500 bg-slate-800/90 shadow-lg shadow-indigo-500/10 ring-1 ring-indigo-500/50"
                       : "border-slate-800 bg-slate-800/40 hover:bg-slate-800/70 hover:border-slate-700"
@@ -196,7 +196,7 @@ export function AIAgents() {
           </div>
 
           {/* Right Column: Interactive AI Terminal Simulation */}
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-7 flex">
             <AnimatePresence mode="wait">
               <motion.div
                 key={selectedAgent.id}
@@ -208,7 +208,7 @@ export function AIAgents() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.98 }}
                 transition={{ duration: 0.25 }}
-                className="rounded-3xl border border-slate-700/80 bg-slate-950/90 shadow-2xl backdrop-blur-md overflow-hidden"
+                className="flex h-full w-full flex-col rounded-3xl border border-slate-700/80 bg-slate-950/90 shadow-2xl backdrop-blur-md overflow-hidden"
               >
                 {/* Terminal Header */}
                 <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-5 py-3.5">
@@ -227,7 +227,7 @@ export function AIAgents() {
                 </div>
 
                 {/* Terminal Body */}
-                <div className="p-6 space-y-5">
+                <div className="flex flex-1 flex-col justify-between p-6 space-y-5">
                   {/* Summary & Badge */}
                   <div className="flex items-start justify-between gap-4 border-b border-slate-800/80 pb-4">
                     <div>

@@ -44,12 +44,12 @@ export function Hero() {
 
             {/* Subheadline */}
             <motion.p
-              className="mt-5 text-base sm:text-lg leading-relaxed text-slate-600 max-w-2xl"
+              className="mt-5 text-base sm:text-lg leading-relaxed text-slate-600 max-w-xl"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.2 }}
             >
-              QuestEdge connects high-growth companies with independent talent scouts. Publish hiring mandates with performance bounties, screen talent with AI, and secure explicit candidate consent. Pay only on verified tenure completion.
+              Connect with verified talent scouts, screen resumes with AI, and hire with consent-first privacy. Zero upfront retainers — pay bounties only after verified tenure.
             </motion.p>
 
             {/* CTAs */}

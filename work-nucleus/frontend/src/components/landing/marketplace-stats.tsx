@@ -5,7 +5,7 @@ const valuePillars = [
     icon: Award,
     value: "₹0",
     label: "Upfront Retainer",
-    sub: "Pay bounties only on verified, tenured hires",
+    sub: "Pay bounties only after verified hire tenure",
     accent: "text-indigo-600 bg-indigo-50",
   },
   {
@@ -33,7 +33,7 @@ const valuePillars = [
 
 export function MarketplaceStats() {
   return (
-    <section aria-labelledby="stats-heading" className="border-y border-slate-200/80 bg-white py-10">
+    <section aria-labelledby="stats-heading" className="border-y border-slate-200/80 bg-white py-8 sm:py-9">
       <h2 id="stats-heading" className="sr-only">Key Marketplace Guarantees and Statistics</h2>
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 gap-6 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-slate-200/80">

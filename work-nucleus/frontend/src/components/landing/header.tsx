@@ -6,12 +6,10 @@ import { Menu, X, ChevronDown, Building2, Target, UserCircle } from "lucide-reac
 import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 
 const navLinks = [
-  { label: "Marketplace", href: "/#marketplace-preview" },
-  { label: "Features", href: "/#features" },
-  { label: "Job Market", href: "/#external-job-market" },
   { label: "How It Works", href: "/#how-it-works" },
+  { label: "Job Market", href: "/#external-job-market" },
+  { label: "Calculator", href: "/#roi-calculator" },
   { label: "AI Engines", href: "/#ai-agents" },
-  { label: "Pricing", href: "/#pricing" },
   { label: "FAQ", href: "/#faq" },
 ];
 

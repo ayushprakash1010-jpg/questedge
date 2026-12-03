@@ -52,9 +52,9 @@ const flows: Flow[] = [
       {
         step: "01",
         icon: FileText,
-        badge: "5 Min Setup",
+        badge: "Under 2 Min",
         title: "Publish Structured Mandate",
-        description: "Define job roles, required tech stacks, salary bands, and performance referral bounties. Your mandate goes live on the private marketplace instantly.",
+        description: "Define job roles, required tech stacks, salary bands, and performance referral bounties with AI in under 2 minutes. Your mandate goes live instantly.",
         illustration: {
           title: "Mandate: Lead ML Engineer",
           tag: "Published",
@@ -62,7 +62,7 @@ const flows: Flow[] = [
           line1Label: "Bounty Pool",
           line1Value: "₹1,50,000",
           line2Label: "Tenure Clause",
-          line2Value: "90 Days Retention",
+          line2Value: "60–90 Days",
           footerText: "Marketplace Access",
           footerHighlight: "Verified Talent Scout Network",
           footerHighlightColor: "text-indigo-600",
@@ -94,7 +94,7 @@ const flows: Flow[] = [
         title: "Review & Pay on Results",
         description: "Evaluate candidates with AI fit scores, conduct interviews, and disburse bounty payouts only when your hire completes their tenure period.",
         illustration: {
-          title: "Tenure Confirmed (Day 90)",
+          title: "Tenure Confirmed (60–90d)",
           tag: "Hire Completed",
           tagColor: "bg-indigo-100 text-indigo-800",
           line1Label: "Milestone Payout",
@@ -102,7 +102,7 @@ const flows: Flow[] = [
           line2Label: "Upfront Retainer",
           line2Value: "₹0 Retainer Paid",
           footerText: "Net Savings vs Agency",
-          footerHighlight: "Saved ₹4,50,000 (80%)",
+          footerHighlight: "Saved ₹4,50,000",
           footerHighlightColor: "text-emerald-600",
         },
       },
@@ -255,7 +255,7 @@ export function HowItWorks() {
   const flow = flows[active];
 
   return (
-    <section id="how-it-works" className="bg-slate-50/70 border-t border-slate-200/80 py-16 sm:py-20">
+    <section id="how-it-works" className="bg-slate-50/70 border-t border-slate-200/80 py-14 sm:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="mx-auto max-w-2xl text-center">
@@ -265,7 +265,7 @@ export function HowItWorks() {
           <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
             How QuestEdge works
           </h2>
-          <p className="mt-4 text-base sm:text-lg text-slate-600">
+          <p className="mt-3 text-base text-slate-600">
             Three simple, transparent steps tailored for every stakeholder in the referral hiring marketplace.
           </p>
         </div>
@@ -274,7 +274,7 @@ export function HowItWorks() {
         <div
           role="tablist"
           aria-label="Process flows by audience"
-          className="mt-12 flex justify-center gap-3 flex-wrap"
+          className="mt-8 flex justify-center gap-3 flex-wrap"
         >
           {flows.map((f, i) => (
             <button
@@ -307,7 +307,7 @@ export function HowItWorks() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.35 }}
-            className="mt-16 grid gap-8 lg:grid-cols-3"
+            className="mt-10 grid gap-8 lg:grid-cols-3"
           >
             {flow.steps.map((s) => (
               <div
@@ -365,7 +365,7 @@ export function HowItWorks() {
         </AnimatePresence>
 
         {/* Contextual Action Callout */}
-        <div className="mt-14 text-center">
+        <div className="mt-10 text-center">
           {flow.ctaHref.startsWith("/auth") ? (
             <a
               href={flow.ctaHref}

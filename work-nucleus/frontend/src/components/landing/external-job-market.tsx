@@ -41,6 +41,15 @@ const sampleJobs = [
     sourceColor: "text-blue-600 bg-blue-50",
     posted: "Today",
   },
+  {
+    title: "Senior Frontend Architect",
+    company: "Figma",
+    location: "Hybrid",
+    tags: ["TypeScript", "React", "WebGL"],
+    source: "Ashby",
+    sourceColor: "text-violet-600 bg-violet-50",
+    posted: "Today",
+  },
 ];
 
 const features = [
@@ -70,7 +79,7 @@ export function ExternalJobMarket() {
   return (
     <section
       id="external-job-market"
-      className="relative overflow-hidden bg-gradient-to-b from-slate-900 via-slate-900 to-slate-800 py-16 sm:py-20"
+      className="relative overflow-hidden bg-gradient-to-b from-slate-900 via-slate-900 to-slate-800 py-14 sm:py-16"
     >
       {/* Ambient glow decorations */}
       <div className="absolute -top-40 -right-40 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
@@ -106,7 +115,7 @@ export function ExternalJobMarket() {
 
         {/* Source Badges Strip */}
         <motion.div
-          className="mt-10 flex flex-wrap items-center justify-center gap-3"
+          className="mt-8 flex flex-wrap items-center justify-center gap-2.5"
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -129,16 +138,16 @@ export function ExternalJobMarket() {
         </motion.div>
 
         {/* Content Grid: Preview Cards + Features */}
-        <div className="mt-16 grid items-start gap-10 lg:grid-cols-12">
+        <div className="mt-10 grid items-stretch gap-8 lg:grid-cols-12">
           {/* Left: Job Preview Cards */}
           <motion.div
-            className="lg:col-span-7"
+            className="lg:col-span-7 flex"
             initial={{ opacity: 0, x: -20 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.2 }}
           >
-            <div className="rounded-3xl border border-slate-700/60 bg-slate-800/50 p-2 backdrop-blur-sm shadow-2xl">
+            <div className="flex w-full flex-col justify-between rounded-3xl border border-slate-700/60 bg-slate-800/50 p-2 backdrop-blur-sm shadow-2xl">
               {/* Mock Browser Header */}
               <div className="flex items-center gap-2 border-b border-slate-700/50 px-4 py-3">
                 <div className="flex gap-1.5">
@@ -227,16 +236,16 @@ export function ExternalJobMarket() {
 
           {/* Right: Feature Highlights */}
           <motion.div
-            className="lg:col-span-5 space-y-5"
+            className="lg:col-span-5 flex flex-col justify-between gap-3.5"
             initial={{ opacity: 0, x: 20 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.3 }}
           >
-            {features.map((feat, i) => (
+            {features.map((feat) => (
               <div
                 key={feat.title}
-                className="rounded-2xl border border-slate-700/50 bg-slate-800/40 p-5 backdrop-blur-sm transition-all hover:border-emerald-500/30 hover:bg-slate-800/60"
+                className="rounded-2xl border border-slate-700/50 bg-slate-800/40 p-4.5 backdrop-blur-sm transition-all hover:border-emerald-500/30 hover:bg-slate-800/60"
               >
                 <div className="flex items-start gap-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">

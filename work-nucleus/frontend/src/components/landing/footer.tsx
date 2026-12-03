@@ -3,12 +3,10 @@ import { ShieldCheck } from "lucide-react";
 import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 
 const productLinks = [
-  { label: "Marketplace Preview", href: "/#marketplace-preview" },
-  { label: "Platform Features", href: "/#features" },
   { label: "How It Works", href: "/#how-it-works" },
+  { label: "External Job Market", href: "/#external-job-market" },
   { label: "Savings Calculator", href: "/#roi-calculator" },
-  { label: "Pricing", href: "/#pricing" },
-  { label: "FAQ", href: "/#faq" },
+  { label: "AI Talent Engines", href: "/#ai-agents" },
 ];
 
 const marketplaceLinks = [
@@ -20,6 +18,7 @@ const marketplaceLinks = [
 
 const companyLinks = [
   { label: "About QuestEdge", href: "/#how-it-works" },
+  { label: "FAQ", href: "/#faq" },
   { label: "Contact Support", href: "/contact" },
 ];
 

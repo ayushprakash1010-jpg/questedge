@@ -49,9 +49,9 @@ export const faqs: FaqItem[] = [
   },
   {
     id: "pricing-and-plans",
-    question: "What pricing plans does QuestEdge offer?",
+    question: "How does QuestEdge pricing work? Are there any upfront fees?",
     answer:
-      "Companies can start on the Pay-on-Hire (₹0) plan with up to 2 active mandates and zero upfront retainers, upgrade to Growth Workspace (₹999/mo) for unlimited active mandates, AI screening, 5-stage funnel analytics, and BGV pre-checks, or request a custom Enterprise plan for custom approvals, DPDP governance, RBAC/SSO, and API exports. Independent talent scouts can join for free or choose Talent Partner Pro (₹299/mo) for unlimited simultaneous claim scopes and advanced matching. QuestEdge is always free for candidates.",
+      "During Early Access, QuestEdge charges ₹0 platform subscription fees and zero upfront retainers. Companies set their own mandate referral bounty pool (fixed cash or percentage of CTC) and pay only after a referred hire completes their verified tenure period. Independent talent scouts and candidates join and use QuestEdge completely free.",
     categories: ["companies", "recruiters", "candidates"],
   },
   {

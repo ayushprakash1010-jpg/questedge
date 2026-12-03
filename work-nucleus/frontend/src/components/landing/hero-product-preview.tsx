@@ -180,7 +180,7 @@ export function HeroProductPreview() {
                   <div className="rounded bg-emerald-100 text-emerald-800 py-1 px-0.5 truncate">Referred ✓</div>
                   <div className="rounded bg-emerald-100 text-emerald-800 py-1 px-0.5 truncate">Consented ✓</div>
                   <div className="rounded bg-indigo-600 text-white py-1 px-0.5 truncate">Interviewing</div>
-                  <div className="rounded bg-slate-200 text-slate-700 py-1 px-0.5 truncate">Tenure (Day 90)</div>
+                  <div className="rounded bg-slate-200 text-slate-700 py-1 px-0.5 truncate">Tenure (60–90d)</div>
                 </div>
               </div>
 
@@ -295,7 +295,7 @@ export function HeroProductPreview() {
                 </div>
                 <div className="mt-1 flex items-center justify-between text-[11px] text-emerald-800">
                   <span>Status: Pending Tenure Approval</span>
-                  <span className="font-semibold">Releases on Day 90</span>
+                  <span className="font-semibold">Releases after Tenure</span>
                 </div>
               </div>
             </motion.div>
