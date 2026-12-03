@@ -356,6 +356,17 @@ function formatExperience(value: unknown, maxLength = 40): string {
   return clean.slice(0, maxLength);
 }
 
+function formatReadableJdText(raw: string): string {
+  return raw
+    .replace(/\r\n/g, "\n")
+    .replace(/^#{1,6}\s+(.+)$/gm, "$1")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/^[ \t]*[-*]\s+/gm, "• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 async function extractJobDescriptionText(file: File): Promise<{ text: string; truncated: boolean }> {
   const extension = file.name.split(".").pop()?.toLowerCase();
   let text = "";
@@ -674,11 +685,15 @@ function CreateMandateContent() {
     setAiPrompt("");
     setJobDescriptionFileName("");
     setHasGeneratedOnce(false);
+    setPreviousDescription(null);
     toast.info("Cleared unsaved draft.");
   };
 
   const [aiPrompt, setAiPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isDraftingJd, setIsDraftingJd] = useState(false);
+  const [previousDescription, setPreviousDescription] = useState<string | null>(null);
+  const isAiBusy = isGenerating || isReadingJobDescription || isDraftingJd;
 
   const applyGeneratedMandate = (data: any, sourceDescription?: string) => {
     const getText = (value: unknown, maxLength = 500) =>
@@ -800,15 +815,94 @@ function CreateMandateContent() {
   };
 
   const handleGenerate = async () => {
-    if (isGenerating || isReadingJobDescription) return;
+    if (isAiBusy) return;
     if (!aiPrompt.trim()) return toast.error("Please enter a prompt first.");
     await generateMandateFromPrompt(aiPrompt.trim());
   };
 
   const handleStarterTemplateClick = async (templatePrompt: string) => {
-    if (isGenerating || isReadingJobDescription) return;
+    if (isAiBusy) return;
     setAiPrompt(templatePrompt);
     await generateMandateFromPrompt(templatePrompt);
+  };
+
+  const handleDraftJobDescription = async () => {
+    if (isAiBusy) return;
+    const hasExistingNotes = Boolean(form.description.trim());
+    if (!form.title.trim() && form.mandatorySkills.length === 0 && !hasExistingNotes) {
+      toast.info("Enter a Job Title, at least one skill, or rough notes first to draft a JD on the spot.");
+      return;
+    }
+
+    setIsDraftingJd(true);
+    const snapshot = form.description;
+    try {
+      const promptParts = [
+        "[QUESTEDGE_INLINE_JD_REQUEST]",
+        hasExistingNotes
+          ? "Expand, organize, and polish the existing job notes into a clear, structured job description using only the details below."
+          : "Write a clear, structured, ready-to-publish job description using only the role details provided below.",
+        "<role_context>",
+        `Title: ${form.title.trim() || "Open Role"}`,
+        form.department.trim() ? `Department: ${form.department.trim()}` : "",
+        profile?.organization?.name ? `Company: ${profile.organization.name}` : "",
+        profile?.organization?.description
+          ? `Company Overview: ${profile.organization.description.slice(0, 500)}`
+          : "",
+        form.workModel ? `Work Model: ${form.workModel}` : "",
+        form.location.trim() ? `Location: ${form.location.trim()}` : "",
+        form.employmentType ? `Employment Type: ${form.employmentType}` : "",
+        form.requiredExperience.trim() ? `Experience: ${form.requiredExperience.trim()}` : "",
+        form.mandatorySkills.length > 0 ? `Mandatory Skills: ${form.mandatorySkills.join(", ")}` : "",
+        form.preferredSkills.length > 0 ? `Preferred Skills: ${form.preferredSkills.join(", ")}` : "",
+        form.educationRequirement.trim()
+          ? `Education: ${form.educationRequirement.trim()}`
+          : "",
+        "</role_context>",
+        hasExistingNotes ? `<existing_notes>\n${snapshot.slice(0, 6000)}\n</existing_notes>` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const res = await fetch("/api/mandates/generate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ prompt: promptParts }),
+      });
+      if (!res.ok) {
+        let errStr = "Failed to draft job description";
+        try {
+          const errData = await res.json();
+          errStr = errData?.error?.message || errData?.message || errStr;
+        } catch (_) {}
+        throw new Error(errStr);
+      }
+      const data = await res.json();
+      const cleanedJd = formatReadableJdText(String(data?.description || ""));
+      if (!cleanedJd) {
+        throw new Error("AI did not return a job description. Please try again.");
+      }
+      setPreviousDescription(snapshot);
+      update("description", cleanedJd);
+      toast.success(
+        hasExistingNotes
+          ? "Job description polished! Review or undo anytime."
+          : "Job description drafted on the spot! Review and customize as needed."
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to draft job description");
+    } finally {
+      setIsDraftingJd(false);
+    }
+  };
+
+  const handleUndoDraftJd = () => {
+    if (previousDescription === null) return;
+    update("description", previousDescription);
+    setPreviousDescription(null);
+    toast.info("Restored previous job description.");
   };
 
   const handleJobDescriptionFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -890,7 +984,7 @@ function CreateMandateContent() {
   };
 
   const navigateToStep = (targetStep: number) => {
-    if (isGenerating || isReadingJobDescription) return;
+    if (isAiBusy) return;
     if (targetStep <= step) {
       setStep(targetStep);
       return;
@@ -1239,7 +1333,7 @@ function CreateMandateContent() {
                       variant="outline"
                       size="sm"
                       onClick={() => jobDescriptionFileInput.current?.click()}
-                      disabled={isReadingJobDescription || isGenerating}
+                      disabled={isAiBusy}
                       className="bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50"
                     >
                       {isReadingJobDescription ? (
@@ -1258,7 +1352,7 @@ function CreateMandateContent() {
                     onChange={(e) => setAiPrompt(e.target.value)}
                     placeholder="e.g., Need a senior frontend dev with React, Tailwind & Node for a hybrid role paying 30-40 LPA"
                     className="bg-white border-indigo-200 focus-visible:ring-indigo-500 text-sm"
-                    disabled={isGenerating || isReadingJobDescription}
+                    disabled={isAiBusy}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
@@ -1269,7 +1363,7 @@ function CreateMandateContent() {
                   <Button
                     type="button"
                     onClick={handleGenerate}
-                    disabled={isGenerating || isReadingJobDescription}
+                    disabled={isAiBusy}
                     className="bg-indigo-600 hover:bg-indigo-700 text-white shrink-0 shadow-sm"
                   >
                     {isGenerating ? (
@@ -1295,7 +1389,7 @@ function CreateMandateContent() {
                     <button
                       key={tpl.label}
                       type="button"
-                      disabled={isGenerating || isReadingJobDescription}
+                      disabled={isAiBusy}
                       onClick={() => handleStarterTemplateClick(tpl.prompt)}
                       className="text-xs px-2.5 py-1 rounded-full bg-white/90 border border-indigo-200/80 text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 transition-colors disabled:opacity-50"
                     >
@@ -1313,7 +1407,7 @@ function CreateMandateContent() {
                     <button
                       type="button"
                       onClick={() => setJobDescriptionFileName("")}
-                      disabled={isReadingJobDescription || isGenerating}
+                      disabled={isAiBusy}
                       aria-label="Clear selected job description"
                       className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
                     >
@@ -1432,19 +1526,57 @@ function CreateMandateContent() {
                   }
                 />
 
-                <FormField
-                  label="Job Description"
-                  required
-                  hint="Markdown is supported. Be specific about responsibilities and expectations."
-                >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="mandate-job-description"
+                      className="block text-sm font-semibold text-slate-700"
+                    >
+                      Job Description<span className="text-red-400 ml-0.5">*</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {previousDescription !== null && !isDraftingJd && (
+                        <button
+                          type="button"
+                          onClick={handleUndoDraftJd}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          Undo
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleDraftJobDescription}
+                        disabled={isAiBusy}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/80 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors disabled:opacity-50"
+                      >
+                        {isDraftingJd ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5" />
+                        )}
+                        {isDraftingJd
+                          ? "Drafting JD..."
+                          : form.description.trim()
+                            ? "Polish with AI"
+                            : "Draft JD with AI"}
+                      </button>
+                    </div>
+                  </div>
                   <textarea
+                    id="mandate-job-description"
                     value={form.description}
                     onChange={(e) => update("description", e.target.value)}
-                    rows={7}
-                    placeholder="Describe the role, key responsibilities, and what success looks like..."
-                    className="w-full rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
+                    disabled={isDraftingJd}
+                    rows={8}
+                    placeholder="Describe responsibilities and expectations — or fill Title & Skills above and click Draft JD with AI..."
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-y disabled:opacity-70"
                   />
-                </FormField>
+                  <p className="text-xs text-slate-400">
+                    Write your own description, paste rough bullets and click Polish with AI, or draft one on the spot from your role fields.
+                  </p>
+                </div>
               </div>
 
               {/* Collapsed Optional Accordions */}
@@ -2023,7 +2155,7 @@ function CreateMandateContent() {
                     type="button"
                     variant="outline"
                     onClick={handleSaveDraftOrChanges}
-                    disabled={saving || isGenerating || isReadingJobDescription}
+                    disabled={saving || isAiBusy}
                   >
                     {saving && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
                     {isEditMode ? "Save Changes" : "Save as Draft"}
@@ -2034,7 +2166,7 @@ function CreateMandateContent() {
                       type="button"
                       variant="outline"
                       onClick={() => navigateToStep(3)}
-                      disabled={saving || isGenerating || isReadingJobDescription}
+                      disabled={saving || isAiBusy}
                       className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 gap-1.5"
                     >
                       Skip to Review
@@ -2046,7 +2178,7 @@ function CreateMandateContent() {
                     type="button"
                     className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
                     onClick={() => navigateToStep(step + 1)}
-                    disabled={saving || isGenerating || isReadingJobDescription}
+                    disabled={saving || isAiBusy}
                   >
                     {step === 1 ? "Pay & Bounty" : "Review & Publish"}
                     <ChevronRight className="h-4 w-4" />
