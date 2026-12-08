@@ -5,7 +5,7 @@ import { ArrowRight, Calculator, Check, Lock } from "lucide-react";
 
 const BENEFITS = [
   "Publish structured roles with defined referral bounties",
-  "Review AI-scored referrals with verified candidate consent",
+  "Review AI-ranked referrals with candidate consent",
   "Release rewards only after company-confirmed tenure",
 ];
 
@@ -45,12 +45,9 @@ export function CompanyHero() {
               className="max-w-[620px] text-[40px] font-extrabold leading-[46px] tracking-[-0.035em] text-[var(--qe-text-primary)] sm:text-[52px] sm:leading-[58px] lg:text-[60px] lg:leading-[66px]"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Hire trusted referrals.
-              <br />
-              <span className="text-[var(--qe-brand-primary)]">
-                Pay only when
-                <br />
-                they stay.
+              <span className="block">Skip agency fees.</span>
+              <span className="block text-[var(--qe-brand-primary)]">
+                Hire vetted referrals.
               </span>
             </h1>
 
