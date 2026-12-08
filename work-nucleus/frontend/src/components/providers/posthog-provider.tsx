@@ -39,7 +39,11 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
     const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
     const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST || "/ingest";
 
-    if (posthogKey && typeof window !== "undefined") {
+    if (
+      posthogKey &&
+      typeof window !== "undefined" &&
+      !(posthog as { __loaded?: boolean }).__loaded
+    ) {
       posthog.init(posthogKey, {
         api_host: posthogHost,
         ui_host: "https://us.i.posthog.com",

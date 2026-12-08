@@ -18,6 +18,45 @@ import { UPDATABLE_REFERRAL_STATUSES } from './dto/update-referral-status.dto';
 import { calculateReferralReward } from '../rewards/rewards.service';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 
+/**
+ * Public marketplace projection. Hiring-manager contact details, team notes,
+ * and referral/participation counts must never be added here.
+ */
+export const PUBLIC_MANDATE_SELECT = {
+  id: true,
+  orgId: true,
+  title: true,
+  department: true,
+  description: true,
+  requiredExperience: true,
+  educationRequirement: true,
+  mandatorySkills: true,
+  preferredSkills: true,
+  numberOfOpenings: true,
+  location: true,
+  workModel: true,
+  employmentType: true,
+  compensationMin: true,
+  compensationMax: true,
+  currency: true,
+  acceptsDirectApply: true,
+  acceptsReferrals: true,
+  participationType: true,
+  referralRewardAmount: true,
+  referralRewardType: true,
+  ownershipPeriodDays: true,
+  applicationDeadline: true,
+  status: true,
+  publishedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  organization: { select: PUBLIC_ORG_SELECT },
+} satisfies Prisma.MandateSelect;
+
+export type PublicMandate = Prisma.MandateGetPayload<{
+  select: typeof PUBLIC_MANDATE_SELECT;
+}>;
+
 // ── Shared response shapes ───────────────────────────────────────
 
 export interface PaginatedResult<T> {
@@ -636,7 +675,7 @@ export class MandatesService {
 
   async publicDiscover(
     filter: FilterMandateDto,
-  ): Promise<PaginatedResult<Mandate>> {
+  ): Promise<PaginatedResult<PublicMandate>> {
     await this.autoCloseExpiredMandates();
     const where = this.buildWhereClause(filter);
     where.status = 'ACTIVE';
@@ -663,10 +702,7 @@ export class MandatesService {
         skip,
         take: limit,
         orderBy: this.resolveOrderBy(filter.sortBy, filter.sortOrder, 'publishedAt'),
-        include: {
-          organization: { select: PUBLIC_ORG_SELECT },
-          _count: { select: { referrals: true, participations: true } },
-        },
+        select: PUBLIC_MANDATE_SELECT,
       }),
       this.prisma.mandate.count({ where }),
     ]);

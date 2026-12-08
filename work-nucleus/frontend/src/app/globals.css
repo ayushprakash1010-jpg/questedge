@@ -595,6 +595,45 @@
   outline-offset: 2px !important;
 }
 
+/* ════════════════════════════════════════════════════════════════
+   QUESTEDGE PUBLIC MARKETING — ENTERPRISE EVERGREEN TOKENS
+   Synced from Paper design system ("QuestEdge · Brand & Landing Pages")
+   Scoped to .qe-public so internal (protected) dashboards remain untouched.
+   ════════════════════════════════════════════════════════════════ */
+.qe-public {
+  --qe-bg-canvas: #ffffff;
+  --qe-bg-surface: #f6fbf8;
+  --qe-bg-inverse: #0f172a;
+  --qe-text-primary: #0f172a;
+  --qe-text-secondary: #475569;
+  --qe-text-muted: #64748b;
+  --qe-text-inverse: #ffffff;
+  --qe-border-subtle: #e2e8f0;
+  --qe-border-strong: #cbd5e1;
+  --qe-brand-primary: #059669;
+  --qe-brand-primary-hover: #047857;
+  --qe-brand-ink: #047857;
+  --qe-brand-primary-subtle: #ecfdf5;
+  --qe-border-brand-subtle: #a7f3d0;
+  --qe-brand-secondary: #0e3f2b;
+  --qe-brand-secondary-subtle: #e8f1ec;
+  --qe-brand-accent: #10b981;
+  --qe-accent-signal: #d97706;
+  --qe-signal-bg: #fef3c7;
+  --qe-signal-text: #92400e;
+
+  background-color: var(--qe-bg-canvas);
+  color: var(--qe-text-primary);
+  font-family: var(--font-ibm-plex, var(--font-sans)), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.qe-public :focus-visible {
+  outline: 2px solid var(--qe-brand-primary) !important;
+  outline-offset: 2px !important;
+}
+
 .cmdk-input:focus-visible {
   outline: none !important;
   outline-offset: 0 !important;
