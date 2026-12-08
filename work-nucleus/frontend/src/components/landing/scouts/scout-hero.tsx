@@ -45,8 +45,10 @@ export function ScoutHero() {
               className="max-w-[620px] text-balance text-[40px] font-extrabold leading-[46px] tracking-[-0.035em] text-[var(--qe-text-primary)] sm:text-[52px] sm:leading-[58px] lg:text-[60px] lg:leading-[66px]"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              <span className="block">Refer people you trust.</span>
-              <span className="block text-[var(--qe-brand-primary)]">Earn on the hire.</span>
+              <span className="block">Know someone great?</span>
+              <span className="block text-[var(--qe-brand-primary)]">
+                Earn when they&apos;re hired.
+              </span>
             </h1>
 
             <ul className="flex flex-col gap-3.5">

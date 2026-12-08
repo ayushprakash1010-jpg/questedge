@@ -57,9 +57,9 @@ export function CandidateHero() {
               className="max-w-[640px] text-balance text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] text-[var(--qe-text-primary)] sm:text-[48px] sm:leading-[54px] lg:text-[54px] lg:leading-[60px]"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Get referred to roles you want —{" "}
-              <span className="text-[var(--qe-brand-primary)]">
-                nothing shared without your yes.
+              <span className="block">Get referred to great roles.</span>
+              <span className="block text-[var(--qe-brand-primary)]">
+                Only with your yes.
               </span>
             </h1>
 
