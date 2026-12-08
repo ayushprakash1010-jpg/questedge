@@ -1,0 +1,190 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight, MapPin } from "lucide-react";
+import { formatMandateRewardLabel } from "@/lib/marketplace-api";
+import { usePublicMandatesPreview } from "@/components/landing/shared/use-public-mandates";
+
+interface PreviewMandate {
+  id: string;
+  domain: string;
+  isLive: boolean;
+  title: string;
+  locationLine: string;
+  rewardValue: string;
+  rewardUnit: string;
+  highlighted: boolean;
+}
+
+const EXAMPLE_MANDATES: PreviewMandate[] = [
+  {
+    id: "example-de",
+    domain: "Engineering",
+    isLive: false,
+    title: "Senior Data Engineer",
+    locationLine: "Hyderabad · Hybrid",
+    rewardValue: "₹1,50,000",
+    rewardUnit: "fixed example",
+    highlighted: false,
+  },
+  {
+    id: "example-em",
+    domain: "Leadership",
+    isLive: false,
+    title: "Engineering Manager, Platform",
+    locationLine: "Bengaluru · On-site",
+    rewardValue: "8.33%",
+    rewardUnit: "of CTC example",
+    highlighted: true,
+  },
+  {
+    id: "example-pd",
+    domain: "Design",
+    isLive: false,
+    title: "Product Designer",
+    locationLine: "Remote · India",
+    rewardValue: "₹1,00,000",
+    rewardUnit: "fixed example",
+    highlighted: false,
+  },
+];
+
+export function ScoutActiveMandates() {
+  const liveMandates = usePublicMandatesPreview(3);
+  const hasLiveMandates = liveMandates.length > 0;
+
+  const mandates: PreviewMandate[] = hasLiveMandates
+    ? liveMandates.map((m, idx) => {
+        const rewardLabel = formatMandateRewardLabel(
+          m.referralRewardAmount,
+          m.referralRewardType,
+          m.currency,
+        );
+        const isPct = m.referralRewardType === "PERCENTAGE";
+        const locParts = [m.location, m.workModel].filter(Boolean);
+        return {
+          id: m.id,
+          domain: m.department || m.organization?.industry || "Role",
+          isLive: true,
+          title: m.title,
+          locationLine: locParts.length > 0 ? locParts.join(" · ") : "Location flexible",
+          rewardValue: isPct && m.referralRewardAmount
+            ? `${Number(m.referralRewardAmount)}%`
+            : rewardLabel || "See mandate",
+          rewardUnit: isPct
+            ? "of hired CTC"
+            : rewardLabel
+              ? "fixed"
+              : "reward terms",
+          highlighted: idx === 1,
+        };
+      })
+    : EXAMPLE_MANDATES;
+
+  return (
+    <section
+      aria-labelledby="active-mandates-heading"
+      className="border-t border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] py-16 lg:py-[96px]"
+    >
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-5 sm:px-8 xl:px-0">
+        {/* Header */}
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-3">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--qe-brand-primary)]">
+              {hasLiveMandates ? "Open mandates" : "Sample mandate formats"}
+            </span>
+            <h2
+              id="active-mandates-heading"
+              className="text-[32px] font-extrabold leading-[40px] tracking-[-0.03em] text-[var(--qe-text-primary)] sm:text-[40px] sm:leading-[48px]"
+              style={{ fontFamily: "var(--font-display)" }}
+            >
+              {hasLiveMandates
+                ? "Open roles, rewards shown upfront"
+                : "Reward structures shown upfront"}
+            </h2>
+          </div>
+
+          <Link
+            href="/jobs"
+            className="inline-flex items-center gap-1.5 pb-1 text-[15px] font-semibold leading-5 text-[var(--qe-brand-primary)] transition-colors hover:text-[var(--qe-brand-primary-hover)]"
+          >
+            <span>Browse all mandates</span>
+            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* 3 Mandate Cards */}
+        <div className="grid gap-6 lg:grid-cols-3">
+          {mandates.map((mandate) => (
+            <div
+              key={mandate.id}
+              className={`flex flex-col justify-between gap-5 rounded-[16px] bg-[var(--qe-bg-canvas)] ${
+                mandate.highlighted
+                  ? "border-2 border-[var(--qe-brand-accent)] p-[27px] shadow-[0_24px_48px_-20px_rgba(5,150,105,0.28)]"
+                  : "border border-[var(--qe-border-subtle)] p-7"
+              }`}
+            >
+              <div className="flex flex-col gap-5">
+                <div className="flex h-[26px] items-center justify-between gap-2">
+                  <span className="rounded-full border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-2.5 py-1 text-[13px] font-medium leading-[18px] text-[var(--qe-text-secondary)]">
+                    {mandate.domain}
+                  </span>
+
+                  {mandate.isLive ? (
+                    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium leading-4 text-[var(--qe-text-secondary)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--qe-brand-accent)]" />
+                      Open
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-2.5 py-0.5 text-[12px] font-semibold leading-4 text-[var(--qe-text-muted)]">
+                      Example
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-2.5">
+                  <h3
+                    className="text-[21px] font-extrabold leading-7 tracking-[-0.02em] text-[var(--qe-text-primary)]"
+                    style={{ fontFamily: "var(--font-display)" }}
+                  >
+                    {mandate.title}
+                  </h3>
+                  <div className="flex items-center gap-2 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]">
+                    <MapPin className="h-4 w-4 shrink-0 text-[var(--qe-text-muted)]" aria-hidden="true" />
+                    <span>{mandate.locationLine}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-1 border-t border-[var(--qe-border-subtle)] pt-4">
+                  <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--qe-text-muted)]">
+                    Reward per hire
+                  </span>
+                  <div className="flex items-baseline gap-2">
+                    <span
+                      className="text-[28px] font-bold leading-9 tracking-[-0.02em] text-[var(--qe-brand-primary)] sm:text-[30px] sm:leading-[38px]"
+                      style={{ fontFamily: "var(--font-mono)" }}
+                    >
+                      {mandate.rewardValue}
+                    </span>
+                    <span className="text-[14px] leading-5 text-[var(--qe-text-muted)]">
+                      {mandate.rewardUnit}
+                    </span>
+                  </div>
+                </div>
+
+                <a
+                  href="/auth/login?returnTo=/recruiter/discover"
+                  className="inline-flex h-[46px] items-center justify-center rounded-[8px] bg-[var(--qe-bg-inverse)] text-[15px] font-semibold leading-5 text-[var(--qe-text-inverse)] transition-opacity hover:opacity-90"
+                >
+                  Refer candidate
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

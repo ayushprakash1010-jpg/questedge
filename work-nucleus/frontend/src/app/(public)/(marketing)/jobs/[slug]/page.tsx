@@ -185,7 +185,7 @@ export default function PublicJobPage() {
           <Button
             size="lg"
             onClick={handleApplyClick}
-            className="bg-indigo-600 hover:bg-indigo-700"
+            className="bg-[var(--qe-brand-primary)] text-white hover:bg-[var(--qe-brand-primary-hover)]"
           >
             Apply Now
           </Button>
@@ -236,13 +236,13 @@ export default function PublicJobPage() {
 
         <Card className="border-slate-200">
           <CardHeader>
-            <CardTitle className="text-base text-indigo-700">Preferred Qualifications</CardTitle>
+            <CardTitle className="text-base text-[var(--qe-text-primary)]">Preferred Qualifications</CardTitle>
           </CardHeader>
           <CardContent>
             <ul className="space-y-2">
               {job.qualifications?.preferred?.map((q, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm text-slate-600">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--qe-brand-primary)]" />
                   {q}
                 </li>
               ))}
@@ -383,7 +383,7 @@ export default function PublicJobPage() {
                     />
                     {resumeFile ? (
                       <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-                        <FileText className="h-5 w-5 text-indigo-600" />
+                        <FileText className="h-5 w-5 text-[var(--qe-brand-primary)]" />
                         <span className="flex-1 text-sm text-slate-700">
                           {resumeFile.name}
                         </span>
@@ -405,7 +405,7 @@ export default function PublicJobPage() {
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 px-4 py-8 text-sm text-slate-500 transition hover:border-indigo-400 hover:text-indigo-600"
+                        className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 px-4 py-8 text-sm text-slate-500 transition hover:border-[var(--qe-brand-primary)] hover:text-[var(--qe-brand-ink)]"
                       >
                         <Upload className="h-5 w-5" />
                         Click to upload resume (PDF, DOCX — max 10 MB)
@@ -423,7 +423,7 @@ export default function PublicJobPage() {
                   <Button
                     type="submit"
                     size="lg"
-                    className="w-full bg-indigo-600 hover:bg-indigo-700"
+                    className="w-full bg-[var(--qe-brand-primary)] text-white hover:bg-[var(--qe-brand-primary-hover)]"
                     disabled={submitState === "submitting"}
                   >
                     {submitState === "submitting"

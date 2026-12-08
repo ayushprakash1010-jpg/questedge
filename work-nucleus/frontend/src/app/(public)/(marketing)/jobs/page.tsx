@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState, useCallback, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Search, MapPin, Briefcase, DollarSign, Filter, X,
-  Building2, Clock, Users, ArrowRight, Sparkles, Target,
+  Search, MapPin, Briefcase, Award, X,
+  Clock, Users, ArrowRight, Sparkles, Target,
   ChevronLeft, ChevronRight, SlidersHorizontal,
 } from "lucide-react";
 import type { Mandate, MandateFilters } from "@/lib/marketplace-api";
@@ -14,7 +14,6 @@ import { publicDiscoverMandates } from "@/lib/marketplace-api";
 // ─── Filter Config ────────────────────────────────────────────────
 
 const WORK_MODELS = ["Remote", "Hybrid", "On-site"];
-const EXPERIENCE_LEVELS = ["0-2 years", "2-5 years", "5-10 years", "10+ years"];
 const DOMAINS = [
   "Engineering", "Product", "Design", "Sales", "Marketing",
   "Operations", "Finance", "HR", "Data", "Legal",
@@ -23,8 +22,6 @@ const DOMAINS = [
 // ─── Mandate Card ─────────────────────────────────────────────────
 
 function MandateCard({ mandate }: { mandate: Mandate }) {
-  const router = useRouter();
-
   const reward = mandate.referralRewardAmount;
   const skills = mandate.mandatorySkills.slice(0, 3);
   const hasMore = mandate.mandatorySkills.length > 3;
@@ -35,18 +32,18 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
-      className="group spring-lift flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm transition-all hover:border-indigo-200 dark:hover:border-indigo-400 hover:shadow-md"
+      className="group spring-lift flex flex-col rounded-2xl border border-[var(--qe-border-subtle)] bg-white p-6 shadow-sm transition-all hover:border-[var(--qe-brand-accent)] hover:shadow-[0_16px_32px_-16px_rgba(5,150,105,0.18)]"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-sm font-bold text-white shadow-sm">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--qe-bg-inverse)] text-sm font-bold text-white shadow-sm">
           {mandate.organization.name.charAt(0).toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="truncate text-base font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors">
+          <h3 className="truncate text-base font-semibold text-[var(--qe-text-primary)] group-hover:text-[var(--qe-brand-primary)] transition-colors">
             {mandate.title}
           </h3>
-          <p className="text-sm text-slate-500">{mandate.organization.name}</p>
+          <p className="text-sm text-[var(--qe-text-muted)]">{mandate.organization.name}</p>
         </div>
       </div>
 
@@ -92,26 +89,45 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
       </div>
 
       {/* Reward + CTA */}
-      <div className="mt-auto pt-4 flex items-center justify-between">
+      <div className="mt-auto pt-4 flex flex-wrap items-center justify-between gap-2">
         {reward ? (
-          <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5">
-            <DollarSign className="h-3.5 w-3.5 text-emerald-600" />
-            <span className="text-sm font-bold text-emerald-700">
+          <div className="flex items-center gap-1.5 rounded-lg bg-[var(--qe-brand-primary-subtle)] px-3 py-1.5">
+            <Award className="h-3.5 w-3.5 text-[var(--qe-brand-primary)]" />
+            <span
+              className="text-sm font-semibold text-[var(--qe-brand-ink)]"
+              style={{ fontFamily: "var(--font-mono)" }}
+            >
               {mandate.referralRewardType === "PERCENTAGE"
-                ? `${reward}% of CTC reward`
+                ? `${reward}% of CTC`
                 : `₹${reward.toLocaleString("en-IN")} reward`}
             </span>
           </div>
         ) : (
           <div />
         )}
-        <button
-          onClick={() => router.push("/auth/login?returnTo=/recruiter/discover")}
-          className="group/btn flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-indigo-700"
-        >
-          Refer a Candidate
-          <ArrowRight className="h-3 w-3 transition-transform group-hover/btn:translate-x-0.5" />
-        </button>
+        <div className="flex items-center gap-2">
+          {mandate.acceptsDirectApply !== false && (
+            <a
+              href="/auth/login?returnTo=/candidate/jobs"
+              className="inline-flex items-center justify-center rounded-lg bg-[var(--qe-brand-primary)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--qe-brand-primary-hover)]"
+            >
+              Apply directly
+            </a>
+          )}
+          {mandate.acceptsReferrals !== false && (
+            <a
+              href="/auth/login?returnTo=/recruiter/discover"
+              className={`group/btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                mandate.acceptsDirectApply !== false
+                  ? "border border-[var(--qe-border-strong)] bg-white text-[var(--qe-text-primary)] hover:bg-[var(--qe-bg-surface)]"
+                  : "bg-[var(--qe-brand-primary)] text-white hover:bg-[var(--qe-brand-primary-hover)]"
+              }`}
+            >
+              Refer candidate
+              <ArrowRight className="h-3 w-3 transition-transform group-hover/btn:translate-x-0.5" />
+            </a>
+          )}
+        </div>
       </div>
     </motion.div>
   );
@@ -125,7 +141,7 @@ function EmptyState({ onReset }: { onReset: () => void }) {
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100">
         <Search className="h-7 w-7 text-slate-400" />
       </div>
-      <h3 className="mt-4 text-lg font-semibold text-slate-900">No mandates found</h3>
+      <h3 className="mt-4 text-lg font-semibold text-slate-900">No open roles found</h3>
       <p className="mt-2 text-sm text-slate-500">Try adjusting your filters or search term.</p>
       <button
         onClick={onReset}
@@ -139,22 +155,49 @@ function EmptyState({ onReset }: { onReset: () => void }) {
 
 // ─── Main Page ────────────────────────────────────────────────────
 
-export default function JobsPage() {
+function JobsPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [mandates, setMandates] = useState<Mandate[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [workModel, setWorkModel] = useState("");
-  const [domain, setDomain] = useState("");
-  const [experience, setExperience] = useState("");
+  // Filters (initialized from URL query params when navigated from landing search/chips)
+  const initialQuery = searchParams.get("q") ?? "";
+  const initialLocation = searchParams.get("location") ?? "";
+  const initialWorkModel = searchParams.get("workModel") ?? "";
+  const initialDomain = searchParams.get("department") ?? "";
+
+  const [search, setSearch] = useState(initialQuery);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialQuery);
+  const [location, setLocation] = useState(initialLocation);
+  const [workModel, setWorkModel] = useState(initialWorkModel);
+  const [domain, setDomain] = useState(initialDomain);
   const [minReward, setMinReward] = useState<number | undefined>();
   const [page, setPage] = useState(1);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Keep state synced only when URL query string actually changes (e.g. chip/navigation/back-forward)
+  const searchParamsString = searchParams.toString();
+  const prevParamsRef = useRef(searchParamsString);
+  useEffect(() => {
+    if (prevParamsRef.current === searchParamsString) return;
+    prevParamsRef.current = searchParamsString;
+    const params = new URLSearchParams(searchParamsString);
+    const q = params.get("q") ?? "";
+    const loc = params.get("location") ?? "";
+    const wm = params.get("workModel") ?? "";
+    const dept = params.get("department") ?? "";
+    setSearch(q);
+    setDebouncedSearch(q);
+    setLocation(loc);
+    setWorkModel(wm);
+    setDomain(dept);
+    setPage(1);
+  }, [searchParamsString]);
 
   // Debounce search input to avoid hitting public API on every keystroke
   useEffect(() => {
@@ -173,6 +216,7 @@ export default function JobsPage() {
         page,
         limit: 12,
         ...(debouncedSearch && { q: debouncedSearch }),
+        ...(location && { location }),
         ...(workModel && { workModel }),
         ...(domain && { department: domain }),
         ...(minReward && { minReward }),
@@ -182,11 +226,11 @@ export default function JobsPage() {
       setTotal(result.meta.total);
       setTotalPages(result.meta.totalPages);
     } catch {
-      setError("Unable to load mandates. Please try again.");
+      setError("Unable to load open roles right now. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, [page, debouncedSearch, workModel, domain, minReward]);
+  }, [page, debouncedSearch, location, workModel, domain, minReward]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -194,36 +238,42 @@ export default function JobsPage() {
   const resetFilters = () => {
     setSearch("");
     setDebouncedSearch("");
+    setLocation("");
     setWorkModel("");
     setDomain("");
-    setExperience("");
     setMinReward(undefined);
     setPage(1);
+    if (searchParamsString) {
+      router.replace("/jobs", { scroll: false });
+    }
   };
 
-  const activeFilterCount = [search, workModel, domain, experience, minReward].filter(Boolean).length;
+  const activeFilterCount = [search, location, workModel, domain, minReward].filter(Boolean).length;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[var(--qe-bg-surface)]">
 
       {/* ─── Hero strip ─── */}
-      <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-700 py-14 px-4 text-center">
+      <div className="border-b border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] py-12 px-4 text-center sm:py-14">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-indigo-200">
-            <Sparkles className="h-3 w-3" /> Live Marketplace
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--qe-brand-ink)]">
+            <Sparkles className="h-3 w-3" /> Live marketplace
           </span>
-          <h1 className="mt-4 text-3xl font-extrabold text-white sm:text-4xl">
-            Browse Open Mandates
+          <h1
+            className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-[var(--qe-text-primary)] sm:text-4xl"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
+            Browse open roles
           </h1>
-          <p className="mt-3 text-base text-indigo-200">
+          <p className="mt-3 text-base text-[var(--qe-text-secondary)]">
             {total > 0 ? (
-              <><span className="font-bold text-white">{total}</span> active roles — refer a great candidate and earn a reward</>
+              <><span className="font-bold text-[var(--qe-text-primary)]">{total}</span> open roles — apply directly or refer a trusted candidate</>
             ) : (
-              "Find roles and refer trusted candidates from your network"
+              "Explore open company roles — apply directly or refer trusted candidates from your network"
             )}
           </p>
         </motion.div>
@@ -231,14 +281,16 @@ export default function JobsPage() {
         {/* Search bar */}
         <div className="mx-auto mt-8 max-w-2xl">
           <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--qe-text-muted)]" />
             <input
+              id="jobs-search-query"
+              name="q"
               type="text"
-              aria-label="Search mandates by role, skill, or company"
+              aria-label="Search roles by title, skill, or department"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              placeholder="Search by role, skill, or company..."
-              className="w-full rounded-2xl border-0 bg-white py-4 pl-11 pr-4 text-sm text-slate-800 shadow-lg placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              placeholder="Search by role, skill, or department..."
+              className="w-full rounded-xl border border-[var(--qe-border-strong)] bg-white py-3.5 pl-11 pr-10 text-sm text-[var(--qe-text-primary)] shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] placeholder:text-[var(--qe-text-muted)] focus:border-[var(--qe-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--qe-brand-primary)]/20"
             />
             {search && (
               <button
@@ -246,7 +298,7 @@ export default function JobsPage() {
                 className="absolute right-4 top-1/2 -translate-y-1/2"
                 aria-label="Clear search query"
               >
-                <X className="h-4 w-4 text-slate-400 hover:text-slate-600" />
+                <X className="h-4 w-4 text-[var(--qe-text-muted)] hover:text-[var(--qe-text-primary)]" />
               </button>
             )}
           </div>
@@ -258,10 +310,10 @@ export default function JobsPage() {
             <button
               key={wm}
               onClick={() => { setWorkModel(workModel === wm ? "" : wm); setPage(1); }}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
+              className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
                 workModel === wm
-                  ? "bg-white text-indigo-700"
-                  : "bg-white/10 text-indigo-100 hover:bg-white/20"
+                  ? "border-[var(--qe-brand-primary)] bg-[var(--qe-brand-primary)] text-white"
+                  : "border-[var(--qe-border-subtle)] bg-white text-[var(--qe-text-secondary)] hover:border-[var(--qe-brand-primary)] hover:text-[var(--qe-brand-primary)]"
               }`}
             >
               {wm}
@@ -271,12 +323,12 @@ export default function JobsPage() {
       </div>
 
       {/* ─── Recruiter Banner ─── */}
-      <div className="bg-violet-50 border-b border-violet-100 py-4 px-4 text-center">
-        <p className="text-sm text-violet-800">
-          <Target className="inline h-4 w-4 mr-1 mb-0.5" />
-          <strong>Are you a talent scout?</strong> Join the marketplace to refer candidates and earn referral rewards.{" "}
-          <a href="/auth/login" className="font-semibold underline underline-offset-2 hover:text-violet-600">
-            Join free →
+      <div className="border-b border-[var(--qe-border-subtle)] bg-white py-3.5 px-4 text-center">
+        <p className="text-sm text-[var(--qe-text-secondary)]">
+          <Target className="inline h-4 w-4 mr-1.5 mb-0.5 text-[var(--qe-brand-primary)]" />
+          <strong className="text-[var(--qe-text-primary)]">Are you a talent scout?</strong> Refer candidates to open mandates and track your rewards.{" "}
+          <a href="/auth/login?returnTo=/recruiter/discover" className="font-semibold text-[var(--qe-brand-ink)] underline underline-offset-2 hover:text-[var(--qe-brand-primary)]">
+            Start referring →
           </a>
         </p>
       </div>
@@ -285,13 +337,30 @@ export default function JobsPage() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
 
         {/* Toolbar */}
-        <div className="mb-6 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <p className="text-sm text-slate-600" aria-live="polite" aria-atomic="true">
-              <span className="font-semibold text-slate-900">{total}</span> mandates
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-[var(--qe-text-secondary)]" aria-live="polite" aria-atomic="true">
+              <span className="font-semibold text-[var(--qe-text-primary)]">{total}</span> open roles
             </p>
+            {location && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1 text-xs font-medium text-[var(--qe-brand-ink)]">
+                <MapPin className="h-3 w-3" />
+                {location}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocation("");
+                    setPage(1);
+                  }}
+                  aria-label="Clear location filter"
+                  className="ml-0.5 rounded-full p-0.5 hover:bg-emerald-100"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
             {activeFilterCount > 0 && (
-              <button onClick={resetFilters} className="text-xs text-indigo-600 hover:underline">
+              <button onClick={resetFilters} className="text-xs font-medium text-[var(--qe-brand-primary)] hover:underline">
                 Clear {activeFilterCount} filter{activeFilterCount > 1 ? "s" : ""}
               </button>
             )}
@@ -302,32 +371,32 @@ export default function JobsPage() {
             aria-label="Toggle search filters"
             className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors ${
               activeFilterCount > 0
-                ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                ? "border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] text-[var(--qe-brand-ink)]"
+                : "border-[var(--qe-border-subtle)] bg-white text-[var(--qe-text-secondary)] hover:bg-slate-50"
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
             Filters
             {activeFilterCount > 0 && (
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-xs text-white">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--qe-brand-primary)] text-xs text-white">
                 {activeFilterCount}
               </span>
             )}
           </button>
         </div>
 
-        <div className="flex gap-6">
+        <div className="flex flex-col gap-6 md:flex-row">
           {/* ─── Sidebar Filters ─── */}
           <AnimatePresence>
             {sidebarOpen && (
               <motion.aside
-                initial={{ opacity: 0, x: -16 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -16 }}
-                transition={{ duration: 0.25 }}
-                className="w-56 shrink-0"
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="w-full shrink-0 md:w-56"
               >
-                <div className="sticky top-20 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:sticky md:top-24">
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-sm font-semibold text-slate-900">Filters</h3>
                     {activeFilterCount > 0 && (
@@ -340,14 +409,14 @@ export default function JobsPage() {
                   {/* Domain */}
                   <div className="mb-5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">Domain</label>
-                    <div className="space-y-1.5">
+                    <div className="grid grid-cols-2 gap-1.5 md:grid-cols-1 md:space-y-0">
                       {DOMAINS.map((d) => (
                         <button
                           key={d}
                           onClick={() => { setDomain(domain === d ? "" : d); setPage(1); }}
                           className={`w-full rounded-lg px-3 py-1.5 text-left text-xs transition-colors ${
                             domain === d
-                              ? "bg-indigo-50 text-indigo-700 font-semibold"
+                              ? "bg-[var(--qe-brand-primary-subtle)] text-[var(--qe-brand-ink)] font-semibold"
                               : "text-slate-600 hover:bg-slate-50"
                           }`}
                         >
@@ -358,37 +427,22 @@ export default function JobsPage() {
                   </div>
 
                   {/* Min Reward */}
-                  <div className="mb-5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">
+                  <div>
+                    <label
+                      htmlFor="jobs-min-reward"
+                      className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2"
+                    >
                       Min Reward (₹)
                     </label>
                     <input
+                      id="jobs-min-reward"
+                      name="minReward"
                       type="number"
                       value={minReward ?? ""}
                       onChange={(e) => { setMinReward(e.target.value ? Number(e.target.value) : undefined); setPage(1); }}
                       placeholder="e.g. 50000"
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-[var(--qe-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--qe-brand-primary)]"
                     />
-                  </div>
-
-                  {/* Experience */}
-                  <div>
-                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">Experience</label>
-                    <div className="space-y-1.5">
-                      {EXPERIENCE_LEVELS.map((lvl) => (
-                        <button
-                          key={lvl}
-                          onClick={() => { setExperience(experience === lvl ? "" : lvl); setPage(1); }}
-                          className={`w-full rounded-lg px-3 py-1.5 text-left text-xs transition-colors ${
-                            experience === lvl
-                              ? "bg-indigo-50 text-indigo-700 font-semibold"
-                              : "text-slate-600 hover:bg-slate-50"
-                          }`}
-                        >
-                          {lvl}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 </div>
               </motion.aside>
@@ -396,7 +450,7 @@ export default function JobsPage() {
           </AnimatePresence>
 
           {/* ─── Cards Grid ─── */}
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             {loading ? (
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, i) => (
@@ -424,8 +478,15 @@ export default function JobsPage() {
                 ))}
               </div>
             ) : error ? (
-              <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-700">
-                {error}
+              <div className="rounded-2xl border border-red-200 bg-white p-8 text-center shadow-sm">
+                <p className="text-sm font-medium text-red-700">{error}</p>
+                <button
+                  type="button"
+                  onClick={load}
+                  className="mt-4 inline-flex items-center justify-center rounded-lg border border-[var(--qe-border-strong)] bg-white px-4 py-2 text-xs font-semibold text-[var(--qe-text-primary)] transition-colors hover:bg-[var(--qe-bg-surface)]"
+                >
+                  Try again
+                </button>
               </div>
             ) : (
               <>
@@ -467,5 +528,13 @@ export default function JobsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function JobsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[var(--qe-bg-surface)]" />}>
+      <JobsPageContent />
+    </Suspense>
   );
 }
