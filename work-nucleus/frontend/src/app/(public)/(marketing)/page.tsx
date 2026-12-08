@@ -5,6 +5,9 @@ import { SyncedSourcesStrip } from "@/components/landing/candidate/synced-source
 import { FeaturedOpportunities } from "@/components/landing/candidate/featured-opportunities";
 import { DarkFeatureBand } from "@/components/landing/shared/dark-feature-band";
 import { TimelineStatusCard, type TimelineStage } from "@/components/landing/shared/timeline-card";
+import { getPublicMandatesPreview } from "@/components/landing/shared/public-mandates";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Find Trusted Roles & Consent-First Referrals",
@@ -39,12 +42,14 @@ const CANDIDATE_PIPELINE_STAGES: TimelineStage[] = [
   },
 ];
 
-export default function CandidateLandingPage() {
+export default async function CandidateLandingPage() {
+  const liveMandates = await getPublicMandatesPreview(3);
+
   return (
     <>
       <CandidateHero />
       <SyncedSourcesStrip />
-      <FeaturedOpportunities />
+      <FeaturedOpportunities liveMandates={liveMandates} />
       <DarkFeatureBand
         headingPrefix="Track every referral from"
         headingAccent="consent to offer."
@@ -59,8 +64,9 @@ export default function CandidateLandingPage() {
             label: "Live interview status",
           },
         ]}
-        ctaLabel="Create candidate profile"
-        ctaHref="/auth/login?returnTo=/candidate/dashboard"
+        ctaLabel="Search jobs"
+        ctaHref="/jobs"
+        externalAuth={false}
       >
         <TimelineStatusCard
           title="Staff Backend Engineer"

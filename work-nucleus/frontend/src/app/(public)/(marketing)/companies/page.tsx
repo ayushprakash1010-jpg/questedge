@@ -61,6 +61,7 @@ export default function CompaniesLandingPage() {
         ]}
         ctaLabel="Post a role"
         ctaHref="/auth/login?returnTo=/dashboard"
+        tone="forest"
       >
         <CompanyWorkspaceCard />
       </DarkFeatureBand>

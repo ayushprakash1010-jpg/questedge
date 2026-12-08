@@ -5,6 +5,9 @@ import { ScoutActiveMandates } from "@/components/landing/scouts/scout-active-ma
 import { StepsStrip, type StepItem } from "@/components/landing/shared/steps-strip";
 import { DarkFeatureBand } from "@/components/landing/shared/dark-feature-band";
 import { TimelineStatusCard, type TimelineStage } from "@/components/landing/shared/timeline-card";
+import { getPublicMandatesPreview } from "@/components/landing/shared/public-mandates";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Earn Referral Bounties as a Talent Scout",
@@ -60,14 +63,16 @@ const SCOUT_REFERRAL_STAGES: TimelineStage[] = [
   },
 ];
 
-export default function ScoutsLandingPage() {
+export default async function ScoutsLandingPage() {
+  const liveMandates = await getPublicMandatesPreview(3);
+
   return (
     <>
       <ScoutHero />
-      <ScoutActiveMandates />
+      <ScoutActiveMandates liveMandates={liveMandates} />
       <StepsStrip
         eyebrow="How scouting works"
-        heading="Refer people you trust. Earn on the hire."
+        heading="From mandate to payout in three steps."
         variant="surface"
         steps={SCOUT_STEPS}
       />
@@ -87,6 +92,7 @@ export default function ScoutsLandingPage() {
         ]}
         ctaLabel="Start referring"
         ctaHref="/auth/login?returnTo=/recruiter/discover"
+        reverse
       >
         <TimelineStatusCard
           title="Senior Data Engineer"

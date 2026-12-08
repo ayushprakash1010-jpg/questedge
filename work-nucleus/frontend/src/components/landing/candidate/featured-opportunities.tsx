@@ -1,11 +1,10 @@
-"use client";
-
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
+import type { Mandate } from "@/lib/marketplace-api";
 import {
   formatCompensationRange,
-  usePublicMandatesPreview,
-} from "@/components/landing/shared/use-public-mandates";
+  previewGridClass,
+} from "@/components/landing/shared/public-mandates";
 
 interface PreviewRole {
   id: string;
@@ -51,12 +50,11 @@ const EXAMPLE_ROLES: PreviewRole[] = [
   },
 ];
 
-export function FeaturedOpportunities() {
-  const liveMandates = usePublicMandatesPreview(3);
+export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[] }) {
   const hasLiveRoles = liveMandates.length > 0;
 
   const roles: PreviewRole[] = hasLiveRoles
-    ? liveMandates.map((m, idx) => {
+    ? liveMandates.map((m) => {
         const comp = formatCompensationRange(
           m.compensationMin,
           m.compensationMax,
@@ -67,7 +65,7 @@ export function FeaturedOpportunities() {
           id: m.id,
           sourceLabel: m.organization?.name || m.department || "Company mandate",
           isLive: true,
-          highlighted: idx === 1,
+          highlighted: false,
           title: m.title,
           locationLine: locParts.length > 0 ? locParts.join(" · ") : "Location flexible",
           compensation: comp || "Compensation shared on role",
@@ -111,8 +109,7 @@ export function FeaturedOpportunities() {
           </Link>
         </div>
 
-        {/* 3 Role Cards */}
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className={previewGridClass(roles.length)}>
           {roles.map((role) => (
             <div
               key={role.id}

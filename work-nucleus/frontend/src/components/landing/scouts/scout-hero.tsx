@@ -42,14 +42,11 @@ export function ScoutHero() {
           <div className="flex w-full flex-col gap-7 pb-9 pt-7">
             <h1
               id="scout-hero-heading"
-              className="max-w-[620px] text-[40px] font-extrabold leading-[46px] tracking-[-0.035em] text-[var(--qe-text-primary)] sm:text-[52px] sm:leading-[58px] lg:text-[60px] lg:leading-[66px]"
+              className="max-w-[620px] text-balance text-[40px] font-extrabold leading-[46px] tracking-[-0.035em] text-[var(--qe-text-primary)] sm:text-[52px] sm:leading-[58px] lg:text-[60px] lg:leading-[66px]"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Turn trusted
-              <br />
-              referrals into
-              <br />
-              <span className="text-[var(--qe-brand-primary)]">verified rewards.</span>
+              <span className="block">Refer people you trust.</span>
+              <span className="block text-[var(--qe-brand-primary)]">Earn on the hire.</span>
             </h1>
 
             <ul className="flex flex-col gap-3.5">
@@ -93,7 +90,7 @@ export function ScoutHero() {
                 Illustrative scout earnings estimator
               </span>
             </div>
-            <span className="rounded-full border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-2.5 py-1 text-[12px] font-semibold leading-4 text-[var(--qe-text-muted)]">
+            <span className="shrink-0 rounded-full border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-2.5 py-1 text-[12px] font-semibold leading-4 text-[var(--qe-text-muted)]">
               Example
             </span>
           </div>
@@ -154,7 +151,7 @@ export function ScoutHero() {
                 </span>
               </div>
               <span
-                className="text-[17px] font-medium leading-6 text-[var(--qe-text-primary)]"
+                className="shrink-0 whitespace-nowrap text-[17px] font-medium leading-6 text-[var(--qe-text-primary)]"
                 style={{ fontFamily: "var(--font-mono)" }}
               >
                 {formatInr(AVG_ROLE_CTC)}
@@ -174,7 +171,7 @@ export function ScoutHero() {
                 </span>
               </div>
               <span
-                className="text-[17px] font-semibold leading-6 text-[var(--qe-text-primary)]"
+                className="shrink-0 whitespace-nowrap text-[17px] font-semibold leading-6 text-[var(--qe-text-primary)]"
                 style={{ fontFamily: "var(--font-mono)" }}
               >
                 {formatInr(AVG_BOUNTY)}
@@ -193,7 +190,7 @@ export function ScoutHero() {
               </span>
             </div>
             <span
-              className="text-[28px] font-bold leading-9 tracking-[-0.02em] text-[var(--qe-brand-primary)] sm:text-[34px] sm:leading-10"
+              className="shrink-0 whitespace-nowrap text-[28px] font-bold leading-9 tracking-[-0.02em] text-[var(--qe-brand-primary)] sm:text-[34px] sm:leading-10"
               style={{ fontFamily: "var(--font-mono)" }}
             >
               {formatInr(annualEarnings)}

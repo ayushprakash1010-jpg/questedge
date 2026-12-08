@@ -1,9 +1,7 @@
-"use client";
-
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
-import { formatMandateRewardLabel } from "@/lib/marketplace-api";
-import { usePublicMandatesPreview } from "@/components/landing/shared/use-public-mandates";
+import { formatMandateRewardLabel, type Mandate } from "@/lib/marketplace-api";
+import { previewGridClass } from "@/components/landing/shared/public-mandates";
 
 interface PreviewMandate {
   id: string;
@@ -49,12 +47,11 @@ const EXAMPLE_MANDATES: PreviewMandate[] = [
   },
 ];
 
-export function ScoutActiveMandates() {
-  const liveMandates = usePublicMandatesPreview(3);
+export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] }) {
   const hasLiveMandates = liveMandates.length > 0;
 
   const mandates: PreviewMandate[] = hasLiveMandates
-    ? liveMandates.map((m, idx) => {
+    ? liveMandates.map((m) => {
         const rewardLabel = formatMandateRewardLabel(
           m.referralRewardAmount,
           m.referralRewardType,
@@ -76,7 +73,7 @@ export function ScoutActiveMandates() {
             : rewardLabel
               ? "fixed"
               : "reward terms",
-          highlighted: idx === 1,
+          highlighted: false,
         };
       })
     : EXAMPLE_MANDATES;
@@ -113,8 +110,7 @@ export function ScoutActiveMandates() {
           </Link>
         </div>
 
-        {/* 3 Mandate Cards */}
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className={previewGridClass(mandates.length)}>
           {mandates.map((mandate) => (
             <div
               key={mandate.id}

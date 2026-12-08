@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { MandatesService } from './mandates.service';
+import { MandatesService, PUBLIC_MANDATE_SELECT } from './mandates.service';
+import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -386,6 +387,45 @@ describe('MandatesService', () => {
           ],
         },
       ]),
+    );
+  });
+
+  it('projects only public-safe fields in publicDiscover', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    prisma.mandate.findMany = jest.fn().mockResolvedValue([]);
+    prisma.mandate.count = jest.fn().mockResolvedValue(0);
+
+    await service.publicDiscover({ page: 1, limit: 3 } as any);
+
+    const findArg = prisma.mandate.findMany.mock.calls[0][0];
+    expect(findArg.include).toBeUndefined();
+    expect(findArg.select).toBe(PUBLIC_MANDATE_SELECT);
+
+    const exposed = Object.keys(findArg.select);
+    for (const forbidden of [
+      'hiringManagerName',
+      'hiringManagerTitle',
+      'hiringManagerPhone',
+      'teamDescription',
+      'interviewProcess',
+      '_count',
+      'referrals',
+      'participations',
+    ]) {
+      expect(exposed).not.toContain(forbidden);
+    }
+    expect(findArg.select.organization).toEqual({ select: PUBLIC_ORG_SELECT });
+    expect(findArg.select).toEqual(
+      expect.objectContaining({
+        id: true,
+        title: true,
+        acceptsDirectApply: true,
+        acceptsReferrals: true,
+        referralRewardAmount: true,
+        referralRewardType: true,
+        currency: true,
+      }),
     );
   });
 

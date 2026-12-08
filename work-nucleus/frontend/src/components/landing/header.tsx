@@ -24,8 +24,15 @@ function getContextualActions(pathname: string) {
   if (pathname.startsWith("/scouts")) {
     return {
       signInHref: "/auth/login?returnTo=/recruiter/discover",
-      ctaLabel: "Join as scout",
+      ctaLabel: "Start referring",
       ctaHref: "/auth/login?returnTo=/recruiter/discover",
+    };
+  }
+  if (pathname === "/") {
+    return {
+      signInHref: "/auth/login?returnTo=/candidate/dashboard",
+      ctaLabel: "Search jobs",
+      ctaHref: "/jobs",
     };
   }
   return {

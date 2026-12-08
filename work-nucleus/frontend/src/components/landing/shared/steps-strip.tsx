@@ -26,8 +26,8 @@ export function StepsStrip({
   const borderClass = borderTop ? "border-t border-[var(--qe-border-subtle)]" : "";
 
   return (
-    <section className={`${bgClass} ${borderClass} py-16 lg:py-[104px]`}>
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-5 sm:px-8 lg:gap-14 xl:px-0">
+    <section className={`${bgClass} ${borderClass} py-14 lg:py-[80px]`}>
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-5 sm:px-8 lg:gap-12 xl:px-0">
         <div className="flex max-w-[760px] flex-col gap-3">
           <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--qe-brand-primary)]">
             {eyebrow}

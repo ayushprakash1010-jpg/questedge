@@ -41,7 +41,7 @@ export function CandidateHero() {
       aria-labelledby="candidate-hero-heading"
       className="bg-[var(--qe-bg-surface)] pb-16 pt-12 sm:pb-24 sm:pt-20 lg:pb-[112px] lg:pt-[96px]"
     >
-      <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-12 px-5 sm:px-8 lg:flex-row lg:items-center lg:gap-16 xl:px-0">
+      <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-10 px-5 sm:gap-12 sm:px-8 lg:flex-row lg:items-center lg:gap-16 xl:px-0">
         {/* Left Column */}
         <div className="flex w-full flex-col items-start lg:max-w-[640px]">
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1.5">
@@ -51,17 +51,19 @@ export function CandidateHero() {
             </span>
           </div>
 
-          <div className="flex w-full flex-col gap-7 pb-9 pt-7">
+          <div className="flex w-full flex-col gap-6 pb-7 pt-6 sm:gap-7 sm:pb-9 sm:pt-7">
             <h1
               id="candidate-hero-heading"
-              className="max-w-[600px] text-[40px] font-extrabold leading-[46px] tracking-[-0.035em] text-[var(--qe-text-primary)] sm:text-[52px] sm:leading-[58px] lg:text-[60px] lg:leading-[66px]"
+              className="max-w-[640px] text-balance text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] text-[var(--qe-text-primary)] sm:text-[48px] sm:leading-[54px] lg:text-[54px] lg:leading-[60px]"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Referrals that wait for your{" "}
-              <span className="text-[var(--qe-brand-primary)]">yes.</span>
+              Get referred to roles you want —{" "}
+              <span className="text-[var(--qe-brand-primary)]">
+                nothing shared without your yes.
+              </span>
             </h1>
 
-            <ul className="flex flex-col gap-3.5">
+            <ul className="flex flex-col gap-3 sm:gap-3.5">
               {BENEFITS.map((item) => (
                 <li key={item} className="flex items-center gap-3">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--qe-brand-primary-subtle)] text-[var(--qe-brand-primary)]">
@@ -119,16 +121,15 @@ export function CandidateHero() {
             </button>
           </form>
 
-          {/* Popular Chips */}
-          <div className="flex flex-wrap items-center gap-2 pt-4">
-            <span className="pr-1 text-[14px] leading-5 text-[var(--qe-text-muted)]">
+          <div className="flex w-full items-center gap-1.5 overflow-x-auto pt-3 [scrollbar-width:none] sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pt-4">
+            <span className="hidden pr-1 text-[14px] leading-5 text-[var(--qe-text-muted)] sm:inline">
               Popular:
             </span>
             {POPULAR_CHIPS.map((chip) => (
               <Link
                 key={chip.label}
                 href={chip.href}
-                className="inline-flex items-center rounded-full border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] px-3 py-[5px] text-[13px] font-medium leading-[18px] text-[var(--qe-text-secondary)] transition-colors hover:border-[var(--qe-brand-primary)] hover:text-[var(--qe-brand-primary)]"
+                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] px-2.5 py-1 text-[12px] font-medium leading-4 text-[var(--qe-text-secondary)] transition-colors hover:border-[var(--qe-brand-primary)] hover:text-[var(--qe-brand-primary)] sm:px-3 sm:py-[5px] sm:text-[13px] sm:leading-[18px]"
               >
                 {chip.label}
               </Link>
@@ -143,7 +144,7 @@ export function CandidateHero() {
             <div className="flex items-center gap-2">
               <Lock className="h-4 w-4 shrink-0 text-[var(--qe-brand-secondary)]" aria-hidden="true" />
               <span className="text-[14px] font-semibold leading-5 text-[var(--qe-brand-secondary)]">
-                Private Referral Request
+                Private referral request
               </span>
             </div>
 
@@ -215,7 +216,7 @@ export function CandidateHero() {
                   className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-[8px] bg-[var(--qe-brand-primary)] px-4 text-[15px] font-semibold leading-5 text-[var(--qe-text-inverse)] transition-colors hover:bg-[var(--qe-brand-primary-hover)]"
                 >
                   <Check className="h-4 w-4 stroke-[2.2]" aria-hidden="true" />
-                  <span>Approve &amp; Share</span>
+                  <span>Approve &amp; share</span>
                 </button>
                 <button
                   type="button"

@@ -5,11 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search, MapPin, Briefcase, Award, X,
-  Clock, Users, ArrowRight, Sparkles, Target,
+  Clock, Sparkles, Target,
   ChevronLeft, ChevronRight, SlidersHorizontal,
 } from "lucide-react";
 import type { Mandate, MandateFilters } from "@/lib/marketplace-api";
-import { publicDiscoverMandates } from "@/lib/marketplace-api";
+import { formatMandateRewardLabel, publicDiscoverMandates } from "@/lib/marketplace-api";
 
 // ─── Filter Config ────────────────────────────────────────────────
 
@@ -21,8 +21,20 @@ const DOMAINS = [
 
 // ─── Mandate Card ─────────────────────────────────────────────────
 
+const CARD_BUTTON_BASE =
+  "inline-flex h-10 items-center justify-center rounded-lg px-3 text-[13px] font-semibold transition-colors";
+const CARD_BUTTON_PRIMARY = `${CARD_BUTTON_BASE} bg-[var(--qe-brand-primary)] text-white hover:bg-[var(--qe-brand-primary-hover)]`;
+const CARD_BUTTON_SECONDARY = `${CARD_BUTTON_BASE} border border-[var(--qe-border-strong)] bg-white text-[var(--qe-text-primary)] hover:bg-[var(--qe-bg-surface)]`;
+
 function MandateCard({ mandate }: { mandate: Mandate }) {
-  const reward = mandate.referralRewardAmount;
+  const rewardLabel = formatMandateRewardLabel(
+    mandate.referralRewardAmount,
+    mandate.referralRewardType,
+    mandate.currency,
+  );
+  const canApply = mandate.acceptsDirectApply !== false;
+  const canRefer = mandate.acceptsReferrals !== false;
+  const applyReturnTo = `/candidate/jobs?q=${encodeURIComponent(mandate.title)}`;
   const skills = mandate.mandatorySkills.slice(0, 3);
   const hasMore = mandate.mandatorySkills.length > 3;
 
@@ -64,11 +76,6 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
             <Clock className="h-3 w-3" /> {mandate.requiredExperience}
           </span>
         )}
-        {mandate._count && (
-          <span className="flex items-center gap-1">
-            <Users className="h-3 w-3" /> {mandate._count.referrals} referrals
-          </span>
-        )}
       </div>
 
       {/* Skills */}
@@ -88,46 +95,39 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
         )}
       </div>
 
-      {/* Reward + CTA */}
-      <div className="mt-auto pt-4 flex flex-wrap items-center justify-between gap-2">
-        {reward ? (
-          <div className="flex items-center gap-1.5 rounded-lg bg-[var(--qe-brand-primary-subtle)] px-3 py-1.5">
-            <Award className="h-3.5 w-3.5 text-[var(--qe-brand-primary)]" />
+      <div className="mt-auto flex flex-col gap-3 pt-4">
+        {rewardLabel && (
+          <div className="inline-flex items-center gap-1.5 self-start rounded-lg bg-[var(--qe-brand-primary-subtle)] px-3 py-1.5">
+            <Award className="h-3.5 w-3.5 shrink-0 text-[var(--qe-brand-primary)]" aria-hidden="true" />
+            <span className="text-xs font-medium text-[var(--qe-brand-ink)]">Reward</span>
             <span
               className="text-sm font-semibold text-[var(--qe-brand-ink)]"
               style={{ fontFamily: "var(--font-mono)" }}
             >
-              {mandate.referralRewardType === "PERCENTAGE"
-                ? `${reward}% of CTC`
-                : `₹${reward.toLocaleString("en-IN")} reward`}
+              {rewardLabel}
             </span>
           </div>
-        ) : (
-          <div />
         )}
-        <div className="flex items-center gap-2">
-          {mandate.acceptsDirectApply !== false && (
-            <a
-              href="/auth/login?returnTo=/candidate/jobs"
-              className="inline-flex items-center justify-center rounded-lg bg-[var(--qe-brand-primary)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--qe-brand-primary-hover)]"
-            >
-              Apply directly
-            </a>
-          )}
-          {mandate.acceptsReferrals !== false && (
-            <a
-              href="/auth/login?returnTo=/recruiter/discover"
-              className={`group/btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                mandate.acceptsDirectApply !== false
-                  ? "border border-[var(--qe-border-strong)] bg-white text-[var(--qe-text-primary)] hover:bg-[var(--qe-bg-surface)]"
-                  : "bg-[var(--qe-brand-primary)] text-white hover:bg-[var(--qe-brand-primary-hover)]"
-              }`}
-            >
-              Refer candidate
-              <ArrowRight className="h-3 w-3 transition-transform group-hover/btn:translate-x-0.5" />
-            </a>
-          )}
-        </div>
+        {(canApply || canRefer) && (
+          <div className={`grid gap-2 ${canApply && canRefer ? "grid-cols-2" : "grid-cols-1"}`}>
+            {canApply && (
+              <a
+                href={`/auth/login?returnTo=${encodeURIComponent(applyReturnTo)}`}
+                className={CARD_BUTTON_PRIMARY}
+              >
+                Apply directly
+              </a>
+            )}
+            {canRefer && (
+              <a
+                href="/auth/login?returnTo=/recruiter/discover"
+                className={canApply ? CARD_BUTTON_SECONDARY : CARD_BUTTON_PRIMARY}
+              >
+                Refer candidate
+              </a>
+            )}
+          </div>
+        )}
       </div>
     </motion.div>
   );
@@ -452,7 +452,7 @@ function JobsPageContent() {
           {/* ─── Cards Grid ─── */}
           <div className="min-w-0 flex-1">
             {loading ? (
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-5 md:grid-cols-2">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="rounded-2xl border border-slate-200 bg-white p-6 animate-pulse">
                     <div className="flex gap-3">
@@ -490,7 +490,7 @@ function JobsPageContent() {
               </div>
             ) : (
               <>
-                <motion.div layout className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                <motion.div layout className="grid gap-5 md:grid-cols-2">
                   <AnimatePresence mode="popLayout">
                     {mandates.length === 0 ? (
                       <EmptyState onReset={resetFilters} />

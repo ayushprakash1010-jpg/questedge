@@ -1,11 +1,35 @@
-"use client";
-
-import { useEffect, useState } from "react";
+import { getApiUrl } from "@/lib/api-url";
 import {
   getCurrencySymbol,
-  publicDiscoverMandates,
   type Mandate,
+  type PaginatedResult,
 } from "@/lib/marketplace-api";
+
+export const PUBLIC_PREVIEW_REVALIDATE_SECONDS = 60;
+const PUBLIC_PREVIEW_TIMEOUT_MS = 4000;
+
+export async function getPublicMandatesPreview(limit = 3): Promise<Mandate[]> {
+  try {
+    const res = await fetch(
+      `${getApiUrl()}/api/v1/mandates/public?page=1&limit=${limit}`,
+      {
+        next: { revalidate: PUBLIC_PREVIEW_REVALIDATE_SECONDS },
+        signal: AbortSignal.timeout(PUBLIC_PREVIEW_TIMEOUT_MS),
+      },
+    );
+    if (!res.ok) return [];
+    const body = (await res.json()) as PaginatedResult<Mandate>;
+    return Array.isArray(body?.data) ? body.data.slice(0, limit) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function previewGridClass(count: number): string {
+  if (count <= 1) return "grid gap-6 md:max-w-[392px]";
+  if (count === 2) return "grid gap-6 md:grid-cols-2";
+  return "grid gap-6 lg:grid-cols-3";
+}
 
 function formatCompactMoney(amount: number, currency?: string | null): string {
   const symbol = getCurrencySymbol(currency);
@@ -27,8 +51,8 @@ function formatCompactMoney(amount: number, currency?: string | null): string {
 }
 
 export function formatCompensationRange(
-  min?: number | null,
-  max?: number | null,
+  min?: number | string | null,
+  max?: number | string | null,
   currency?: string | null,
 ): string | null {
   const minVal = min != null ? Number(min) : 0;
@@ -39,26 +63,4 @@ export function formatCompensationRange(
   if (minVal > 0) return `From ${formatCompactMoney(minVal, currency)}`;
   if (maxVal > 0) return `Up to ${formatCompactMoney(maxVal, currency)}`;
   return null;
-}
-
-export function usePublicMandatesPreview(limit = 3) {
-  const [mandates, setMandates] = useState<Mandate[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    publicDiscoverMandates({ limit })
-      .then((res) => {
-        if (active && Array.isArray(res?.data) && res.data.length > 0) {
-          setMandates(res.data.slice(0, limit));
-        }
-      })
-      .catch(() => {
-        // Keep illustrative Example cards visible when backend is unreachable or unseeded.
-      });
-    return () => {
-      active = false;
-    };
-  }, [limit]);
-
-  return mandates;
 }
