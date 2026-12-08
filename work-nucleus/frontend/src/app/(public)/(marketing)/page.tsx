@@ -64,9 +64,9 @@ export default async function CandidateLandingPage() {
             label: "Live interview status",
           },
         ]}
-        ctaLabel="Search jobs"
-        ctaHref="/jobs"
-        externalAuth={false}
+        ctaLabel="Create candidate profile"
+        ctaHref="/auth/login?returnTo=/candidate/dashboard"
+        externalAuth
       >
         <TimelineStatusCard
           title="Staff Backend Engineer"

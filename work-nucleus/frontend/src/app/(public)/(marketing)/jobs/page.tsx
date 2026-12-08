@@ -19,6 +19,11 @@ const DOMAINS = [
   "Operations", "Finance", "HR", "Data", "Legal",
 ];
 
+function parseMinReward(value: string | null): number | undefined {
+  const parsed = Number(value);
+  return value && Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
 // ─── Mandate Card ─────────────────────────────────────────────────
 
 const CARD_BUTTON_BASE =
@@ -170,17 +175,19 @@ function JobsPageContent() {
   const initialLocation = searchParams.get("location") ?? "";
   const initialWorkModel = searchParams.get("workModel") ?? "";
   const initialDomain = searchParams.get("department") ?? "";
+  const initialMinReward = parseMinReward(searchParams.get("minReward"));
 
   const [search, setSearch] = useState(initialQuery);
   const [debouncedSearch, setDebouncedSearch] = useState(initialQuery);
   const [location, setLocation] = useState(initialLocation);
   const [workModel, setWorkModel] = useState(initialWorkModel);
   const [domain, setDomain] = useState(initialDomain);
-  const [minReward, setMinReward] = useState<number | undefined>();
+  const [minReward, setMinReward] = useState<number | undefined>(initialMinReward);
   const [page, setPage] = useState(1);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Keep state synced only when URL query string actually changes (e.g. chip/navigation/back-forward)
+  // URL → state: only when the query string changes from outside (links, back/forward).
+  // prevParamsRef always holds the latest URL, including the ones written below.
   const searchParamsString = searchParams.toString();
   const prevParamsRef = useRef(searchParamsString);
   useEffect(() => {
@@ -188,16 +195,36 @@ function JobsPageContent() {
     prevParamsRef.current = searchParamsString;
     const params = new URLSearchParams(searchParamsString);
     const q = params.get("q") ?? "";
-    const loc = params.get("location") ?? "";
-    const wm = params.get("workModel") ?? "";
-    const dept = params.get("department") ?? "";
     setSearch(q);
     setDebouncedSearch(q);
-    setLocation(loc);
-    setWorkModel(wm);
-    setDomain(dept);
+    setLocation(params.get("location") ?? "");
+    setWorkModel(params.get("workModel") ?? "");
+    setDomain(params.get("department") ?? "");
+    setMinReward(parseMinReward(params.get("minReward")));
     setPage(1);
   }, [searchParamsString]);
+
+  // State → URL: mirror active filters so chips, sidebar and search are shareable.
+  // Reads the current URL from the ref (not a dependency) so unrelated params survive
+  // and a back/forward navigation is never overwritten with stale state.
+  useEffect(() => {
+    const params = new URLSearchParams(prevParamsRef.current);
+    const managed: Record<string, string> = {
+      q: debouncedSearch,
+      location,
+      workModel,
+      department: domain,
+      minReward: minReward ? String(minReward) : "",
+    };
+    for (const [key, value] of Object.entries(managed)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
+    const next = params.toString();
+    if (next === prevParamsRef.current) return;
+    prevParamsRef.current = next;
+    router.replace(next ? `/jobs?${next}` : "/jobs", { scroll: false });
+  }, [debouncedSearch, location, workModel, domain, minReward, router]);
 
   // Debounce search input to avoid hitting public API on every keystroke
   useEffect(() => {
@@ -243,9 +270,6 @@ function JobsPageContent() {
     setDomain("");
     setMinReward(undefined);
     setPage(1);
-    if (searchParamsString) {
-      router.replace("/jobs", { scroll: false });
-    }
   };
 
   const activeFilterCount = [search, location, workModel, domain, minReward].filter(Boolean).length;
@@ -408,7 +432,7 @@ function JobsPageContent() {
 
                   {/* Domain */}
                   <div className="mb-5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">Domain</label>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">Domain</span>
                     <div className="grid grid-cols-2 gap-1.5 md:grid-cols-1 md:space-y-0">
                       {DOMAINS.map((d) => (
                         <button
