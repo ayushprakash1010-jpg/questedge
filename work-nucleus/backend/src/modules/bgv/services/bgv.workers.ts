@@ -32,18 +32,23 @@ export class BgvWorkers implements OnModuleInit {
           }
         }
       },
+      { pollingIntervalSeconds: 15 },
     );
 
-    await this.queue.scheduleCron(POLL_QUEUE, '*/5 * * * *', {});
-    await this.queue.registerWorker(POLL_QUEUE, async () => {
-      try {
-        await this.service.pollOpenChecks();
-      } catch (err) {
-        this.logger.error(`bgv.poll failed: ${err}`);
-        throw err;
-      }
-    });
+    await this.queue.scheduleCron(POLL_QUEUE, '*/15 * * * *', {});
+    await this.queue.registerWorker(
+      POLL_QUEUE,
+      async () => {
+        try {
+          await this.service.pollOpenChecks();
+        } catch (err) {
+          this.logger.error(`bgv.poll failed: ${err}`);
+          throw err;
+        }
+      },
+      { pollingIntervalSeconds: 60 },
+    );
 
-    this.logger.log('BGV workers registered (start + poll every 5 min)');
+    this.logger.log('BGV workers registered (start + poll every 15 min)');
   }
 }

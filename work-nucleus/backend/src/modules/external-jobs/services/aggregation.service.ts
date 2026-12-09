@@ -414,7 +414,13 @@ export class AggregationService {
           sourceId: job.sourceId,
         },
       },
-      select: { id: true, contentHash: true },
+      select: {
+        id: true,
+        contentHash: true,
+        isActive: true,
+        requiredExperience: true,
+        lastSyncedAt: true,
+      },
     });
 
     const jobData = {
@@ -455,21 +461,36 @@ export class AggregationService {
 
     if (existing) {
       if (existing.contentHash === job.contentHash) {
-        await this.prisma.externalJob.update({
-          where: { id: existing.id },
-          data: {
-            lastSyncedAt: new Date(),
-            requiredExperience: job.requiredExperience ?? null,
-            postedAt: job.postedAt ?? null,
-            isActive: true,
-          },
-        });
+        const nextRequiredExp = job.requiredExperience ?? null;
+        const lastSyncedAgeMs = existing.lastSyncedAt
+          ? Date.now() - new Date(existing.lastSyncedAt).getTime()
+          : Infinity;
+        // Skip redundant lastSyncedAt touches inside 18h (expiry cutoff is 45d).
+        const needsRefresh =
+          existing.isActive !== true ||
+          lastSyncedAgeMs >= 18 * 60 * 60 * 1000 ||
+          (existing.requiredExperience !== undefined &&
+            existing.requiredExperience !== nextRequiredExp);
+
+        if (needsRefresh) {
+          await this.prisma.externalJob.update({
+            where: { id: existing.id },
+            data: {
+              lastSyncedAt: new Date(),
+              requiredExperience: nextRequiredExp,
+              postedAt: job.postedAt ?? null,
+              isActive: true,
+            },
+            select: { id: true },
+          });
+        }
         return 'skipped';
       }
 
       await this.prisma.externalJob.update({
         where: { id: existing.id },
         data: jobData,
+        select: { id: true },
       });
       return 'updated';
     }
@@ -480,6 +501,7 @@ export class AggregationService {
         sourceId: job.sourceId,
         ...jobData,
       },
+      select: { id: true },
     });
     return 'created';
   }
@@ -578,6 +600,7 @@ export class AggregationService {
           await this.prisma.externalJob.update({
             where: { id: job.id },
             data: { isActive: false, lastVerifiedAt: new Date() },
+            select: { id: true },
           });
           deactivated++;
           this.logger.log(
@@ -588,6 +611,7 @@ export class AggregationService {
           await this.prisma.externalJob.update({
             where: { id: job.id },
             data: { lastVerifiedAt: new Date() },
+            select: { id: true },
           });
           verified++;
         }
@@ -596,6 +620,7 @@ export class AggregationService {
         await this.prisma.externalJob.update({
           where: { id: job.id },
           data: { lastVerifiedAt: new Date() },
+          select: { id: true },
         });
         verified++;
       }
@@ -632,6 +657,7 @@ export class AggregationService {
             companyName: comp.name,
             isActive: true,
           },
+          select: { id: true },
         });
         count++;
       }

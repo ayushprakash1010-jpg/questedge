@@ -204,6 +204,7 @@ describe('AggregationService', () => {
         data: expect.objectContaining({
           isActive: false,
         }),
+        select: { id: true },
       });
     });
 
@@ -233,6 +234,7 @@ describe('AggregationService', () => {
         data: expect.objectContaining({
           lastVerifiedAt: expect.any(Date),
         }),
+        select: { id: true },
       });
       // Should NOT set isActive: false
       expect(mockPrisma.externalJob.update).not.toHaveBeenCalledWith(
@@ -266,7 +268,52 @@ describe('AggregationService', () => {
         data: expect.objectContaining({
           lastVerifiedAt: expect.any(Date),
         }),
+        select: { id: true },
       });
+    });
+
+    it('should skip redundant lastSyncedAt update for recently synced unchanged jobs', async () => {
+      mockPrisma.jobSourceConfig.findMany.mockResolvedValue([
+        { sourceName: 'greenhouse', companySlug: 'gitlab', isActive: true },
+      ]);
+
+      mockGreenhouse.fetchJobs.mockResolvedValue({
+        jobs: [
+          {
+            sourceId: 'job-fresh-1',
+            title: 'Staff Engineer',
+            companyName: 'GitLab',
+            companySlug: 'gitlab',
+            applyUrl: 'https://example.com/job1',
+          },
+        ],
+        totalFetched: 1,
+        errors: [],
+      });
+
+      const normalized = new NormalizerService().normalize(
+        {
+          sourceId: 'job-fresh-1',
+          title: 'Staff Engineer',
+          companyName: 'GitLab',
+          companySlug: 'gitlab',
+          applyUrl: 'https://example.com/job1',
+        },
+        'greenhouse',
+      );
+
+      mockPrisma.externalJob.findUnique.mockResolvedValue({
+        id: 'job-fresh-uuid',
+        contentHash: normalized.contentHash,
+        isActive: true,
+        requiredExperience: null,
+        lastSyncedAt: new Date(Date.now() - 60 * 60 * 1000),
+      });
+      mockPrisma.externalJob.updateMany.mockResolvedValue({ count: 0 });
+
+      const results = await service.syncAtsSources();
+      expect(results[0].skipped).toBe(1);
+      expect(mockPrisma.externalJob.update).not.toHaveBeenCalled();
     });
   });
 });
