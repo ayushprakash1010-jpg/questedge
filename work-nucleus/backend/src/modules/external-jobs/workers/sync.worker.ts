@@ -29,47 +29,88 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
       return;
     }
 
-    // ATS sync every 6 hours
-    await this.queue.ensureQueue('external-jobs-ats-sync');
-    await this.queue.scheduleCron('external-jobs-ats-sync', '0 */6 * * *');
-    await this.queue.registerWorker('external-jobs-ats-sync', async () => {
-      await this.handleAtsSync();
-    });
+    const atsCron = this.config.get<string>(
+      'EXTERNAL_JOBS_ATS_CRON',
+      '0 */12 * * *',
+    );
+    const remoteCron = this.config.get<string>(
+      'EXTERNAL_JOBS_REMOTE_CRON',
+      '0 */12 * * *',
+    );
+    const verifyCron = this.config.get<string>(
+      'EXTERNAL_JOBS_VERIFY_CRON',
+      '0 */6 * * *',
+    );
+    const matchCron = this.config.get<string>(
+      'EXTERNAL_JOBS_MATCH_CRON',
+      '30 */12 * * *',
+    );
 
-    // Remote boards sync every 12 hours
+    // ATS sync twice daily (default 0 */12 * * *)
+    await this.queue.ensureQueue('external-jobs-ats-sync');
+    await this.queue.scheduleCron('external-jobs-ats-sync', atsCron);
+    await this.queue.registerWorker(
+      'external-jobs-ats-sync',
+      async () => {
+        await this.handleAtsSync();
+      },
+      { pollingIntervalSeconds: 60 },
+    );
+
+    // Remote boards sync twice daily (default 0 */12 * * *)
     await this.queue.ensureQueue('external-jobs-remote-sync');
-    await this.queue.scheduleCron('external-jobs-remote-sync', '0 */12 * * *');
-    await this.queue.registerWorker('external-jobs-remote-sync', async () => {
-      await this.handleRemoteSync();
-    });
+    await this.queue.scheduleCron('external-jobs-remote-sync', remoteCron);
+    await this.queue.registerWorker(
+      'external-jobs-remote-sync',
+      async () => {
+        await this.handleRemoteSync();
+      },
+      { pollingIntervalSeconds: 60 },
+    );
 
     // Aggregator sources sync once daily at 6 AM (Careerjet, JSearch)
     await this.queue.ensureQueue('external-jobs-aggregator-sync');
     await this.queue.scheduleCron('external-jobs-aggregator-sync', '0 6 * * *');
-    await this.queue.registerWorker('external-jobs-aggregator-sync', async () => {
-      await this.handleAggregatorSync();
-    });
+    await this.queue.registerWorker(
+      'external-jobs-aggregator-sync',
+      async () => {
+        await this.handleAggregatorSync();
+      },
+      { pollingIntervalSeconds: 60 },
+    );
 
     // Expiry check daily at 3 AM
     await this.queue.ensureQueue('external-jobs-expiry');
     await this.queue.scheduleCron('external-jobs-expiry', '0 3 * * *');
-    await this.queue.registerWorker('external-jobs-expiry', async () => {
-      await this.handleExpiryCheck();
-    });
+    await this.queue.registerWorker(
+      'external-jobs-expiry',
+      async () => {
+        await this.handleExpiryCheck();
+      },
+      { pollingIntervalSeconds: 60 },
+    );
 
-    // URL health-check probe every 30 minutes (25 active jobs per run)
+    // URL health-check probe every 6 hours (25 active jobs per run)
     await this.queue.ensureQueue('external-jobs-url-verify');
-    await this.queue.scheduleCron('external-jobs-url-verify', '*/30 * * * *');
-    await this.queue.registerWorker('external-jobs-url-verify', async () => {
-      await this.handleUrlVerification();
-    });
+    await this.queue.scheduleCron('external-jobs-url-verify', verifyCron);
+    await this.queue.registerWorker(
+      'external-jobs-url-verify',
+      async () => {
+        await this.handleUrlVerification();
+      },
+      { pollingIntervalSeconds: 60 },
+    );
 
-    // Match pre-computation every 6 hours (offset by 30 min from ATS sync)
+    // Match pre-computation twice daily (offset by 30 min from ATS sync)
     await this.queue.ensureQueue('external-jobs-match-compute');
-    await this.queue.scheduleCron('external-jobs-match-compute', '30 */6 * * *');
-    await this.queue.registerWorker('external-jobs-match-compute', async () => {
-      await this.handleMatchCompute();
-    });
+    await this.queue.scheduleCron('external-jobs-match-compute', matchCron);
+    await this.queue.registerWorker(
+      'external-jobs-match-compute',
+      async () => {
+        await this.handleMatchCompute();
+      },
+      { pollingIntervalSeconds: 60 },
+    );
 
     this.logger.log('External jobs sync workers registered (all sources + match pre-compute)');
 

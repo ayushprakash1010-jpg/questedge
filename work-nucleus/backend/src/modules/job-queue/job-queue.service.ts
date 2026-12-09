@@ -8,6 +8,8 @@ import { ConfigService } from '@nestjs/config';
 import { PgBoss } from 'pg-boss';
 import type { SendOptions, WorkOptions, ScheduleOptions, Job } from 'pg-boss';
 
+const DEFAULT_WORKER_POLLING_INTERVAL_SECONDS = 60;
+
 @Injectable()
 export class JobQueueService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(JobQueueService.name);
@@ -19,6 +21,14 @@ export class JobQueueService implements OnModuleInit, OnModuleDestroy {
     this.boss = new PgBoss({
       connectionString,
       persistWarnings: true,
+      max: 3,
+      superviseIntervalSeconds: 300,
+      monitorIntervalSeconds: 300,
+      queueCacheIntervalSeconds: 300,
+      bamIntervalSeconds: 300,
+      cronMonitorIntervalSeconds: 45,
+      cronWorkerIntervalSeconds: 45,
+      clockMonitorIntervalSeconds: 600,
     });
   }
 
@@ -93,7 +103,11 @@ export class JobQueueService implements OnModuleInit, OnModuleDestroy {
   ) {
     await this.ensureStarted();
     try {
-      await this.boss.work<T>(name, options ?? {}, handler);
+      const workerOptions: WorkOptions = {
+        pollingIntervalSeconds: DEFAULT_WORKER_POLLING_INTERVAL_SECONDS,
+        ...options,
+      };
+      await this.boss.work<T>(name, workerOptions, handler);
       this.logger.log(`Worker registered for "${name}"`);
     } catch (err: any) {
       this.logger.warn(`Failed to register worker "${name}": ${err.message}`);

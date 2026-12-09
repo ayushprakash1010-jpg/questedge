@@ -171,6 +171,10 @@ export class MatchPrecomputeService {
       },
     });
 
+    if (candidates.length === 0) {
+      return { candidatesProcessed: 0, matchesWritten: 0 };
+    }
+
     const externalJobs = await this.prisma.externalJob.findMany({
       where: { isActive: true },
       select: {

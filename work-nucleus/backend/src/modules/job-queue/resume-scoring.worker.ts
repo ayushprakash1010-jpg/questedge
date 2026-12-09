@@ -65,6 +65,7 @@ export class ResumeScoringWorker implements OnModuleInit {
           await this.handleNightlyRun();
         }
       },
+      { pollingIntervalSeconds: 60 },
     );
 
     await this.queue.registerWorker<ScoreOneData>(
@@ -74,7 +75,7 @@ export class ResumeScoringWorker implements OnModuleInit {
           await this.handleScoreOne(job.data);
         }
       },
-      { localConcurrency: 3 },
+      { localConcurrency: 2, pollingIntervalSeconds: 15 },
     );
   }
 

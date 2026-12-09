@@ -104,6 +104,7 @@ export class JoiningService implements OnModuleInit {
           }
         }
       },
+      { pollingIntervalSeconds: 15 },
     );
   }
 

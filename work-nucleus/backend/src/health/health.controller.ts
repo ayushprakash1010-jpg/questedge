@@ -1,4 +1,4 @@
-import { Controller, Get, Res, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Query, Res, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
@@ -9,21 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
-  @Get()
-  @Public()
-  @ApiOperation({ summary: 'Health check' })
-  async check(@Res({ passthrough: true }) res?: Response) {
-    let dbStatus = 'ok';
-    try {
-      await this.prisma.$queryRaw`SELECT 1`;
-    } catch {
-      dbStatus = 'down';
-    }
-
-    // Cache service: HotCacheService actively uses in-memory LRU map storage
-    const redisStatus = 'in-memory';
-
-    // Storage service: verify whether S3 / object storage credentials exist
+  private getStorageStatus(): string {
     const hasS3Config = Boolean(
       (process.env.S3_BUCKET || process.env.AWS_BUCKET_NAME) &&
       (process.env.S3_ACCESS_KEY ||
@@ -32,21 +18,60 @@ export class HealthController {
        process.env.AWS_REGION ||
        process.env.S3_ENDPOINT),
     );
-    const storageStatus = hasS3Config ? 'configured' : 'not_configured';
+    return hasS3Config ? 'configured' : 'not_configured';
+  }
 
-    const overall = dbStatus === 'ok' ? 'ok' : 'degraded';
+  private async runHealthPayload(
+    includeDb: boolean,
+    res?: Response,
+  ) {
+    let dbStatus = 'skipped';
+    if (includeDb) {
+      dbStatus = 'ok';
+      try {
+        await this.prisma.$queryRaw`SELECT 1`;
+      } catch {
+        dbStatus = 'down';
+      }
+    }
 
-    if (dbStatus !== 'ok' && res) {
+    const overall = dbStatus === 'down' ? 'degraded' : 'ok';
+
+    if (dbStatus === 'down' && res) {
       res.status(HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     return {
       status: overall,
       db: dbStatus,
-      redis: redisStatus,
-      storage: storageStatus,
+      redis: 'in-memory',
+      storage: this.getStorageStatus(),
       timestamp: new Date().toISOString(),
       service: 'questedge-backend',
     };
+  }
+
+  @Get()
+  @Public()
+  @ApiOperation({ summary: 'Lightweight health check (pass ?db=true to probe DB)' })
+  async check(
+    @Query('db') db?: string,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    return this.runHealthPayload(db === 'true', res);
+  }
+
+  @Get('live')
+  @Public()
+  @ApiOperation({ summary: 'Process liveness check without database query' })
+  async live() {
+    return this.runHealthPayload(false);
+  }
+
+  @Get('ready')
+  @Public()
+  @ApiOperation({ summary: 'Readiness check including database connectivity' })
+  async ready(@Res({ passthrough: true }) res?: Response) {
+    return this.runHealthPayload(true, res);
   }
 }

@@ -43,45 +43,63 @@ export class HireDetectionWorker implements OnModuleInit {
 
     // ── Register workers ─────────────────────────────────────────
 
-    await this.queue.registerWorker('hire-detection-scan', async () => {
-      try {
-        const result = await this.hireDetection.runStaleReferralScan();
-        this.logger.log(
-          `Stale referral scan: ${result.flagsCreated} flags, ${result.orgsScanned} orgs`,
-        );
-      } catch (error) {
-        this.logger.error('Stale referral scan failed:', error);
-      }
-    });
+    await this.queue.registerWorker(
+      'hire-detection-scan',
+      async () => {
+        try {
+          const result = await this.hireDetection.runStaleReferralScan();
+          this.logger.log(
+            `Stale referral scan: ${result.flagsCreated} flags, ${result.orgsScanned} orgs`,
+          );
+        } catch (error) {
+          this.logger.error('Stale referral scan failed:', error);
+        }
+      },
+      { pollingIntervalSeconds: 60 },
+    );
 
-    await this.queue.registerWorker('hire-confirmation-check', async () => {
-      try {
-        const result = await this.hireDetection.runHireConfirmationChecks();
-        this.logger.log(
-          `Hire confirmation: ${result.notificationsSent} sent, ${result.escalations} escalations, ${result.paused} paused`,
-        );
-      } catch (error) {
-        this.logger.error('Hire confirmation check failed:', error);
-      }
-    });
+    await this.queue.registerWorker(
+      'hire-confirmation-check',
+      async () => {
+        try {
+          const result = await this.hireDetection.runHireConfirmationChecks();
+          this.logger.log(
+            `Hire confirmation: ${result.notificationsSent} sent, ${result.escalations} escalations, ${result.paused} paused`,
+          );
+        } catch (error) {
+          this.logger.error('Hire confirmation check failed:', error);
+        }
+      },
+      { pollingIntervalSeconds: 60 },
+    );
 
-    await this.queue.registerWorker('candidate-check-in', async () => {
-      try {
-        const result = await this.hireDetection.runCandidateCheckIns();
-        this.logger.log(`Candidate check-ins: ${result.checksSent} sent`);
-      } catch (error) {
-        this.logger.error('Candidate check-in dispatch failed:', error);
-      }
-    });
+    await this.queue.registerWorker(
+      'candidate-check-in',
+      async () => {
+        try {
+          const result = await this.hireDetection.runCandidateCheckIns();
+          this.logger.log(`Candidate check-ins: ${result.checksSent} sent`);
+        } catch (error) {
+          this.logger.error('Candidate check-in dispatch failed:', error);
+        }
+      },
+      { pollingIntervalSeconds: 60 },
+    );
 
-    await this.queue.registerWorker('trust-score-recalc', async () => {
-      try {
-        const result = await this.hireDetection.recalculateTrustScores();
-        this.logger.log(`Trust score recalc: ${result.orgsUpdated} orgs updated`);
-      } catch (error) {
-        this.logger.error('Trust score recalculation failed:', error);
-      }
-    });
+    await this.queue.registerWorker(
+      'trust-score-recalc',
+      async () => {
+        try {
+          const result = await this.hireDetection.recalculateTrustScores();
+          this.logger.log(
+            `Trust score recalc: ${result.orgsUpdated} orgs updated`,
+          );
+        } catch (error) {
+          this.logger.error('Trust score recalculation failed:', error);
+        }
+      },
+      { pollingIntervalSeconds: 60 },
+    );
 
     this.logger.log('Hire detection workers registered');
   }
