@@ -10,7 +10,6 @@ import React, {
 } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useTheme } from "next-themes";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 import {
@@ -548,7 +547,6 @@ interface SidebarProps {
 
 export function Sidebar({ userType = "company" }: SidebarProps) {
   const pathname = usePathname();
-  const { resolvedTheme } = useTheme();
   const shell = useOptionalWorkspaceShell();
   const { profile } = useProfile();
   const prefersReducedMotion = useReducedMotion();
@@ -877,8 +875,6 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
     hideFloatingTooltip();
   }, [hideFloatingTooltip, scheduleHideNavHover]);
 
-  const logoTheme = hydrated && resolvedTheme === "dark" ? "dark" : "light";
-
   const getItemBadge = (href: string) => {
     if (href === "/notifications") {
       return {
@@ -921,7 +917,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
         <QuestEdgeLogo
           href={homeHref}
           variant={collapsed ? "icon" : "full"}
-          theme={logoTheme}
+          theme="auto"
           size="md"
           priority
         />

@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 
 interface QuestEdgeLogoProps {
   variant?: "full" | "icon";
-  theme?: "light" | "dark"; // "dark" means rendered on dark background (uses white text)
+  /** "dark" renders white wordmark; "auto" syncs with CSS `.dark` theme class. */
+  theme?: "light" | "dark" | "auto";
   size?: "sm" | "md" | "lg" | "xl";
   className?: string;
   href?: string;
@@ -47,16 +48,40 @@ export function QuestEdgeLogo({
 
   const content = (
     <div className={cn("inline-flex items-center shrink-0 select-none", className)}>
-      <Image
-        src={src}
-        alt="QuestEdge"
-        width={width}
-        height={height}
-        priority={priority}
-        unoptimized
-        className="object-contain"
-        style={{ width, height }}
-      />
+      {isFull && theme === "auto" ? (
+        <>
+          <Image
+            src="/logo.png"
+            alt="QuestEdge"
+            width={width}
+            height={height}
+            priority={priority}
+            unoptimized
+            className="object-contain dark:hidden"
+            style={{ width, height }}
+          />
+          <Image
+            src="/logo-white.png"
+            alt="QuestEdge"
+            width={width}
+            height={height}
+            unoptimized
+            className="hidden object-contain dark:block"
+            style={{ width, height }}
+          />
+        </>
+      ) : (
+        <Image
+          src={src}
+          alt="QuestEdge"
+          width={width}
+          height={height}
+          priority={priority}
+          unoptimized
+          className="object-contain"
+          style={{ width, height }}
+        />
+      )}
     </div>
   );
 

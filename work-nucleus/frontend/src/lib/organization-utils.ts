@@ -8,6 +8,44 @@ export interface PublicOrganizationProfile {
   companySize?: string | null;
 }
 
+export const ORGANIZATION_INDUSTRY_OPTIONS = [
+  "Information Technology & SaaS",
+  "Artificial Intelligence & Data",
+  "FinTech & Financial Services",
+  "Enterprise Software",
+  "E-Commerce & Retail",
+  "Healthcare & BioTech",
+  "EdTech & Education",
+  "IT Services & Consulting",
+  "Recruiting & Staffing",
+  "Cybersecurity",
+  "Manufacturing & Industrial",
+  "Media, Gaming & Entertainment",
+  "Logistics & Supply Chain",
+  "Real Estate & PropTech",
+  "Telecommunications",
+  "Automotive & Mobility",
+  "Energy & CleanTech",
+  "Hospitality & Travel",
+  "Non-Profit & Government",
+  "Other",
+] as const;
+
+/**
+ * Returns preset industry options, preserving any legacy custom industry value
+ * already saved on the organization so edits never blank out existing data.
+ */
+export function getOrganizationIndustryOptions(currentValue?: string | null): string[] {
+  const trimmed = currentValue?.trim();
+  if (
+    !trimmed ||
+    (ORGANIZATION_INDUSTRY_OPTIONS as readonly string[]).includes(trimmed)
+  ) {
+    return [...ORGANIZATION_INDUSTRY_OPTIONS];
+  }
+  return [trimmed, ...ORGANIZATION_INDUSTRY_OPTIONS];
+}
+
 export const COMPANY_SIZE_OPTIONS = [
   "1-10 employees",
   "11-50 employees",
