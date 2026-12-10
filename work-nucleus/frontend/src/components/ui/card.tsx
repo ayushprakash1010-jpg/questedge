@@ -13,7 +13,7 @@ const cardVariants = cva(
         default: "border border-slate-200/60 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900",
         sunken: "border border-slate-200/60 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60",
         highlighted:
-          "border border-indigo-600 bg-white dark:bg-slate-900 shadow-[0_0_0_1px_var(--color-indigo-600),var(--shadow-xl)]",
+          "border border-emerald-700 bg-white dark:border-emerald-600 dark:bg-slate-900 shadow-[0_0_0_1px_var(--color-emerald-700),var(--shadow-xl)]",
         glass:
           "border border-white/60 bg-white/80 dark:border-slate-800/80 dark:bg-slate-900/80 backdrop-blur-md backdrop-saturate-150",
         dark:
@@ -24,13 +24,20 @@ const cardVariants = cva(
   }
 );
 
+// Semantic Evergreen keys. Legacy `indigo` / `cyan` stay valid for pages not yet
+// migrated (PR 2 / PR 3+) and resolve to Evergreen equivalents. `purple` is AI-only.
 const accentMap = {
-  indigo: "from-indigo-500 to-indigo-600",
-  cyan: "from-cyan-500 to-cyan-600",
+  primary: "from-emerald-600 to-emerald-700",
+  forest: "from-forest-900 to-forest-900",
+  teal: "from-teal-600 to-teal-700",
   emerald: "from-emerald-500 to-emerald-600",
   amber: "from-amber-500 to-amber-600",
   red: "from-red-500 to-red-600",
   purple: "from-purple-500 to-purple-600",
+  /** @deprecated use `primary` */
+  indigo: "from-emerald-600 to-emerald-700",
+  /** @deprecated use `teal` */
+  cyan: "from-teal-600 to-teal-700",
 } as const;
 
 export interface CardProps

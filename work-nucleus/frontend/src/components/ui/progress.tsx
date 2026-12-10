@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 // v2 progress — see design-system-v2/CLAUDE.md §4 (Progress).
-// Default fill is the v2 brand gradient (indigo → cyan); `variant="amber"`
+// Default fill is the Evergreen brand gradient (emerald-500 → emerald-600); `variant="amber"`
 // is reserved for at-risk/behind progress per `preview/components.html`.
 type ProgressVariant = "default" | "amber";
 
@@ -13,7 +13,7 @@ interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const fillClass: Record<ProgressVariant, string> = {
-  default: "from-indigo-500 to-cyan-500",
+  default: "from-emerald-500 to-emerald-600",
   amber: "from-amber-500 to-amber-600",
 };
 
@@ -32,7 +32,7 @@ function Progress({
       aria-valuenow={value}
       aria-valuemin={0}
       aria-valuemax={max}
-      className={cn("relative h-2 w-full overflow-hidden rounded-full bg-slate-100", className)}
+      className={cn("relative h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800", className)}
       {...props}
     >
       <div

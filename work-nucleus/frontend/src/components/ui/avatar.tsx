@@ -50,7 +50,7 @@ const AvatarFallback = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTM
     <div
       ref={ref}
       className={cn(
-        "flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-cyan-500 font-bold text-white",
+        "flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-emerald-700 font-bold text-white",
         className
       )}
       {...props}

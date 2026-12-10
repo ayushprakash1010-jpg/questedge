@@ -106,7 +106,7 @@ function WorkspaceShell({
       <div className="flex h-screen print:h-auto print:block print:overflow-visible">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-50 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg ring-2 ring-white ring-offset-2 ring-offset-indigo-600 outline-none transition-all"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-50 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-lg ring-2 ring-white ring-offset-2 ring-offset-emerald-700 outline-none transition-all"
         >
           Skip to main content
         </a>

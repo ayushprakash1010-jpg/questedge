@@ -64,10 +64,14 @@ export function MobileBottomNav({ userType = "company" }: { userType?: PortalRol
             ? pathname === tab.href
             : pathname === tab.href || pathname.startsWith(tab.href + "/");
           const count = actionBadges[tab.href] || 0;
+          // Paper 05a: amber = waiting on this user; solid amber-700 for
+          // time-boxed candidate consent (white text clears AA).
           const badgeTone =
             tab.href === "/candidate/referrals"
-              ? "bg-amber-500 text-white"
-              : config.badgeStyle;
+              ? "bg-amber-700 text-white dark:bg-amber-600"
+              : tab.href === "/candidates" || tab.href === "/recruiter/referrals"
+                ? "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
+                : config.badgeStyle;
 
           return (
             <Link
@@ -77,7 +81,7 @@ export function MobileBottomNav({ userType = "company" }: { userType?: PortalRol
               className={cn(
                 "relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
                 isActive
-                  ? config.accent
+                  ? cn(config.accent, "font-semibold")
                   : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               )}
             >
@@ -85,7 +89,7 @@ export function MobileBottomNav({ userType = "company" }: { userType?: PortalRol
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "absolute top-0 h-[2.5px] w-8 rounded-b-full",
+                    "absolute top-0 h-[3px] w-8 rounded-b-full",
                     config.activeBar
                   )}
                 />
@@ -95,7 +99,7 @@ export function MobileBottomNav({ userType = "company" }: { userType?: PortalRol
                 {count > 0 && (
                   <span
                     className={cn(
-                      "absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold shadow-2xs",
+                      "absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold shadow-2xs ring-2 ring-white dark:ring-slate-900",
                       badgeTone
                     )}
                   >

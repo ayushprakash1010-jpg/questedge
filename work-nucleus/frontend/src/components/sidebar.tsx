@@ -58,6 +58,8 @@ export interface NavItem {
   icon: React.ElementType;
   keywords?: string[];
   roles?: string[];
+  /** Renders the purple AI tag; purple is reserved for AI surfaces only. */
+  ai?: boolean;
 }
 
 export interface NavSection {
@@ -84,7 +86,7 @@ const companyNavSections: NavSection[] = [
         ? [{ label: "Assessments", href: "/assessments", icon: Code2, keywords: ["tests", "coding", "evaluation"], roles: ["ADMIN", "HR", "HIRING_MANAGER", "INTERVIEWER"] }]
         : []),
       ...(PORTAL_LAUNCH_FLAGS.company.resumeRanker
-        ? [{ label: "Resume Ranker", href: "/resume-ranker", icon: Trophy, keywords: ["ai", "scoring", "rank", "match"], roles: ["ADMIN", "HR", "HIRING_MANAGER", "INTERVIEWER"] }]
+        ? [{ label: "Resume Ranker", href: "/resume-ranker", icon: Trophy, keywords: ["ai", "scoring", "rank", "match"], roles: ["ADMIN", "HR", "HIRING_MANAGER", "INTERVIEWER"], ai: true }]
         : []),
       ...(PORTAL_LAUNCH_FLAGS.company.training
         ? [{ label: "Training", href: "/training", icon: BookOpen, keywords: ["interviewer training", "onboarding", "modules"] }]
@@ -190,20 +192,23 @@ export const roleConfig = {
     portalShortLabel: "Company",
     portalTitle: "Company Portal",
     portalSubtitle: "Hiring & Talent Pipeline",
-    accent: "text-indigo-600 dark:text-indigo-400",
+    // Deep Forest #0E3F2B ink / #E8F1EC subtle
+    accent: "text-forest-900 dark:text-emerald-300",
     activeBg:
-      "bg-indigo-50/90 text-indigo-700 font-semibold ring-1 ring-indigo-200/70 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-800/60",
-    activeBar: "bg-indigo-600 dark:bg-indigo-400",
-    dot: "bg-indigo-500",
-    dotPing: "bg-indigo-400",
+      "bg-forest-50 text-forest-900 font-semibold dark:bg-emerald-950/60 dark:text-emerald-300",
+    activeBar: "bg-forest-900 dark:bg-emerald-400",
+    dot: "bg-emerald-600",
+    dotPing: "bg-emerald-400",
     toggleHover:
-      "hover:border-indigo-300 hover:text-indigo-600 dark:hover:border-indigo-700 dark:hover:text-indigo-400",
-    railHoverBg: "group-hover/edge:bg-indigo-400/50 dark:group-hover/edge:bg-indigo-500/40",
-    cardGradient: "from-indigo-500 to-purple-600",
+      "hover:border-forest-200 hover:text-forest-900 dark:hover:border-emerald-800 dark:hover:text-emerald-300",
+    railHoverBg: "group-hover/edge:bg-emerald-600/40 dark:group-hover/edge:bg-emerald-500/40",
+    cardGradient: "from-forest-900 to-forest-900",
     cardStyle:
-      "border-indigo-200/90 bg-gradient-to-r from-indigo-50/90 via-indigo-50/60 to-purple-50/40 hover:border-indigo-300 dark:border-indigo-800/60 dark:from-indigo-950/50 dark:via-indigo-950/30 dark:to-purple-950/30 dark:hover:border-indigo-700",
+      "border-forest-100 bg-mint-50 hover:border-forest-200 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:hover:border-emerald-800",
     badgeStyle:
-      "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/70 dark:text-indigo-300",
+      "bg-forest-50 text-forest-900 dark:bg-emerald-950/70 dark:text-emerald-300",
+    chipStyle:
+      "bg-forest-900 text-white dark:bg-emerald-900 dark:text-emerald-50",
     PortalIcon: Building2,
   },
   recruiter: {
@@ -213,20 +218,23 @@ export const roleConfig = {
     portalShortLabel: "Talent Scouts",
     portalTitle: "Talent Scouts Portal",
     portalSubtitle: "Sourcing & Direct Apply",
-    accent: "text-sky-600 dark:text-sky-400",
+    // Deep Teal #0F766E ink / #F0FDFA subtle
+    accent: "text-teal-700 dark:text-teal-300",
     activeBg:
-      "bg-sky-50/90 text-sky-700 font-semibold ring-1 ring-sky-200/70 dark:bg-sky-950/60 dark:text-sky-300 dark:ring-sky-800/60",
-    activeBar: "bg-sky-600 dark:bg-sky-400",
-    dot: "bg-sky-500",
-    dotPing: "bg-sky-400",
+      "bg-teal-50 text-teal-700 font-semibold dark:bg-teal-950/60 dark:text-teal-300",
+    activeBar: "bg-teal-700 dark:bg-teal-400",
+    dot: "bg-teal-600",
+    dotPing: "bg-teal-400",
     toggleHover:
-      "hover:border-sky-300 hover:text-sky-600 dark:hover:border-sky-700 dark:hover:text-sky-400",
-    railHoverBg: "group-hover/edge:bg-sky-400/50 dark:group-hover/edge:bg-sky-500/40",
-    cardGradient: "from-sky-500 to-cyan-600",
+      "hover:border-teal-200 hover:text-teal-700 dark:hover:border-teal-800 dark:hover:text-teal-300",
+    railHoverBg: "group-hover/edge:bg-teal-600/40 dark:group-hover/edge:bg-teal-500/40",
+    cardGradient: "from-teal-700 to-teal-700",
     cardStyle:
-      "border-sky-200/90 bg-gradient-to-r from-sky-50/90 via-sky-50/60 to-cyan-50/40 hover:border-sky-300 dark:border-sky-800/60 dark:from-sky-950/50 dark:via-sky-950/30 dark:to-cyan-950/30 dark:hover:border-sky-700",
+      "border-teal-100 bg-teal-50 hover:border-teal-200 dark:border-teal-900/60 dark:bg-teal-950/30 dark:hover:border-teal-800",
     badgeStyle:
-      "bg-sky-100 text-sky-700 dark:bg-sky-900/70 dark:text-sky-300",
+      "bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300",
+    chipStyle:
+      "bg-teal-700 text-white dark:bg-teal-800 dark:text-teal-50",
     PortalIcon: Compass,
   },
   candidate: {
@@ -236,20 +244,23 @@ export const roleConfig = {
     portalShortLabel: "Candidate",
     portalTitle: "Candidate Portal",
     portalSubtitle: "Applications & Matches",
-    accent: "text-emerald-600 dark:text-emerald-400",
+    // Emerald #047857 ink / #ECFDF5 subtle
+    accent: "text-emerald-700 dark:text-emerald-400",
     activeBg:
-      "bg-emerald-50/90 text-emerald-700 font-semibold ring-1 ring-emerald-200/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/60",
-    activeBar: "bg-emerald-600 dark:bg-emerald-400",
+      "bg-emerald-50 text-emerald-700 font-semibold dark:bg-emerald-950/60 dark:text-emerald-300",
+    activeBar: "bg-emerald-700 dark:bg-emerald-400",
     dot: "bg-emerald-500",
     dotPing: "bg-emerald-400",
     toggleHover:
-      "hover:border-emerald-300 hover:text-emerald-600 dark:hover:border-emerald-700 dark:hover:text-emerald-400",
-    railHoverBg: "group-hover/edge:bg-emerald-400/50 dark:group-hover/edge:bg-emerald-500/40",
-    cardGradient: "from-emerald-500 to-teal-600",
+      "hover:border-emerald-200 hover:text-emerald-700 dark:hover:border-emerald-800 dark:hover:text-emerald-300",
+    railHoverBg: "group-hover/edge:bg-emerald-500/40 dark:group-hover/edge:bg-emerald-500/40",
+    cardGradient: "from-emerald-700 to-emerald-700",
     cardStyle:
-      "border-emerald-200/90 bg-gradient-to-r from-emerald-50/90 via-emerald-50/60 to-teal-50/40 hover:border-emerald-300 dark:border-emerald-800/60 dark:from-emerald-950/50 dark:via-emerald-950/30 dark:to-teal-950/30 dark:hover:border-emerald-700",
+      "border-emerald-100 bg-emerald-50 hover:border-emerald-200 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:hover:border-emerald-800",
     badgeStyle:
-      "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/70 dark:text-emerald-300",
+      "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300",
+    chipStyle:
+      "bg-emerald-700 text-white dark:bg-emerald-800 dark:text-emerald-50",
     PortalIcon: UserCircle,
   },
 } as const;
@@ -451,66 +462,68 @@ function getSectionPillColors(
   sectionTitle?: string,
   isPortal = false
 ): SectionPillColors {
+  // Talent Scouts — Deep Teal family
   if (role === "recruiter") {
     if (isPortal) {
       return {
-        bgColor: "#0369a1",
-        shadow: "0 12px 28px -6px rgba(3, 105, 161, 0.45)",
+        bgColor: "#134e4a",
+        shadow: "0 12px 28px -6px rgba(19, 78, 74, 0.45)",
       };
     }
     if (sectionTitle === "Account") {
       return {
-        bgColor: "#4f46e5",
-        shadow: "0 12px 28px -6px rgba(79, 70, 229, 0.45)",
+        bgColor: "#115e59",
+        shadow: "0 12px 28px -6px rgba(17, 94, 89, 0.45)",
       };
     }
     return {
-      bgColor: "#0284c7",
-      shadow: "0 12px 28px -6px rgba(2, 132, 199, 0.45)",
+      bgColor: "#0f766e",
+      shadow: "0 12px 28px -6px rgba(15, 118, 110, 0.45)",
     };
   }
 
+  // Candidate — Emerald family
   if (role === "candidate") {
     if (isPortal) {
       return {
-        bgColor: "#047857",
-        shadow: "0 12px 28px -6px rgba(4, 120, 87, 0.45)",
+        bgColor: "#064e3b",
+        shadow: "0 12px 28px -6px rgba(6, 78, 59, 0.45)",
       };
     }
     if (sectionTitle === "Account") {
       return {
-        bgColor: "#0d9488",
-        shadow: "0 12px 28px -6px rgba(13, 148, 136, 0.45)",
+        bgColor: "#065f46",
+        shadow: "0 12px 28px -6px rgba(6, 95, 70, 0.45)",
       };
     }
     return {
-      bgColor: "#059669",
-      shadow: "0 12px 28px -6px rgba(5, 150, 105, 0.45)",
+      bgColor: "#047857",
+      shadow: "0 12px 28px -6px rgba(4, 120, 87, 0.45)",
     };
   }
 
-  // Company
+  // Company — Deep Forest family
   if (isPortal) {
     return {
-      bgColor: "#4338ca",
-      shadow: "0 12px 28px -6px rgba(67, 56, 202, 0.45)",
+      bgColor: "#0a2f20",
+      shadow: "0 12px 28px -6px rgba(10, 47, 32, 0.45)",
     };
   }
   if (sectionTitle === "Operations" || sectionTitle === "HR & Operations") {
     return {
-      bgColor: "#0891b2",
-      shadow: "0 12px 28px -6px rgba(8, 145, 178, 0.45)",
+      bgColor: "#065f46",
+      shadow: "0 12px 28px -6px rgba(6, 95, 70, 0.45)",
     };
   }
   if (sectionTitle === "Organization") {
     return {
-      bgColor: "#7c3aed",
-      shadow: "0 12px 28px -6px rgba(124, 58, 237, 0.45)",
+      bgColor: "#047857",
+      shadow: "0 12px 28px -6px rgba(4, 120, 87, 0.45)",
     };
   }
   return {
-    bgColor: "#4f46e5",
-    shadow: "0 12px 28px -6px rgba(79, 70, 229, 0.45)",
+    bgColor: "#0e3f2b",
+    shadow: "0 12px 28px -6px rgba(14, 63, 43, 0.45)",
   };
 }
 
@@ -520,6 +533,7 @@ interface FloatingTooltipState {
   label: string;
   section?: string;
   badge?: number;
+  badgeClass?: string;
   shortcut?: string;
   placement?: "right" | "bottom";
   top: number;
@@ -531,6 +545,7 @@ interface HoverPillState {
   section?: string;
   icon: React.ElementType;
   badge?: number;
+  badgeClass?: string;
   bgColor: string;
   shadow: string;
   isActive?: boolean;
@@ -864,6 +879,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           label: data.label,
           section: data.section,
           badge: data.badge,
+          badgeClass: data.badgeClass,
         });
       }
     },
@@ -875,26 +891,38 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
     hideFloatingTooltip();
   }, [hideFloatingTooltip, scheduleHideNavHover]);
 
+  // Paper 05a chrome rules: amber only when the count is waiting on this user,
+  // dark emerald for unread notifications, slate for informational counts.
   const getItemBadge = (href: string) => {
     if (href === "/notifications") {
       return {
         count: unreadCount,
-        pillClass: "bg-rose-500 text-white",
-        dotClass: "bg-rose-500",
+        pillClass: "bg-emerald-700 text-white dark:bg-emerald-600",
+        dotClass: "bg-emerald-600",
       };
     }
     const count = actionBadges[href] || 0;
     if (href === "/candidate/referrals") {
+      // Time-boxed consent requests: solid amber (white text clears AA on amber-700).
       return {
         count,
-        pillClass: "bg-amber-500 text-white",
+        pillClass: "bg-amber-700 text-white dark:bg-amber-600",
+        dotClass: "bg-amber-600",
+      };
+    }
+    if (href === "/candidates" || href === "/recruiter/referrals") {
+      return {
+        count,
+        pillClass:
+          "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300",
         dotClass: "bg-amber-500",
       };
     }
     return {
       count,
-      pillClass: config.badgeStyle,
-      dotClass: config.dot,
+      pillClass:
+        "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+      dotClass: "bg-slate-400",
     };
   };
 
@@ -1013,7 +1041,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                   aria-expanded={!sectionCollapsed}
                   className="group/sec flex w-full items-center justify-between rounded-md px-2.5 py-1 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60"
                 >
-                  <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 group-hover/sec:text-slate-700 dark:text-slate-400 dark:group-hover/sec:text-slate-200">
+                  <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.02em] text-slate-500 group-hover/sec:text-slate-700 dark:text-slate-400 dark:group-hover/sec:text-slate-200">
                     <span>{title}</span>
                     {sectionCollapsed && hasActiveChild && (
                       <span
@@ -1068,6 +1096,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                                   icon: item.icon,
                                   isActive,
                                   badge: badge.count > 0 ? badge.count : undefined,
+                                  badgeClass: badge.pillClass,
                                 })
                               : undefined
                           }
@@ -1081,6 +1110,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                                   icon: item.icon,
                                   isActive,
                                   badge: badge.count > 0 ? badge.count : undefined,
+                                  badgeClass: badge.pillClass,
                                 })
                               : undefined
                           }
@@ -1126,7 +1156,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                               <span
                                 aria-label={`${badge.count} pending`}
                                 className={cn(
-                                  "absolute -right-1 -top-1 flex h-2.5 w-2.5 items-center justify-center rounded-full ring-2 ring-white dark:ring-slate-900",
+                                  "absolute -right-0.5 -top-0.5 h-[7px] w-[7px] rounded-full ring-[1.5px] ring-white dark:ring-slate-900",
                                   badge.dotClass
                                 )}
                               />
@@ -1136,6 +1166,14 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                           {!collapsed && (
                             <>
                               <span className="flex-1 truncate">{item.label}</span>
+                              {item.ai && badge.count === 0 && (
+                                <span
+                                  aria-label="AI feature"
+                                  className="ml-auto inline-flex h-[18px] items-center rounded-full bg-purple-50 px-1.5 font-mono text-[10px] font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
+                                >
+                                  AI
+                                </span>
+                              )}
                               {badge.count > 0 && (
                                 <span
                                   className={cn(
@@ -1470,7 +1508,12 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           >
             <hoveredNav.icon className="h-[19px] w-[19px] text-white drop-shadow-2xs transition-transform duration-150" />
             {hoveredNav.badge && hoveredNav.badge > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-slate-900">
+              <span
+                className={cn(
+                  "absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold ring-2 ring-white dark:ring-slate-900",
+                  hoveredNav.badgeClass ?? "bg-emerald-700 text-white"
+                )}
+              >
                 {hoveredNav.badge > 99 ? "99+" : hoveredNav.badge}
               </span>
             )}
@@ -1513,7 +1556,12 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
             )}
           </div>
           {tooltip.badge && tooltip.badge > 0 && (
-            <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+            <span
+              className={cn(
+                "inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold",
+                tooltip.badgeClass ?? "bg-emerald-700 text-white"
+              )}
+            >
               {tooltip.badge > 99 ? "99+" : tooltip.badge}
             </span>
           )}
