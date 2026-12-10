@@ -3,7 +3,12 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { getCandidateApplyState, getMandateDeadlineState } from "@/lib/mandate-utils";
+import {
+  formatCompensationRange,
+  formatRequiredExperience,
+  getCandidateApplyState,
+  getMandateDeadlineState,
+} from "@/lib/mandate-utils";
 import { formatWebsiteDisplay, getSafeExternalUrl } from "@/lib/organization-utils";
 import { cn } from "@/lib/utils";
 import { ShareMandateButton } from "./share-mandate-button";
@@ -225,6 +230,8 @@ export function MandateCard({
     : null;
 
   const { isDeadlinePassed, deadlineText } = getMandateDeadlineState(applicationDeadline);
+  const formattedExperience = formatRequiredExperience(requiredExperience);
+  const compensationLabel = formatCompensationRange(compensationMin, compensationMax, currency);
   const safeWebsite = getSafeExternalUrl(organization?.website);
   const companyPreview = viewAs !== "company" ? organization?.description?.trim() || "" : "";
   const hasActionBar = viewAs === "candidate" || viewAs === "recruiter";
@@ -311,6 +318,7 @@ export function MandateCard({
           {showShareButton && (
             <ShareMandateButton
               variant="icon"
+              shareContext={viewAs}
               mandate={{
                 id,
                 publicSlug,
@@ -413,41 +421,61 @@ export function MandateCard({
         )}
       </div>
 
-      {/* Reward & stats row */}
-      <div
-        className={cn(
-          "mt-auto flex flex-wrap items-center justify-between gap-2",
-          hasActionBar ? "pt-1" : "pt-3 border-t border-slate-100"
-        )}
-      >
-        <div className="flex flex-wrap items-center gap-2.5">
-          {referralRewardAmount && referralRewardAmount > 0 ? (
-            <RewardBadge
-              amount={referralRewardAmount}
-              rewardType={referralRewardType}
-              currency={currency}
-              compensationMin={compensationMin}
-              compensationMax={compensationMax}
-            />
-          ) : (
-            <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-500">
-              No referral reward
-            </span>
+      {/* Compensation (Candidate) or Reward & stats row (Company / Scout) */}
+      {(viewAs !== "candidate" || compensationLabel || formattedExperience) && (
+        <div
+          className={cn(
+            "mt-auto flex flex-wrap items-center justify-between gap-2",
+            hasActionBar ? "pt-1" : "pt-3 border-t border-slate-100"
           )}
-          {referralCount !== undefined && (
-            <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
-              <Users className="h-3 w-3 text-sky-500" />
-              {referralCount} referral{referralCount === 1 ? "" : "s"}
-            </span>
-          )}
-          {recruiterCount !== undefined && (
-            <span className="text-xs text-slate-400 flex items-center gap-1">
-              <Users className="h-3 w-3" />
-              {recruiterCount} scout{recruiterCount === 1 ? "" : "s"}
-            </span>
-          )}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            {viewAs === "candidate" ? (
+              <>
+                {compensationLabel && (
+                  <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                    {compensationLabel} CTC
+                  </span>
+                )}
+                {formattedExperience && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                    <Clock className="h-3 w-3 text-slate-400" />
+                    {formattedExperience}
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                {referralRewardAmount && referralRewardAmount > 0 ? (
+                  <RewardBadge
+                    amount={referralRewardAmount}
+                    rewardType={referralRewardType}
+                    currency={currency}
+                    compensationMin={compensationMin}
+                    compensationMax={compensationMax}
+                  />
+                ) : (
+                  <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-500">
+                    No referral reward
+                  </span>
+                )}
+                {referralCount !== undefined && (
+                  <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
+                    <Users className="h-3 w-3 text-sky-500" />
+                    {referralCount} referral{referralCount === 1 ? "" : "s"}
+                  </span>
+                )}
+                {recruiterCount !== undefined && (
+                  <span className="text-xs text-slate-400 flex items-center gap-1">
+                    <Users className="h-3 w-3" />
+                    {recruiterCount} scout{recruiterCount === 1 ? "" : "s"}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Dedicated action bar based on viewAs */}
       {hasActionBar && (

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { formatMandateRewardLabel, respondToConsent } from "@/lib/marketplace-api";
+import { respondToConsent } from "@/lib/marketplace-api";
 import { getClientApiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { BrandLoader } from "@/components/ui/brand-loader";
@@ -239,21 +239,6 @@ export default function ConsentPage() {
                 ))}
               </ul>
             </div>
-
-            {/* Reward info */}
-            {Number(mandate.referralRewardAmount) > 0 && (
-              <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800 flex items-center gap-2">
-                🏆 The talent scout earns{" "}
-                <strong>
-                  {formatMandateRewardLabel(
-                    mandate.referralRewardAmount,
-                    mandate.referralRewardType,
-                    mandate.currency,
-                  )}
-                </strong>{" "}
-                if you are successfully hired
-              </div>
-            )}
 
             {consent && consent.status !== "PENDING" ? (
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-center space-y-1.5">

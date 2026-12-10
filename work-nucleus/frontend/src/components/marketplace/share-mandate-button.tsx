@@ -24,7 +24,10 @@ import {
   formatMandateRewardLabel,
   getMandateShareUrl,
 } from "@/lib/marketplace-api";
-import { getMandateDeadlineState } from "@/lib/mandate-utils";
+import {
+  formatRequiredExperience,
+  getMandateDeadlineState,
+} from "@/lib/mandate-utils";
 import {
   buildUtmShareUrl,
   trackAnalyticsEvent,
@@ -58,6 +61,7 @@ interface ShareMandateButtonProps {
   label?: string;
   className?: string;
   onStopPropagation?: boolean;
+  shareContext?: "company" | "recruiter" | "candidate" | "public";
 }
 
 export function ShareMandateButton({
@@ -66,6 +70,7 @@ export function ShareMandateButton({
   label = "Share",
   className,
   onStopPropagation = true,
+  shareContext = "public",
 }: ShareMandateButtonProps) {
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"share" | "qr">("share");
@@ -149,10 +154,12 @@ export function ShareMandateButton({
     mandate.currency,
   );
 
+  const formattedExperience = formatRequiredExperience(mandate.requiredExperience);
+
   const metaLine = [
     mandate.location,
     mandate.workModel,
-    mandate.requiredExperience,
+    formattedExperience,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -163,7 +170,11 @@ export function ShareMandateButton({
       : "";
 
   const ctaLine =
-    mandate.acceptsDirectApply === false
+    shareContext === "candidate"
+      ? mandate.acceptsDirectApply === false
+        ? `Know a great fit for this team? View role details:`
+        : `Check out this open role or apply directly:`
+      : mandate.acceptsDirectApply === false
       ? `Refer a trusted candidate${rewardLabel ? ` (Bounty: ${rewardLabel})` : ""}:`
       : mandate.acceptsReferrals !== false && rewardLabel
       ? `Apply directly or refer someone great (Scout bounty: ${rewardLabel}):`

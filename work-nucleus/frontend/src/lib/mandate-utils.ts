@@ -112,3 +112,62 @@ export function getCandidateApplyState(params: {
     isReferralOnly,
   };
 }
+
+/** Formats bare numeric experience values like "5" or "3-5" as "5 yrs exp" / "3-5 yrs exp". */
+export function formatRequiredExperience(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d+(?:\s*[-–—]\s*\d+)?\+?$/.test(trimmed)) {
+    const normalized = trimmed.replace(/\s*[-–—]\s*/g, "–");
+    return `${normalized} yrs exp`;
+  }
+  return trimmed;
+}
+
+function getSymbolForCurrency(currency?: string | null): string {
+  switch ((currency || "INR").toUpperCase()) {
+    case "USD":
+      return "$";
+    case "GBP":
+      return "£";
+    case "EUR":
+      return "€";
+    default:
+      return "₹";
+  }
+}
+
+function formatCompactMoney(amount: number, currency?: string | null): string {
+  const symbol = getSymbolForCurrency(currency);
+  const code = (currency || "INR").toUpperCase();
+
+  if (code === "INR" && amount >= 100000) {
+    const lakhs = amount / 100000;
+    const formatted = Number.isInteger(lakhs) ? String(lakhs) : lakhs.toFixed(1);
+    return `${symbol}${formatted}L`;
+  }
+  if (code !== "INR" && amount >= 1000) {
+    const thousands = amount / 1000;
+    const formatted = Number.isInteger(thousands)
+      ? String(thousands)
+      : thousands.toFixed(1);
+    return `${symbol}${formatted}k`;
+  }
+  return `${symbol}${amount.toLocaleString("en-IN")}`;
+}
+
+export function formatCompensationRange(
+  min?: number | string | null,
+  max?: number | string | null,
+  currency?: string | null,
+): string | null {
+  const minVal = min != null ? Number(min) : 0;
+  const maxVal = max != null ? Number(max) : 0;
+  if (minVal > 0 && maxVal > 0) {
+    return `${formatCompactMoney(minVal, currency)}–${formatCompactMoney(maxVal, currency)}`;
+  }
+  if (minVal > 0) return `From ${formatCompactMoney(minVal, currency)}`;
+  if (maxVal > 0) return `Up to ${formatCompactMoney(maxVal, currency)}`;
+  return null;
+}
