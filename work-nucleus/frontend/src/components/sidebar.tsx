@@ -909,14 +909,14 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       {/* Logo Header */}
       <div
         className={cn(
-          "flex shrink-0 items-center overflow-hidden border-b border-slate-200/70 dark:border-slate-800/80 transition-[padding] duration-200",
-          collapsed ? "justify-center px-2" : "justify-between px-4"
+          "flex shrink-0 items-center justify-between overflow-hidden border-b border-slate-200/70 dark:border-slate-800/80 transition-[padding] duration-200",
+          collapsed ? "pl-[17px] pr-2" : "px-4"
         )}
         style={{ height: "var(--topbar-height)" }}
       >
         <QuestEdgeLogo
           href={homeHref}
-          variant={collapsed ? "icon" : "full"}
+          collapsed={collapsed}
           theme="auto"
           size="md"
           priority
