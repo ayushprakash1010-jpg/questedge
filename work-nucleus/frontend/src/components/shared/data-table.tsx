@@ -90,7 +90,7 @@ export const DataTableRow = React.forwardRef<HTMLTableRowElement, DataTableRowPr
       className={cn(
         "transition-colors",
         onClick && "cursor-pointer",
-        selected ? "bg-indigo-50/60 dark:bg-indigo-950/40" : onClick ? "hover:bg-slate-50 dark:hover:bg-slate-800/50" : undefined,
+        selected ? "bg-emerald-50/70 dark:bg-emerald-950/30" : onClick ? "hover:bg-mint-50 dark:hover:bg-slate-800/50" : undefined,
         className
       )}
       {...props}

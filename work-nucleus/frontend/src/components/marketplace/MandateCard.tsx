@@ -25,6 +25,7 @@ import {
   Globe,
   ExternalLink,
   ChevronRight,
+  Trophy,
 } from "lucide-react";
 
 export type MandateStatus = "DRAFT" | "ACTIVE" | "PAUSED" | "FILLED" | "CLOSED";
@@ -75,11 +76,11 @@ interface MandateCardProps {
 }
 
 const statusConfig: Record<MandateStatus, { label: string; className: string }> = {
-  DRAFT: { label: "Draft", className: "bg-slate-100 text-slate-600 border-slate-200" },
-  ACTIVE: { label: "Active", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  PAUSED: { label: "Paused", className: "bg-amber-50 text-amber-700 border-amber-200" },
-  FILLED: { label: "Filled", className: "bg-blue-50 text-blue-700 border-blue-200" },
-  CLOSED: { label: "Closed", className: "bg-red-50 text-red-600 border-red-200" },
+  DRAFT: { label: "Draft", className: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700" },
+  ACTIVE: { label: "Active", className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900" },
+  PAUSED: { label: "Paused", className: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900/60" },
+  FILLED: { label: "Filled", className: "bg-forest-50 text-forest-900 border-forest-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-900" },
+  CLOSED: { label: "Closed", className: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60" },
 };
 
 export function MandateStatusBadge({
@@ -91,7 +92,7 @@ export function MandateStatusBadge({
 }) {
   if (isDeadlinePassed && status === "ACTIVE") {
     return (
-      <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+      <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
         Deadline Passed
       </span>
     );
@@ -111,7 +112,7 @@ export function MandateStatusBadge({
 }
 
 const REWARD_BADGE_CLASS =
-  "inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-700 group-hover:bg-amber-100 transition-colors";
+  "inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 group-hover:bg-emerald-100 transition-colors dark:bg-emerald-950/50 dark:border-emerald-900 dark:text-emerald-300 dark:group-hover:bg-emerald-950";
 
 export function RewardBadge({
   amount,
@@ -155,7 +156,7 @@ export function RewardBadge({
 
     return (
       <span className={REWARD_BADGE_CLASS}>
-        <span className="text-amber-500">🏆</span>
+        <Trophy aria-hidden="true" className="h-3 w-3 shrink-0" />
         {amount}% of CTC{estRange}
       </span>
     );
@@ -169,7 +170,7 @@ export function RewardBadge({
 
   return (
     <span className={REWARD_BADGE_CLASS}>
-      <span className="text-amber-500">🏆</span>
+      <Trophy aria-hidden="true" className="h-3 w-3 shrink-0" />
       {formatted} reward
     </span>
   );
@@ -179,7 +180,7 @@ export function SkillChip({ skill }: { skill: string }) {
   return (
     <span
       title={skill}
-      className="inline-flex items-center max-w-[175px] rounded-md bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
+      className="inline-flex items-center max-w-[175px] rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
     >
       <span className="truncate">{skill}</span>
     </span>
@@ -247,9 +248,9 @@ export function MandateCard({
   return (
     <Card
       className={cn(
-        "group relative flex flex-col gap-3 p-5 cursor-pointer border border-slate-200 bg-white rounded-xl",
+        "group relative flex flex-col gap-3 p-5 cursor-pointer border border-slate-200 bg-white rounded-xl dark:border-slate-800 dark:bg-slate-900",
         "transition-all duration-200 ease-out",
-        "hover:border-indigo-200 hover:shadow-[0_4px_24px_rgba(79,70,229,0.08)] hover:-translate-y-0.5",
+        "hover:border-emerald-200 hover:shadow-[0_4px_24px_rgba(4,120,87,0.08)] hover:-translate-y-0.5 dark:hover:border-emerald-800",
         onClick && "cursor-pointer"
       )}
       onClick={() => onClick?.(id)}
@@ -258,20 +259,20 @@ export function MandateCard({
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-x-2 gap-y-1 mb-1 flex-wrap">
-            <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
+            <span className="text-xs text-slate-500 font-medium flex items-center gap-1 dark:text-slate-400">
               <Building2 className="h-3 w-3 shrink-0" />
               {organization?.name || "Company"}
             </span>
             {organization?.industry &&
               organization.industry.toLowerCase() !== "general" && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                  <span className="text-slate-300">·</span>
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="text-slate-300 dark:text-slate-600">·</span>
                   <span>{organization.industry}</span>
                 </span>
               )}
             {department && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                <span className="text-slate-300">·</span>
+              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-slate-300 dark:text-slate-600">·</span>
                 <span>{department}</span>
               </span>
             )}
@@ -282,7 +283,7 @@ export function MandateCard({
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
                 title={`Visit ${formatWebsiteDisplay(safeWebsite)}`}
-                className="inline-flex items-center gap-1 rounded-md border border-indigo-100 bg-indigo-50/70 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 transition-colors"
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-100 bg-emerald-50/70 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 transition-colors dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
               >
                 <Globe className="h-2.5 w-2.5 shrink-0" />
                 <span className="truncate max-w-[130px]">{formatWebsiteDisplay(safeWebsite)}</span>
@@ -294,22 +295,22 @@ export function MandateCard({
                 className={cn(
                   "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border",
                   aiMatchScore >= 80
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900"
                     : aiMatchScore >= 65
-                    ? "bg-blue-50 text-blue-700 border-blue-200"
-                    : "bg-amber-50 text-amber-700 border-amber-200"
+                    ? "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-900"
+                    : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900/60"
                 )}
               >
-                <Sparkles className="h-2.5 w-2.5 text-indigo-500" />
+                <Sparkles className="h-2.5 w-2.5 text-purple-600 dark:text-purple-300" />
                 {aiMatchScore}% Match
               </span>
             )}
           </div>
-          <h3 className="font-semibold text-slate-900 text-base leading-tight truncate group-hover:text-indigo-700 transition-colors">
+          <h3 className="font-semibold text-slate-900 text-base leading-tight truncate group-hover:text-emerald-700 transition-colors dark:text-slate-100 dark:group-hover:text-emerald-400">
             {title}
           </h3>
           {companyPreview && (
-            <p className="mt-1 text-xs text-slate-500 line-clamp-1">
+            <p className="mt-1 text-xs text-slate-500 line-clamp-1 dark:text-slate-400">
               {companyPreview}
             </p>
           )}
@@ -352,8 +353,8 @@ export function MandateCard({
               className={cn(
                 "inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors",
                 isSaved
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
-                  : "border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-700"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
               )}
             >
               <Bookmark className={cn("h-3.5 w-3.5", isSaved && "fill-current")} />
@@ -364,7 +365,7 @@ export function MandateCard({
       </div>
 
       {/* Meta row */}
-      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
         {location && (
           <span className="flex items-center gap-1">
             <MapPin className="h-3.5 w-3.5" />
@@ -389,20 +390,20 @@ export function MandateCard({
               <span
                 className={cn(
                   "flex items-center gap-1 font-medium",
-                  isDeadlinePassed ? "text-red-600" : "text-amber-600"
+                  isDeadlinePassed ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400"
                 )}
               >
                 <Clock className="h-3 w-3" />
                 {deadlineText}
               </span>
             ) : (
-              <span className="flex items-center gap-1 text-slate-400">
+              <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
                 <Clock className="h-3 w-3" />
                 No deadline
               </span>
             )}
             {publishedDateStr && (
-              <span className="flex items-center gap-1 text-slate-400">
+              <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
                 <Calendar className="h-3 w-3" />
                 Posted {publishedDateStr}
               </span>
@@ -417,7 +418,7 @@ export function MandateCard({
           <SkillChip key={skill} skill={skill} />
         ))}
         {overflowCount > 0 && (
-          <span className="text-xs text-slate-400 font-medium">+{overflowCount} more</span>
+          <span className="text-xs text-slate-500 font-medium dark:text-slate-400">+{overflowCount} more</span>
         )}
       </div>
 
@@ -426,20 +427,20 @@ export function MandateCard({
         <div
           className={cn(
             "mt-auto flex flex-wrap items-center justify-between gap-2",
-            hasActionBar ? "pt-1" : "pt-3 border-t border-slate-100"
+            hasActionBar ? "pt-1" : "pt-3 border-t border-slate-100 dark:border-slate-800"
           )}
         >
           <div className="flex flex-wrap items-center gap-2">
             {viewAs === "candidate" ? (
               <>
                 {compensationLabel && (
-                  <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                  <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-900 dark:text-emerald-300">
                     {compensationLabel} CTC
                   </span>
                 )}
                 {formattedExperience && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                    <Clock className="h-3 w-3 text-slate-400" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300">
+                    <Clock className="h-3 w-3 text-slate-500 dark:text-slate-400" />
                     {formattedExperience}
                   </span>
                 )}
@@ -455,18 +456,18 @@ export function MandateCard({
                     compensationMax={compensationMax}
                   />
                 ) : (
-                  <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-500">
+                  <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400">
                     No referral reward
                   </span>
                 )}
                 {referralCount !== undefined && (
-                  <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
-                    <Users className="h-3 w-3 text-sky-500" />
+                  <span className="text-xs text-slate-500 font-medium flex items-center gap-1 dark:text-slate-400">
+                    <Users className="h-3 w-3 text-teal-600 dark:text-teal-400" />
                     {referralCount} referral{referralCount === 1 ? "" : "s"}
                   </span>
                 )}
                 {recruiterCount !== undefined && (
-                  <span className="text-xs text-slate-400 flex items-center gap-1">
+                  <span className="text-xs text-slate-500 flex items-center gap-1 dark:text-slate-400">
                     <Users className="h-3 w-3" />
                     {recruiterCount} scout{recruiterCount === 1 ? "" : "s"}
                   </span>
@@ -480,7 +481,7 @@ export function MandateCard({
       {/* Dedicated action bar based on viewAs */}
       {hasActionBar && (
         <div
-          className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-100"
+          className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800"
           onClick={(e) => e.stopPropagation()}
         >
           {viewAs === "recruiter" && (
@@ -493,8 +494,8 @@ export function MandateCard({
                   className={cn(
                     "h-7 px-2.5 text-xs font-semibold transition-all",
                     isApplied
-                      ? "bg-slate-100 border border-slate-200 text-slate-500 cursor-default"
-                      : "border-indigo-200 text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 hover:border-indigo-300"
+                      ? "bg-slate-100 border border-slate-200 text-slate-500 cursor-default dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400"
+                      : "border-emerald-200 text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
                   )}
                   onClick={() => onApply?.(id)}
                 >
@@ -507,8 +508,8 @@ export function MandateCard({
                 className={cn(
                   "h-7 px-3 text-xs font-semibold transition-all",
                   isJoined
-                    ? "border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
-                    : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm hover:shadow"
+                    ? "border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    : "bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm hover:shadow dark:hover:bg-emerald-600"
                 )}
                 onClick={() => onJoin?.(id)}
               >
@@ -530,7 +531,7 @@ export function MandateCard({
                   size="sm"
                   variant="outline"
                   title="View company profile, requirements & AI match"
-                  className="h-7 px-2.5 text-xs font-semibold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 hover:border-indigo-300 transition-all"
+                  className="h-7 px-2.5 text-xs font-semibold border-emerald-200 text-emerald-800 bg-emerald-50/50 hover:bg-emerald-100 hover:border-emerald-300 transition-all dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
                   onClick={() => onClick(id)}
                 >
                   <span>Details</span>
@@ -544,8 +545,8 @@ export function MandateCard({
                     className={cn(
                       "h-7 px-2.5 text-xs font-semibold transition-all",
                       isSaved
-                        ? "border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
-                        : "border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                        ? "border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                        : "border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                     )}
                     onClick={() => onSave(id)}
                   >
@@ -560,8 +561,8 @@ export function MandateCard({
                 className={cn(
                   "h-7 px-3 text-xs font-semibold shadow-xs transition-all",
                   candidateApplyState.disabled
-                    ? "bg-slate-100 border border-slate-200 text-slate-500 cursor-default"
-                    : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-100"
+                    ? "bg-slate-100 border border-slate-200 text-slate-500 cursor-default dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400"
+                    : "bg-emerald-700 hover:bg-emerald-800 text-white dark:hover:bg-emerald-600"
                 )}
                 onClick={() => onApply?.(id)}
               >
