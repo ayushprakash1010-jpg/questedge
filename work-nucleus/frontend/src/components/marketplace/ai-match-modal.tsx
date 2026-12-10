@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Building2,
   Calendar,
-  IndianRupee,
   Loader2,
   Clock,
 } from "lucide-react";
@@ -26,7 +25,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
-import { getCandidateApplyState } from "@/lib/mandate-utils";
+import {
+  formatCompensationRange,
+  formatRequiredExperience,
+  getCandidateApplyState,
+} from "@/lib/mandate-utils";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
 
 interface AiMatchModalProps {
@@ -178,25 +181,15 @@ export function AiMatchModal({
                   {mandate.location} ({mandate.workModel || "Flexible"})
                 </span>
               )}
-              {mandate.requiredExperience && (
+              {formatRequiredExperience(mandate.requiredExperience) && (
                 <span className="flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5 text-slate-400" />
-                  {mandate.requiredExperience}
+                  {formatRequiredExperience(mandate.requiredExperience)}
                 </span>
               )}
-              {mandate.referralRewardAmount && (
-                <span className="flex items-center gap-1 text-amber-400 font-semibold">
-                  {mandate.referralRewardType === "PERCENTAGE" ? (
-                    <>
-                      <span>🏆</span>
-                      {mandate.referralRewardAmount}% of CTC Referral Reward
-                    </>
-                  ) : (
-                    <>
-                      <IndianRupee className="h-3.5 w-3.5" />
-                      {Number(mandate.referralRewardAmount).toLocaleString("en-IN")} Referral Reward
-                    </>
-                  )}
+              {formatCompensationRange(mandate.compensationMin, mandate.compensationMax, mandate.currency) && (
+                <span className="flex items-center gap-1 text-emerald-300 font-semibold">
+                  {formatCompensationRange(mandate.compensationMin, mandate.compensationMax, mandate.currency)} CTC
                 </span>
               )}
             </div>
@@ -466,6 +459,7 @@ export function AiMatchModal({
             <ShareMandateButton
               variant="outline"
               label="Share"
+              shareContext="candidate"
               mandate={mandate}
             />
           </div>

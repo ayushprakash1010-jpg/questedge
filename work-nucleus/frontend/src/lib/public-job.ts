@@ -1,7 +1,10 @@
 import { getApiUrl } from "@/lib/api-url";
 import type { PublicOrganizationProfile } from "@/lib/organization-utils";
-import { getMandateDeadlineState } from "@/lib/mandate-utils";
-import { formatCompensationRange } from "@/components/landing/shared/public-mandates";
+import {
+  formatCompensationRange,
+  formatRequiredExperience,
+  getMandateDeadlineState,
+} from "@/lib/mandate-utils";
 import { formatMandateRewardLabel, type Mandate } from "@/lib/marketplace-api";
 
 export interface UnifiedPublicJob {
@@ -73,7 +76,7 @@ export function normalizeMandateToPublicJob(m: Mandate): UnifiedPublicJob {
     location: m.location ?? null,
     workModel: m.workModel ?? null,
     employmentType: m.employmentType ?? null,
-    requiredExperience: m.requiredExperience ?? null,
+    requiredExperience: formatRequiredExperience(m.requiredExperience),
     educationRequirement: m.educationRequirement ?? null,
     numberOfOpenings: m.numberOfOpenings ?? 1,
     compensationMin: compMin,

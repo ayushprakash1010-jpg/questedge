@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  formatMandateRewardLabel,
   getCandidateProfile,
   getMyApplications,
   getPendingConsents,
   getSavedJobs,
   respondToConsent,
 } from "@/lib/marketplace-api";
+import { formatCompensationRange } from "@/lib/mandate-utils";
 import {
   getApplicationStatusMeta,
   getReferralStatusMeta,
@@ -115,6 +115,11 @@ function ConsentCard({
 function SavedJobRow({ job }: { job: any }) {
   const mandate = job.mandate;
   if (!mandate) return null;
+  const compLabel = formatCompensationRange(
+    mandate.compensationMin,
+    mandate.compensationMax,
+    mandate.currency,
+  );
   return (
     <Link
       href="/candidate/jobs"
@@ -129,13 +134,8 @@ function SavedJobRow({ job }: { job: any }) {
         </p>
         <p className="truncate text-[11px] text-slate-400">
           {mandate.organization?.name}
-          {Number(mandate.referralRewardAmount) > 0
-            ? ` · ${formatMandateRewardLabel(
-                mandate.referralRewardAmount,
-                mandate.referralRewardType,
-                mandate.currency,
-              )} reward`
-            : ""}
+          {mandate.location ? ` · ${mandate.location}` : ""}
+          {compLabel ? ` · ${compLabel} CTC` : ""}
         </p>
       </div>
       <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />

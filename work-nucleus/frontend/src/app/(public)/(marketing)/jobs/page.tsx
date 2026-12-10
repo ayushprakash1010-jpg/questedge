@@ -16,6 +16,7 @@ import {
   publicDiscoverMandates,
 } from "@/lib/marketplace-api";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
+import { formatRequiredExperience } from "@/lib/mandate-utils";
 
 // ─── Filter Config ────────────────────────────────────────────────
 
@@ -87,9 +88,9 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
             <Briefcase className="h-3 w-3" /> {mandate.workModel}
           </span>
         )}
-        {mandate.requiredExperience && (
+        {formatRequiredExperience(mandate.requiredExperience) && (
           <span className="flex items-center gap-1">
-            <Clock className="h-3 w-3" /> {mandate.requiredExperience}
+            <Clock className="h-3 w-3" /> {formatRequiredExperience(mandate.requiredExperience)}
           </span>
         )}
       </div>

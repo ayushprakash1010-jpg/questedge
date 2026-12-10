@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import {
-  formatMandateRewardLabel,
   getPendingConsents,
   getMyApplications,
   respondToConsent,
   withdrawReferralConsent,
 } from "@/lib/marketplace-api";
+import { formatCompensationRange } from "@/lib/mandate-utils";
 import {
   Loader2, CheckCircle2, XCircle, Clock, Building2, MapPin,
   Users, ArrowLeft, Sparkles, Shield, TrendingUp, ArrowRight, Briefcase
@@ -283,16 +283,19 @@ export default function CandidateReferralsPage() {
                               </div>
                             </div>
 
-                            {Number(mandate?.referralRewardAmount) > 0 && (
-                              <div className="mt-3 flex items-center gap-2 text-sm">
-                                <span className="text-amber-600 font-medium">
-                                  🏆{" "}
-                                  {formatMandateRewardLabel(
-                                    mandate.referralRewardAmount,
-                                    mandate.referralRewardType,
-                                    mandate.currency,
+                            {formatCompensationRange(
+                              mandate?.compensationMin,
+                              mandate?.compensationMax,
+                              mandate?.currency,
+                            ) && (
+                              <div className="mt-3 flex items-center gap-2 text-xs">
+                                <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
+                                  {formatCompensationRange(
+                                    mandate?.compensationMin,
+                                    mandate?.compensationMax,
+                                    mandate?.currency,
                                   )}{" "}
-                                  referral reward if hired
+                                  CTC
                                 </span>
                               </div>
                             )}

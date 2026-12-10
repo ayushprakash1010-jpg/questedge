@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { getMandate, fillMandate, closeMandate, publishMandate, Mandate } from "@/lib/marketplace-api";
 import { MandateStatusBadge, RewardBadge, SkillChip } from "@/components/marketplace/MandateCard";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
+import { formatRequiredExperience } from "@/lib/mandate-utils";
 import {
   Loader2,
   ArrowLeft,
@@ -169,7 +170,7 @@ export default function MandateDetailPage() {
               <MandateStatusBadge status={mandate.status} isDeadlinePassed={isDeadlinePassed} />
             </div>
             <p className="text-sm text-slate-500">
-              {[mandate.department, mandate.location, mandate.workModel, mandate.requiredExperience].filter(Boolean).join(" · ")}
+              {[mandate.department, mandate.location, mandate.workModel, formatRequiredExperience(mandate.requiredExperience)].filter(Boolean).join(" · ")}
               {mandate.applicationDeadline ? (
                 <span className={isDeadlinePassed ? "ml-2 text-red-600 font-medium" : "ml-2 text-amber-700 font-medium"}>
                   · Deadline: {new Date(mandate.applicationDeadline).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}
@@ -230,6 +231,7 @@ export default function MandateDetailPage() {
               <ShareMandateButton
                 variant="outline"
                 label="Share"
+                shareContext="company"
                 mandate={mandate}
               />
 
@@ -556,13 +558,13 @@ export default function MandateDetailPage() {
 
                 <div className="bg-white rounded-xl border border-slate-200 p-5">
                   <h3 className="font-semibold text-slate-900 mb-4">Requirements</h3>
-                  {mandate.requiredExperience && (
+                  {formatRequiredExperience(mandate.requiredExperience) && (
                     <div className="mb-4">
                       <span className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
                         Required Experience
                       </span>
                       <p className="text-sm font-semibold text-slate-800">
-                        {mandate.requiredExperience}
+                        {formatRequiredExperience(mandate.requiredExperience)}
                       </p>
                     </div>
                   )}
