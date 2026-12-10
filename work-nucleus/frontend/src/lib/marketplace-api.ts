@@ -13,6 +13,26 @@ export function getCurrencySymbol(currency?: string | null): string {
   }
 }
 
+export function getMandateSharePath(mandate: {
+  id: string;
+  publicSlug?: string | null;
+}): string {
+  return `/jobs/${encodeURIComponent(mandate.publicSlug || mandate.id)}`;
+}
+
+export function getMandateShareUrl(
+  mandate: { id: string; publicSlug?: string | null },
+  origin?: string,
+): string {
+  const base = (
+    origin ||
+    (typeof window !== "undefined" ? window.location.origin : "") ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "https://questedge.in"
+  ).replace(/\/+$/, "");
+  return `${base}${getMandateSharePath(mandate)}`;
+}
+
 export function formatMandateRewardLabel(
   amount?: number | string | null,
   rewardType?: string | null,
@@ -30,6 +50,7 @@ export function formatMandateRewardLabel(
 
 export interface Mandate {
   id: string;
+  publicSlug?: string | null;
   orgId: string;
   title: string;
   department?: string;

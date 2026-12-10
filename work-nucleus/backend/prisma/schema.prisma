@@ -1830,6 +1830,7 @@ model RecruiterProfile {
 model Mandate {
   id                   String                   @id @default(uuid()) @db.Uuid
   orgId                String                   @db.Uuid
+  publicSlug           String?                  @unique @map("public_slug")
   title                String
   department           String?
   description          String                   @db.Text

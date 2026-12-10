@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { getCandidateApplyState, getMandateDeadlineState } from "@/lib/mandate-utils";
 import { formatWebsiteDisplay, getSafeExternalUrl } from "@/lib/organization-utils";
 import { cn } from "@/lib/utils";
+import { ShareMandateButton } from "./share-mandate-button";
 import {
   MapPin,
   Briefcase,
@@ -25,6 +26,7 @@ export type MandateStatus = "DRAFT" | "ACTIVE" | "PAUSED" | "FILLED" | "CLOSED";
 
 interface MandateCardProps {
   id: string;
+  publicSlug?: string | null;
   title: string;
   department?: string;
   organization: {
@@ -38,6 +40,7 @@ interface MandateCardProps {
   };
   location?: string;
   workModel?: string;
+  requiredExperience?: string;
   mandatorySkills: string[];
   referralRewardAmount?: number;
   referralRewardType?: "FIXED" | "PERCENTAGE" | string;
@@ -51,12 +54,15 @@ interface MandateCardProps {
   publishedAt?: string;
   applicationDeadline?: string;
   acceptsDirectApply?: boolean;
+  acceptsReferrals?: boolean;
+  participationType?: string;
   isJoined?: boolean;
   isSaved?: boolean;
   isApplied?: boolean;
   viewAs?: "company" | "recruiter" | "candidate";
   aiMatchScore?: number;
   aiMatchVerdict?: string;
+  showShareButton?: boolean;
   onJoin?: (id: string) => void;
   onSave?: (id: string) => void;
   onApply?: (id: string) => void;
@@ -177,11 +183,13 @@ export function SkillChip({ skill }: { skill: string }) {
 
 export function MandateCard({
   id,
+  publicSlug,
   title,
   department,
   organization,
   location,
   workModel,
+  requiredExperience,
   mandatorySkills,
   referralRewardAmount,
   referralRewardType,
@@ -195,12 +203,15 @@ export function MandateCard({
   publishedAt,
   applicationDeadline,
   acceptsDirectApply = true,
+  acceptsReferrals = true,
+  participationType,
   isJoined = false,
   isSaved = false,
   isApplied = false,
   viewAs = "company",
   aiMatchScore,
   aiMatchVerdict,
+  showShareButton = true,
   onJoin,
   onSave,
   onApply,
@@ -297,6 +308,30 @@ export function MandateCard({
           )}
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
+          {showShareButton && (
+            <ShareMandateButton
+              variant="icon"
+              mandate={{
+                id,
+                publicSlug,
+                title,
+                department,
+                location,
+                workModel,
+                requiredExperience,
+                mandatorySkills,
+                referralRewardAmount,
+                referralRewardType,
+                currency,
+                status,
+                participationType,
+                acceptsDirectApply,
+                acceptsReferrals,
+                applicationDeadline,
+                organization,
+              }}
+            />
+          )}
           {viewAs === "candidate" && onSave && (
             <button
               type="button"

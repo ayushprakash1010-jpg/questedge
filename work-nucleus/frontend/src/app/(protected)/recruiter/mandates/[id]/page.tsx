@@ -21,6 +21,7 @@ import {
 } from "@/lib/marketplace-api";
 import { apiClient } from "@/lib/api";
 import { MandateStatusBadge, RewardBadge, SkillChip } from "@/components/marketplace/MandateCard";
+import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
 import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 import {
   Loader2,
@@ -557,6 +558,12 @@ export default function RecruiterMandateDetail() {
                 />
               )}
               <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
+                <ShareMandateButton
+                  variant="outline"
+                  label="Share"
+                  mandate={mandate}
+                  className="h-11 px-4"
+                />
                 <Button
                   variant="outline"
                   disabled={

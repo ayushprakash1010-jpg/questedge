@@ -11,17 +11,22 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
   BadRequestException,
   Optional,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
   ApiParam,
+  ApiConsumes,
 } from '@nestjs/swagger';
 import { MandatesService } from './mandates.service';
+import { SubmitApplicationDto } from '../public-apply/dto/submit-application.dto';
 import { CreateMandateDto } from './dto/create-mandate.dto';
 import { UpdateMandateDto } from './dto/update-mandate.dto';
 import { FilterMandateDto } from './dto/filter-mandate.dto';
@@ -61,6 +66,37 @@ export class MandatesController {
   })
   async publicDiscover(@Query() filter: FilterMandateDto) {
     return this.mandatesService.publicDiscover(filter);
+  }
+
+  @Get('public/:idOrSlug')
+  @Public()
+  @ApiOperation({
+    summary:
+      'Public: View a single shareable mandate by UUID or publicSlug (no auth required)',
+  })
+  async findPublicMandate(@Param('idOrSlug') idOrSlug: string) {
+    return this.mandatesService.findPublicMandate(idOrSlug);
+  }
+
+  @Post('public/:idOrSlug/apply')
+  @Public()
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary:
+      'Public: Guest direct application to a shareable mandate (no auth required)',
+  })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('resume', {
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  async applyToPublicMandate(
+    @Param('idOrSlug') idOrSlug: string,
+    @Body() dto: SubmitApplicationDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.mandatesService.applyToPublicMandate(idOrSlug, dto, file);
   }
 
   // ── Company: Generate Mandate ────────────────────────────────

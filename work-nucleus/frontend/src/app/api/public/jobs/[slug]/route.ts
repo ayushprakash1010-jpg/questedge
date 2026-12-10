@@ -11,11 +11,20 @@ export async function GET(
     if (!isValidId(params.slug)) {
       return NextResponse.json({ error: "Invalid job slug" }, { status: 400 });
     }
-    const res = await fetch(
-      `${getApiUrl()}/api/v1/public/jobs/${encodeURIComponent(params.slug)}`,
+    const encoded = encodeURIComponent(params.slug);
+    const mandateRes = await fetch(
+      `${getApiUrl()}/api/v1/mandates/public/${encoded}`,
       { cache: "no-store" },
     );
-    return forwardUpstreamResponse(res, "Failed to fetch job");
+    if (mandateRes.ok || mandateRes.status !== 404) {
+      return forwardUpstreamResponse(mandateRes, "Failed to fetch job");
+    }
+
+    const legacyRes = await fetch(
+      `${getApiUrl()}/api/v1/public/jobs/${encoded}`,
+      { cache: "no-store" },
+    );
+    return forwardUpstreamResponse(legacyRes, "Failed to fetch job");
   } catch {
     return NextResponse.json({ error: "Failed to fetch job" }, { status: 500 });
   }

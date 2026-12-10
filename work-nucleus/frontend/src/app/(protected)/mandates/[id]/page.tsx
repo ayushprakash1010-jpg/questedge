@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { getMandate, fillMandate, closeMandate, publishMandate, Mandate } from "@/lib/marketplace-api";
 import { MandateStatusBadge, RewardBadge, SkillChip } from "@/components/marketplace/MandateCard";
+import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
 import {
   Loader2,
   ArrowLeft,
@@ -225,6 +226,12 @@ export default function MandateDetailPage() {
                 <Copy className="h-3.5 w-3.5" />
                 {canEdit ? "Duplicate" : "Repost"}
               </Button>
+
+              <ShareMandateButton
+                variant="outline"
+                label="Share"
+                mandate={mandate}
+              />
 
               {/* Referral Inbox shortcut button */}
               <Button

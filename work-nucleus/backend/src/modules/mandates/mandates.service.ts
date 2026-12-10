@@ -5,9 +5,19 @@ import {
   ForbiddenException,
   BadRequestException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
+import { randomBytes } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Mandate, MandateStatus, Prisma } from '@prisma/client';
+import {
+  CandidateSource,
+  ConsentStatus,
+  Mandate,
+  MandateStatus,
+  OwnershipStatus,
+  Prisma,
+  SourceType,
+} from '@prisma/client';
 import { CreateMandateDto } from './dto/create-mandate.dto';
 import { UpdateMandateDto } from './dto/update-mandate.dto';
 import {
@@ -17,6 +27,9 @@ import {
 import { UPDATABLE_REFERRAL_STATUSES } from './dto/update-referral-status.dto';
 import { calculateReferralReward } from '../rewards/rewards.service';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
+import { FileUploadService } from '../file-upload/file-upload.service';
+import { JobQueueService } from '../job-queue/job-queue.service';
+import { SubmitApplicationDto } from '../public-apply/dto/submit-application.dto';
 
 /**
  * Public marketplace projection. Hiring-manager contact details, team notes,
@@ -24,6 +37,7 @@ import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
  */
 export const PUBLIC_MANDATE_SELECT = {
   id: true,
+  publicSlug: true,
   orgId: true,
   title: true,
   department: true,
@@ -123,7 +137,21 @@ export class MandatesService {
     private readonly notifications: NotificationsService,
     private readonly whatsappService: WhatsappService,
     private readonly hireDetection: HireDetectionService,
+    @Optional() private readonly fileUpload?: FileUploadService,
+    @Optional() private readonly queue?: JobQueueService,
   ) {}
+
+  private buildMandatePublicSlug(title: string, suffix?: string): string {
+    const base =
+      title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 60)
+        .replace(/-+$/g, '') || 'role';
+    const token = suffix || randomBytes(4).toString('hex');
+    return `${base}-${token}`;
+  }
 
   /**
    * Auto-close mandates whose application deadline has passed.
@@ -330,6 +358,7 @@ export class MandatesService {
     return this.prisma.mandate.create({
       data: {
         orgId,
+        publicSlug: this.buildMandatePublicSlug(dto.title),
         title: dto.title,
         department: dto.department,
         description: dto.description,
@@ -581,14 +610,25 @@ export class MandatesService {
 
     const updated = await this.prisma.mandate.update({
       where: { id },
-      data: { status: 'ACTIVE', publishedAt: new Date() },
+      data: {
+        status: 'ACTIVE',
+        publishedAt: new Date(),
+        ...(mandate.publicSlug
+          ? {}
+          : {
+              publicSlug: this.buildMandatePublicSlug(
+                mandate.title,
+                mandate.id.slice(0, 8),
+              ),
+            }),
+      },
       include: { organization: { select: { id: true, name: true } } },
     });
 
     if (updated.hiringManagerName) {
       // Send WhatsApp notification to the manager
       const baseUrl = (process.env.FRONTEND_URL || 'https://questedge.in').replace(/\/+$/, '');
-      const appLink = `${baseUrl}/mandates/${updated.id}`;
+      const appLink = `${baseUrl}/jobs/${updated.publicSlug || updated.id}`;
       if (updated.hiringManagerPhone) {
         this.whatsappService
           .sendWhatsAppNotification(
@@ -679,6 +719,7 @@ export class MandatesService {
     await this.autoCloseExpiredMandates();
     const where = this.buildWhereClause(filter);
     where.status = 'ACTIVE';
+    where.participationType = { not: 'INVITE_ONLY' };
     const deadlineFilter: Prisma.MandateWhereInput = {
       OR: [
         { applicationDeadline: null },
@@ -717,6 +758,299 @@ export class MandatesService {
         hasNextPage: skip + limit < total,
         hasPreviousPage: page > 1,
       },
+    };
+  }
+
+  /**
+   * Public shareable lookup for a single mandate by UUID or publicSlug.
+   * Excludes DRAFT, INVITE_ONLY, and demo-org mandates, while returning closed/paused/filled
+   * roles so shared links render a clear status banner rather than a generic 404.
+   */
+  async findPublicMandate(idOrSlug: string): Promise<PublicMandate> {
+    await this.autoCloseExpiredMandates();
+    const key = (idOrSlug || '').trim();
+    if (!key) {
+      throw new NotFoundException('Job posting not found');
+    }
+
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        key,
+      );
+
+    const mandate = await this.prisma.mandate.findFirst({
+      where: {
+        ...(isUuid ? { id: key } : { publicSlug: key }),
+        status: { not: 'DRAFT' },
+        participationType: { not: 'INVITE_ONLY' },
+        organization: {
+          users: { none: { isDemoAccount: true } },
+        },
+      },
+      select: PUBLIC_MANDATE_SELECT,
+    });
+
+    if (!mandate) {
+      throw new NotFoundException('Job posting not found');
+    }
+
+    return mandate;
+  }
+
+  /**
+   * Public guest direct-apply for a shareable mandate (no Auth0 login required).
+   */
+  async applyToPublicMandate(
+    idOrSlug: string,
+    dto: SubmitApplicationDto,
+    file?: Express.Multer.File,
+  ): Promise<{ message: string; applicationId: string }> {
+    if (!file) {
+      throw new BadRequestException('Resume file is required');
+    }
+    const maxBytes = 10 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      throw new BadRequestException('Resume file size must not exceed 10 MB');
+    }
+    const allowedMimes = new Set([
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/msword',
+    ]);
+    const allowedExt = /\.(pdf|docx?)$/i.test(file.originalname || '');
+    if (!allowedMimes.has(file.mimetype) && !allowedExt) {
+      throw new BadRequestException('Please upload a PDF or DOCX resume');
+    }
+    if (!this.fileUpload) {
+      throw new BadRequestException('Resume upload service is unavailable');
+    }
+
+    const mandate = await this.findPublicMandate(idOrSlug);
+
+    if (mandate.status !== 'ACTIVE') {
+      throw new BadRequestException(
+        'This position is no longer accepting applications.',
+      );
+    }
+    if (
+      mandate.applicationDeadline &&
+      new Date(mandate.applicationDeadline).getTime() < Date.now()
+    ) {
+      throw new BadRequestException(
+        'The application deadline for this position has passed.',
+      );
+    }
+    if (mandate.acceptsDirectApply === false) {
+      throw new BadRequestException(
+        'This position only accepts talent scout referrals.',
+      );
+    }
+
+    const email = dto.email.trim().toLowerCase();
+    const name = dto.name.trim();
+    if (!name) {
+      throw new BadRequestException('Full name is required');
+    }
+
+    const { backingPlanId, stages } = await this.ensureMandatePipelineSetup(
+      mandate.orgId,
+      mandate.id,
+    );
+
+    const candidateProfile = this.prisma.candidateProfile?.findFirst
+      ? await this.prisma.candidateProfile.findFirst({
+          where: { email: { equals: email, mode: 'insensitive' } },
+          select: { id: true },
+        })
+      : null;
+
+    if (candidateProfile && (this.prisma as any).claimScope?.findFirst) {
+      const existingClaim = await (this.prisma as any).claimScope.findFirst({
+        where: {
+          candidateProfileId: candidateProfile.id,
+          mandateId: mandate.id,
+          status: OwnershipStatus.ACTIVE,
+        },
+        include: {
+          referral: {
+            select: {
+              status: true,
+              consent: { select: { status: true, expiresAt: true } },
+            },
+          },
+        },
+      });
+      if (
+        existingClaim &&
+        new Date(existingClaim.ownershipExpiresAt).getTime() > Date.now()
+      ) {
+        const refStatus = existingClaim.referral?.status;
+        const consent = existingClaim.referral?.consent;
+        const isExpiredConsent =
+          refStatus === 'PENDING_CONSENT' &&
+          consent?.status === 'PENDING' &&
+          consent?.expiresAt &&
+          new Date(consent.expiresAt).getTime() < Date.now();
+        const isInactive =
+          Boolean(isExpiredConsent) ||
+          (refStatus && ['CANDIDATE_DECLINED', 'WITHDRAWN'].includes(refStatus));
+        if (!isInactive) {
+          if (
+            existingClaim.sourceType === SourceType.DIRECT_APPLICATION ||
+            existingClaim.sourceType === (SourceType as any).RECRUITER_SELF_APPLY
+          ) {
+            throw new ConflictException(
+              'You have already applied to this position.',
+            );
+          }
+          throw new ConflictException(
+            'You already have an active talent scout referral for this position. Please sign in to respond via your Referral Requests.',
+          );
+        }
+      }
+    }
+
+    let legacyCandidate = await this.prisma.candidate.findFirst({
+      where: {
+        orgId: mandate.orgId,
+        email: { equals: email, mode: 'insensitive' },
+      },
+    });
+
+    if (legacyCandidate || candidateProfile) {
+      const duplicateCheckClauses: Prisma.CandidateApplicationWhereInput[] = [];
+      if (legacyCandidate) {
+        duplicateCheckClauses.push({ candidateId: legacyCandidate.id });
+      }
+      if (candidateProfile) {
+        duplicateCheckClauses.push({
+          candidateProfileId: candidateProfile.id,
+        });
+      }
+      const existingApp = await this.prisma.candidateApplication.findFirst({
+        where: {
+          status: { not: 'WITHDRAWN' },
+          OR: duplicateCheckClauses,
+          AND: [
+            {
+              OR: [
+                { mandateId: mandate.id },
+                { hiringPlanId: backingPlanId },
+              ],
+            },
+          ],
+        },
+      });
+      if (existingApp) {
+        throw new ConflictException(
+          'You have already applied to this position.',
+        );
+      }
+    }
+
+    if (!legacyCandidate) {
+      legacyCandidate = await this.prisma.candidate.create({
+        data: {
+          orgId: mandate.orgId,
+          name,
+          email,
+          phone: dto.phone?.trim() || null,
+          source: CandidateSource.JOB_BOARD,
+        },
+      });
+    }
+
+    const resumeKey = await this.fileUpload.uploadResume(
+      file,
+      legacyCandidate.id,
+    );
+    await this.prisma.candidate.update({
+      where: { id: legacyCandidate.id },
+      data: {
+        resumeUrl: resumeKey,
+        ...(dto.phone?.trim() && !legacyCandidate.phone
+          ? { phone: dto.phone.trim() }
+          : {}),
+      },
+    });
+
+    const firstStage = stages[0] || null;
+    const application = await this.prisma.candidateApplication.create({
+      data: {
+        candidateId: legacyCandidate.id,
+        hiringPlanId: backingPlanId,
+        mandateId: mandate.id,
+        candidateProfileId: candidateProfile?.id ?? null,
+        currentStageId: firstStage?.id ?? null,
+        sourceType: 'DIRECT_APPLICATION',
+        coverLetter: dto.coverLetter?.trim() || null,
+        status: 'ACTIVE',
+      },
+    });
+
+    if (firstStage && this.prisma.candidateStageHistory?.create) {
+      await this.prisma.candidateStageHistory
+        .create({
+          data: {
+            applicationId: application.id,
+            stageId: firstStage.id,
+          },
+        })
+        .catch(() => {});
+    }
+
+    if (candidateProfile && (this.prisma as any).claimScope?.upsert) {
+      const ownershipExpiresAt = new Date();
+      ownershipExpiresAt.setDate(
+        ownershipExpiresAt.getDate() + (mandate.ownershipPeriodDays || 90),
+      );
+      await (this.prisma as any).claimScope
+        .upsert({
+          where: {
+            candidateProfileId_mandateId: {
+              candidateProfileId: candidateProfile.id,
+              mandateId: mandate.id,
+            },
+          },
+          update: {
+            sourceType: SourceType.DIRECT_APPLICATION,
+            ownedByRecruiterId: null,
+            referralId: null,
+            status: OwnershipStatus.ACTIVE,
+            ownershipStartsAt: new Date(),
+            ownershipExpiresAt,
+          },
+          create: {
+            candidateProfileId: candidateProfile.id,
+            mandateId: mandate.id,
+            orgId: mandate.orgId,
+            sourceType: SourceType.DIRECT_APPLICATION,
+            status: OwnershipStatus.ACTIVE,
+            ownershipExpiresAt,
+          },
+        })
+        .catch(() => {});
+    }
+
+    if (this.queue) {
+      await this.queue
+        .enqueue('resume-score-one', {
+          applicationId: application.id,
+          candidateId: legacyCandidate.id,
+          hiringPlanId: backingPlanId,
+          candidateName: name,
+          resumeKey,
+        })
+        .catch((err) =>
+          this.logger.warn(
+            `Failed to enqueue resume scoring for public mandate apply: ${err.message}`,
+          ),
+        );
+    }
+
+    return {
+      message: 'Application submitted successfully',
+      applicationId: application.id,
     };
   }
 

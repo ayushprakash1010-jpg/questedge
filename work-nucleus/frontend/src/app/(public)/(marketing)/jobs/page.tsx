@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState, useCallback, useRef } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -9,7 +10,12 @@ import {
   ChevronLeft, ChevronRight, SlidersHorizontal,
 } from "lucide-react";
 import type { Mandate, MandateFilters } from "@/lib/marketplace-api";
-import { formatMandateRewardLabel, publicDiscoverMandates } from "@/lib/marketplace-api";
+import {
+  formatMandateRewardLabel,
+  getMandateSharePath,
+  publicDiscoverMandates,
+} from "@/lib/marketplace-api";
+import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
 
 // ─── Filter Config ────────────────────────────────────────────────
 
@@ -39,7 +45,8 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
   );
   const canApply = mandate.acceptsDirectApply !== false;
   const canRefer = mandate.acceptsReferrals !== false;
-  const applyReturnTo = `/candidate/jobs?q=${encodeURIComponent(mandate.title)}`;
+  const roleHref = getMandateSharePath(mandate);
+  const referReturnTo = `/recruiter/mandates/${mandate.id}`;
   const skills = mandate.mandatorySkills.slice(0, 3);
   const hasMore = mandate.mandatorySkills.length > 3;
 
@@ -57,11 +64,15 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
           {mandate.organization.name.charAt(0).toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="truncate text-base font-semibold text-[var(--qe-text-primary)] group-hover:text-[var(--qe-brand-primary)] transition-colors">
+          <Link
+            href={roleHref}
+            className="block truncate text-base font-semibold text-[var(--qe-text-primary)] group-hover:text-[var(--qe-brand-primary)] transition-colors"
+          >
             {mandate.title}
-          </h3>
+          </Link>
           <p className="text-sm text-[var(--qe-text-muted)]">{mandate.organization.name}</p>
         </div>
+        <ShareMandateButton variant="icon" mandate={mandate} className="shrink-0" />
       </div>
 
       {/* Meta row */}
@@ -113,25 +124,29 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
             </span>
           </div>
         )}
-        {(canApply || canRefer) && (
+        {(canApply || canRefer) ? (
           <div className={`grid gap-2 ${canApply && canRefer ? "grid-cols-2" : "grid-cols-1"}`}>
             {canApply && (
-              <a
-                href={`/auth/login?returnTo=${encodeURIComponent(applyReturnTo)}`}
+              <Link
+                href={`${roleHref}#apply-form`}
                 className={CARD_BUTTON_PRIMARY}
               >
                 Apply directly
-              </a>
+              </Link>
             )}
             {canRefer && (
               <a
-                href="/auth/login?returnTo=/recruiter/discover"
+                href={`/auth/login?returnTo=${encodeURIComponent(referReturnTo)}`}
                 className={canApply ? CARD_BUTTON_SECONDARY : CARD_BUTTON_PRIMARY}
               >
                 Refer candidate
               </a>
             )}
           </div>
+        ) : (
+          <Link href={roleHref} className={CARD_BUTTON_SECONDARY}>
+            View role details
+          </Link>
         )}
       </div>
     </motion.div>

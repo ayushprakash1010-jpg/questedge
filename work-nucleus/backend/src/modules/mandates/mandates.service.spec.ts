@@ -482,4 +482,141 @@ describe('MandatesService', () => {
       }),
     );
   });
+
+  it('excludes INVITE_ONLY mandates from publicDiscover', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    prisma.mandate.findMany = jest.fn().mockResolvedValue([]);
+    prisma.mandate.count = jest.fn().mockResolvedValue(0);
+
+    await service.publicDiscover({ page: 1, limit: 10 } as any);
+
+    const findArg = prisma.mandate.findMany.mock.calls[0][0];
+    expect(findArg.where.participationType).toEqual({ not: 'INVITE_ONLY' });
+  });
+
+  it('resolves public mandate by slug or UUID and rejects missing/restricted roles', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    prisma.mandate.findFirst = jest.fn().mockResolvedValueOnce({
+      id: '11111111-1111-4111-8111-111111111111',
+      publicSlug: 'senior-frontend-engineer-11111111',
+      title: 'Senior Frontend Engineer',
+      status: 'ACTIVE',
+    });
+
+    const foundBySlug = await service.findPublicMandate(
+      'senior-frontend-engineer-11111111',
+    );
+    expect(foundBySlug.publicSlug).toBe('senior-frontend-engineer-11111111');
+    expect(prisma.mandate.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          publicSlug: 'senior-frontend-engineer-11111111',
+          status: { not: 'DRAFT' },
+          participationType: { not: 'INVITE_ONLY' },
+        }),
+        select: PUBLIC_MANDATE_SELECT,
+      }),
+    );
+
+    prisma.mandate.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      service.findPublicMandate('22222222-2222-4222-8222-222222222222'),
+    ).rejects.toThrow('Job posting not found');
+  });
+
+  it('supports guest apply on active public mandates and blocks duplicates', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const mockFileUpload = {
+      uploadResume: jest.fn().mockResolvedValue('resumes/cand-1/cv.pdf'),
+    };
+    const mockQueue = {
+      enqueue: jest.fn().mockResolvedValue('job-1'),
+    };
+    const svc = new MandatesService(
+      prisma,
+      (service as any).emailService,
+      (service as any).notifications,
+      (service as any).whatsappService,
+      (service as any).hireDetection,
+      mockFileUpload as any,
+      mockQueue as any,
+    );
+
+    prisma.mandate.findFirst = jest.fn().mockResolvedValue({
+      id: 'm-pub-1',
+      orgId: 'org-1',
+      publicSlug: 'backend-eng-m1',
+      title: 'Backend Engineer',
+      status: 'ACTIVE',
+      acceptsDirectApply: true,
+      applicationDeadline: null,
+      ownershipPeriodDays: 180,
+      organization: { id: 'org-1', name: 'Acme' },
+    });
+
+    jest.spyOn(svc, 'ensureMandatePipelineSetup').mockResolvedValue({
+      mandate: {} as any,
+      backingPlanId: 'hp-1',
+      stages: [{ id: 'stage-1', name: 'Sourced' }],
+    });
+
+    prisma.candidateProfile = {
+      findFirst: jest.fn().mockResolvedValue(null),
+    };
+    prisma.candidate = {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: 'cand-1', phone: null }),
+      update: jest.fn().mockResolvedValue({ id: 'cand-1' }),
+    };
+    prisma.candidateApplication = {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: 'app-guest-1' }),
+    };
+    prisma.candidateStageHistory = {
+      create: jest.fn().mockResolvedValue({ id: 'hist-1' }),
+    };
+
+    const res = await svc.applyToPublicMandate(
+      'backend-eng-m1',
+      { name: 'Riya Sharma', email: 'Riya@Example.com' },
+      {
+        originalname: 'riya-cv.pdf',
+        mimetype: 'application/pdf',
+        size: 1024,
+        buffer: Buffer.from('pdf'),
+      } as any,
+    );
+
+    expect(res).toEqual({
+      message: 'Application submitted successfully',
+      applicationId: 'app-guest-1',
+    });
+    expect(mockFileUpload.uploadResume).toHaveBeenCalledTimes(1);
+    expect(mockQueue.enqueue).toHaveBeenCalledWith(
+      'resume-score-one',
+      expect.objectContaining({
+        applicationId: 'app-guest-1',
+        candidateId: 'cand-1',
+        hiringPlanId: 'hp-1',
+      }),
+    );
+
+    prisma.candidate.findFirst.mockResolvedValueOnce({ id: 'cand-1', phone: null });
+    prisma.candidateApplication.findFirst.mockResolvedValueOnce({ id: 'app-guest-1' });
+    await expect(
+      svc.applyToPublicMandate(
+        'backend-eng-m1',
+        { name: 'Riya Sharma', email: 'riya@example.com' },
+        {
+          originalname: 'riya-cv.pdf',
+          mimetype: 'application/pdf',
+          size: 1024,
+          buffer: Buffer.from('pdf'),
+        } as any,
+      ),
+    ).rejects.toThrow('You have already applied to this position.');
+  });
 });
