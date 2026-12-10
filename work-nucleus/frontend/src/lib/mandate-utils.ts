@@ -113,14 +113,14 @@ export function getCandidateApplyState(params: {
   };
 }
 
-/** Formats bare numeric experience values like "5" or "3-5" as "5 yrs exp" / "3-5 yrs exp". */
+/** Formats bare numeric experience values like "5" or "3-5" as "5 yrs" / "3–5 yrs". */
 export function formatRequiredExperience(raw?: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (/^\d+(?:\s*[-–—]\s*\d+)?\+?$/.test(trimmed)) {
     const normalized = trimmed.replace(/\s*[-–—]\s*/g, "–");
-    return `${normalized} yrs exp`;
+    return `${normalized} yrs`;
   }
   return trimmed;
 }
