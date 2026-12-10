@@ -1,0 +1,466 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  Share2,
+  Copy,
+  Check,
+  X,
+  Mail,
+  MessageCircle,
+  ExternalLink,
+  AlertCircle,
+  Lock,
+  Sparkles,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toaster";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
+import {
+  formatMandateRewardLabel,
+  getMandateShareUrl,
+} from "@/lib/marketplace-api";
+import { getMandateDeadlineState } from "@/lib/mandate-utils";
+import { cn } from "@/lib/utils";
+
+export interface ShareableMandateInfo {
+  id: string;
+  publicSlug?: string | null;
+  title: string;
+  department?: string | null;
+  location?: string | null;
+  workModel?: string | null;
+  requiredExperience?: string | null;
+  mandatorySkills?: string[];
+  referralRewardAmount?: number | string | null;
+  referralRewardType?: string | null;
+  currency?: string | null;
+  status?: string;
+  participationType?: string;
+  acceptsDirectApply?: boolean;
+  acceptsReferrals?: boolean;
+  applicationDeadline?: string | null;
+  organization?: { name?: string | null } | string | null;
+}
+
+interface ShareMandateButtonProps {
+  mandate: ShareableMandateInfo;
+  variant?: "icon" | "outline" | "subtle";
+  label?: string;
+  className?: string;
+  onStopPropagation?: boolean;
+}
+
+export function ShareMandateButton({
+  mandate,
+  variant = "outline",
+  label = "Share",
+  className,
+  onStopPropagation = true,
+}: ShareMandateButtonProps) {
+  const [open, setOpen] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedPost, setCopiedPost] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const modalRef = useFocusTrap<HTMLDivElement>({
+    isOpen: open,
+    onClose: () => setOpen(false),
+  });
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isInviteOnly = mandate.participationType === "INVITE_ONLY";
+  const isDraft = mandate.status === "DRAFT";
+  const { isDeadlinePassed } = getMandateDeadlineState(
+    mandate.applicationDeadline,
+  );
+  const isInactiveStatus =
+    Boolean(mandate.status && mandate.status !== "ACTIVE" && !isDraft) ||
+    isDeadlinePassed;
+
+  const orgName =
+    typeof mandate.organization === "string"
+      ? mandate.organization
+      : mandate.organization?.name || "QuestEdge";
+  const shareUrl = getMandateShareUrl(mandate);
+
+  const rewardLabel = formatMandateRewardLabel(
+    mandate.referralRewardAmount,
+    mandate.referralRewardType,
+    mandate.currency,
+  );
+
+  const metaLine = [
+    mandate.location,
+    mandate.workModel,
+    mandate.requiredExperience,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const skillsLine =
+    mandate.mandatorySkills && mandate.mandatorySkills.length > 0
+      ? `Key skills: ${mandate.mandatorySkills.slice(0, 5).join(", ")}`
+      : "";
+
+  const ctaLine =
+    mandate.acceptsDirectApply === false
+      ? `Refer a trusted candidate${rewardLabel ? ` (Bounty: ${rewardLabel})` : ""}:`
+      : mandate.acceptsReferrals !== false && rewardLabel
+      ? `Apply directly or refer someone great (Scout bounty: ${rewardLabel}):`
+      : `View role details & apply directly:`;
+
+  const postAnnouncement = [
+    `We're hiring: ${mandate.title} at ${orgName}`,
+    metaLine ? metaLine : null,
+    skillsLine ? skillsLine : null,
+    "",
+    `${ctaLine}`,
+    shareUrl,
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
+
+  const handleTriggerClick = (e: React.MouseEvent) => {
+    if (onStopPropagation) {
+      e.stopPropagation();
+    }
+    if (isInviteOnly) {
+      toast.info("Invite-only mandates are hidden from public sharing.");
+      return;
+    }
+    setOpen(true);
+  };
+
+  const handleCopyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedUrl(true);
+      toast.success("Public job link copied!");
+      setTimeout(() => setCopiedUrl(false), 2000);
+    } catch {
+      toast.error("Could not copy link");
+    }
+  };
+
+  const handleCopyPost = async () => {
+    try {
+      await navigator.clipboard.writeText(postAnnouncement);
+      setCopiedPost(true);
+      toast.success("Post announcement copied!");
+      setTimeout(() => setCopiedPost(false), 2000);
+    } catch {
+      toast.error("Could not copy post text");
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (typeof navigator === "undefined" || !navigator.share) return;
+    try {
+      await navigator.share({
+        title: `${mandate.title} — ${orgName}`,
+        text: `${mandate.title} at ${orgName}${metaLine ? ` (${metaLine})` : ""}`,
+        url: shareUrl,
+      });
+    } catch {
+      // User dismissed native share sheet
+    }
+  };
+
+  const canNativeShare =
+    mounted &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function";
+
+  const linkedinHref = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
+    shareUrl,
+  )}`;
+  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(
+    postAnnouncement,
+  )}`;
+  const xHref = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
+    `${mandate.title} at ${orgName}${metaLine ? ` (${metaLine})` : ""}`,
+  )}&url=${encodeURIComponent(shareUrl)}`;
+  const emailHref = `mailto:?subject=${encodeURIComponent(
+    `${mandate.title} opening at ${orgName}`,
+  )}&body=${encodeURIComponent(postAnnouncement)}`;
+
+  return (
+    <>
+      {variant === "icon" ? (
+        <button
+          type="button"
+          onClick={handleTriggerClick}
+          aria-label={`Share ${mandate.title}`}
+          title={
+            isInviteOnly
+              ? "Invite-only mandates cannot be shared publicly"
+              : isDraft
+              ? "Publish mandate to activate share link"
+              : "Share public job link"
+          }
+          className={cn(
+            "inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors",
+            isInviteOnly
+              ? "border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed"
+              : "border-slate-200 bg-white text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700",
+            className,
+          )}
+        >
+          {isInviteOnly ? (
+            <Lock className="h-3.5 w-3.5" />
+          ) : (
+            <Share2 className="h-3.5 w-3.5" />
+          )}
+        </button>
+      ) : variant === "subtle" ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={handleTriggerClick}
+          disabled={isInviteOnly}
+          title={
+            isInviteOnly
+              ? "Invite-only mandates cannot be shared publicly"
+              : "Share job posting"
+          }
+          className={cn("gap-1.5 text-slate-600 hover:text-indigo-700", className)}
+        >
+          <Share2 className="h-3.5 w-3.5" />
+          {label}
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleTriggerClick}
+          disabled={isInviteOnly}
+          title={
+            isInviteOnly
+              ? "Invite-only mandates cannot be shared publicly"
+              : "Share public job link"
+          }
+          className={cn("gap-1.5", className)}
+        >
+          {isInviteOnly ? (
+            <Lock className="h-3.5 w-3.5" />
+          ) : (
+            <Share2 className="h-3.5 w-3.5" />
+          )}
+          {label}
+        </Button>
+      )}
+
+      {mounted &&
+        open &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(false);
+            }}
+          >
+            <div
+              ref={modalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="share-mandate-dialog-title"
+              className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-6 py-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600">
+                    <Share2 className="h-3.5 w-3.5" />
+                    Share Job Posting
+                  </div>
+                  <h3
+                    id="share-mandate-dialog-title"
+                    className="mt-1 truncate text-base font-bold text-slate-900"
+                  >
+                    {mandate.title}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {orgName}
+                    {metaLine ? ` · ${metaLine}` : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close share modal"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-600 transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-5 p-6">
+                {isDraft && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span>
+                      This mandate is currently a <strong>Draft</strong>. Publish it before sharing externally — draft links stay hidden to the public.
+                    </span>
+                  </div>
+                )}
+
+                {!isDraft && isInactiveStatus && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span>
+                      This role is currently{" "}
+                      <strong>
+                        {isDeadlinePassed ? "past deadline" : mandate.status?.toLowerCase()}
+                      </strong>
+                      . External visitors opening this link will see a notice that applications are closed.
+                    </span>
+                  </div>
+                )}
+
+                {/* Link copy box */}
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Public Job Link
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={shareUrl}
+                      onFocus={(e) => e.currentTarget.select()}
+                      className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-700 focus:border-indigo-300 focus:outline-none"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleCopyUrl}
+                      className={cn(
+                        "shrink-0 gap-1.5",
+                        copiedUrl
+                          ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                          : "bg-indigo-600 hover:bg-indigo-700 text-white",
+                      )}
+                    >
+                      {copiedUrl ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy Link
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Social & Messaging shortcuts */}
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Share Via
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <a
+                      href={linkedinHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 transition-colors"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 text-[#0A66C2]"
+                      >
+                        <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77Z" />
+                      </svg>
+                      LinkedIn
+                    </a>
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                      WhatsApp
+                    </a>
+                    <a
+                      href={xHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-400 hover:bg-slate-100 transition-colors"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      X / Post
+                    </a>
+                    <a
+                      href={emailHref}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+                    >
+                      <Mail className="h-3.5 w-3.5 text-indigo-600" />
+                      Email
+                    </a>
+                  </div>
+
+                  {canNativeShare && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleNativeShare}
+                      className="mt-2 w-full gap-1.5 text-xs"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      More Sharing Apps...
+                    </Button>
+                  )}
+                </div>
+
+                {/* Ready-to-paste announcement */}
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <Sparkles className="h-3 w-3 text-indigo-500" />
+                      Ready-to-Post Blurb
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyPost}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                    >
+                      {copiedPost ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-600" />
+                          <span className="text-emerald-600">Copied post!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy text + link
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <pre className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-3 font-sans text-xs leading-relaxed text-slate-600">
+                    {postAnnouncement}
+                  </pre>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}

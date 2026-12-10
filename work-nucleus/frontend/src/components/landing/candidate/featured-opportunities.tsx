@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
-import type { Mandate } from "@/lib/marketplace-api";
+import { getMandateSharePath, type Mandate } from "@/lib/marketplace-api";
 import {
   formatCompensationRange,
   previewGridClass,
@@ -69,7 +69,7 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
           title: m.title,
           locationLine: locParts.length > 0 ? locParts.join(" · ") : "Location flexible",
           compensation: comp || "Compensation shared on role",
-          href: `/jobs?q=${encodeURIComponent(m.title)}`,
+          href: getMandateSharePath(m),
         };
       })
     : EXAMPLE_ROLES;

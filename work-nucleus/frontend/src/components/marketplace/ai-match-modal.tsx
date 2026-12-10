@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { getCandidateApplyState } from "@/lib/mandate-utils";
+import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
 
 interface AiMatchModalProps {
   isOpen: boolean;
@@ -452,15 +453,22 @@ export function AiMatchModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            className="text-slate-600 hover:text-slate-900"
-          >
-            Close
-          </Button>
+        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              className="text-slate-600 hover:text-slate-900"
+            >
+              Close
+            </Button>
+            <ShareMandateButton
+              variant="outline"
+              label="Share"
+              mandate={mandate}
+            />
+          </div>
 
           <div className="flex items-center gap-2">
             {onSave && (

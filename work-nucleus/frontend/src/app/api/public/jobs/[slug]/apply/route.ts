@@ -12,14 +12,17 @@ export async function POST(
       return NextResponse.json({ error: "Invalid job slug" }, { status: 400 });
     }
     const formData = await req.formData();
+    const kind = req.nextUrl.searchParams.get("kind");
+    const encoded = encodeURIComponent(params.slug);
+    const targetUrl =
+      kind === "hiringPlan"
+        ? `${getApiUrl()}/api/v1/public/jobs/${encoded}/apply`
+        : `${getApiUrl()}/api/v1/mandates/public/${encoded}/apply`;
 
-    const res = await fetch(
-      `${getApiUrl()}/api/v1/public/jobs/${encodeURIComponent(params.slug)}/apply`,
-      {
-        method: "POST",
-        body: formData,
-      }
-    );
+    const res = await fetch(targetUrl, {
+      method: "POST",
+      body: formData,
+    });
 
     return forwardUpstreamResponse(res, "Failed to submit application");
   } catch {
