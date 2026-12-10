@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { getMandate, fillMandate, closeMandate, publishMandate, Mandate } from "@/lib/marketplace-api";
+import { getMandate, fillMandate, closeMandate, publishMandate, deleteMandate, Mandate } from "@/lib/marketplace-api";
 import { MandateStatusBadge, RewardBadge, SkillChip } from "@/components/marketplace/MandateCard";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
 import { formatRequiredExperience } from "@/lib/mandate-utils";
+import { useProfile } from "@/hooks/use-profile";
 import {
   Loader2,
   ArrowLeft,
@@ -22,6 +23,7 @@ import {
   ArrowRight,
   Pencil,
   Copy,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PipelineKanban } from "./PipelineKanban";
@@ -29,6 +31,7 @@ import { PipelineKanban } from "./PipelineKanban";
 export default function MandateDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const { profile } = useProfile();
   const [mandate, setMandate] = useState<Mandate | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"pipeline" | "description">("pipeline");
@@ -36,6 +39,7 @@ export default function MandateDetailPage() {
   const [isPublishing, setIsPublishing] = useState(false);
   const [showFillModal, setShowFillModal] = useState(false);
   const [showCloseModal, setShowCloseModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [actionMsg, setActionMsg] = useState<{ text: string; type: "ok" | "err" } | null>(null);
   const [hasPendingRankings, setHasPendingRankings] = useState(false);
 
@@ -123,6 +127,23 @@ export default function MandateDetailPage() {
     }
   };
 
+  const handleDeleteDraft = async () => {
+    setActionLoading(true);
+    try {
+      const tokenRes = await fetch("/api/auth/token");
+      const { accessToken } = await tokenRes.json();
+      await deleteMandate(accessToken, id);
+      setShowDeleteModal(false);
+      router.push("/mandates");
+    } catch (err: any) {
+      setShowDeleteModal(false);
+      setActionMsg({ text: err?.message || "Failed to delete draft mandate.", type: "err" });
+      setTimeout(() => setActionMsg(null), 5000);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -140,6 +161,9 @@ export default function MandateDetailPage() {
   const canMutate = mandate.status === "ACTIVE" || mandate.status === "PAUSED";
   const canPublish = mandate.status === "DRAFT" || mandate.status === "PAUSED";
   const canEdit = mandate.status !== "CLOSED" && mandate.status !== "FILLED";
+  const canDeleteDraft =
+    mandate.status === "DRAFT" &&
+    (!profile || (profile.userType === "COMPANY_ADMIN" && profile.role === "ADMIN"));
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -214,6 +238,19 @@ export default function MandateDetailPage() {
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   Edit
+                </Button>
+              )}
+
+              {canDeleteDraft && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowDeleteModal(true)}
+                  disabled={actionLoading || isPublishing}
+                  className="gap-1.5 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete Draft
                 </Button>
               )}
 
@@ -392,6 +429,41 @@ export default function MandateDetailPage() {
                   className="bg-red-600 hover:bg-red-700 text-white"
                 >
                   {actionLoading ? "Closing..." : "Close Mandate"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Draft Confirmation Modal */}
+        {showDeleteModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-xl">
+              <div className="flex items-center gap-3 mb-3 text-red-600">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100">
+                  <Trash2 className="h-5 w-5" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-900">Delete Draft Mandate?</h3>
+              </div>
+              <p className="text-sm text-slate-600 mb-4 leading-relaxed">
+                Permanently delete draft <strong>{mandate.title}</strong>? This removes the unpublished draft from your workspace and cannot be undone.
+              </p>
+              <div className="flex items-center justify-end gap-3 pt-3 border-t">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={actionLoading}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleDeleteDraft}
+                  disabled={actionLoading}
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                >
+                  {actionLoading ? "Deleting..." : "Delete Draft"}
                 </Button>
               </div>
             </div>
