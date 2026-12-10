@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import {
@@ -49,78 +49,99 @@ export default function NotificationsPage() {
     ? DEFAULT_CATEGORY_TABS.filter((tab) => tab.id !== "REWARDS")
     : DEFAULT_CATEGORY_TABS;
   const [activeTab, setActiveTab] = useState("ALL");
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const hasSeededFromShell = Boolean(
+    shell?.notificationsLoaded && shell.recentNotifications.length > 0,
+  );
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+    hasSeededFromShell ? shell!.recentNotifications.slice(0, 15) : [],
+  );
+  const [unreadCount, setUnreadCount] = useState(() =>
+    shell ? shell.unreadCount : 0,
+  );
+  const [loading, setLoading] = useState(() => !hasSeededFromShell);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
+  const notificationsRef = useRef(notifications);
+  notificationsRef.current = notifications;
+  const shellRef = useRef(shell);
+  shellRef.current = shell;
+  const shellSetUnreadCount = shell?.setUnreadCount;
+  const shellSetRecentNotifications = shell?.setRecentNotifications;
 
   const syncUnreadCount = useCallback(
     (next: number | ((prev: number) => number)) => {
       setUnreadCount(next);
-      if (shell) {
-        shell.setUnreadCount(next);
-      }
+      shellSetUnreadCount?.(next);
     },
-    [shell],
+    [shellSetUnreadCount],
   );
 
-  const fetchUnreadCount = useCallback(async () => {
-    try {
-      const res = await fetch("/api/notifications?type=unread-count", {
-        cache: "no-store",
-      });
-      if (res.ok) {
+  const fetchNotifications = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (!opts?.silent && (notificationsRef.current.length === 0 || activeTab !== "ALL" || page !== 1)) {
+        setLoading(true);
+      }
+      setError(null);
+      try {
+        const params = new URLSearchParams();
+        params.set("page", String(page));
+        params.set("limit", "15");
+
+        if (activeTab === "UNREAD") {
+          params.set("unreadOnly", "true");
+        } else if (activeTab !== "ALL") {
+          params.set("category", activeTab);
+        }
+
+        const res = await fetch(`/api/notifications?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          throw new Error(`Failed to load notifications (${res.status})`);
+        }
         const data = await res.json();
-        syncUnreadCount(data.unreadCount || 0);
+        const items: NotificationItem[] = data.data || [];
+        setNotifications(items);
+        if (data.meta) {
+          setTotalPages(data.meta.totalPages || 1);
+          setTotalItems(data.meta.total || 0);
+          if (typeof data.meta.unreadCount === "number") {
+            syncUnreadCount(data.meta.unreadCount);
+          }
+        }
+        if (activeTab === "ALL" && page === 1 && shellSetRecentNotifications) {
+          shellSetRecentNotifications((prev) => {
+            if (prev.length <= 15) return items;
+            const itemIds = new Set(items.map((item) => item.id));
+            return [...items, ...prev.filter((item) => !itemIds.has(item.id))];
+          });
+        }
+      } catch (err: any) {
+        console.error("Failed to load notifications:", err);
+        setError(err?.message || "Failed to load notifications. Please try again.");
+      } finally {
+        setLoading(false);
       }
-    } catch {}
-  }, [syncUnreadCount]);
+    },
+    [activeTab, page, syncUnreadCount, shellSetRecentNotifications],
+  );
 
-  const fetchNotifications = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      params.set("page", String(page));
-      params.set("limit", "15");
-
-      if (activeTab === "UNREAD") {
-        params.set("unreadOnly", "true");
-      } else if (activeTab !== "ALL") {
-        params.set("category", activeTab);
-      }
-
-      const res = await fetch(`/api/notifications?${params.toString()}`, {
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        throw new Error(`Failed to load notifications (${res.status})`);
-      }
-      const data = await res.json();
-      setNotifications(data.data || []);
-      if (data.meta) {
-        setTotalPages(data.meta.totalPages || 1);
-        setTotalItems(data.meta.total || 0);
-      }
-    } catch (err: any) {
-      console.error("Failed to load notifications:", err);
-      setError(err?.message || "Failed to load notifications. Please try again.");
-    } finally {
+  useEffect(() => {
+    const currentShell = shellRef.current;
+    const canShowSeeded =
+      activeTab === "ALL" &&
+      page === 1 &&
+      Boolean(currentShell?.notificationsLoaded && currentShell.recentNotifications.length > 0);
+    if (canShowSeeded) {
+      setNotifications(currentShell!.recentNotifications.slice(0, 15));
+      setUnreadCount(currentShell!.unreadCount);
       setLoading(false);
     }
-  }, [activeTab, page]);
-
-  useEffect(() => {
-    fetchUnreadCount();
-  }, [fetchUnreadCount]);
-
-  useEffect(() => {
-    fetchNotifications();
-  }, [fetchNotifications]);
+    void fetchNotifications({ silent: canShowSeeded });
+  }, [activeTab, page, fetchNotifications]);
 
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);
@@ -144,6 +165,11 @@ export default function NotificationsPage() {
       setNotifications((prev) =>
         activeTab === "UNREAD" ? [] : prev.map((n) => ({ ...n, read: true })),
       );
+      if (shell) {
+        shell.setRecentNotifications((prev) =>
+          prev.map((n) => ({ ...n, read: true })),
+        );
+      }
       window.dispatchEvent(new Event("questedge:refresh-counts"));
     } catch (err: any) {
       console.error("Failed to mark all read:", err);
@@ -170,6 +196,11 @@ export default function NotificationsPage() {
           ? prev.filter((n) => n.id !== id)
           : prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
       );
+      if (shell) {
+        shell.setRecentNotifications((prev) =>
+          prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
+        );
+      }
       syncUnreadCount((c) => Math.max(0, c - 1));
     } catch (err: any) {
       console.error("Failed to mark notification read:", err);
@@ -191,6 +222,11 @@ export default function NotificationsPage() {
       setNotifications((prev) =>
         prev.map((item) => (item.id === n.id ? { ...item, read: true } : item))
       );
+      if (shell) {
+        shell.setRecentNotifications((prev) =>
+          prev.map((item) => (item.id === n.id ? { ...item, read: true } : item)),
+        );
+      }
       syncUnreadCount((c) => Math.max(0, c - 1));
     }
     if (n.actionUrl) {
@@ -344,8 +380,7 @@ export default function NotificationsPage() {
 
           <button
             onClick={() => {
-              fetchNotifications();
-              fetchUnreadCount();
+              void fetchNotifications();
             }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 shadow-xs hover:bg-slate-50 transition-colors"
             title="Refresh feed"
@@ -386,7 +421,7 @@ export default function NotificationsPage() {
       {error && (
         <ErrorBanner
           message={error}
-          onRetry={fetchNotifications}
+          onRetry={() => void fetchNotifications()}
           onReset={() => {
             setActiveTab("ALL");
             setPage(1);

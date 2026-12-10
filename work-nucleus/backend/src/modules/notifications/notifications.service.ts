@@ -164,7 +164,7 @@ export class NotificationsService {
       });
     }
 
-    return { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } };
+    return { data: [], meta: { total: 0, unreadCount: 0, page: 1, limit: 20, totalPages: 0 } };
   }
 
   private matchesNotificationCategory(itemType: string, category?: string): boolean {
@@ -212,6 +212,10 @@ export class NotificationsService {
     items: NotificationItem[],
     opts: { page: number; limit: number; unreadOnly: boolean; type?: string },
   ) {
+    const unreadCount = items.reduce(
+      (count, item) => count + (item.read ? 0 : 1),
+      0,
+    );
     let filtered = [...items].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
@@ -232,6 +236,7 @@ export class NotificationsService {
       data,
       meta: {
         total,
+        unreadCount,
         page: opts.page,
         limit: opts.limit,
         totalPages: Math.ceil(total / opts.limit),

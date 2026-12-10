@@ -3,7 +3,10 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { useOptionalWorkspaceShell } from "@/components/workspace-shell-context";
+import {
+  useOptionalWorkspaceShell,
+  type WorkspaceNotificationItem,
+} from "@/components/workspace-shell-context";
 import {
   Bell,
   Check,
@@ -32,52 +35,120 @@ export function NotificationBell() {
   const shell = useOptionalWorkspaceShell();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<"ALL" | "UNREAD">("ALL");
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [localNotifications, setLocalNotifications] = useState<Notification[]>([]);
   const [localUnreadCount, setLocalUnreadCount] = useState(0);
+  const [localLoaded, setLocalLoaded] = useState(false);
+  const [localLoading, setLocalLoading] = useState(false);
+  const [extraUnread, setExtraUnread] = useState<Notification[] | null>(null);
+  const [loadingExtraUnread, setLoadingExtraUnread] = useState(false);
 
   const unreadCount = shell ? shell.unreadCount : localUnreadCount;
   const setUnreadCount = shell ? shell.setUnreadCount : setLocalUnreadCount;
+  const allNotifications: Notification[] = shell
+    ? (shell.recentNotifications as Notification[])
+    : localNotifications;
+  const hasLoaded = shell ? shell.notificationsLoaded : localLoaded;
+  const isFetchingAll = shell ? shell.notificationsLoading : localLoading;
+  const hasShell = Boolean(shell);
+  const refreshShell = shell?.refreshNotifications;
+  const setShellRecent = shell?.setRecentNotifications;
 
-  const fetchUnreadCount = useCallback(async () => {
-    if (shell) {
-      await shell.refreshUnreadCount();
+  const setAllNotifications = useCallback(
+    (updater: React.SetStateAction<Notification[]>) => {
+      if (setShellRecent) {
+        setShellRecent(
+          updater as React.SetStateAction<WorkspaceNotificationItem[]>,
+        );
+      } else {
+        setLocalNotifications(updater);
+      }
+    },
+    [setShellRecent],
+  );
+
+  const fetchAllAndCount = useCallback(async () => {
+    if (refreshShell) {
+      await refreshShell({ force: true });
       return;
     }
+    setLocalLoading(true);
     try {
-      const res = await fetch("/api/notifications?type=unread-count", {
+      const res = await fetch("/api/notifications?limit=25", {
         cache: "no-store",
       });
       if (res.ok) {
         const data = await res.json();
-        setLocalUnreadCount(data.unreadCount || 0);
+        const items: Notification[] = Array.isArray(data?.data) ? data.data : [];
+        const nextUnread =
+          typeof data?.meta?.unreadCount === "number"
+            ? data.meta.unreadCount
+            : items.filter((n) => !n.read).length;
+        setLocalNotifications(items);
+        setLocalUnreadCount(nextUnread);
+        setLocalLoaded(true);
       }
-    } catch {}
-  }, [shell]);
-
-  const fetchNotifications = useCallback(async () => {
-    try {
-      const url =
-        filter === "UNREAD"
-          ? "/api/notifications?unreadOnly=true&limit=15"
-          : "/api/notifications?limit=15";
-      const res = await fetch(url, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        setNotifications(data.data || []);
-      }
-    } catch {}
-  }, [filter]);
+    } catch {
+      // Ignore transient network errors
+    } finally {
+      setLocalLoading(false);
+    }
+  }, [refreshShell]);
 
   useEffect(() => {
-    if (shell) return;
-    fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 30000);
+    if (hasShell) return;
+    void fetchAllAndCount();
+    const interval = setInterval(() => {
+      void fetchAllAndCount();
+    }, 30000);
     return () => clearInterval(interval);
-  }, [shell, fetchUnreadCount]);
+  }, [hasShell, fetchAllAndCount]);
 
   useEffect(() => {
-    if (open) fetchNotifications();
-  }, [open, fetchNotifications]);
+    if (!open) return;
+    if (refreshShell) {
+      void refreshShell({ force: true, minAgeMs: 10_000 });
+    } else if (!localLoaded) {
+      void fetchAllAndCount();
+    }
+  }, [open, refreshShell, localLoaded, fetchAllAndCount]);
+
+  const unreadFromRecent = allNotifications.filter((n) => !n.read);
+
+  // If user switches to "Unread only" and some unread items fall past the newest 25, fetch them once without wiping current items
+  useEffect(() => {
+    if (!open || filter !== "UNREAD") {
+      setExtraUnread(null);
+      return;
+    }
+    if (!hasLoaded || unreadCount <= unreadFromRecent.length || allNotifications.length < 25) {
+      setExtraUnread(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingExtraUnread(true);
+    fetch("/api/notifications?unreadOnly=true&limit=15", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.data)) {
+          setExtraUnread(data.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingExtraUnread(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, filter, hasLoaded, unreadCount, unreadFromRecent.length, allNotifications.length]);
+
+  const visibleNotifications =
+    filter === "UNREAD"
+      ? (extraUnread ?? unreadFromRecent).slice(0, 15)
+      : allNotifications.slice(0, 15);
+  const showSkeleton =
+    visibleNotifications.length === 0 &&
+    (!hasLoaded || isFetchingAll || (filter === "UNREAD" && loadingExtraUnread));
 
   const handleMarkAllRead = async () => {
     try {
@@ -87,9 +158,8 @@ export function NotificationBell() {
       });
       if (!res.ok) return;
       setUnreadCount(0);
-      setNotifications((prev) =>
-        filter === "UNREAD" ? [] : prev.map((n) => ({ ...n, read: true })),
-      );
+      setAllNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      setExtraUnread([]);
       window.dispatchEvent(new Event("questedge:refresh-counts"));
     } catch {
       // Keep current unread state intact on failure
@@ -107,9 +177,10 @@ export function NotificationBell() {
       } catch {
         // Proceed with navigation even if mark-read fails transiently
       }
-      setNotifications((prev) =>
+      setAllNotifications((prev) =>
         prev.map((item) => (item.id === n.id ? { ...item, read: true } : item))
       );
+      setExtraUnread((prev) => (prev ? prev.filter((item) => item.id !== n.id) : prev));
       setUnreadCount((c) => Math.max(0, c - 1));
     }
     if (n.actionUrl) {
@@ -215,6 +286,16 @@ export function NotificationBell() {
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
+        onMouseEnter={() => {
+          if (!hasLoaded && !isFetchingAll) {
+            void fetchAllAndCount();
+          }
+        }}
+        onFocus={() => {
+          if (!hasLoaded && !isFetchingAll) {
+            void fetchAllAndCount();
+          }
+        }}
         className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -293,16 +374,30 @@ export function NotificationBell() {
 
             {/* List */}
             <div className="max-h-80 overflow-y-auto scrollbar-thin divide-y divide-slate-100 dark:divide-slate-800">
-              {notifications.length === 0 ? (
+              {showSkeleton ? (
+                <div className="p-3 space-y-3" aria-busy="true" aria-label="Loading notifications">
+                  {[1, 2, 3].map((row) => (
+                    <div key={row} className="flex items-start gap-3 p-1 animate-pulse">
+                      <div className="h-7 w-7 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-3 w-2/3 rounded bg-slate-100 dark:bg-slate-800" />
+                        <div className="h-2.5 w-full rounded bg-slate-100 dark:bg-slate-800" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : visibleNotifications.length === 0 ? (
                 <div className="py-10 text-center">
                   <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 mb-2">
                     <Check className="h-5 w-5" />
                   </div>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400">You're all caught up!</p>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">No notifications to display</p>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                    {filter === "UNREAD" ? "No unread notifications" : "No notifications to display"}
+                  </p>
                 </div>
               ) : (
-                notifications.map((n) => (
+                visibleNotifications.map((n) => (
                   <button
                     key={n.id}
                     type="button"
