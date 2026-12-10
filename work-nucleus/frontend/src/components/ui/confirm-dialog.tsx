@@ -153,7 +153,7 @@ export function ConfirmDialog({
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:focus:border-emerald-500 dark:bg-slate-800 dark:text-slate-100"
         >
           {(field.options || []).map((opt) => (
             <option key={opt.value} value={opt.value}>

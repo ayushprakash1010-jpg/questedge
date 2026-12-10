@@ -19,8 +19,8 @@ const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
     {
       className,
       icon,
-      iconBg = "bg-indigo-50",
-      iconColor = "text-indigo-600",
+      iconBg = "bg-emerald-50 dark:bg-emerald-950/60",
+      iconColor = "text-emerald-700 dark:text-emerald-300",
       title,
       description,
       action,
@@ -31,7 +31,7 @@ const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
     <div
       ref={ref}
       className={cn(
-        "flex flex-col items-center gap-2.5 rounded-xl border border-dashed border-slate-200 px-8 py-10 text-center",
+        "flex flex-col items-center gap-2.5 rounded-xl border border-dashed border-slate-200 px-8 py-10 text-center dark:border-slate-700",
         className
       )}
       {...props}
@@ -48,9 +48,9 @@ const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
           {icon}
         </div>
       ) : null}
-      <p className="text-sm font-semibold text-slate-900">{title}</p>
+      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</p>
       {description ? (
-        <p className="text-sm text-slate-400">{description}</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">{description}</p>
       ) : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>

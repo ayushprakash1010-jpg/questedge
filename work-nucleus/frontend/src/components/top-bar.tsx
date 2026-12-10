@@ -126,6 +126,21 @@ export function TopBar() {
           </button>
         )}
 
+        {/* Compact portal chip — breadcrumb is hidden below md, so mobile keeps a portal cue */}
+        <Link
+          href={config.homeHref}
+          className={cn(
+            "inline-flex md:hidden shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-opacity hover:opacity-90",
+            config.chipStyle
+          )}
+        >
+          <PortalIcon className="h-3 w-3" />
+          <span>{isPurePlatform ? "Platform Ops" : breadcrumb.portalLabel}</span>
+        </Link>
+        <span className="hidden sm:inline md:hidden truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+          {breadcrumb.subLabel ?? breadcrumb.pageLabel}
+        </span>
+
         {/* Active Portal Chip + Contextual Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
@@ -134,8 +149,8 @@ export function TopBar() {
           <Link
             href={config.homeHref}
             className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold transition-opacity hover:opacity-85",
-              config.badgeStyle
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold transition-opacity hover:opacity-90",
+              config.chipStyle
             )}
           >
             <PortalIcon className="h-3 w-3" />
@@ -185,14 +200,15 @@ export function TopBar() {
 
       <div className="flex shrink-0 items-center gap-3">
         {/* Demo Account Role Switcher segmented pill buttons */}
+        {/* Hidden below md to keep the 390px bar clean — the account menu carries the same demo role switch */}
         {isDemo && (
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <div className="hidden md:flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
             <button
               type="button"
               onClick={() => handleRoleSwitch("COMPANY")}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 isCompany
-                  ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs font-bold"
+                  ? "bg-white dark:bg-slate-900 text-emerald-900 dark:text-emerald-300 shadow-xs font-bold"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
               title="Switch to Company View"
@@ -205,7 +221,7 @@ export function TopBar() {
               onClick={() => handleRoleSwitch("RECRUITER")}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 isRecruiter
-                  ? "bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 shadow-xs font-bold"
+                  ? "bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs font-bold"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
               title="Switch to Talent Scouts View"
@@ -218,7 +234,7 @@ export function TopBar() {
               onClick={() => handleRoleSwitch("CANDIDATE")}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 isCandidate
-                  ? "bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-xs font-bold"
+                  ? "bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs font-bold"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
               title="Switch to Candidate View"
@@ -235,10 +251,10 @@ export function TopBar() {
             href={SUPPORT_ADMIN_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors shadow-xs dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-forest-50 hover:bg-forest-100 text-forest-900 border border-forest-200 transition-colors shadow-xs dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-emerald-300 dark:border-slate-700"
             title="Switch to QuestEdge Support Admin Portal"
           >
-            <Shield className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+            <Shield className="h-3.5 w-3.5 text-forest-900 dark:text-emerald-300" />
             <span>{supportButtonLabel}</span>
             <ExternalLink className="h-3 w-3 opacity-60" />
           </a>
@@ -274,7 +290,7 @@ export function TopBar() {
             )}
             {isSuperAdmin && (
               <DropdownMenuItem onClick={() => window.open(SUPPORT_ADMIN_URL, "_blank")}>
-                <Shield className="h-4 w-4 text-indigo-600" /> Support Admin Portal
+                <Shield className="h-4 w-4 text-forest-900 dark:text-emerald-300" /> Support Admin Portal
               </DropdownMenuItem>
             )}
 
@@ -285,13 +301,13 @@ export function TopBar() {
                   Switch Demo Role
                 </div>
                 <DropdownMenuItem onClick={() => handleRoleSwitch("COMPANY")}>
-                  <Building2 className="h-4 w-4 text-indigo-500" /> Switch to Company
+                  <Building2 className="h-4 w-4 text-forest-900 dark:text-emerald-300" /> Switch to Company
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleRoleSwitch("RECRUITER")}>
-                  <Briefcase className="h-4 w-4 text-purple-500" /> Switch to Talent Scouts
+                  <Briefcase className="h-4 w-4 text-teal-700 dark:text-teal-300" /> Switch to Talent Scouts
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleRoleSwitch("CANDIDATE")}>
-                  <UserCircle className="h-4 w-4 text-emerald-500" /> Switch to Candidate
+                  <UserCircle className="h-4 w-4 text-emerald-700 dark:text-emerald-400" /> Switch to Candidate
                 </DropdownMenuItem>
               </>
             )}

@@ -15,7 +15,7 @@ const baseToast =
 
 const baseTitle = "text-sm font-semibold text-slate-900 dark:text-slate-100";
 const baseDescription = "text-xs text-slate-500 dark:text-slate-400";
-const baseAction = "rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700";
+const baseAction = "rounded-md bg-emerald-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-800 dark:hover:bg-emerald-600";
 const baseCancel = "rounded-md text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100";
 
 export function Toaster(props: ToasterProps) {

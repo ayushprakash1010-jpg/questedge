@@ -14,7 +14,7 @@ const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
         type="range"
         ref={ref}
         className={cn(
-          "w-full h-2 rounded-lg appearance-none cursor-pointer bg-slate-200 accent-indigo-600",
+          "w-full h-2 rounded-lg appearance-none cursor-pointer bg-slate-200 accent-emerald-700 dark:bg-slate-700 dark:accent-emerald-500",
           className
         )}
         onChange={(e) => onValueChange?.(Number(e.target.value))}

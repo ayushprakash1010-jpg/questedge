@@ -93,7 +93,7 @@ export function BrandLoader({
           className="relative mt-6 h-1 w-28 sm:w-32 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
           aria-hidden="true"
         >
-          <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-600 animate-brand-indeterminate" />
+          <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-700 animate-brand-indeterminate" />
         </div>
 
         {/* Status text */}

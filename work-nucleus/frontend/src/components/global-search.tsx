@@ -125,26 +125,29 @@ const PORTAL_ACCENT_STYLES: Record<
   PortalRole,
   { triggerHover: string; iconAccent: string; activeRow: string; activeIcon: string }
 > = {
+  // Deep Forest
   company: {
     triggerHover:
-      "hover:border-indigo-300/90 hover:bg-white focus-visible:ring-indigo-500/25 dark:hover:border-indigo-700/80",
-    iconAccent: "group-hover:text-indigo-500 dark:group-hover:text-indigo-400",
-    activeRow: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300",
-    activeIcon: "text-indigo-600 dark:text-indigo-400",
+      "hover:border-forest-200 hover:bg-white focus-visible:ring-emerald-600/30 dark:hover:border-emerald-800/80",
+    iconAccent: "group-hover:text-forest-900 dark:group-hover:text-emerald-300",
+    activeRow: "bg-forest-50 text-forest-900 dark:bg-emerald-950/60 dark:text-emerald-300",
+    activeIcon: "text-forest-900 dark:text-emerald-300",
   },
+  // Deep Teal
   recruiter: {
     triggerHover:
-      "hover:border-sky-300/90 hover:bg-white focus-visible:ring-sky-500/25 dark:hover:border-sky-700/80",
-    iconAccent: "group-hover:text-sky-500 dark:group-hover:text-sky-400",
-    activeRow: "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
-    activeIcon: "text-sky-600 dark:text-sky-400",
+      "hover:border-teal-200 hover:bg-white focus-visible:ring-teal-600/30 dark:hover:border-teal-800/80",
+    iconAccent: "group-hover:text-teal-700 dark:group-hover:text-teal-300",
+    activeRow: "bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300",
+    activeIcon: "text-teal-700 dark:text-teal-300",
   },
+  // Emerald
   candidate: {
     triggerHover:
-      "hover:border-emerald-300/90 hover:bg-white focus-visible:ring-emerald-500/25 dark:hover:border-emerald-700/80",
-    iconAccent: "group-hover:text-emerald-500 dark:group-hover:text-emerald-400",
+      "hover:border-emerald-200 hover:bg-white focus-visible:ring-emerald-600/30 dark:hover:border-emerald-800/80",
+    iconAccent: "group-hover:text-emerald-700 dark:group-hover:text-emerald-400",
     activeRow: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
-    activeIcon: "text-emerald-600 dark:text-emerald-400",
+    activeIcon: "text-emerald-700 dark:text-emerald-400",
   },
 };
 
@@ -746,9 +749,9 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
             className="fixed inset-x-4 top-[13%] z-50 mx-auto max-w-xl overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 animate-in fade-in zoom-in-95 duration-150"
           >
             {/* Search input */}
-            <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5 transition-colors focus-within:border-indigo-300 dark:border-slate-800 dark:focus-within:border-indigo-700">
+            <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5 transition-colors focus-within:border-emerald-300 dark:border-slate-800 dark:focus-within:border-emerald-800">
               {loading ? (
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-500" />
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-600 dark:text-emerald-400" />
               ) : (
                 <Search className="h-4 w-4 shrink-0 text-slate-400" />
               )}

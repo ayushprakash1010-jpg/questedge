@@ -56,13 +56,14 @@ const ACCENT_STYLES: Record<
     customBadge: string;
   }
 > = {
+  // Legacy key kept for callers not yet migrated; renders Evergreen.
   indigo: {
-    ring: "focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500",
-    chip: "bg-indigo-50 border-indigo-100 text-indigo-700",
-    chipRemove: "text-indigo-500 hover:text-red-500",
-    highlightRow: "bg-indigo-50 text-indigo-900",
-    addBtn: "border-slate-200 bg-white text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-700",
-    customBadge: "text-indigo-600",
+    ring: "focus-within:ring-2 focus-within:ring-emerald-600/20 focus-within:border-emerald-600",
+    chip: "bg-emerald-50 border-emerald-200 text-emerald-800",
+    chipRemove: "text-emerald-700 hover:text-red-500",
+    highlightRow: "bg-emerald-50 text-emerald-900",
+    addBtn: "border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-800",
+    customBadge: "text-emerald-700",
   },
   emerald: {
     ring: "focus-within:ring-2 focus-within:ring-emerald-500/20 focus-within:border-emerald-500",
@@ -72,13 +73,14 @@ const ACCENT_STYLES: Record<
     addBtn: "border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700",
     customBadge: "text-emerald-600",
   },
+  // Legacy key kept for Talent Scout callers; renders Deep Teal.
   sky: {
-    ring: "focus-within:ring-2 focus-within:ring-sky-500/20 focus-within:border-sky-500",
-    chip: "bg-sky-50 border-sky-200/80 text-sky-800",
-    chipRemove: "text-sky-500 hover:text-red-500",
-    highlightRow: "bg-sky-50 text-sky-900",
-    addBtn: "bg-sky-600 border-sky-600 text-white hover:bg-sky-700",
-    customBadge: "text-sky-600",
+    ring: "focus-within:ring-2 focus-within:ring-teal-600/20 focus-within:border-teal-600",
+    chip: "bg-teal-50 border-teal-200 text-teal-800",
+    chipRemove: "text-teal-700 hover:text-red-500",
+    highlightRow: "bg-teal-50 text-teal-900",
+    addBtn: "bg-teal-700 border-teal-700 text-white hover:bg-teal-800",
+    customBadge: "text-teal-700",
   },
   blue: {
     ring: "focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500",

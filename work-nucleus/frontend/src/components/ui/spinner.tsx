@@ -15,7 +15,7 @@ const spinnerVariants = cva(
         lg: "h-12 w-12 border-4",
       },
       tone: {
-        primary: "text-indigo-600",
+        primary: "text-emerald-700 dark:text-emerald-400",
         muted: "text-slate-400",
         white: "text-white",
       },
