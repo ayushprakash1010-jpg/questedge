@@ -194,14 +194,20 @@ export default function MandateDetailPage() {
               <MandateStatusBadge status={mandate.status} isDeadlinePassed={isDeadlinePassed} />
             </div>
             <p className="text-sm text-slate-500">
-              {[mandate.department, mandate.location, mandate.workModel, formatRequiredExperience(mandate.requiredExperience)].filter(Boolean).join(" · ")}
+              {[mandate.department, mandate.location, mandate.workModel].filter(Boolean).join(" · ")}
+              {formatRequiredExperience(mandate.requiredExperience) && (
+                <span className="whitespace-nowrap">
+                  {[mandate.department, mandate.location, mandate.workModel].some(Boolean) ? " · " : ""}
+                  {formatRequiredExperience(mandate.requiredExperience)}
+                </span>
+              )}
               {mandate.applicationDeadline ? (
-                <span className={isDeadlinePassed ? "ml-2 text-red-600 font-medium" : "ml-2 text-amber-700 font-medium"}>
+                <span className={`whitespace-nowrap ${isDeadlinePassed ? "ml-2 text-red-600 font-medium" : "ml-2 text-amber-700 font-medium"}`}>
                   · Deadline: {new Date(mandate.applicationDeadline).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}
                   {isDeadlinePassed ? " (Expired)" : ""}
                 </span>
               ) : (
-                <span className="ml-2 text-slate-400">
+                <span className="ml-2 text-slate-400 whitespace-nowrap">
                   · Deadline: None (Open until filled)
                 </span>
               )}

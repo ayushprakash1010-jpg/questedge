@@ -15,6 +15,7 @@ import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
+import { formatRequiredExperience } from "@/lib/mandate-utils";
 import { cn } from "@/lib/utils";
 import {
   ChevronRight,
@@ -543,6 +544,25 @@ function CreateMandateContent() {
           const mapped = mapMandateToForm(mandate as ExtendedMandate, isDuplicateMode);
           setForm(mapped.form);
           setExpiredDeadlineCleared(mapped.expiredDeadlineCleared);
+          setShowQualifications(
+            Boolean(
+              mapped.form.noticePeriodPref.trim() ||
+              mapped.form.educationRequirement.trim() ||
+              mapped.form.preferredSkills.length > 0
+            )
+          );
+          setShowHiringTeam(
+            Boolean(
+              mapped.form.hiringManagerName.trim() ||
+              mapped.form.hiringManagerTitle.trim() ||
+              mapped.form.hiringManagerPhone.trim() ||
+              mapped.form.teamDescription.trim()
+            )
+          );
+          setShowAdvancedScout(
+            mapped.form.participationType !== "OPEN" ||
+            Number(mapped.form.ownershipPeriodDays) !== 180
+          );
           if (isEditMode) {
             setSavedId(mandate.id);
             setEditingStatus(mandate.status);
@@ -1122,7 +1142,6 @@ function CreateMandateContent() {
   );
 
   const qualificationsFilledCount = [
-    form.requiredExperience.trim(),
     form.noticePeriodPref.trim(),
     form.educationRequirement.trim(),
     form.preferredSkills.length > 0 ? "skills" : "",
@@ -1514,6 +1533,39 @@ function CreateMandateContent() {
                   </FormField>
                 </div>
 
+                <FormField label="Required Experience" hint="Type a range (e.g. 1–3 yrs) or pick a preset below">
+                  <div className="space-y-2">
+                    <Input
+                      value={form.requiredExperience}
+                      onChange={(e) => update("requiredExperience", e.target.value.slice(0, 40))}
+                      maxLength={40}
+                      placeholder="e.g. 1–3 yrs"
+                    />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {["0–1 yrs", "1–3 yrs", "3–5 yrs", "5–8 yrs", "8+ yrs"].map((preset) => {
+                        const isSelected =
+                          formatRequiredExperience(form.requiredExperience) === preset ||
+                          form.requiredExperience.trim() === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => update("requiredExperience", isSelected ? "" : preset)}
+                            className={cn(
+                              "rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                              isSelected
+                                ? "border-indigo-300 bg-indigo-50 text-indigo-700 font-semibold"
+                                : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
+                            )}
+                          >
+                            {preset}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </FormField>
+
                 <SkillTagInput
                   label="Mandatory Skills"
                   required
@@ -1583,28 +1635,18 @@ function CreateMandateContent() {
               <div className="space-y-3 pt-2">
                 <AccordionSection
                   title="Qualifications & Nice-to-Have Skills"
-                  subtitle="Required experience, notice period preference, education & preferred skills"
+                  subtitle="Notice period preference, education requirement & preferred skills"
                   badge={qualificationsFilledCount > 0 ? `${qualificationsFilledCount} filled` : null}
                   open={showQualifications}
                   onToggle={() => setShowQualifications((v) => !v)}
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField label="Required Experience">
-                      <Input
-                        value={form.requiredExperience}
-                        onChange={(e) => update("requiredExperience", e.target.value.slice(0, 40))}
-                        maxLength={40}
-                        placeholder="e.g. 4-7 years"
-                      />
-                    </FormField>
-                    <FormField label="Notice Period Preference">
-                      <Input
-                        value={form.noticePeriodPref}
-                        onChange={(e) => update("noticePeriodPref", e.target.value)}
-                        placeholder="e.g. 30 days or less"
-                      />
-                    </FormField>
-                  </div>
+                  <FormField label="Notice Period Preference">
+                    <Input
+                      value={form.noticePeriodPref}
+                      onChange={(e) => update("noticePeriodPref", e.target.value)}
+                      placeholder="e.g. 30 days or less"
+                    />
+                  </FormField>
                   <FormField
                     label="Education / Minimum Qualification"
                     hint="Add an explicit degree, education level, or equivalent-experience requirement."
@@ -1983,7 +2025,10 @@ function CreateMandateContent() {
                     value={`${form.location || "Not set"} · ${form.workModel || "Not specified"}`}
                   />
                   <ReviewRow label="Openings" value={form.numberOfOpenings} />
-                  <ReviewRow label="Experience" value={form.requiredExperience} />
+                  <ReviewRow
+                    label="Experience"
+                    value={formatRequiredExperience(form.requiredExperience) || form.requiredExperience}
+                  />
                   <ReviewRow label="Notice Period" value={form.noticePeriodPref} />
                   <ReviewRow label="Education / Qualification" value={form.educationRequirement} />
                   <ReviewRow
