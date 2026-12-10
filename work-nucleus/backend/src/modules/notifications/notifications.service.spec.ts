@@ -147,6 +147,7 @@ describe('NotificationsService', () => {
       );
       expect(res.data).toHaveLength(1);
       expect(res.meta.total).toBe(1);
+      expect(res.meta.unreadCount).toBe(1);
     });
 
     it('should query live marketplace events for recruiters', async () => {

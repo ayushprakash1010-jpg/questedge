@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { usePathname } from "next/navigation";
@@ -15,6 +16,18 @@ import {
 } from "@/lib/marketplace-api";
 
 export type PortalRole = "company" | "recruiter" | "candidate";
+
+export interface WorkspaceNotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  read: boolean;
+  entityType?: string | null;
+  entityId?: string | null;
+  actionUrl?: string | null;
+  createdAt: string;
+}
 
 export const SIDEBAR_EXPANDED_WIDTH = 240;
 export const SIDEBAR_COLLAPSED_WIDTH = 68;
@@ -43,6 +56,16 @@ interface WorkspaceShellContextValue {
   unreadCount: number;
   setUnreadCount: React.Dispatch<React.SetStateAction<number>>;
   refreshUnreadCount: () => Promise<void>;
+  recentNotifications: WorkspaceNotificationItem[];
+  setRecentNotifications: React.Dispatch<
+    React.SetStateAction<WorkspaceNotificationItem[]>
+  >;
+  notificationsLoaded: boolean;
+  notificationsLoading: boolean;
+  refreshNotifications: (opts?: {
+    force?: boolean;
+    minAgeMs?: number;
+  }) => Promise<void>;
   actionBadges: Record<string, number>;
   refreshActionBadges: () => Promise<void>;
   hydrated: boolean;
@@ -75,8 +98,16 @@ export function WorkspaceShellProvider({
   >({});
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [recentNotifications, setRecentNotifications] = useState<
+    WorkspaceNotificationItem[]
+  >([]);
+  const [notificationsLoaded, setNotificationsLoaded] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [actionBadges, setActionBadges] = useState<Record<string, number>>({});
   const [hydrated, setHydrated] = useState(false);
+  const inFlightNotifRef = useRef<Promise<void> | null>(null);
+  const lastNotifFetchedAtRef = useRef(0);
+  const portalVersionRef = useRef(0);
 
   // Hydrate persisted sidebar preferences safely after mount to avoid SSR mismatch
   useEffect(() => {
@@ -209,24 +240,74 @@ export function WorkspaceShellProvider({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isMobileOpen, toggleCollapsed, toggleMobileOpen]);
 
-  // Single shared unread notifications poller for TopBar bell & Sidebar badge
-  const refreshUnreadCount = useCallback(async () => {
-    if (IS_MOCK) return;
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-      return;
-    }
-    try {
-      const res = await fetch("/api/notifications?type=unread-count", {
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setUnreadCount(Number(data?.unreadCount) || 0);
+  // Unified notifications & unread count fetcher shared across TopBar bell & Notification Center
+  const refreshNotifications = useCallback(
+    async (opts?: { force?: boolean; minAgeMs?: number }) => {
+      if (IS_MOCK) return;
+      if (
+        !opts?.force &&
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
       }
-    } catch {
-      // Ignore transient network errors
-    }
-  }, []);
+      if (
+        opts?.minAgeMs &&
+        lastNotifFetchedAtRef.current > 0 &&
+        Date.now() - lastNotifFetchedAtRef.current < opts.minAgeMs &&
+        !inFlightNotifRef.current
+      ) {
+        return;
+      }
+      if (inFlightNotifRef.current) {
+        return inFlightNotifRef.current;
+      }
+
+      const fetchVersion = portalVersionRef.current;
+      let run: Promise<void> | null = null;
+      run = (async () => {
+        setNotificationsLoading(true);
+        try {
+          const res = await fetch("/api/notifications?limit=25", {
+            cache: "no-store",
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (portalVersionRef.current !== fetchVersion) return;
+
+          const items: WorkspaceNotificationItem[] = Array.isArray(data?.data)
+            ? data.data
+            : [];
+          const nextUnread =
+            typeof data?.meta?.unreadCount === "number"
+              ? data.meta.unreadCount
+              : items.filter((n) => !n.read).length;
+
+          setRecentNotifications(items);
+          setUnreadCount(nextUnread);
+          setNotificationsLoaded(true);
+          lastNotifFetchedAtRef.current = Date.now();
+        } catch {
+          // Ignore transient network errors
+        } finally {
+          if (portalVersionRef.current === fetchVersion) {
+            setNotificationsLoading(false);
+          }
+          if (inFlightNotifRef.current === run) {
+            inFlightNotifRef.current = null;
+          }
+        }
+      })();
+
+      inFlightNotifRef.current = run;
+      return run;
+    },
+    []
+  );
+
+  const refreshUnreadCount = useCallback(async () => {
+    await refreshNotifications({ force: true });
+  }, [refreshNotifications]);
 
   // Lightweight role-specific actionable counters (pending reviews, referrals, consent requests)
   const refreshActionBadges = useCallback(async () => {
@@ -266,22 +347,28 @@ export function WorkspaceShellProvider({
     }
   }, [userType]);
 
-  // Reset role-specific badges immediately on role switch so stale badges never flash
+  // Reset role-specific badges and cached notifications immediately on role switch so stale data never flashes
   useEffect(() => {
+    portalVersionRef.current += 1;
+    inFlightNotifRef.current = null;
+    lastNotifFetchedAtRef.current = 0;
     setActionBadges({});
+    setRecentNotifications([]);
+    setNotificationsLoaded(false);
+    setUnreadCount(0);
     void refreshActionBadges();
-  }, [refreshActionBadges]);
+    void refreshNotifications();
+  }, [userType, refreshActionBadges, refreshNotifications]);
 
   useEffect(() => {
-    void refreshUnreadCount();
     const unreadTimer = setInterval(() => {
-      void refreshUnreadCount();
+      void refreshNotifications();
     }, 30000);
     const badgeTimer = setInterval(() => {
       void refreshActionBadges();
     }, 90000);
     const handleCustomRefresh = () => {
-      void refreshUnreadCount();
+      void refreshNotifications({ force: true });
       void refreshActionBadges();
     };
     window.addEventListener("questedge:refresh-counts", handleCustomRefresh);
@@ -290,7 +377,7 @@ export function WorkspaceShellProvider({
       clearInterval(badgeTimer);
       window.removeEventListener("questedge:refresh-counts", handleCustomRefresh);
     };
-  }, [refreshUnreadCount, refreshActionBadges]);
+  }, [refreshNotifications, refreshActionBadges]);
 
   const value = useMemo<WorkspaceShellContextValue>(
     () => ({
@@ -309,6 +396,11 @@ export function WorkspaceShellProvider({
       unreadCount,
       setUnreadCount,
       refreshUnreadCount,
+      recentNotifications,
+      setRecentNotifications,
+      notificationsLoaded,
+      notificationsLoading,
+      refreshNotifications,
       actionBadges,
       refreshActionBadges,
       hydrated,
@@ -327,6 +419,10 @@ export function WorkspaceShellProvider({
       toggleSection,
       unreadCount,
       refreshUnreadCount,
+      recentNotifications,
+      notificationsLoaded,
+      notificationsLoading,
+      refreshNotifications,
       actionBadges,
       refreshActionBadges,
       hydrated,
