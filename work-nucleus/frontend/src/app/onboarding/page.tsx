@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import {
   COMPANY_SIZE_OPTIONS,
+  ORGANIZATION_INDUSTRY_OPTIONS,
   getSafeExternalUrl,
 } from "@/lib/organization-utils";
 
@@ -439,12 +440,18 @@ function OnboardingContent() {
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <Briefcase className="h-4 w-4 text-slate-400" />
                       </div>
-                      <input
+                      <select
                         value={industry}
                         onChange={(e) => setIndustry(e.target.value)}
                         className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                        placeholder="e.g. FinTech / Enterprise SaaS"
-                      />
+                      >
+                        <option value="">Select industry</option>
+                        {ORGANIZATION_INDUSTRY_OPTIONS.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 

@@ -7,6 +7,7 @@ import { Select } from "@/components/ui/select";
 import { readResponseError } from "@/lib/api";
 import {
   COMPANY_SIZE_OPTIONS,
+  getOrganizationIndustryOptions,
   getSafeExternalUrl,
   type PublicOrganizationProfile,
 } from "@/lib/organization-utils";
@@ -25,7 +26,7 @@ export function orgToFormValues(
 ): OrganizationProfileFormValues {
   return {
     name: org?.name ?? "",
-    industry: org?.industry ?? "",
+    industry: org?.industry?.trim() ?? "",
     website: org?.website ?? "",
     location: org?.location ?? "",
     companySize: org?.companySize ?? "",
@@ -77,6 +78,8 @@ export function OrganizationProfileFields({
   const update = (key: keyof OrganizationProfileFormValues, val: string) =>
     onChange({ ...values, [key]: val });
 
+  const industryOptions = getOrganizationIndustryOptions(values.industry);
+
   return (
     <div className="space-y-4">
       {(showName || showIndustry) && (
@@ -100,13 +103,18 @@ export function OrganizationProfileFields({
               <Label htmlFor={`${idPrefix}-industry`} className="text-xs font-semibold text-slate-700">
                 Industry
               </Label>
-              <Input
+              <Select
                 id={`${idPrefix}-industry`}
-                value={values.industry}
-                maxLength={120}
-                placeholder="e.g. FinTech / Enterprise SaaS"
+                value={values.industry.trim()}
                 onChange={(e) => update("industry", e.target.value)}
-              />
+              >
+                <option value="">Select industry</option>
+                {industryOptions.map((industry) => (
+                  <option key={industry} value={industry}>
+                    {industry}
+                  </option>
+                ))}
+              </Select>
             </div>
           )}
         </div>
