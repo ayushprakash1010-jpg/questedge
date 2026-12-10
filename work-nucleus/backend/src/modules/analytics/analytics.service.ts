@@ -558,37 +558,75 @@ export class AnalyticsService {
         }
       }
 
+      type StageGroup = {
+        id: string;
+        name: string;
+        stageType: string;
+        stageOrder: number;
+        stageIds: string[];
+        firstIndex: number;
+      };
+
+      const stageGroups = new Map<string, StageGroup>();
+      stages.forEach((stage, index) => {
+        const displayName = (stage.name || '').trim() || `Stage ${stage.stageOrder}`;
+        const key = displayName.toLowerCase();
+        const existing = stageGroups.get(key);
+        if (existing) {
+          existing.stageIds.push(stage.id);
+          if (stage.stageOrder < existing.stageOrder) {
+            existing.stageOrder = stage.stageOrder;
+          }
+        } else {
+          stageGroups.set(key, {
+            id: stage.id,
+            name: displayName,
+            stageType: stage.stageType,
+            stageOrder: stage.stageOrder,
+            stageIds: [stage.id],
+            firstIndex: index,
+          });
+        }
+      });
+
+      const mergedStages = Array.from(stageGroups.values()).sort(
+        (a, b) => a.stageOrder - b.stageOrder || a.firstIndex - b.firstIndex,
+      );
+
       const stageData = await Promise.all(
-        stages.map(async (stage) => {
-          const [entered, passed, rejected] = await Promise.all([
+        mergedStages.map(async (group) => {
+          const stageFilter =
+            group.stageIds.length === 1
+              ? group.stageIds[0]
+              : { in: group.stageIds };
+
+          const [entered, passed, rejected, histories] = await Promise.all([
             this.prisma.candidateStageHistory.count({
-              where: { stageId: stage.id, application: planFilter },
+              where: { stageId: stageFilter, application: planFilter },
             }),
             this.prisma.candidateStageHistory.count({
               where: {
-                stageId: stage.id,
+                stageId: stageFilter,
                 outcome: 'PASSED',
                 application: planFilter,
               },
             }),
             this.prisma.candidateStageHistory.count({
               where: {
-                stageId: stage.id,
+                stageId: stageFilter,
                 outcome: 'REJECTED',
                 application: planFilter,
               },
             }),
+            this.prisma.candidateStageHistory.findMany({
+              where: {
+                stageId: stageFilter,
+                exitedAt: { not: null },
+                application: planFilter,
+              },
+              select: { enteredAt: true, exitedAt: true },
+            }),
           ]);
-
-          // Avg days in stage
-          const histories = await this.prisma.candidateStageHistory.findMany({
-            where: {
-              stageId: stage.id,
-              exitedAt: { not: null },
-              application: planFilter,
-            },
-            select: { enteredAt: true, exitedAt: true },
-          });
 
           let avgDays = 0;
           if (histories.length > 0) {
@@ -609,10 +647,10 @@ export class AnalyticsService {
             entered > 0 ? Math.round((passed / entered) * 100) : 0;
 
           return {
-            id: stage.id,
-            name: stage.name,
-            stageType: stage.stageType,
-            stageOrder: stage.stageOrder,
+            id: group.id,
+            name: group.name,
+            stageType: group.stageType,
+            stageOrder: group.stageOrder,
             entered,
             passed,
             rejected,

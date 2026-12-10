@@ -939,7 +939,7 @@ function CompanyDashboardContent({
                         />
                         <Bar dataKey="entered" radius={[5, 5, 0, 0]} name="Entered">
                           {funnel.map((stage, idx) => (
-                            <Cell key={stage.name} fill={funnelBarColor(stage.name, idx)} />
+                            <Cell key={`${stage.name}-${idx}`} fill={funnelBarColor(stage.name, idx)} />
                           ))}
                           <LabelList
                             dataKey="entered"
@@ -952,7 +952,7 @@ function CompanyDashboardContent({
 
                     <div className="flex items-center justify-between gap-2 overflow-x-auto border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
                       {funnel.map((stage, i) => (
-                        <div key={stage.name} className="flex items-center gap-1.5 shrink-0">
+                        <div key={`${stage.name}-${i}`} className="flex items-center gap-1.5 shrink-0">
                           <div className="flex flex-col">
                             <span className="text-[10px] font-medium text-slate-400">
                               {stage.name}
