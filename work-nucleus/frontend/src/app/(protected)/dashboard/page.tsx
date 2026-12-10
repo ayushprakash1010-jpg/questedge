@@ -448,6 +448,7 @@ function CompanyDashboardContent({
 
   const showHiringPlans = PORTAL_LAUNCH_FLAGS.company.hiringPlans;
   const showReports = PORTAL_LAUNCH_FLAGS.company.reports;
+  const showAiHiringBrief = PORTAL_LAUNCH_FLAGS.company.aiHiringBrief;
 
   const fetchAll = useCallback(
     async (isSilent = false, forceFresh = false) => {
@@ -478,7 +479,9 @@ function CompanyDashboardContent({
           fetch(`/api/analytics?type=time-to-hire&includePlans=${planParam}${freshParam}`).then((r) =>
             r.ok ? r.json() : { trend: [] }
           ),
-          fetch("/api/analytics?type=insights").then((r) => (r.ok ? r.json() : null)),
+          showAiHiringBrief
+            ? fetch("/api/analytics?type=insights").then((r) => (r.ok ? r.json() : null))
+            : Promise.resolve(null),
         ]);
         setOverview(ov);
         setFunnel(Array.isArray(fn) ? fn : []);
@@ -501,7 +504,7 @@ function CompanyDashboardContent({
         setRefreshing(false);
       }
     },
-    [showHiringPlans]
+    [showHiringPlans, showAiHiringBrief]
   );
 
   useEffect(() => {
@@ -1324,6 +1327,7 @@ function CompanyDashboardContent({
       )}
 
       {/* Minimal Collapsible AI Brief */}
+      {showAiHiringBrief && (
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
           <button
@@ -1467,6 +1471,7 @@ function CompanyDashboardContent({
           </CardContent>
         )}
       </Card>
+      )}
     </div>
   );
 }
