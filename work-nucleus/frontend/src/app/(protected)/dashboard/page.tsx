@@ -8,7 +8,6 @@ import {
   ArrowUpRight,
   BarChart3,
   Briefcase,
-  Building2,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -18,9 +17,9 @@ import {
   Download,
   ExternalLink,
   FileCheck,
+  Lock,
   Plus,
   RefreshCw,
-  Rocket,
   Sparkles,
   UserPlus,
   Users,
@@ -50,6 +49,7 @@ import { KpiCard } from "@/components/shared/kpi-card";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
 import { readResponseError } from "@/lib/api";
+import { rampColor, useChartTheme } from "@/lib/chart-theme";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import {
   getSupportPortalRole,
@@ -141,23 +141,6 @@ interface Insight {
 type AnalyticsTab = "overview" | "budget" | "velocity" | "team";
 type ActionTab = "queue" | "activity";
 
-const CHART_COLORS = {
-  indigo: "#6366f1",
-  indigoLight: "#e0e7ff",
-  cyan: "#06b6d4",
-  green: "#10b981",
-  amber: "#f59e0b",
-};
-
-function funnelBarColor(stageName: string, idx: number): string {
-  const lower = stageName.toLowerCase();
-  if (lower.includes("offer")) return CHART_COLORS.green;
-  if (lower.includes("hr")) return CHART_COLORS.cyan;
-  if (lower.includes("leadership") || lower.includes("cultural")) return CHART_COLORS.amber;
-  if (lower.includes("screen")) return CHART_COLORS.indigo;
-  const opacity = Math.max(0.55, 1 - idx * 0.12);
-  return `rgba(99,102,241,${opacity.toFixed(2)})`;
-}
 
 /** Formats large INR figures compactly so Y-axis ticks stay crisp and unclipped. */
 function formatCompactInr(value: number): string {
@@ -271,7 +254,7 @@ function deriveInsightAction(insight: Insight): { href: string; label: string } 
 }
 
 const SEVERITY_DOT: Record<"info" | "warning" | "critical", string> = {
-  info: "bg-sky-500",
+  info: "bg-slate-400",
   warning: "bg-amber-500",
   critical: "bg-rose-500",
 };
@@ -310,9 +293,9 @@ export default function DashboardPage() {
     const supportRole = getSupportPortalRole(profile);
     return (
       <div className="mx-auto max-w-3xl py-10 space-y-6">
-        <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-8 text-white shadow-xl">
+        <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-forest-900 to-slate-900 p-8 text-white shadow-xl">
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/20 px-3 py-1 text-xs font-semibold text-indigo-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-100">
               Platform Operations Account
             </span>
             {supportRole && (
@@ -332,7 +315,7 @@ export default function DashboardPage() {
               href={SUPPORT_ADMIN_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-colors"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-colors"
             >
               Open Support Admin Portal
               <ExternalLink className="h-4 w-4" />
@@ -369,6 +352,7 @@ function CompanyDashboardContent({
   orgName?: string;
 }) {
   const router = useRouter();
+  const chart = useChartTheme();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [funnel, setFunnel] = useState<FunnelStage[]>([]);
   const [progress, setProgress] = useState<HiringProgressItem[]>([]);
@@ -554,10 +538,10 @@ function CompanyDashboardContent({
   const hasTeamData = hasInterviewerData || hasSourceData;
 
   const analyticsTabs: Array<{ id: AnalyticsTab; label: string }> = [
-    { id: "overview", label: hasFunnelData || !showHiringPlans ? "Pipeline" : "Hiring Progress" },
+    { id: "overview", label: hasFunnelData || !showHiringPlans ? "Pipeline" : "Hiring progress" },
     ...(hasCostData ? [{ id: "budget" as const, label: "Budget" }] : []),
-    ...(hasTimeToHireData ? [{ id: "velocity" as const, label: "Time to Hire" }] : []),
-    ...(hasTeamData ? [{ id: "team" as const, label: "Sources & Team" }] : []),
+    ...(hasTimeToHireData ? [{ id: "velocity" as const, label: "Time to hire" }] : []),
+    ...(hasTeamData ? [{ id: "team" as const, label: "Sources & team" }] : []),
   ];
 
   const currentAnalyticsTab = analyticsTabs.some((t) => t.id === activeAnalyticsTab)
@@ -580,25 +564,25 @@ function CompanyDashboardContent({
     {
       key: "mandate",
       done: step1Done,
-      label: "Create Mandate",
+      label: "Create mandate",
       href: "/mandates/create",
     },
     {
       key: "stages",
       done: step2Done,
-      label: "Configure Stages",
+      label: "Configure stages",
       href: "/mandates",
     },
     {
       key: "team",
       done: step3Done,
-      label: "Invite Team",
+      label: "Invite team",
       href: "/admin/users",
     },
     {
       key: "candidates",
       done: step4Done,
-      label: "Review Talent",
+      label: "Review talent",
       href: "/candidates",
     },
   ];
@@ -634,144 +618,174 @@ function CompanyDashboardContent({
   const nextStep = quickSteps.find((s) => !s.done);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 pb-10">
-      {/* Dark Indigo Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-slate-900 px-6 pt-7 pb-12 md:pt-8 md:pb-14 shadow-md">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-500/20 via-slate-900 to-slate-900" />
-        <div className="absolute -left-20 -top-20 h-[260px] w-[260px] rounded-full bg-indigo-500/15 blur-[80px]" />
-        <div className="absolute right-0 bottom-0 h-[180px] w-[180px] rounded-full bg-violet-500/10 blur-[60px]" />
-
-        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-400 ring-1 ring-indigo-500/30">
-                <Building2 className="h-3.5 w-3.5" />
-              </div>
-              <span className="text-indigo-400 text-xs font-bold uppercase tracking-wider">
-                {orgName ? `${orgName} · Company Portal` : "Company Portal"}
+    <div className="mx-auto max-w-7xl space-y-6 pb-10">
+      {/* Workspace header — light, Paper 06 */}
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald-700 dark:text-emerald-400">
+              {orgName ? `${orgName} · Company portal` : "Company portal"}
+            </span>
+            {lastRefreshed && (
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                <Clock className="h-3 w-3" />
+                Updated {lastRefreshed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </span>
-              {lastRefreshed && (
-                <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                  · <Clock className="h-3 w-3" />
-                  {lastRefreshed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                </span>
-              )}
-            </div>
-
-            <div>
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
-                {profileName ? (
-                  <>
-                    Welcome back,{" "}
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-300">
-                      {profileName}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    Hiring{" "}
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-300">
-                      Dashboard
-                    </span>
-                  </>
-                )}
-              </h1>
-              <p className="mt-1 text-slate-400 text-sm max-w-xl">
-                Hiring overview across active mandates, candidate pipeline, and referral rewards.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <button
-                type="button"
-                onClick={() => router.push("/mandates/create")}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                New Mandate
-              </button>
-              <button
-                type="button"
-                onClick={() => setAutoRefresh((v) => !v)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
-                  autoRefresh
-                    ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
-                    : "border-white/15 bg-white/5 text-slate-300 hover:bg-white/10"
-                )}
-                title={autoRefresh ? "Auto-refreshing every 30s (click to pause)" : "Auto-refresh paused"}
-              >
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    autoRefresh ? "bg-emerald-400 animate-pulse" : "bg-slate-400"
-                  )}
-                />
-                {autoRefresh ? "Live" : "Paused"}
-              </button>
-              <button
-                type="button"
-                disabled={refreshing}
-                onClick={() => fetchAll(false, true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
-                Refresh
-              </button>
-            </div>
+            )}
           </div>
-
-          {/* Glassmorphic Workspace Setup / Health Card */}
-          <div className="w-full md:w-auto">
-            <div className="relative group">
-              <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-indigo-500/30 to-violet-500/30 blur opacity-40 group-hover:opacity-70 transition duration-500" />
-              <div className="relative rounded-xl bg-slate-900/85 backdrop-blur-md ring-1 ring-white/10 p-4 min-w-[235px]">
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
-                    <Rocket className="h-3.5 w-3.5 text-indigo-400" />
-                    Workspace Setup
-                  </span>
-                  <span className="text-sm font-bold text-indigo-300">
-                    {completedStepsCount}/4
-                  </span>
-                </div>
-                <div className="w-full h-2 bg-slate-700/80 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-400 transition-all duration-700"
-                    style={{ width: `${setupPct}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-[11px] text-slate-400 truncate max-w-[225px]">
-                  {nextStep ? `Next: ${nextStep.label}` : "All onboarding steps complete"}
-                </p>
-                {completedStepsCount < 4 ? (
-                  <button
-                    type="button"
-                    onClick={() => toggleOnboardingBar()}
-                    className="mt-2.5 text-xs text-indigo-400 hover:text-indigo-300 transition-colors flex items-center gap-1 font-medium cursor-pointer"
-                  >
-                    {onboardingDismissed ? "Show setup checklist" : "Hide setup checklist"}{" "}
-                    <ArrowRight className="h-3 w-3" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => router.push("/mandates")}
-                    className="mt-2.5 text-xs text-indigo-400 hover:text-indigo-300 transition-colors flex items-center gap-1 font-medium cursor-pointer"
-                  >
-                    Manage mandates <ArrowRight className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 md:text-3xl dark:text-slate-50">
+            {profileName ? `Welcome back, ${profileName}` : "Hiring dashboard"}
+          </h1>
+          <p className="max-w-xl text-sm text-slate-600 dark:text-slate-400">
+            Hiring overview across active mandates, candidate pipeline and referral bounties.
+          </p>
         </div>
-      </div>
 
-      {/* Primary KPI Row */}
-      <div className="relative z-10 -mt-10 grid gap-4 px-2 sm:grid-cols-2 sm:px-4 lg:grid-cols-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAutoRefresh((v) => !v)}
+            aria-pressed={autoRefresh}
+            title={autoRefresh ? "Auto-refreshing every 30s (click to pause)" : "Auto-refresh paused"}
+            className={cn(
+              "inline-flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-colors",
+              autoRefresh
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            )}
+          >
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                autoRefresh ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
+              )}
+            />
+            {autoRefresh ? "Live · 30s" : "Paused"}
+          </button>
+          <Button variant="outline" disabled={refreshing} onClick={() => fetchAll(false, true)}>
+            <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
+            Refresh
+          </Button>
+          <Button onClick={() => router.push("/mandates/create")}>
+            <Plus className="h-4 w-4" />
+            New mandate
+          </Button>
+        </div>
+      </header>
+
+      {/* Workspace setup strip (merges the old setup card + Quick Start checklist) */}
+      {completedStepsCount < 4 && (
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:gap-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex w-full shrink-0 flex-col gap-1.5 sm:w-48">
+            <div className="flex items-center justify-between">
+              <span className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                Workspace setup
+              </span>
+              <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                {completedStepsCount}/4
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Workspace setup progress"
+              aria-valuemin={0}
+              aria-valuemax={4}
+              aria-valuenow={completedStepsCount}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-forest-50 dark:bg-slate-800"
+            >
+              <div
+                className="h-full rounded-full bg-emerald-600 transition-all duration-700 dark:bg-emerald-500"
+                style={{ width: `${setupPct}%` }}
+              />
+            </div>
+          </div>
+
+          {onboardingDismissed ? (
+            <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
+              {nextStep && (
+                <Link
+                  href={nextStep.href}
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                >
+                  Next: {nextStep.label}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => toggleOnboardingBar(true)}
+                className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              >
+                Show all steps
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              {quickSteps.map((step) => {
+                const isNext = nextStep?.key === step.key;
+                return (
+                  <div
+                    key={step.key}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-lg border px-2 py-1",
+                      step.done
+                        ? "border-transparent bg-slate-50 dark:bg-slate-800/60"
+                        : isNext
+                          ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50"
+                          : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleManualCheck(step.key)}
+                      title={step.done ? "Mark incomplete" : "Mark completed"}
+                      aria-label={step.done ? `Mark ${step.label} incomplete` : `Mark ${step.label} completed`}
+                      className="text-slate-400 hover:text-emerald-600"
+                    >
+                      {step.done ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <Circle
+                          className={cn(
+                            "h-3.5 w-3.5",
+                            isNext ? "text-emerald-600 dark:text-emerald-400" : "text-slate-300 dark:text-slate-600"
+                          )}
+                        />
+                      )}
+                    </button>
+                    <Link
+                      href={step.href}
+                      className={cn(
+                        "text-xs transition-colors",
+                        step.done
+                          ? "font-medium text-slate-500 line-through dark:text-slate-400"
+                          : isNext
+                            ? "font-semibold text-emerald-800 hover:text-emerald-900 dark:text-emerald-300"
+                            : "font-medium text-slate-700 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-400"
+                      )}
+                    >
+                      {isNext ? `Next: ${step.label}` : step.label}
+                    </Link>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => toggleOnboardingBar(false)}
+                aria-label="Hide setup steps"
+                className="ml-auto rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Primary KPI row */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <KpiCard
-          title="Active Mandates"
+          title="Active mandates"
           value={overview?.activeMandates ?? overview?.openRoles ?? 0}
           subValue={
             (overview?.openRoles ?? 0) > 0
@@ -785,27 +799,27 @@ function CompanyDashboardContent({
                 : "0 open positions"
           }
           icon={<Briefcase />}
-          accent="indigo"
+          tone="neutral"
           onClick={() => router.push("/mandates")}
         />
         <KpiCard
-          title="In Pipeline"
+          title="In pipeline"
           value={overview?.pipelineCandidates ?? 0}
           subValue={`${overview?.selectedCount ?? 0} selected`}
           icon={<Users />}
-          accent="cyan"
+          tone="neutral"
           onClick={() => router.push("/candidates")}
         />
         <KpiCard
-          title="Pending Reviews"
+          title="Pending reviews"
           value={overview?.pendingReferrals ?? 0}
           subValue={(overview?.pendingReferrals ?? 0) > 0 ? "Requires review" : "All caught up"}
           icon={<FileCheck />}
-          accent="amber"
+          tone={(overview?.pendingReferrals ?? 0) > 0 ? "attention" : "neutral"}
           onClick={() => router.push("/candidates?status=PENDING_REVIEW")}
         />
         <KpiCard
-          title="Avg Time to Hire"
+          title="Avg time to hire"
           value={
             overview?.avgTimeToHire && overview.avgTimeToHire > 0
               ? `${overview.avgTimeToHire}d`
@@ -819,7 +833,7 @@ function CompanyDashboardContent({
                 : "Awaiting first hire · 35d target"
           }
           icon={<Clock />}
-          accent="emerald"
+          tone="neutral"
           trend={
             overview?.avgTimeToHire && overview.avgTimeToHire > 0
               ? { label: "vs 35d benchmark", direction: avgTtHGood ? "up" : "down" }
@@ -827,50 +841,6 @@ function CompanyDashboardContent({
           }
         />
       </div>
-
-      {/* Compact Quick Start Checklist (toggled cleanly from Workspace Setup card) */}
-      {!onboardingDismissed && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 mr-1">
-              Quick Start ({completedStepsCount}/4):
-            </span>
-            {quickSteps.map((step, i) => (
-              <div key={step.key} className="flex items-center">
-                <button
-                  onClick={() => toggleManualCheck(step.key)}
-                  title={step.done ? "Mark incomplete" : "Mark completed"}
-                  className="mr-1 text-slate-400 hover:text-emerald-600"
-                >
-                  {step.done ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <Circle className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600" />
-                  )}
-                </button>
-                <button
-                  onClick={() => router.push(step.href)}
-                  className={cn(
-                    "rounded-md px-2 py-1 text-xs font-medium transition-colors",
-                    step.done
-                      ? "bg-slate-100 text-slate-500 line-through dark:bg-slate-800 dark:text-slate-400"
-                      : "bg-slate-50 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-indigo-950/60"
-                  )}
-                >
-                  {i + 1}. {step.label}
-                </button>
-              </div>
-            ))}
-          </div>
-          <button
-            onClick={() => toggleOnboardingBar(false)}
-            aria-label="Hide setup checklist"
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
 
       {/* Main 2-Column Workspace: Analytics (left) + Action Queue (right) */}
       <div className="grid gap-5 lg:grid-cols-12 items-stretch">
@@ -923,31 +893,31 @@ function CompanyDashboardContent({
                   <div className="space-y-4">
                     <ResponsiveContainer width="100%" height={235}>
                       <BarChart data={funnel} margin={{ top: 14, right: 8, bottom: 0, left: -16 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} vertical={false} />
                         <XAxis
                           dataKey="name"
-                          tick={{ fontSize: 11, fill: "#94a3b8" }}
+                          tick={{ fontSize: 11, fill: chart.axisTick }}
                           interval={0}
                           axisLine={false}
                           tickLine={false}
                         />
                         <YAxis
-                          tick={{ fontSize: 11, fill: "#94a3b8" }}
+                          tick={{ fontSize: 11, fill: chart.axisTick }}
                           axisLine={false}
                           tickLine={false}
                         />
                         <Tooltip
                           content={<CustomTooltip />}
-                          cursor={{ fill: "rgba(99,102,241,0.04)" }}
+                          cursor={{ fill: chart.cursorFill }}
                         />
-                        <Bar dataKey="entered" radius={[5, 5, 0, 0]} name="Entered">
+                        <Bar dataKey="entered" radius={[4, 4, 0, 0]} name="Entered">
                           {funnel.map((stage, idx) => (
-                            <Cell key={`${stage.name}-${idx}`} fill={funnelBarColor(stage.name, idx)} />
+                            <Cell key={`${stage.name}-${idx}`} fill={rampColor(chart.funnelRamp, idx, funnel.length)} />
                           ))}
                           <LabelList
                             dataKey="entered"
                             position="top"
-                            style={{ fontSize: 11, fontWeight: 600, fill: "#64748b" }}
+                            style={{ fontSize: 11, fontWeight: 600, fill: chart.labelInk }}
                           />
                         </Bar>
                       </BarChart>
@@ -1025,9 +995,9 @@ function CompanyDashboardContent({
                       <span>Stage conversion funnel activates automatically once applicants enter evaluation.</span>
                       <Link
                         href="/mandates/create"
-                        className="font-medium text-indigo-600 hover:text-indigo-700 shrink-0 ml-3"
+                        className="font-medium text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 shrink-0 ml-3"
                       >
-                        Post Mandate →
+                        Post mandate →
                       </Link>
                     </div>
                   </div>
@@ -1059,10 +1029,10 @@ function CompanyDashboardContent({
               <div>
                 <ResponsiveContainer width="100%" height={255}>
                   <BarChart data={cost.slice(0, 6)} barGap={6} margin={{ top: 10, right: 12, bottom: 8, left: 4 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} vertical={false} />
                     <XAxis
                       dataKey="title"
-                      tick={{ fontSize: 11, fill: "#94a3b8" }}
+                      tick={{ fontSize: 11, fill: chart.axisTick }}
                       interval={0}
                       axisLine={false}
                       tickLine={false}
@@ -1070,13 +1040,13 @@ function CompanyDashboardContent({
                     <YAxis
                       width={58}
                       tickFormatter={formatCompactInr}
-                      tick={{ fontSize: 11, fill: "#94a3b8" }}
+                      tick={{ fontSize: 11, fill: chart.axisTick }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip content={<CustomTooltip currency />} />
-                    <Bar dataKey="budgetMax" fill={CHART_COLORS.indigoLight} radius={[4, 4, 0, 0]} name="Budget Max" />
-                    <Bar dataKey="avgOfferCtc" fill={CHART_COLORS.indigo} radius={[4, 4, 0, 0]} name="Avg Offer" />
+                    <Bar dataKey="budgetMax" fill={chart.budget} radius={[4, 4, 0, 0]} name="Budget Max" />
+                    <Bar dataKey="avgOfferCtc" fill={chart.primary} radius={[4, 4, 0, 0]} name="Avg Offer" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -1088,23 +1058,23 @@ function CompanyDashboardContent({
                   <AreaChart data={timeToHire.trend} margin={{ top: 10, right: 12, bottom: 0, left: -12 }}>
                     <defs>
                       <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={CHART_COLORS.indigo} stopOpacity={0.2} />
-                        <stop offset="100%" stopColor={CHART_COLORS.indigo} stopOpacity={0} />
+                        <stop offset="0%" stopColor={chart.primary} stopOpacity={chart.areaFillOpacity} />
+                        <stop offset="100%" stopColor={chart.primary} stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} vertical={false} />
                     <XAxis
                       dataKey="month"
-                      tick={{ fontSize: 11, fill: "#94a3b8" }}
+                      tick={{ fontSize: 11, fill: chart.axisTick }}
                       axisLine={false}
                       tickLine={false}
                     />
-                    <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 11, fill: chart.axisTick }} axisLine={false} tickLine={false} />
                     <Tooltip content={<CustomTooltip />} />
                     <Area
                       type="monotone"
                       dataKey="avgDays"
-                      stroke={CHART_COLORS.indigo}
+                      stroke={chart.primary}
                       strokeWidth={2}
                       fill="url(#areaGradient)"
                       name="Avg Days"
@@ -1121,10 +1091,10 @@ function CompanyDashboardContent({
                     <DataTableHeader>
                       <tr>
                         <DataTableHead>Source</DataTableHead>
-                        <DataTableHead>Candidates</DataTableHead>
-                        <DataTableHead>Selected</DataTableHead>
-                        <DataTableHead>Rate</DataTableHead>
-                        <DataTableHead>Score</DataTableHead>
+                        <DataTableHead className="text-right">Candidates</DataTableHead>
+                        <DataTableHead className="text-right">Selected</DataTableHead>
+                        <DataTableHead className="text-right">Rate</DataTableHead>
+                        <DataTableHead className="text-right">Score</DataTableHead>
                       </tr>
                     </DataTableHeader>
                     <DataTableBody>
@@ -1133,14 +1103,17 @@ function CompanyDashboardContent({
                           <DataTableCell className="font-medium text-slate-900 dark:text-slate-100">
                             {s.source}
                           </DataTableCell>
-                          <DataTableCell>{s.candidates}</DataTableCell>
-                          <DataTableCell>{s.selected}</DataTableCell>
-                          <DataTableCell>
-                            <Badge variant={s.selectionRate > 20 ? "success" : "outline"} className="text-[10px]">
+                          <DataTableCell className="text-right font-mono text-[13px] tabular-nums">{s.candidates}</DataTableCell>
+                          <DataTableCell className="text-right font-mono text-[13px] tabular-nums">{s.selected}</DataTableCell>
+                          <DataTableCell className="text-right">
+                            <Badge
+                              variant={s.selectionRate > 20 ? "success" : "outline"}
+                              className="font-mono text-[10px] tabular-nums"
+                            >
                               {s.selectionRate}%
                             </Badge>
                           </DataTableCell>
-                          <DataTableCell>{s.avgScore || "—"}</DataTableCell>
+                          <DataTableCell className="text-right font-mono text-[13px] tabular-nums">{s.avgScore || "—"}</DataTableCell>
                         </DataTableRow>
                       ))}
                     </DataTableBody>
@@ -1152,9 +1125,9 @@ function CompanyDashboardContent({
                     <DataTableHeader>
                       <tr>
                         <DataTableHead>Interviewer</DataTableHead>
-                        <DataTableHead>Interviews</DataTableHead>
-                        <DataTableHead>Avg Rating</DataTableHead>
-                        <DataTableHead>Response SLA</DataTableHead>
+                        <DataTableHead className="text-right">Interviews</DataTableHead>
+                        <DataTableHead className="text-right">Avg rating</DataTableHead>
+                        <DataTableHead className="text-right">Response SLA</DataTableHead>
                       </tr>
                     </DataTableHeader>
                     <DataTableBody>
@@ -1163,9 +1136,9 @@ function CompanyDashboardContent({
                           <DataTableCell className="font-medium text-slate-900 dark:text-slate-100">
                             {i.name}
                           </DataTableCell>
-                          <DataTableCell>{i.totalInterviews}</DataTableCell>
-                          <DataTableCell>{i.avgRating}</DataTableCell>
-                          <DataTableCell>{i.avgFeedbackTimeHours}h</DataTableCell>
+                          <DataTableCell className="text-right font-mono text-[13px] tabular-nums">{i.totalInterviews}</DataTableCell>
+                          <DataTableCell className="text-right font-mono text-[13px] tabular-nums">{i.avgRating}</DataTableCell>
+                          <DataTableCell className="text-right font-mono text-[13px] tabular-nums">{i.avgFeedbackTimeHours}h</DataTableCell>
                         </DataTableRow>
                       ))}
                     </DataTableBody>
@@ -1189,9 +1162,9 @@ function CompanyDashboardContent({
                     : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
                 )}
               >
-                <span>To Review</span>
+                <span>To review</span>
                 {pendingReferrals.length > 0 && (
-                  <span className="rounded-full bg-amber-100 px-1.5 py-0 text-[10px] font-semibold text-amber-800">
+                  <span className="rounded-full bg-amber-100 px-1.5 py-0 font-mono text-[10px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
                     {pendingReferrals.length}
                   </span>
                 )}
@@ -1243,7 +1216,7 @@ function CompanyDashboardContent({
                       </div>
                       <Link
                         href={`/mandates/${ref.mandateId}`}
-                        className="flex shrink-0 items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                        className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
                       >
                         Review <ExternalLink className="h-3 w-3" />
                       </Link>
@@ -1266,16 +1239,16 @@ function CompanyDashboardContent({
                   >
                     <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-50 text-slate-500 dark:bg-slate-800">
                       {act.type === "referral" ? (
-                        <UserPlus className="h-3 w-3 text-indigo-500" />
+                        <UserPlus className="h-3 w-3 text-teal-700 dark:text-teal-300" />
                       ) : (
-                        <ClipboardList className="h-3 w-3 text-emerald-500" />
+                        <ClipboardList className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
                         {act.title}
                       </p>
-                      <p className="mt-0.5 text-[10px] text-slate-400">
+                      <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
                         {formatRelativeTime(act.timestamp)}
                       </p>
                     </div>
@@ -1287,60 +1260,71 @@ function CompanyDashboardContent({
         </Card>
       </div>
 
-      {/* Slim Single-Row Escrow & Rewards Summary Bar */}
+      {/* Company referral bounties — escrow summary (Paper 06) */}
       {overview?.rewardBreakdown && (
-        <div className="grid grid-cols-2 md:grid-cols-5 items-center gap-4 rounded-xl border border-slate-200/70 bg-white px-5 py-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Potential Pool</p>
-            <p className="mt-0.5 text-sm font-semibold text-slate-800 dark:text-slate-100 tabular-nums">
-              ₹{Number(overview.rewardBreakdown.POTENTIAL?.total || 0).toLocaleString("en-IN")}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Pending Approval</p>
-            <p className="mt-0.5 text-sm font-semibold text-amber-600 tabular-nums">
-              ₹{Number(overview.rewardBreakdown.PENDING_APPROVAL?.total || 0).toLocaleString("en-IN")}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Approved Rewards</p>
-            <p className="mt-0.5 text-sm font-semibold text-indigo-600 tabular-nums">
-              ₹{Number(overview.rewardBreakdown.APPROVED?.total || 0).toLocaleString("en-IN")}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Avg Reward / Hire</p>
-            <p className="mt-0.5 text-sm font-semibold text-emerald-600 tabular-nums">
-              ₹{Number(overview.avgRewardPerHire || 0).toLocaleString("en-IN")}
-            </p>
-          </div>
-          <div className="col-span-2 md:col-span-1 flex md:justify-end">
+        <div className="space-y-3.5 rounded-xl border border-slate-200/70 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-display text-[15px] font-bold text-slate-900 dark:text-slate-100">
+                Company referral bounties
+              </h2>
+              <span className="inline-flex items-center gap-1 rounded-full bg-forest-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-forest-900 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <Lock className="h-3 w-3" />
+                Released after company-confirmed tenure
+              </span>
+            </div>
             <Link
               href="/company/financials"
-              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-indigo-600 dark:text-slate-300"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
             >
               Financials
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-0 md:divide-x md:divide-slate-100 dark:md:divide-slate-800">
+            <div className="md:pr-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Potential pool</p>
+              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                ₹{Number(overview.rewardBreakdown.POTENTIAL?.total || 0).toLocaleString("en-IN")}
+              </p>
+            </div>
+            <div className="md:px-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Pending approval</p>
+              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+                ₹{Number(overview.rewardBreakdown.PENDING_APPROVAL?.total || 0).toLocaleString("en-IN")}
+              </p>
+            </div>
+            <div className="md:px-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Approved rewards</p>
+              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-forest-900 dark:text-emerald-300">
+                ₹{Number(overview.rewardBreakdown.APPROVED?.total || 0).toLocaleString("en-IN")}
+              </p>
+            </div>
+            <div className="md:pl-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Avg reward / hire</p>
+              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                ₹{Number(overview.avgRewardPerHire || 0).toLocaleString("en-IN")}
+              </p>
+            </div>
           </div>
         </div>
       )}
 
       {/* Minimal Collapsible AI Brief */}
       {showAiHiringBrief && (
-      <Card>
+      <Card className="border-purple-100 dark:border-purple-900/40">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
           <button
             onClick={toggleInsightsExpanded}
             className="flex min-w-0 flex-1 items-center gap-3 text-left"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-indigo-600 dark:bg-slate-800 dark:text-indigo-400">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
               <Sparkles className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  AI Hiring Brief
+                  AI hiring brief
                 </span>
                 {insights.length > 0 && (
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -1366,7 +1350,7 @@ function CompanyDashboardContent({
             {!insightsExpanded && topAction && (
               <Link
                 href={topAction.href}
-                className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 mr-1"
+                className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 mr-1"
               >
                 {topAction.label}
                 <ArrowRight className="h-3 w-3" />
@@ -1374,16 +1358,16 @@ function CompanyDashboardContent({
             )}
             {canGenerateInsights && (
               <Button
-                variant="outline"
+                variant="ai-outline"
                 size="sm"
                 onClick={handleGenerateInsights}
                 disabled={generatingInsights}
                 className="h-8 gap-1.5 text-xs"
               >
                 {generatingInsights ? (
-                  <Spinner size="xs" />
+                  <Spinner size="xs" className="text-purple-600 dark:text-purple-300" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                  <Sparkles className="h-3.5 w-3.5" />
                 )}
                 {generatingInsights
                   ? "Analyzing..."
@@ -1457,7 +1441,7 @@ function CompanyDashboardContent({
                       <div className="mt-3 flex justify-end">
                         <Link
                           href={action.href}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
                         >
                           {action.label}
                           <ArrowRight className="h-3 w-3" />
