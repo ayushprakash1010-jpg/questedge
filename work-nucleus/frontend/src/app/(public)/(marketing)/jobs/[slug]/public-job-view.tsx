@@ -11,6 +11,10 @@ import { OrganizationOverviewCard } from "@/components/shared/organization-overv
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
 import type { UnifiedPublicJob } from "@/lib/public-job";
 import {
+  readCurrentUtmParams,
+  trackAnalyticsEvent,
+} from "@/lib/analytics-events";
+import {
   Briefcase,
   MapPin,
   Building2,
@@ -49,6 +53,21 @@ export function PublicJobView({
   const [conflictMessage, setConflictMessage] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
+  const trackedSlugRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!job || trackedSlugRef.current === job.slug) return;
+    trackedSlugRef.current = job.slug;
+    trackAnalyticsEvent("public_job_viewed", {
+      jobId: job.id,
+      slug: job.slug,
+      kind: job.kind,
+      title: job.title,
+      organization: job.organization,
+      isClosed: job.isClosed,
+      ...readCurrentUtmParams(),
+    });
+  }, [job]);
 
   useEffect(() => {
     if (
@@ -66,6 +85,14 @@ export function PublicJobView({
   }, [job]);
 
   const handleApplyClick = () => {
+    if (job) {
+      trackAnalyticsEvent("public_job_apply_opened", {
+        jobId: job.id,
+        slug: job.slug,
+        kind: job.kind,
+        ...readCurrentUtmParams(),
+      });
+    }
     setShowForm(true);
     setTimeout(() => {
       formRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -140,6 +167,14 @@ export function PublicJobView({
         return;
       }
 
+      trackAnalyticsEvent("public_job_applied", {
+        jobId: job.id,
+        slug: job.slug,
+        kind: job.kind,
+        title: job.title,
+        organization: job.organization,
+        ...readCurrentUtmParams(),
+      });
       setSubmitState("success");
     } catch {
       setErrorMessage("Something went wrong. Please try again.");
@@ -348,6 +383,13 @@ export function PublicJobView({
               {job.acceptsReferrals && (
                 <a
                   href={scoutReferHref}
+                  onClick={() =>
+                    trackAnalyticsEvent("public_job_refer_clicked", {
+                      jobId: job.id,
+                      slug: job.slug,
+                      ...readCurrentUtmParams(),
+                    })
+                  }
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
                 >
                   <Users className="h-4 w-4 text-indigo-600" />
@@ -358,6 +400,13 @@ export function PublicJobView({
               {job.acceptsDirectApply && (
                 <a
                   href={candidateSignInHref}
+                  onClick={() =>
+                    trackAnalyticsEvent("public_job_signin_clicked", {
+                      jobId: job.id,
+                      slug: job.slug,
+                      ...readCurrentUtmParams(),
+                    })
+                  }
                   className="inline-flex h-11 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-slate-600 hover:text-[var(--qe-brand-primary)] transition-colors"
                 >
                   <LogIn className="h-3.5 w-3.5" />
