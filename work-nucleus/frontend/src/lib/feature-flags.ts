@@ -13,6 +13,7 @@ export const PORTAL_LAUNCH_FLAGS = {
     compensation: false,
     reports: false,
     sidebarNotifications: false,
+    aiHiringBrief: false,
     assessments: true,
     resumeRanker: true,
     bgv: true,
