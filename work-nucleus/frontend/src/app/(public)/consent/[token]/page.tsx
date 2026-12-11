@@ -4,6 +4,10 @@ import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { respondToConsent } from "@/lib/marketplace-api";
 import { getClientApiUrl } from "@/lib/api";
+import {
+  formatCompensationRange,
+  formatRequiredExperience,
+} from "@/lib/mandate-utils";
 import { cn } from "@/lib/utils";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
@@ -18,6 +22,7 @@ import {
   Loader2,
   AlertTriangle,
   BadgeCheck,
+  Clock,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────
@@ -38,10 +43,33 @@ interface ConsentData {
       department?: string;
       location?: string;
       workModel?: string;
+      requiredExperience?: string;
+      compensationMin?: number;
+      compensationMax?: number;
       currency?: string;
       organization: PublicOrganizationProfile & { name: string };
     };
   };
+}
+
+function formatExpiryBadge(expiresAt: string): {
+  label: string;
+  isUrgent: boolean;
+} {
+  const diffMs = Math.max(0, new Date(expiresAt).getTime() - Date.now());
+  const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  if (totalHours < 1) {
+    return { label: "EXPIRES SOON", isUrgent: true };
+  }
+  if (days >= 1) {
+    return {
+      label: `EXPIRES IN ${days}D ${hours}H`,
+      isUrgent: days <= 2,
+    };
+  }
+  return { label: `EXPIRES IN ${hours}H`, isUrgent: true };
 }
 
 // ── Consent page ──────────────────────────────────────────────────
@@ -97,13 +125,13 @@ export default function ConsentPage() {
 
   if (error && !consent) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-emerald-50/50 flex items-center justify-center p-4">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl max-w-md w-full p-8 text-center">
-          <div className="w-14 h-14 rounded-full bg-red-50 dark:bg-red-950/40 flex items-center justify-center mx-auto mb-4">
-            <AlertTriangle className="h-7 w-7 text-red-400" />
+      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 dark:bg-red-950/40">
+            <AlertTriangle className="h-7 w-7 text-red-500 dark:text-red-400" />
           </div>
-          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">Link Unavailable</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{error}</p>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Link Unavailable</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{error}</p>
         </div>
       </div>
     );
@@ -111,26 +139,31 @@ export default function ConsentPage() {
 
   if (result) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-emerald-50/50 flex items-center justify-center p-4">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl max-w-md w-full p-8 text-center">
-          <div className={cn(
-            "w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4",
-            result.accepted ? "bg-emerald-50 dark:bg-emerald-950/40" : "bg-slate-100 dark:bg-slate-800"
-          )}>
+      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div
+            className={cn(
+              "mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full",
+              result.accepted
+                ? "bg-emerald-50 dark:bg-emerald-950/40"
+                : "bg-slate-100 dark:bg-slate-800",
+            )}
+          >
             {result.accepted ? (
-              <CheckCircle2 className="h-9 w-9 text-emerald-500" />
+              <CheckCircle2 className="h-9 w-9 text-emerald-600 dark:text-emerald-400" />
             ) : (
               <XCircle className="h-9 w-9 text-slate-400 dark:text-slate-500" />
             )}
           </div>
-          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
             {result.accepted ? "You're In!" : "Response Recorded"}
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{result.message}</p>
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{result.message}</p>
           {result.accepted && (
             <button
+              type="button"
               onClick={() => router.push("/candidate/dashboard")}
-              className="mt-6 w-full bg-emerald-700 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-emerald-800 transition-colors"
+              className="mt-6 w-full rounded-xl bg-emerald-700 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 dark:hover:bg-emerald-600"
             >
               View Your Dashboard →
             </button>
@@ -142,96 +175,158 @@ export default function ConsentPage() {
 
   const { referral } = consent!;
   const { mandate, recruiter } = referral;
-  const expiresDate = consent?.expiresAt ? new Date(consent.expiresAt) : null;
-  const daysLeft = expiresDate
-    ? Math.max(0, Math.ceil((expiresDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-    : null;
+  const expiryBadge = consent?.expiresAt ? formatExpiryBadge(consent.expiresAt) : null;
+  const compensationLabel = formatCompensationRange(
+    mandate.compensationMin,
+    mandate.compensationMax,
+    mandate.currency,
+  );
+  const experienceLabel = formatRequiredExperience(mandate.requiredExperience);
+  const metaParts = [
+    mandate.department,
+    mandate.location,
+    mandate.workModel,
+    experienceLabel,
+  ].filter(Boolean);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50/20 to-teal-50/20 flex items-center justify-center p-4">
-      <div className="max-w-lg w-full space-y-4">
-        {/* Expires warning */}
-        {daysLeft !== null && daysLeft <= 3 && (
-          <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl px-4 py-3 text-sm text-amber-700 dark:text-amber-400 flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            This invitation expires in {daysLeft} day{daysLeft !== 1 ? "s" : ""}
-          </div>
-        )}
-
-        {/* Main card */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
-          {/* Top banner */}
-          <div className="bg-gradient-to-r from-[#0E3F2B] to-[#047857] px-6 py-5 text-white">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="h-8 w-8 rounded-lg bg-white/20 flex items-center justify-center">
-                <Building2 className="h-4 w-4 text-white" />
+    <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-10 sm:py-12 dark:bg-slate-950">
+      <div className="w-full max-w-[680px] space-y-4">
+        <div className="rounded-[18px] border border-slate-200 bg-white p-6 shadow-[0_10px_30px_rgba(15,23,42,0.06)] sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+          <div className="space-y-5">
+            {/* Top status row: expiry & guarantee */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {expiryBadge && (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-bold tracking-wide",
+                      expiryBadge.isUrgent
+                        ? "border-amber-200 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+                        : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
+                    )}
+                  >
+                    <Clock className="h-3 w-3 shrink-0" />
+                    {expiryBadge.label}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  <Shield className="h-3 w-3" />
+                  Consent-first verification
+                </span>
               </div>
-              <span className="font-semibold text-sm">{mandate.organization.name}</span>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Zero spam guarantee
+              </span>
             </div>
-            <h1 className="text-xl font-bold leading-tight">{mandate.title}</h1>
-            <div className="flex items-center gap-3 mt-2 text-emerald-100/90 text-xs">
-              {mandate.department && <span>{mandate.department}</span>}
-              {mandate.location && (
-                <span className="flex items-center gap-1">
-                  <MapPin className="h-3 w-3" />{mandate.location}
-                </span>
-              )}
-              {mandate.workModel && (
-                <span className="flex items-center gap-1">
-                  <Briefcase className="h-3 w-3" />{mandate.workModel}
-                </span>
-              )}
-            </div>
-          </div>
 
-          <div className="p-6 space-y-5">
-            {/* Recruiter card */}
-            <div className="bg-slate-50 dark:bg-slate-950 rounded-xl p-4">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full bg-gradient-to-br from-teal-600 to-emerald-700 flex items-center justify-center text-white text-sm font-bold shrink-0">
-                  {recruiter.name[0]}
+            {/* Title */}
+            <div className="space-y-1.5">
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+                {recruiter.name} wants to refer you to {mandate.organization.name}
+              </h1>
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                Nothing is shared with {mandate.organization.name} unless you explicitly click{" "}
+                <strong className="font-semibold text-slate-900 dark:text-slate-200">Approve &amp; share profile</strong> below.
+              </p>
+            </div>
+
+            {/* Role summary panel (CTC only, never rewards) */}
+            <div className="flex flex-col justify-between gap-4 rounded-xl border border-[#D5E5DB] bg-[#F6FBF8] p-4 sm:flex-row sm:items-center dark:border-emerald-900/60 dark:bg-emerald-950/30">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0E3F2B] dark:text-emerald-300">
+                  <Building2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {mandate.organization.name}
+                    {mandate.organization.industry &&
+                    mandate.organization.industry.toLowerCase() !== "general"
+                      ? ` · ${mandate.organization.industry}`
+                      : ""}
+                  </span>
                 </div>
-                <div className="flex-1 min-w-0">
+                <h2 className="text-lg font-bold leading-snug text-slate-900 dark:text-slate-100">
+                  {mandate.title}
+                </h2>
+                {metaParts.length > 0 && (
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+                    {mandate.location && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        {mandate.location}
+                      </span>
+                    )}
+                    {mandate.workModel && (
+                      <span className="inline-flex items-center gap-1">
+                        <Briefcase className="h-3 w-3 shrink-0" />
+                        {mandate.workModel}
+                      </span>
+                    )}
+                    {mandate.department && <span>· {mandate.department}</span>}
+                    {experienceLabel && <span>· {experienceLabel}</span>}
+                  </p>
+                )}
+              </div>
+              {compensationLabel && (
+                <div className="shrink-0 self-start rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-bold text-[#0E3F2B] sm:self-center dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-300">
+                  {compensationLabel} CTC
+                </div>
+              )}
+            </div>
+
+            {/* Recruiter attribution + endorsement note */}
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-600 to-emerald-700 text-sm font-bold text-white">
+                  {recruiter.name?.[0] ?? "S"}
+                </div>
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{recruiter.name}</span>
+                    <span className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {recruiter.name}
+                    </span>
                     {recruiter.isVerified && (
-                      <BadgeCheck className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                      <BadgeCheck className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
                     )}
                   </div>
                   {recruiter.headline && (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{recruiter.headline}</p>
+                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      {recruiter.headline}
+                    </p>
                   )}
                 </div>
-                <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">referred you</span>
+                <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Talent scout
+                </span>
               </div>
               {referral.recruiterNote && (
-                <p className="mt-3 text-sm text-slate-600 dark:text-slate-400 italic leading-relaxed border-l-2 border-emerald-200 dark:border-emerald-800 pl-3">
-                  "{referral.recruiterNote}"
+                <p className="mt-3 border-l-2 border-emerald-300 pl-3 text-sm italic leading-relaxed text-slate-600 dark:border-emerald-800 dark:text-slate-400">
+                  &ldquo;{referral.recruiterNote}&rdquo;
                 </p>
               )}
             </div>
 
-            {/* What you're consenting to */}
             <OrganizationOverviewCard
               organization={mandate.organization}
               variant="compact"
             />
 
-            {/* Consent points */}
-            <div className="space-y-3">
+            {/* What will be shared */}
+            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
               <div className="flex items-center gap-2">
-                <Shield className="h-4 w-4 text-slate-400 dark:text-slate-500" />
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">What you are consenting to</span>
+                <Shield className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  What will be shared upon approval
+                </span>
               </div>
-              <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+              <ul className="space-y-2 text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-400">
                 {[
-                  `Your profile and resume will be shared with ${mandate.organization.name}`,
+                  `Your profile and uploaded resume PDF will be shared with ${mandate.organization.name}`,
                   "The talent scout will be credited if you are hired through this referral",
                   "You can withdraw this consent at any time before an offer is made",
                   "Your personal data will be handled per our Privacy Policy",
                 ].map((item, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 mt-0.5 shrink-0" />
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -239,7 +334,7 @@ export default function ConsentPage() {
             </div>
 
             {consent && consent.status !== "PENDING" ? (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-4 py-4 text-center space-y-1.5">
+              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-center dark:border-slate-800 dark:bg-slate-950">
                 <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                   {consent.status === "ACCEPTED"
                     ? "You have already accepted this referral."
@@ -255,38 +350,54 @@ export default function ConsentPage() {
               </div>
             ) : (
               <>
-                {/* CTA buttons */}
-                <div className="grid grid-cols-2 gap-3 pt-1">
+                {error && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+                    {error}
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-3 pt-1 sm:flex-row">
                   <button
+                    type="button"
                     onClick={() => handleRespond(false)}
                     disabled={responding}
-                    className="py-3 rounded-xl border-2 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+                    className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                   >
-                    {responding ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : "Decline"}
+                    {responding ? (
+                      <Loader2 className="mx-auto h-4 w-4 animate-spin" />
+                    ) : (
+                      "Decline referral"
+                    )}
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleRespond(true)}
                     disabled={responding}
-                    className="py-3 rounded-xl bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 shadow-md hover:shadow-lg transition-all disabled:opacity-50"
+                    className="flex-[1.5] rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-800 disabled:opacity-50 dark:hover:bg-emerald-600"
                   >
-                    {responding ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : "I Accept — Let's Go!"}
+                    {responding ? (
+                      <Loader2 className="mx-auto h-4 w-4 animate-spin" />
+                    ) : (
+                      "Approve & share profile ✓"
+                    )}
                   </button>
                 </div>
 
-                <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
-                  By clicking &quot;I Accept&quot;, you agree to our{" "}
-                  <a href="/privacy-policy" className="underline text-emerald-700 dark:text-emerald-400">Privacy Policy</a> and{" "}
-                  <a href="/terms-of-service" className="underline text-emerald-700 dark:text-emerald-400">Terms of Service</a>
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+                  By clicking &ldquo;Approve &amp; share profile&rdquo;, you agree to our{" "}
+                  <a href="/privacy-policy" className="text-emerald-700 underline dark:text-emerald-400">
+                    Privacy Policy
+                  </a>{" "}
+                  and{" "}
+                  <a href="/terms-of-service" className="text-emerald-700 underline dark:text-emerald-400">
+                    Terms of Service
+                  </a>
+                  .
                 </p>
               </>
             )}
           </div>
         </div>
-
-        {/* Branding */}
-        <p className="text-center text-xs text-slate-400 dark:text-slate-500">
-          Powered by <span className="font-semibold text-emerald-700 dark:text-emerald-400">QuestEdge</span>
-        </p>
       </div>
     </div>
   );
