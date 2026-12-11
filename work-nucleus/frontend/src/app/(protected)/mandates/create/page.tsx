@@ -46,7 +46,7 @@ const STEPS = [
 ];
 
 const SELECT_INPUT_CLASS =
-  "flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500";
+  "flex h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600";
 
 const DRAFT_AUTOSAVE_KEY = "mandate_create_autosave_v1";
 
@@ -233,12 +233,12 @@ function FormField({
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="block text-sm font-semibold text-slate-700">
+      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
         {label}
         {required && <span className="text-red-400 ml-0.5">*</span>}
       </label>
       {children}
-      {hint && <p className="text-xs text-slate-400">{hint}</p>}
+      {hint && <p className="text-xs text-slate-400 dark:text-slate-500">{hint}</p>}
     </div>
   );
 }
@@ -259,35 +259,35 @@ function AccordionSection({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-slate-100/70 transition-colors"
+        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800 transition-colors"
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-semibold text-slate-800">{title}</span>
-            <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+            <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{title}</span>
+            <span className="rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Optional
             </span>
             {badge && (
-              <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+              <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
                 {badge}
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
         </div>
         {open ? (
-          <ChevronUp className="h-4 w-4 text-slate-500 shrink-0" />
+          <ChevronUp className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0" />
         ) : (
-          <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+          <ChevronDown className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0" />
         )}
       </button>
       {open && (
-        <div className="border-t border-slate-200 bg-white px-4 py-5 space-y-5">{children}</div>
+        <div className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-5 space-y-5">{children}</div>
       )}
     </div>
   );
@@ -329,9 +329,9 @@ function SkillTagInput({
 function ReviewRow({ label, value }: { label: string; value?: string | number | null }) {
   if (!value) return null;
   return (
-    <div className="flex gap-4 py-2.5 border-b border-slate-100 last:border-0">
-      <span className="text-sm text-slate-500 w-44 shrink-0">{label}</span>
-      <span className="text-sm font-medium text-slate-800 whitespace-pre-wrap">{value}</span>
+    <div className="flex gap-4 py-2.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
+      <span className="text-sm text-slate-500 dark:text-slate-400 w-44 shrink-0">{label}</span>
+      <span className="text-sm font-medium text-slate-800 dark:text-slate-200 whitespace-pre-wrap">{value}</span>
     </div>
   );
 }
@@ -1166,46 +1166,46 @@ function CreateMandateContent() {
       : "Create Mandate";
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-800/50">
       {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-6 py-4">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4">
         <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => router.back()}
-              className="text-slate-400 hover:text-slate-600 transition-colors"
+              className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
               aria-label="Go back"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-xl font-bold text-slate-900">{pageTitle}</h1>
+                <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">{pageTitle}</h1>
                 {isEditMode && editingStatus && (
-                  <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                  <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                     {editingStatus}
                   </span>
                 )}
                 {isDuplicateMode && (
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                  <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                     New Copy
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
                 Step {step} of {STEPS.length} — {STEPS[step - 1].description}
               </p>
             </div>
           </div>
 
           {!sourceMandateId && (hasRestoredDraft || hasAnyDraftContent(form)) && (
-            <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <span>{hasRestoredDraft ? "Restored unsaved draft" : "Autosaved locally"}</span>
               <button
                 type="button"
                 onClick={handleResetDraft}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1 font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100 transition-colors"
               >
                 <RotateCcw className="h-3 w-3" />
                 Reset
@@ -1236,10 +1236,10 @@ function CreateMandateContent() {
                     className={cn(
                       "flex h-9 w-9 items-center justify-center rounded-full border-2 transition-all",
                       isDone
-                        ? "bg-indigo-600 border-indigo-600 group-hover:bg-indigo-700"
+                        ? "bg-emerald-700 border-emerald-700 group-hover:bg-emerald-800"
                         : isCurrent
-                          ? "border-indigo-600 bg-white shadow-xs"
-                          : "border-slate-200 bg-white group-hover:border-indigo-300"
+                          ? "border-emerald-700 bg-white dark:bg-slate-900 shadow-xs"
+                          : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 group-hover:border-emerald-300"
                     )}
                   >
                     {isDone ? (
@@ -1248,7 +1248,7 @@ function CreateMandateContent() {
                       <Icon
                         className={cn(
                           "h-4 w-4 transition-colors",
-                          isCurrent ? "text-indigo-600" : "text-slate-400 group-hover:text-indigo-500"
+                          isCurrent ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-300"
                         )}
                       />
                     )}
@@ -1257,10 +1257,10 @@ function CreateMandateContent() {
                     className={cn(
                       "text-xs font-medium transition-colors text-center sm:whitespace-nowrap",
                       isCurrent
-                        ? "text-indigo-700 font-semibold"
+                        ? "text-emerald-800 dark:text-emerald-300 font-semibold"
                         : isDone
-                          ? "text-slate-700"
-                          : "text-slate-400 group-hover:text-slate-600"
+                          ? "text-slate-700 dark:text-slate-300"
+                          : "text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300"
                     )}
                   >
                     {s.title}
@@ -1270,7 +1270,7 @@ function CreateMandateContent() {
                   <div
                     className={cn(
                       "flex-1 h-0.5 mx-3 mt-[-18px] transition-colors",
-                      step > s.id ? "bg-indigo-600" : "bg-slate-200"
+                      step > s.id ? "bg-emerald-700" : "bg-slate-200 dark:bg-slate-700"
                     )}
                   />
                 )}
@@ -1281,13 +1281,13 @@ function CreateMandateContent() {
 
         {/* Duplicate expired deadline notice */}
         {isDuplicateMode && expiredDeadlineCleared && (
-          <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 flex items-center justify-between gap-3">
+          <div className="mb-6 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3">
             <span>
               The original mandate&apos;s expired deadline was cleared. Leave open or set a fresh deadline in{" "}
               <button
                 type="button"
                 onClick={() => navigateToStep(2)}
-                className="font-semibold underline hover:text-amber-700"
+                className="font-semibold underline hover:text-amber-700 dark:hover:text-amber-200"
               >
                 Pay &amp; Bounty
               </button>
@@ -1298,41 +1298,41 @@ function CreateMandateContent() {
 
         {/* Quick Rank Continuity Banner */}
         {importedRankingData?.evaluatedCandidates && importedRankingData.evaluatedCandidates.length > 0 && (
-          <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="mb-6 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <Sparkles className="w-5 h-5 text-indigo-600 shrink-0" />
+              <Sparkles className="w-5 h-5 text-purple-600 dark:text-purple-300 shrink-0" />
               <div>
-                <p className="text-sm font-semibold text-indigo-900">
+                <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-100">
                   Carrying forward {importedRankingData.evaluatedCandidates.length} evaluated candidate
                   {importedRankingData.evaluatedCandidates.length > 1 ? "s" : ""} from Resume Ranker
                 </p>
-                <p className="text-xs text-indigo-700 mt-0.5">
+                <p className="text-xs text-emerald-800 dark:text-emerald-300 mt-0.5">
                   AI ranking scores, fit verdicts, and detailed breakdowns will be immediately viewable in this
                   mandate&apos;s AI Ranking dashboard upon creation.
                 </p>
               </div>
             </div>
-            <span className="inline-flex items-center text-xs font-semibold text-indigo-700 bg-indigo-100 border border-indigo-200 px-3 py-1 rounded-full shrink-0">
+            <span className="inline-flex items-center text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-900/60 px-3 py-1 rounded-full shrink-0">
               {importedRankingData.evaluatedCandidates.length} Candidates Linked
             </span>
           </div>
         )}
 
         {/* Step content */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 space-y-6">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6">
           {/* Step 1: Job Details */}
           {step === 1 && (
             <>
               {/* Quick-Start AI + Import JD Box */}
-              <div className="rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50/60 to-violet-50/50 p-5 relative overflow-hidden space-y-4">
+              <div className="rounded-xl border border-purple-100 bg-gradient-to-r from-purple-50/60 to-white dark:border-purple-900/60 dark:from-purple-950/40 dark:to-slate-900 p-5 relative overflow-hidden space-y-4">
                 <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm shrink-0">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-600 text-white shadow-sm shrink-0">
                       <Sparkles className="h-4 w-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-indigo-950">Quick-Start with AI or a JD File</h3>
-                      <p className="text-xs text-indigo-700/80">
+                      <h3 className="text-sm font-bold text-purple-950 dark:text-purple-100">Quick-Start with AI or a JD File</h3>
+                      <p className="text-xs text-purple-700/80 dark:text-purple-300/80">
                         Describe the role in one line, pick a template, or upload a PDF/DOCX/TXT JD.
                       </p>
                     </div>
@@ -1353,7 +1353,7 @@ function CreateMandateContent() {
                       size="sm"
                       onClick={() => jobDescriptionFileInput.current?.click()}
                       disabled={isAiBusy}
-                      className="bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                      className="bg-white dark:bg-slate-900 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60"
                     >
                       {isReadingJobDescription ? (
                         <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -1370,7 +1370,7 @@ function CreateMandateContent() {
                     value={aiPrompt}
                     onChange={(e) => setAiPrompt(e.target.value)}
                     placeholder="e.g., Need a senior frontend dev with React, Tailwind & Node for a hybrid role paying 30-40 LPA"
-                    className="bg-white border-indigo-200 focus-visible:ring-indigo-500 text-sm"
+                    className="bg-white dark:bg-slate-900 border-emerald-200 dark:border-emerald-900/60 focus-visible:ring-emerald-600 text-sm"
                     disabled={isAiBusy}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
@@ -1383,7 +1383,7 @@ function CreateMandateContent() {
                     type="button"
                     onClick={handleGenerate}
                     disabled={isAiBusy}
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white shrink-0 shadow-sm"
+                    className="bg-gradient-to-r from-purple-600 to-purple-700 hover:brightness-110 text-white shrink-0 shadow-sm"
                   >
                     {isGenerating ? (
                       <>
@@ -1401,7 +1401,7 @@ function CreateMandateContent() {
 
                 {/* One-click starter templates */}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-semibold text-indigo-700/70 mr-1">
+                  <span className="text-[11px] font-semibold text-emerald-800/70 dark:text-emerald-300 mr-1">
                     Templates:
                   </span>
                   {STARTER_TEMPLATES.map((tpl) => (
@@ -1410,7 +1410,7 @@ function CreateMandateContent() {
                       type="button"
                       disabled={isAiBusy}
                       onClick={() => handleStarterTemplateClick(tpl.prompt)}
-                      className="text-xs px-2.5 py-1 rounded-full bg-white/90 border border-indigo-200/80 text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 transition-colors disabled:opacity-50"
+                      className="text-xs px-2.5 py-1 rounded-full bg-white/90 dark:bg-slate-900/90 border border-emerald-200/80 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-700 hover:text-white hover:border-emerald-700 transition-colors disabled:opacity-50"
                     >
                       {tpl.label}
                     </button>
@@ -1418,9 +1418,9 @@ function CreateMandateContent() {
                 </div>
 
                 {jobDescriptionFileName && (
-                  <div className="flex items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-white px-3 py-2">
-                    <div className="flex min-w-0 items-center gap-2 text-xs text-slate-700">
-                      <FileText className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-slate-900 px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                       <span className="truncate font-medium">{jobDescriptionFileName}</span>
                     </div>
                     <button
@@ -1428,7 +1428,7 @@ function CreateMandateContent() {
                       onClick={() => setJobDescriptionFileName("")}
                       disabled={isAiBusy}
                       aria-label="Clear selected job description"
-                      className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+                      className="rounded p-1 text-slate-400 dark:text-slate-500 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 disabled:opacity-50"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -1438,9 +1438,9 @@ function CreateMandateContent() {
 
               {/* AI Ready shortcut */}
               {hasGeneratedOnce && hasRequiredEssentials && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-sm text-emerald-900">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-sm text-emerald-900 dark:text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>
                       <strong>Essentials filled!</strong> Review below or jump straight to Preview &amp; Publish.
                     </span>
@@ -1464,7 +1464,7 @@ function CreateMandateContent() {
                     value={form.title}
                     onChange={(e) => update("title", e.target.value)}
                     placeholder="e.g. Senior Backend Engineer"
-                    className="bg-slate-50/70 text-base font-medium"
+                    className="bg-slate-50/70 dark:bg-slate-800/50 text-base font-medium"
                   />
                 </FormField>
 
@@ -1498,7 +1498,7 @@ function CreateMandateContent() {
                       className={cn(
                         SELECT_INPUT_CLASS,
                         !form.workModel
-                          ? "border-amber-300 text-slate-400 font-normal"
+                          ? "border-amber-300 dark:border-amber-800 text-slate-400 dark:text-slate-500 font-normal"
                           : "font-medium"
                       )}
                     >
@@ -1554,8 +1554,8 @@ function CreateMandateContent() {
                             className={cn(
                               "rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
                               isSelected
-                                ? "border-indigo-300 bg-indigo-50 text-indigo-700 font-semibold"
-                                : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100"
+                                ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-semibold"
+                                : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 hover:border-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                             )}
                           >
                             {preset}
@@ -1582,7 +1582,7 @@ function CreateMandateContent() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label
                       htmlFor="mandate-job-description"
-                      className="block text-sm font-semibold text-slate-700"
+                      className="block text-sm font-semibold text-slate-700 dark:text-slate-300"
                     >
                       Job Description<span className="text-red-400 ml-0.5">*</span>
                     </label>
@@ -1591,7 +1591,7 @@ function CreateMandateContent() {
                         <button
                           type="button"
                           onClick={handleUndoDraftJd}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100 transition-colors"
                         >
                           <RotateCcw className="h-3 w-3" />
                           Undo
@@ -1601,7 +1601,7 @@ function CreateMandateContent() {
                         type="button"
                         onClick={handleDraftJobDescription}
                         disabled={isAiBusy}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/80 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 dark:border-purple-900/60 bg-purple-50/80 dark:bg-purple-950/40 px-3 py-1 text-xs font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors disabled:opacity-50"
                       >
                         {isDraftingJd ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1623,9 +1623,9 @@ function CreateMandateContent() {
                     disabled={isDraftingJd}
                     rows={8}
                     placeholder="Describe responsibilities and expectations — or fill Title & Skills above and click Draft JD with AI..."
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-y disabled:opacity-70"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 resize-y disabled:opacity-70"
                   />
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-400 dark:text-slate-500">
                     Write your own description, paste rough bullets and click Polish with AI, or draft one on the spot from your role fields.
                   </p>
                 </div>
@@ -1702,7 +1702,7 @@ function CreateMandateContent() {
                       onChange={(e) => update("teamDescription", e.target.value)}
                       rows={3}
                       placeholder="e.g. You'll be joining a fast-paced 5-person squad building our core payments infrastructure..."
-                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
+                      className="w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
                     />
                   </FormField>
                 </AccordionSection>
@@ -1713,7 +1713,7 @@ function CreateMandateContent() {
           {/* Step 2: Pay & Bounty */}
           {step === 2 && (
             <>
-              <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 px-4 py-3 text-xs text-indigo-900">
+              <div className="rounded-lg border border-emerald-100 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/40 px-4 py-3 text-xs text-emerald-950 dark:text-emerald-100">
                 Everything here is optional — transparent CTC bands and an attractive referral reward help your
                 role get prioritized by top Talent Scouts.
               </div>
@@ -1784,7 +1784,7 @@ function CreateMandateContent() {
                       onChange={(e) => update("acceptsDirectApply", e.target.checked)}
                       className="rounded"
                     />
-                    <span className="text-sm font-medium text-slate-700">Accept Direct Applications</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Accept Direct Applications</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -1793,16 +1793,16 @@ function CreateMandateContent() {
                       onChange={(e) => update("acceptsReferrals", e.target.checked)}
                       className="rounded"
                     />
-                    <span className="text-sm font-medium text-slate-700">Accept Talent Scout Referrals</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Accept Talent Scout Referrals</span>
                   </label>
                 </div>
               </div>
 
               {/* Referral Reward Card */}
-              <div className="pt-4 border-t border-slate-100 space-y-4">
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
                 <div className="flex items-center gap-2">
-                  <Gift className="h-4 w-4 text-indigo-600" />
-                  <h3 className="text-sm font-bold text-slate-900">Talent Scout Referral Bounty</h3>
+                  <Gift className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Talent Scout Referral Bounty</h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1817,7 +1817,7 @@ function CreateMandateContent() {
                     <div className="space-y-2">
                       <div className="relative">
                         {!isPercentageReward && (
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-medium">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm font-medium">
                             {currSymbol}
                           </span>
                         )}
@@ -1832,7 +1832,7 @@ function CreateMandateContent() {
                           className={isPercentageReward ? "pr-8 font-medium" : "pl-7 font-medium"}
                         />
                         {isPercentageReward && (
-                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-sm">
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 font-bold text-sm">
                             %
                           </span>
                         )}
@@ -1840,7 +1840,7 @@ function CreateMandateContent() {
 
                       {/* Quick Preset Chips */}
                       <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                        <span className="text-[11px] font-semibold text-slate-400 mr-1">Presets:</span>
+                        <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mr-1">Presets:</span>
                         {isPercentageReward
                           ? [
                             { label: "8.33% (1 mo)", val: "8.33" },
@@ -1855,8 +1855,8 @@ function CreateMandateContent() {
                               className={cn(
                                 "text-xs px-2 py-0.5 rounded-md border transition-all font-medium",
                                 form.referralRewardAmount === chip.val
-                                  ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold shadow-2xs"
-                                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-bold shadow-2xs"
+                                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
                               )}
                             >
                               {chip.label}
@@ -1883,8 +1883,8 @@ function CreateMandateContent() {
                               className={cn(
                                 "text-xs px-2 py-0.5 rounded-md border transition-all font-medium",
                                 form.referralRewardAmount === chip.val
-                                  ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold shadow-2xs"
-                                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-bold shadow-2xs"
+                                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
                               )}
                             >
                               {chip.label}
@@ -1894,11 +1894,11 @@ function CreateMandateContent() {
 
                       {/* Live Estimated Payout Banner */}
                       {isPercentageReward && estimatedRewardText && (
-                        <div className="rounded-lg bg-indigo-50/70 border border-indigo-200/80 px-3 py-2 text-xs text-indigo-950 flex items-center justify-between">
-                          <span className="font-medium text-slate-600">Estimated Talent Scout Payout:</span>
-                          <span className="font-bold text-indigo-700">
+                        <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 px-3 py-2 text-xs text-emerald-950 dark:text-emerald-100 flex items-center justify-between">
+                          <span className="font-medium text-slate-600 dark:text-slate-400">Estimated Talent Scout Payout:</span>
+                          <span className="font-bold text-emerald-800 dark:text-emerald-300">
                             {estimatedRewardText}
-                            <span className="text-slate-400 font-normal ml-1">(based on your CTC band)</span>
+                            <span className="text-slate-400 dark:text-slate-500 font-normal ml-1">(based on your CTC band)</span>
                           </span>
                         </div>
                       )}
@@ -1909,7 +1909,7 @@ function CreateMandateContent() {
                     <select
                       value={form.referralRewardType}
                       onChange={(e) => handleRewardTypeChange(e.target.value)}
-                      className={cn(SELECT_INPUT_CLASS, "font-medium text-slate-800")}
+                      className={cn(SELECT_INPUT_CLASS, "font-medium text-slate-800 dark:text-slate-200")}
                     >
                       <option value="FIXED">Fixed Amount (Flat Cash Bounty)</option>
                       <option value="PERCENTAGE">% of Hired Annual CTC</option>
@@ -1958,9 +1958,9 @@ function CreateMandateContent() {
             <div className="space-y-5">
               {/* Gentle 1-click Referral Reward nudge if unset */}
               {form.acceptsReferrals && !form.referralRewardAmount && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <p className="text-xs text-amber-900">
-                    💡 <strong>No referral bounty set yet</strong> — adding one boosts Talent Scout visibility.
+                <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs text-amber-900 dark:text-amber-200">
+                    <strong>No referral bounty set yet</strong> — adding one boosts Talent Scout visibility.
                   </p>
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
                     <button
@@ -1970,7 +1970,7 @@ function CreateMandateContent() {
                         update("referralRewardAmount", "8.33");
                         toast.success("Set referral reward to 8.33% of CTC");
                       }}
-                      className="text-xs font-semibold px-2.5 py-1 rounded-md bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 transition-colors"
+                      className="text-xs font-semibold px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100 transition-colors"
                     >
                       + Set 8.33% CTC
                     </button>
@@ -1984,14 +1984,14 @@ function CreateMandateContent() {
                           `Set referral reward to ${currSymbol}${Number(quickAmt).toLocaleString()}`
                         );
                       }}
-                      className="text-xs font-semibold px-2.5 py-1 rounded-md bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 transition-colors"
+                      className="text-xs font-semibold px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100 transition-colors"
                     >
                       + Set {form.currency === "INR" ? "₹25K" : `${currSymbol}1,000`}
                     </button>
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="text-xs font-medium text-amber-800 underline hover:text-amber-950 ml-1"
+                      className="text-xs font-medium text-amber-800 dark:text-amber-300 underline hover:text-amber-950 dark:hover:text-amber-200 ml-1"
                     >
                       Customize
                     </button>
@@ -1999,11 +1999,11 @@ function CreateMandateContent() {
                 </div>
               )}
 
-              <div className="bg-slate-50 rounded-xl border border-slate-200 divide-y divide-slate-200/80">
+              <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200/80 dark:divide-slate-800">
                 <div className="px-5 py-4 flex items-start justify-between gap-4">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">{form.title || "Untitled Mandate"}</h2>
-                    <p className="text-sm text-slate-500 mt-0.5">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{form.title || "Untitled Mandate"}</h2>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                       {[form.department, form.workModel, form.employmentType]
                         .filter(Boolean)
                         .join(" · ")}
@@ -2012,7 +2012,7 @@ function CreateMandateContent() {
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 shrink-0"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 shrink-0"
                   >
                     <Pencil className="h-3 w-3" />
                     Edit Details
@@ -2042,13 +2042,13 @@ function CreateMandateContent() {
 
                 <div className="px-5 py-3">
                   <div className="flex items-center justify-between py-1 mb-1">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                       Pay, Channels &amp; Bounty
                     </span>
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200"
                     >
                       <Pencil className="h-3 w-3" />
                       Edit Pay &amp; Bounty
@@ -2102,12 +2102,12 @@ function CreateMandateContent() {
                   <div className="px-5 py-4 space-y-3">
                     {form.mandatorySkills.length > 0 && (
                       <div>
-                        <p className="text-xs font-semibold text-slate-500 mb-1.5">Mandatory Skills</p>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Mandatory Skills</p>
                         <div className="flex flex-wrap gap-1.5">
                           {form.mandatorySkills.map((s) => (
                             <span
                               key={s}
-                              className="rounded-full bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-700"
+                              className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:text-emerald-300"
                             >
                               {s}
                             </span>
@@ -2117,12 +2117,12 @@ function CreateMandateContent() {
                     )}
                     {form.preferredSkills.length > 0 && (
                       <div>
-                        <p className="text-xs font-semibold text-slate-500 mb-1.5">Preferred Skills</p>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Preferred Skills</p>
                         <div className="flex flex-wrap gap-1.5">
                           {form.preferredSkills.map((s) => (
                             <span
                               key={s}
-                              className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600"
+                              className="rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400"
                             >
                               {s}
                             </span>
@@ -2135,8 +2135,8 @@ function CreateMandateContent() {
 
                 {form.description && (
                   <div className="px-5 py-4">
-                    <p className="text-xs font-semibold text-slate-500 mb-1.5">Job Description Preview</p>
-                    <p className="text-sm text-slate-700 whitespace-pre-wrap line-clamp-6">
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Job Description Preview</p>
+                    <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap line-clamp-6">
                       {form.description}
                     </p>
                   </div>
@@ -2146,7 +2146,7 @@ function CreateMandateContent() {
           )}
 
           {/* Navigation Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
             <Button
               type="button"
               variant="outline"
@@ -2163,7 +2163,7 @@ function CreateMandateContent() {
                 isEditingActiveMandate ? (
                   <Button
                     type="button"
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-md gap-2"
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white shadow-md gap-2"
                     onClick={handleSaveDraftOrChanges}
                     disabled={saving}
                   >
@@ -2183,14 +2183,14 @@ function CreateMandateContent() {
                     </Button>
                     <Button
                       type="button"
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-md gap-2"
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white shadow-md gap-2"
                       onClick={handlePublish}
                       disabled={saving}
                     >
                       {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       {editingStatus === "PAUSED"
-                        ? "🚀 Save & Reactivate Mandate"
-                        : "🚀 Publish to Marketplace"}
+                        ? "Save & Reactivate Mandate"
+                        : "Publish to Marketplace"}
                     </Button>
                   </>
                 )
@@ -2212,7 +2212,7 @@ function CreateMandateContent() {
                       variant="outline"
                       onClick={() => navigateToStep(3)}
                       disabled={saving || isAiBusy}
-                      className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 gap-1.5"
+                      className="border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 gap-1.5"
                     >
                       Skip to Review
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -2221,7 +2221,7 @@ function CreateMandateContent() {
 
                   <Button
                     type="button"
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white gap-2"
                     onClick={() => navigateToStep(step + 1)}
                     disabled={saving || isAiBusy}
                   >

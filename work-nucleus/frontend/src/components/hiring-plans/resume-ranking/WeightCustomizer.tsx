@@ -28,14 +28,14 @@ const DIMENSION_COLORS: Record<
   keyof ScoringWeights,
   { fill: string; dot: string; activeStroke: string }
 > = {
-  skillsMatch: { fill: "#10B981", dot: "bg-emerald-500", activeStroke: "#059669" },
-  experienceRelevance: { fill: "#3B82F6", dot: "bg-blue-500", activeStroke: "#2563EB" },
-  projectRelevance: { fill: "#6366F1", dot: "bg-indigo-500", activeStroke: "#4F46E5" },
-  educationCertifications: { fill: "#8B5CF6", dot: "bg-purple-500", activeStroke: "#7C3AED" },
-  domainIndustryFit: { fill: "#F59E0B", dot: "bg-amber-500", activeStroke: "#D97706" },
-  roleSeniorityFit: { fill: "#06B6D4", dot: "bg-cyan-500", activeStroke: "#0891B2" },
-  culturalSoftSignals: { fill: "#F43F5E", dot: "bg-rose-500", activeStroke: "#E11D48" },
-  logisticsAvailability: { fill: "#14B8A6", dot: "bg-teal-500", activeStroke: "#0D9488" },
+  skillsMatch: { fill: "#059669", dot: "bg-[#059669]", activeStroke: "#047857" },
+  experienceRelevance: { fill: "#2F5FD0", dot: "bg-[#2F5FD0]", activeStroke: "#24499F" },
+  projectRelevance: { fill: "#0E3F2B", dot: "bg-[#0E3F2B]", activeStroke: "#082A1C" },
+  educationCertifications: { fill: "#B4317A", dot: "bg-[#B4317A]", activeStroke: "#8E2560" },
+  domainIndustryFit: { fill: "#D86B1F", dot: "bg-[#D86B1F]", activeStroke: "#B25516" },
+  roleSeniorityFit: { fill: "#0F766E", dot: "bg-[#0F766E]", activeStroke: "#115E59" },
+  culturalSoftSignals: { fill: "#E11D48", dot: "bg-[#E11D48]", activeStroke: "#BE123C" },
+  logisticsAvailability: { fill: "#64748B", dot: "bg-[#64748B]", activeStroke: "#475569" },
 };
 
 const DEFAULT_WEIGHTS: ScoringWeights = {
@@ -132,14 +132,14 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
       {/* Header with Total status and Reset */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
             Weight Distribution
           </span>
           <span
             className={`text-xs px-2.5 py-0.5 rounded-full font-bold font-mono transition-colors ${
               isValid
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                : "bg-red-50 text-red-600 border border-red-200"
+                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60"
+                : "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/60"
             }`}
           >
             {total}% allocated
@@ -151,14 +151,14 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
         <button
           type="button"
           onClick={handleReset}
-          className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold hover:underline cursor-pointer"
+          className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 font-semibold hover:underline cursor-pointer"
         >
           Reset defaults
         </button>
       </div>
 
       {/* Main Container: Donut Wheel on Left + Sliders on Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center bg-slate-50/70 p-4.5 rounded-xl border border-slate-200/80 shadow-2xs">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center bg-slate-50/70 dark:bg-slate-800/50 p-4.5 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
         {/* Left: Donut Wheel (4 cols on lg, centered) */}
         <div className="lg:col-span-4 flex flex-col items-center justify-center relative py-2">
           <div className="relative w-48 h-48 flex items-center justify-center">
@@ -170,7 +170,7 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
                   style={{ backgroundColor: activeHoveredSlice.color }}
                 />
                 <span className="truncate max-w-[110px]">{activeHoveredSlice.label}</span>
-                <span className="font-mono text-indigo-300 font-bold">
+                <span className="font-mono text-emerald-300 font-bold">
                   {activeHoveredSlice.value}%
                 </span>
               </div>
@@ -211,10 +211,10 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
               <span
                 className={`text-2xl font-black font-mono leading-none tracking-tight transition-colors ${
                   activeHoveredSlice
-                    ? "text-slate-900"
+                    ? "text-slate-900 dark:text-slate-100"
                     : isValid
-                    ? "text-slate-800"
-                    : "text-red-600"
+                    ? "text-slate-800 dark:text-slate-200"
+                    : "text-red-600 dark:text-red-400"
                 }`}
               >
                 {hoveredKey ? `${weights[hoveredKey]}%` : `${total}%`}
@@ -222,9 +222,9 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
               <span
                 className={`text-[10px] font-bold mt-1 uppercase tracking-wider transition-colors max-w-[85px] truncate ${
                   activeHoveredSlice
-                    ? "text-indigo-600"
+                    ? "text-emerald-700 dark:text-emerald-400"
                     : isValid
-                    ? "text-emerald-600"
+                    ? "text-emerald-600 dark:text-emerald-400"
                     : "text-red-500"
                 }`}
               >
@@ -233,7 +233,7 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
             </div>
           </div>
 
-          <p className="text-[11px] text-slate-400 text-center mt-2.5">
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center mt-2.5">
             Adjust sliders to reallocate criteria weights
           </p>
         </div>
@@ -251,8 +251,8 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
                 onMouseLeave={() => setHoveredKey(null)}
                 className={`p-2.5 rounded-xl border transition-all ${
                   isHovered
-                    ? "bg-white border-indigo-300 shadow-sm ring-2 ring-indigo-50"
-                    : "bg-white border-slate-200/80 hover:border-slate-300 shadow-2xs"
+                    ? "bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-800 shadow-sm ring-2 ring-emerald-50"
+                    : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 shadow-2xs"
                 }`}
               >
                 {/* Row 1: Label + Percentage */}
@@ -262,17 +262,17 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
                       className={`w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs ${colorMeta.dot}`}
                       style={{ backgroundColor: colorMeta.fill }}
                     />
-                    <label className="text-xs font-semibold text-slate-800 truncate cursor-pointer">
+                    <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate cursor-pointer">
                       {DIMENSION_LABELS[key]}
                     </label>
                   </div>
                   <span
                     className={`text-xs font-mono font-bold px-2 py-0.5 rounded-md shrink-0 transition-colors ${
                       isHovered
-                        ? "bg-indigo-600 text-white"
+                        ? "bg-emerald-700 text-white"
                         : weights[key] > 0
-                        ? "bg-slate-100 text-slate-800 border border-slate-200/80"
-                        : "bg-slate-50 text-slate-400"
+                        ? "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-800"
+                        : "bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500"
                     }`}
                   >
                     {weights[key]}%
@@ -289,7 +289,7 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
                     onChange={(e) =>
                       handleChange(key, parseInt(e.target.value, 10))
                     }
-                    className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600 focus:outline-none"
+                    className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-700 focus:outline-none"
                   />
                 </div>
               </div>

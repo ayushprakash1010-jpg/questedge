@@ -35,6 +35,9 @@ import {
   ExternalLink,
   Search,
   Copy,
+  Target,
+  Zap,
+  Ban,
 } from "lucide-react";
 import RankedCandidateCard, {
   formatCandidateName,
@@ -491,11 +494,11 @@ export default function ResumeRankerPage() {
             key={index}
             type="button"
             onClick={() => handleJumpToCandidate(match.id)}
-            className="inline-flex items-center gap-1 font-bold text-indigo-700 hover:text-indigo-900 bg-white/95 hover:bg-indigo-50 border border-indigo-200 hover:border-indigo-400 rounded-md px-1.5 py-0.5 mx-0.5 shadow-2xs transition-all hover:scale-105 cursor-pointer underline decoration-indigo-300 hover:decoration-indigo-600 decoration-1 underline-offset-2 align-baseline"
+            className="inline-flex items-center gap-1 font-bold text-emerald-800 dark:text-emerald-300 hover:text-emerald-950 dark:hover:text-emerald-200 bg-white/95 dark:bg-slate-900/95 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900/60 hover:border-emerald-400 rounded-md px-1.5 py-0.5 mx-0.5 shadow-2xs transition-all hover:scale-105 cursor-pointer underline decoration-emerald-300 hover:decoration-emerald-700 decoration-1 underline-offset-2 align-baseline"
             title={`Jump to ${match.name} (${match.score}/100)`}
           >
             <span>{part}</span>
-            <span className="text-[10px] font-mono text-indigo-600 font-semibold opacity-90">({match.score})</span>
+            <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold opacity-90">({match.score})</span>
           </button>
         );
       }
@@ -1038,8 +1041,8 @@ export default function ResumeRankerPage() {
         title="Quick Resume Ranker"
         eyebrow={
           sessionRestored ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-700 normal-case tracking-normal">
-              <Check className="w-3 h-3 text-emerald-600" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 normal-case tracking-normal">
+              <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
               Session restored
             </span>
           ) : undefined
@@ -1061,7 +1064,7 @@ export default function ResumeRankerPage() {
             <button
               type="button"
               onClick={handleClearAll}
-              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 border border-slate-200 dark:border-slate-700 dark:text-slate-400 hover:border-red-200 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-red-600 dark:hover:text-red-400 px-3 py-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/60 border border-slate-200 dark:border-slate-700 dark:text-slate-400 hover:border-red-200 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Clear All
@@ -1073,16 +1076,16 @@ export default function ResumeRankerPage() {
       {!results ? (
         <div className="space-y-5">
           {/* JD Input */}
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
-            <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-blue-500" />
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 Job Description & Role Requirements
               </h3>
               <div className="flex flex-wrap items-center gap-2">
                 {jdFileName && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 text-xs font-medium border border-blue-200">
-                    <FileCheck className="w-3.5 h-3.5 text-blue-600" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs font-medium border border-emerald-200 dark:border-emerald-900/60">
+                    <FileCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     <span className="max-w-[140px] truncate">{jdFileName}</span>
                     <button
                       type="button"
@@ -1098,7 +1101,7 @@ export default function ResumeRankerPage() {
                         setMandatorySkills([]);
                         setPreferredSkills([]);
                       }}
-                      className="hover:text-red-600 ml-1"
+                      className="hover:text-red-600 dark:hover:text-red-400 ml-1"
                       title="Remove file"
                     >
                       <X className="w-3 h-3" />
@@ -1110,10 +1113,10 @@ export default function ResumeRankerPage() {
                   <button
                     type="button"
                     onClick={handleCreateMandate}
-                    className="flex items-center gap-1 text-xs text-purple-700 bg-purple-50 hover:bg-purple-100 px-2.5 py-1.5 rounded-lg border border-purple-200 font-medium transition-colors cursor-pointer"
+                    className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 font-medium transition-colors cursor-pointer"
                     title="Create a live QuestEdge mandate from this Job Description"
                   >
-                    <Briefcase className="w-3.5 h-3.5 text-purple-600" />
+                    <Briefcase className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     Save as Mandate
                   </button>
                 )}
@@ -1122,10 +1125,10 @@ export default function ResumeRankerPage() {
                     type="button"
                     disabled={jdUploading}
                     onClick={() => extractJdFieldsWithAi(jdText)}
-                    className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 px-2.5 py-1.5 rounded-lg border border-indigo-200 hover:bg-indigo-50 font-medium transition-colors cursor-pointer disabled:opacity-50"
+                    className="flex items-center gap-1 text-xs text-purple-700 dark:text-purple-300 hover:text-purple-900 dark:hover:text-purple-200 px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-900/60 hover:bg-purple-50 dark:hover:bg-purple-950/60 font-medium transition-colors cursor-pointer disabled:opacity-50"
                     title="Auto-fill role fields from pasted text"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+                    <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
                     Auto-fill with AI
                   </button>
                 )}
@@ -1133,7 +1136,7 @@ export default function ResumeRankerPage() {
                   type="button"
                   disabled={jdUploading}
                   onClick={() => jdFileInputRef.current?.click()}
-                  className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 px-2.5 py-1.5 rounded-lg border border-blue-200 hover:bg-blue-50 font-medium transition-colors cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 font-medium transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {jdUploading ? (
                     <>
@@ -1159,8 +1162,8 @@ export default function ResumeRankerPage() {
 
             <div className="p-5 space-y-4">
               {jdUploading && (
-                <div className="flex items-center gap-2 p-3 bg-blue-50 border border-blue-100 rounded-lg text-xs text-blue-700 animate-pulse">
-                  <Loader2 className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
+                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 animate-pulse">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-700 dark:text-emerald-400 shrink-0" />
                   <span>{jdUploadStatus || "Processing job description..."}</span>
                 </div>
               )}
@@ -1168,7 +1171,7 @@ export default function ResumeRankerPage() {
               {/* Core JD Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     Job Title <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1176,11 +1179,11 @@ export default function ResumeRankerPage() {
                     placeholder="e.g., Senior Full Stack Developer"
                     value={jobTitle}
                     onChange={(e) => setJobTitle(e.target.value)}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     Department
                   </label>
                   <input
@@ -1188,11 +1191,11 @@ export default function ResumeRankerPage() {
                     placeholder="e.g., Engineering / Technology"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     Location
                   </label>
                   <input
@@ -1200,7 +1203,7 @@ export default function ResumeRankerPage() {
                     placeholder="e.g., Bengaluru, India"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
                   />
                 </div>
               </div>
@@ -1208,7 +1211,7 @@ export default function ResumeRankerPage() {
               {/* Experience, Education & Work Model */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     Experience Required
                   </label>
                   <input
@@ -1217,11 +1220,11 @@ export default function ResumeRankerPage() {
                     value={requiredExperience}
                     onChange={(e) => setRequiredExperience(e.target.value.slice(0, 40))}
                     maxLength={40}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     Education Requirement
                   </label>
                   <input
@@ -1229,17 +1232,17 @@ export default function ResumeRankerPage() {
                     placeholder="e.g., B.Tech / B.E. in CS"
                     value={educationRequirement}
                     onChange={(e) => setEducationRequirement(e.target.value)}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     Work Model
                   </label>
                   <select
                     value={workModel}
                     onChange={(e) => setWorkModel(e.target.value)}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none text-gray-700 bg-white"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900"
                   >
                     <option value="">Select Work Model</option>
                     <option value="Remote">Remote</option>
@@ -1251,7 +1254,7 @@ export default function ResumeRankerPage() {
 
               {/* Mandatory Skills */}
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-gray-600">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                   Mandatory Skills (Extracted from JD)
                 </label>
                 <SkillComboboxInput
@@ -1266,7 +1269,7 @@ export default function ResumeRankerPage() {
 
               {/* Preferred Skills */}
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-gray-600">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                   Preferred / Nice-to-Have Skills
                 </label>
                 <SkillComboboxInput
@@ -1282,10 +1285,10 @@ export default function ResumeRankerPage() {
               {/* Full JD Text Area */}
               <div className="space-y-1">
                 <div className="flex justify-between items-center">
-                  <label className="block text-[11px] font-semibold text-gray-600">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                     Full Job Description Text
                   </label>
-                  <span className="text-[11px] text-gray-400">
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500">
                     {jdText.length.toLocaleString()} characters
                     {jdText.length < 20 && jdText.length > 0 && (
                       <span className="text-amber-500 ml-2">
@@ -1299,7 +1302,7 @@ export default function ResumeRankerPage() {
                   value={jdText}
                   onChange={(e) => setJdText(e.target.value)}
                   rows={6}
-                  className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none resize-y"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none resize-y"
                 />
               </div>
             </div>
@@ -1325,13 +1328,13 @@ export default function ResumeRankerPage() {
                 processResumeFileList(e.dataTransfer.files);
               }
             }}
-            className={`bg-white rounded-xl border transition-all shadow-sm ${isDragging
-              ? "border-blue-500 ring-2 ring-blue-300 bg-blue-50/20"
-              : "border-gray-200"
+            className={`bg-white dark:bg-slate-900 rounded-xl border transition-all shadow-sm ${isDragging
+              ? "border-emerald-600 ring-2 ring-emerald-300 bg-emerald-50/20 dark:bg-emerald-950/40"
+              : "border-slate-200 dark:border-slate-800"
               }`}
           >
-            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <Upload className="w-4 h-4 text-emerald-500" />
                 Resumes ({resumes.length}/10)
               </h3>
@@ -1339,7 +1342,7 @@ export default function ResumeRankerPage() {
                 <button
                   type="button"
                   onClick={() => setPasteMode(!pasteMode)}
-                  className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 px-2 py-1 rounded border border-blue-200 hover:bg-blue-50 cursor-pointer"
+                  className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 px-2 py-1 rounded border border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 cursor-pointer"
                 >
                   <Clipboard className="w-3 h-3" />
                   Paste Text
@@ -1348,7 +1351,7 @@ export default function ResumeRankerPage() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={resumesUploading || resumes.length >= 10}
-                  className="flex items-center gap-1.5 text-xs text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 rounded-lg border border-emerald-300 font-medium transition-colors cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 font-medium transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {resumesUploading ? (
                     <>
@@ -1375,36 +1378,36 @@ export default function ResumeRankerPage() {
 
             <div className="p-5 space-y-3">
               {resumesUploading && (
-                <div className="flex items-center gap-2 p-3 bg-emerald-50 border border-emerald-100 rounded-lg text-xs text-emerald-800 animate-pulse">
-                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600 shrink-0" />
+                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 animate-pulse">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>{resumesUploadStatus || "Extracting resumes..."}</span>
                 </div>
               )}
 
               {/* Paste mode */}
               {pasteMode && (
-                <div className="border border-blue-200 rounded-lg p-4 bg-blue-50/50 space-y-3">
+                <div className="border border-emerald-200 dark:border-emerald-900/60 rounded-lg p-4 bg-emerald-50/50 dark:bg-emerald-950/40 space-y-3">
                   <input
                     type="text"
                     placeholder="Candidate name (optional)"
                     value={pasteName}
                     onChange={(e) => setPasteName(e.target.value)}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none bg-white"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none bg-white dark:bg-slate-900"
                   />
                   <textarea
                     placeholder="Paste resume content here...&#10;&#10;Include work experience, skills, education, projects, certifications, etc."
                     value={pasteText}
                     onChange={(e) => setPasteText(e.target.value)}
                     rows={6}
-                    className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm focus:border-blue-400 focus:ring-1 focus:ring-blue-400 outline-none resize-y bg-white"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none resize-y bg-white dark:bg-slate-900"
                   />
                   <div className="flex gap-2">
                     <button
                       onClick={addPastedResume}
                       disabled={pasteText.trim().length < 30}
                       className={`text-xs px-3 py-1.5 rounded-lg font-medium ${pasteText.trim().length >= 30
-                        ? "bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
-                        : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                        ? "bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed"
                         }`}
                     >
                       Add Resume
@@ -1415,7 +1418,7 @@ export default function ResumeRankerPage() {
                         setPasteText("");
                         setPasteName("");
                       }}
-                      className="text-xs px-3 py-1.5 rounded-lg text-gray-500 hover:text-gray-700 cursor-pointer"
+                      className="text-xs px-3 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -1431,42 +1434,42 @@ export default function ResumeRankerPage() {
                     return (
                       <div
                         key={r.id}
-                        className="bg-white rounded-xl border border-gray-200 shadow-xs hover:border-gray-300 transition-all p-4 space-y-2.5"
+                        className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300 transition-all p-4 space-y-2.5"
                       >
                         {/* Candidate Header Row */}
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-2.5 min-w-0">
                             {r.fileType === "pdf" ? (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 shrink-0 mt-0.5">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 shrink-0 mt-0.5">
                                 PDF
                               </span>
                             ) : r.fileType === "docx" ? (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200 shrink-0 mt-0.5">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60 shrink-0 mt-0.5">
                                 DOCX
                               </span>
                             ) : (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0 mt-0.5">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 shrink-0 mt-0.5">
                                 TXT
                               </span>
                             )}
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="text-sm text-gray-900 font-bold truncate">
+                                <span className="text-sm text-slate-900 dark:text-slate-100 font-bold truncate">
                                   {r.name}
                                 </span>
                                 {r.fileName && r.fileName !== r.name && (
-                                  <span className="text-xs text-gray-400 truncate">
+                                  <span className="text-xs text-slate-400 dark:text-slate-500 truncate">
                                     ({r.fileName})
                                   </span>
                                 )}
                               </div>
                               {(r.currentRole || r.currentCompany) && (
-                                <p className="text-xs text-gray-600 flex items-center gap-1.5 mt-0.5">
-                                  <Briefcase className="w-3 h-3 text-gray-400 shrink-0" />
+                                <p className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
+                                  <Briefcase className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
                                   <span className="truncate">
                                     {r.currentRole || "Role"}
                                     {r.currentCompany && (
-                                      <span className="font-medium text-gray-800">
+                                      <span className="font-medium text-slate-800 dark:text-slate-200">
                                         {" "}
                                         @ {r.currentCompany}
                                       </span>
@@ -1478,14 +1481,14 @@ export default function ResumeRankerPage() {
                               {(r.email || r.phone || r.linkedin || r.github) && (
                                 <div className="flex flex-wrap items-center gap-2 mt-1.5">
                                   {r.email && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] text-gray-600 bg-gray-50 px-2 py-0.5 rounded border border-gray-200">
-                                      <Mail className="w-3 h-3 text-gray-400" />
+                                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-800">
+                                      <Mail className="w-3 h-3 text-slate-400 dark:text-slate-500" />
                                       {r.email}
                                     </span>
                                   )}
                                   {r.phone && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] text-gray-600 bg-gray-50 px-2 py-0.5 rounded border border-gray-200">
-                                      <Phone className="w-3 h-3 text-gray-400" />
+                                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-800">
+                                      <Phone className="w-3 h-3 text-slate-400 dark:text-slate-500" />
                                       {r.phone}
                                     </span>
                                   )}
@@ -1494,9 +1497,9 @@ export default function ResumeRankerPage() {
                                       href={r.linkedin}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 text-[11px] text-blue-700 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded border border-blue-200"
+                                      className="inline-flex items-center gap-1 text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-900/60"
                                     >
-                                      <Globe className="w-3 h-3 text-blue-600" />
+                                      <Globe className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
                                       LinkedIn
                                     </a>
                                   )}
@@ -1505,9 +1508,9 @@ export default function ResumeRankerPage() {
                                       href={r.github}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 text-[11px] text-gray-800 bg-gray-100 hover:bg-gray-200 px-2 py-0.5 rounded border border-gray-300"
+                                      className="inline-flex items-center gap-1 text-[11px] text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700"
                                     >
-                                      <ExternalLink className="w-3 h-3 text-gray-700" />
+                                      <ExternalLink className="w-3 h-3 text-slate-700 dark:text-slate-300" />
                                       GitHub
                                     </a>
                                   )}
@@ -1522,7 +1525,7 @@ export default function ResumeRankerPage() {
                               onClick={() =>
                                 setExpandedResumeId(isExpanded ? null : r.id)
                               }
-                              className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 px-2 py-1 rounded hover:bg-blue-50"
+                              className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 flex items-center gap-1 px-2 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/60"
                             >
                               {isExpanded ? (
                                 <>
@@ -1539,7 +1542,7 @@ export default function ResumeRankerPage() {
                             <button
                               type="button"
                               onClick={() => removeResume(r.id)}
-                              className="text-gray-400 hover:text-red-500 p-1 rounded hover:bg-red-50 transition-colors"
+                              className="text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors"
                               title="Remove candidate"
                             >
                               <X className="w-4 h-4" />
@@ -1548,22 +1551,22 @@ export default function ResumeRankerPage() {
                         </div>
 
                         {/* Extracted Badges: Experience, Education, Skills */}
-                        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-gray-100">
+                        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
                           {r.experienceYears !== undefined && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900/60">
                               <Clock className="w-3 h-3" />
                               {r.experienceYears} yrs experience
                             </span>
                           )}
 
                           {r.education && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 truncate max-w-[280px]">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-800 truncate max-w-[280px]">
                               <GraduationCap className="w-3 h-3" />
                               {r.education}
                             </span>
                           )}
 
-                          <span className="text-[11px] text-gray-400 ml-auto">
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-auto">
                             {r.text.length.toLocaleString()} chars
                           </span>
                         </div>
@@ -1574,13 +1577,13 @@ export default function ResumeRankerPage() {
                             {r.skills.slice(0, 8).map((sk) => (
                               <span
                                 key={sk}
-                                className="text-[10px] font-medium bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full"
+                                className="text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-full"
                               >
                                 {sk}
                               </span>
                             ))}
                             {r.skills.length > 8 && (
-                              <span className="text-[10px] text-gray-400 px-1 py-0.5">
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500 px-1 py-0.5">
                                 +{r.skills.length - 8} more
                               </span>
                             )}
@@ -1589,8 +1592,8 @@ export default function ResumeRankerPage() {
 
                         {/* Expanded resume text viewer */}
                         {isExpanded && (
-                          <div className="mt-2 pt-2 border-t border-gray-100">
-                            <pre className="text-xs text-gray-600 bg-gray-50 rounded-lg p-3 max-h-56 overflow-y-auto whitespace-pre-wrap font-mono">
+                          <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            <pre className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-lg p-3 max-h-56 overflow-y-auto whitespace-pre-wrap font-mono">
                               {r.text}
                             </pre>
                           </div>
@@ -1603,24 +1606,24 @@ export default function ResumeRankerPage() {
                 <div
                   onClick={() => fileInputRef.current?.click()}
                   className={`text-center py-9 px-4 rounded-xl border-2 border-dashed transition-all cursor-pointer ${isDragging
-                    ? "border-blue-500 bg-blue-50/80 scale-[1.01]"
-                    : "border-gray-300 hover:border-gray-400 bg-gray-50/50 hover:bg-gray-50"
+                    ? "border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/40 scale-[1.01]"
+                    : "border-slate-300 dark:border-slate-700 hover:border-slate-400 bg-slate-50/50 dark:bg-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800"
                     }`}
                 >
                   <UploadCloud
-                    className={`w-10 h-10 mx-auto mb-2.5 transition-colors ${isDragging ? "text-blue-600 animate-bounce" : "text-gray-400"
+                    className={`w-10 h-10 mx-auto mb-2.5 transition-colors ${isDragging ? "text-emerald-700 dark:text-emerald-400 animate-bounce" : "text-slate-400 dark:text-slate-500"
                       }`}
                   />
-                  <p className="text-sm font-semibold text-gray-800">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                     {isDragging
                       ? "Drop candidate resumes here..."
                       : "Drag & drop candidate resumes here, or click to browse"}
                   </p>
-                  <p className="text-xs text-gray-500 mt-1 max-w-md mx-auto">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
                     Supports <strong>PDF</strong>, <strong>Word (.docx)</strong>, and <strong>TXT</strong> files. Automatically extracts candidate role, experience, contact details, and technical skills.
                   </p>
-                  <div className="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-medium text-gray-700 shadow-2xs">
-                    <Upload className="w-3.5 h-3.5 text-blue-600" />
+                  <div className="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 shadow-2xs">
+                    <Upload className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     Browse Files (up to 10)
                   </div>
                 </div>
@@ -1629,16 +1632,16 @@ export default function ResumeRankerPage() {
           </div>
 
           {/* Scoring Weights & Knockout Rules */}
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
             <button
               onClick={() => setShowWeights(!showWeights)}
-              className={`flex items-center gap-2 px-5 py-3.5 text-xs text-gray-700 font-semibold hover:text-gray-900 w-full hover:bg-slate-50 transition-colors cursor-pointer ${
-                showWeights ? "border-b border-gray-100 bg-slate-50/50" : ""
+              className={`flex items-center gap-2 px-5 py-3.5 text-xs text-slate-700 dark:text-slate-300 font-semibold hover:text-slate-900 dark:hover:text-slate-100 w-full hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer ${
+                showWeights ? "border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50" : ""
               }`}
             >
-              <BarChart3 className="w-4 h-4 text-indigo-600" />
+              <BarChart3 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
               <span>Customize Scoring Weights & Knockout Rules</span>
-              <span className="ml-auto text-gray-400 font-mono text-[11px]">
+              <span className="ml-auto text-slate-400 dark:text-slate-500 font-mono text-[11px]">
                 {showWeights ? "▲ Hide" : "▼ Configure"}
               </span>
             </button>
@@ -1659,8 +1662,8 @@ export default function ResumeRankerPage() {
               onClick={handleRank}
               disabled={!canRank}
               className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${canRank
-                ? "bg-gradient-to-r from-yellow-500 to-amber-600 text-white hover:from-yellow-600 hover:to-amber-700 shadow-sm cursor-pointer"
-                : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                ? "bg-gradient-to-r from-purple-600 to-purple-700 hover:brightness-110 text-white shadow-[var(--shadow-ai)] cursor-pointer"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed"
                 }`}
             >
               {loading ? (
@@ -1676,7 +1679,7 @@ export default function ResumeRankerPage() {
                 </>
               )}
             </button>
-            {error && <span className="text-xs text-red-600">{error}</span>}
+            {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
           </div>
         </div>
       ) : (
@@ -1694,72 +1697,72 @@ export default function ResumeRankerPage() {
                 <div className="flex items-center justify-between border-b-2 border-slate-900 pb-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xl font-black text-slate-900 tracking-tight">
+                      <span className="text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
                         QuestEdge
                       </span>
                       <span className="text-[10px] font-bold px-2 py-0.5 bg-slate-900 text-white rounded">
                         TALENT INTELLIGENCE
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">
                       AI-Powered 8-Dimension Candidate Fit Evaluation Report
                     </p>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 px-2 py-0.5 rounded">
                       Strictly Confidential
                     </span>
-                    <p className="text-[10px] text-slate-500 mt-1">
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                       Generated: {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                     </p>
                   </div>
                 </div>
 
                 {/* Mandate & Target Role Specifications */}
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-xs text-slate-800">
+                <div className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 text-xs text-slate-800 dark:text-slate-200">
                   <div className="grid grid-cols-2 gap-x-6 gap-y-2">
                     <div>
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">
                         Target Role
                       </span>
-                      <span className="font-bold text-sm text-slate-900">
+                      <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
                         {results?.jobTitle || jobTitle || "Target Role"}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">
                         Department & Location
                       </span>
-                      <span className="font-semibold text-slate-800">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
                         {department || "Engineering / Technology"} • {location || "India"} {workModel ? `(${workModel})` : ""}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">
                         Experience & Education Required
                       </span>
-                      <span className="text-slate-700">
+                      <span className="text-slate-700 dark:text-slate-300">
                         {requiredExperience || "Relevant experience"} • {educationRequirement || "B.Tech/B.E. or relevant degree"}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 block">
                         Candidates Evaluated
                       </span>
-                      <span className="font-semibold text-slate-800">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
                         {candidateList.length} candidate{candidateList.length !== 1 ? "s" : ""} evaluated across 8 dimensions
                       </span>
                     </div>
                   </div>
                   {mandatorySkills && mandatorySkills.length > 0 && (
-                    <div className="mt-2.5 pt-2 border-t border-slate-200 flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[10px] font-bold uppercase text-slate-500">
+                    <div className="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                         Core Skills:
                       </span>
                       {mandatorySkills.map((sk) => (
                         <span
                           key={sk}
-                          className="px-1.5 py-0.5 bg-white border border-slate-300 rounded text-[10px] text-slate-700 font-medium"
+                          className="px-1.5 py-0.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-[10px] text-slate-700 dark:text-slate-300 font-medium"
                         >
                           {sk}
                         </span>
@@ -1770,11 +1773,11 @@ export default function ResumeRankerPage() {
 
                 {/* AI Cohort Pool Assessment (Print-friendly) */}
                 {(results?.summary || results?.poolSummary) && (
-                  <div className="border border-blue-200 bg-blue-50/70 rounded-lg p-3 text-xs text-blue-950">
-                    <span className="font-bold text-[11px] uppercase tracking-wide text-blue-900 block mb-1">
+                  <div className="border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-lg p-3 text-xs text-emerald-950 dark:text-emerald-100">
+                    <span className="font-bold text-[11px] uppercase tracking-wide text-emerald-950 dark:text-emerald-100 block mb-1">
                       AI Candidate Pool Assessment
                     </span>
-                    <p className="leading-relaxed text-blue-950/90 whitespace-pre-line">
+                    <p className="leading-relaxed text-emerald-950/90 dark:text-emerald-100 whitespace-pre-line">
                       {results.summary || results.poolSummary}
                     </p>
                   </div>
@@ -1782,7 +1785,7 @@ export default function ResumeRankerPage() {
 
                 {/* Executive Cohort Comparison Matrix (Print-Only Table) */}
                 <div>
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider mb-2">
                     Executive Candidate Ranking Summary
                   </h3>
                   <table className="print-table">
@@ -1815,34 +1818,34 @@ export default function ResumeRankerPage() {
                               #{cand.rank || idx + 1}
                             </td>
                             <td>
-                              <div className="font-bold text-slate-900 text-xs">
+                              <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">
                                 {formatCandidateName(cand.candidateName)}
                               </div>
                               {(cRole || cCompany) && (
-                                <div className="text-[9.5px] text-slate-500">
+                                <div className="text-[9.5px] text-slate-500 dark:text-slate-400">
                                   {cRole}{cRole && cCompany ? " @ " : ""}{cCompany}
                                 </div>
                               )}
                             </td>
-                            <td className="text-[9.5px] text-slate-600">
+                            <td className="text-[9.5px] text-slate-600 dark:text-slate-400">
                               {cEmail && <div>{cEmail}</div>}
                               {cPhone && <div>{cPhone}</div>}
-                              {cand.linkedin && <div className="text-blue-700">LinkedIn Profile</div>}
+                              {cand.linkedin && <div className="text-emerald-800 dark:text-emerald-300">LinkedIn Profile</div>}
                             </td>
                             <td style={{ textAlign: "center" }}>
-                              <span className="font-bold text-xs text-slate-900 block">
+                              <span className="font-bold text-xs text-slate-900 dark:text-slate-100 block">
                                 {score}/100
                               </span>
-                              <span className="text-[9px] uppercase font-bold text-slate-600">
+                              <span className="text-[9px] uppercase font-bold text-slate-600 dark:text-slate-400">
                                 {(cand.verdict || "").replace(/_/g, " ")}
                               </span>
                             </td>
-                            <td className="text-[9.5px] text-slate-700">
+                            <td className="text-[9.5px] text-slate-700 dark:text-slate-300">
                               {(cand.strengths || []).slice(0, 2).map((st: string, sIdx: number) => (
                                 <div key={sIdx}>• {st}</div>
                               ))}
                             </td>
-                            <td className="text-[9.5px] text-slate-700">
+                            <td className="text-[9.5px] text-slate-700 dark:text-slate-300">
                               {cand.recommendation || cand.comparisonNote || "Recommended for review."}
                             </td>
                           </tr>
@@ -1852,8 +1855,8 @@ export default function ResumeRankerPage() {
                   </table>
                 </div>
 
-                <div className="pt-4 border-t border-slate-200 print:break-before-page print:pt-0 print:border-t-0">
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">
+                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 print:break-before-page print:pt-0 print:border-t-0">
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider mb-3">
                     Detailed Candidate Profiles & 8-Dimension Fit Breakdown
                   </h3>
                 </div>
@@ -1922,7 +1925,7 @@ export default function ResumeRankerPage() {
                       <div className="flex items-start sm:items-center gap-3 flex-wrap">
                         <div>
                           <div className="flex items-center gap-2.5">
-                            <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                               <Trophy className="w-5 h-5 text-amber-500" />
                               Ranking Results
                             </h2>
@@ -1930,29 +1933,29 @@ export default function ResumeRankerPage() {
                             <button
                               type="button"
                               onClick={handleToggleExpandAll}
-                              className="inline-flex items-center gap-1 text-[11px] text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 px-2 py-0.5 rounded-md font-medium border border-slate-200 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 px-2 py-0.5 rounded-md font-medium border border-slate-200 dark:border-slate-800 transition-colors cursor-pointer"
                               title={allExpanded ? "Collapse all candidate cards" : "Expand all candidate cards"}
                             >
                               {allExpanded ? (
                                 <>
-                                  <ChevronUp className="w-3 h-3 text-slate-500" />
+                                  <ChevronUp className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                                   <span>Collapse All</span>
                                 </>
                               ) : (
                                 <>
-                                  <ChevronDown className="w-3 h-3 text-slate-500" />
+                                  <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                                   <span>Expand All</span>
                                 </>
                               )}
                             </button>
                           </div>
-                          <p className="text-xs text-gray-500 mt-0.5">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                             {candidateList.length} candidate{candidateList.length !== 1 ? "s" : ""} evaluated against{" "}
-                            <span className="font-semibold text-gray-800">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">
                               {results?.jobTitle || jobTitle || "Job Description"}
                             </span>
                             {results?.processingTimeMs && (
-                              <span className="text-gray-400">
+                              <span className="text-slate-400 dark:text-slate-500">
                                 {" "}• {(results.processingTimeMs / 1000).toFixed(1)}s
                               </span>
                             )}
@@ -1963,39 +1966,39 @@ export default function ResumeRankerPage() {
                       {/* Right: Streamlined Action Hierarchy */}
                       <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                         {/* Secondary Utility Group: Re-rank, Export CSV, Print */}
-                        <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-xl border border-slate-200/80 shadow-2xs">
+                        <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-800/50 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
                           <button
                             type="button"
                             onClick={() => setResults(null)}
-                            className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
+                            className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 px-2.5 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
                             title="Modify inputs and re-rank candidates"
                           >
-                            <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                            <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                             <span className="hidden sm:inline">Modify</span>
                             <span className="sm:hidden">Edit</span>
                           </button>
 
-                          <div className="h-3.5 w-px bg-slate-200" />
+                          <div className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
 
                           <button
                             type="button"
                             onClick={handleExportCSV}
-                            className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
+                            className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 px-2.5 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
                             title="Export ranking table to CSV file"
                           >
-                            <Download className="w-3.5 h-3.5 text-emerald-600" />
+                            <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                             <span>Export</span>
                           </button>
 
-                          <div className="h-3.5 w-px bg-slate-200" />
+                          <div className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
 
                           <button
                             type="button"
                             onClick={handlePrint}
-                            className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
+                            className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 px-2.5 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
                             title="Print or save as PDF report"
                           >
-                            <Printer className="w-3.5 h-3.5 text-slate-500" />
+                            <Printer className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                             <span>Print</span>
                           </button>
                         </div>
@@ -2009,10 +2012,10 @@ export default function ResumeRankerPage() {
                               onClick={() => setShowComparison(true)}
                               className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border font-semibold transition-all cursor-pointer shadow-2xs ${
                                 selectedCandidateIds.length >= 2
-                                  ? "bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700"
+                                  ? "bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800"
                                   : selectedCandidateIds.length === 1
-                                  ? "bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border-indigo-300 ring-1 ring-indigo-400/20"
-                                  : "bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border-indigo-200"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-emerald-300 dark:border-emerald-800 ring-1 ring-emerald-400/20"
+                                  : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-emerald-200 dark:border-emerald-900/60"
                               }`}
                               title={
                                 selectedCandidateIds.length >= 2
@@ -2037,10 +2040,10 @@ export default function ResumeRankerPage() {
                           <button
                             type="button"
                             onClick={handleCreateMandate}
-                            className="flex items-center gap-1.5 text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 px-3.5 py-1.5 rounded-lg shadow-xs hover:shadow transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+                            className="flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 px-3.5 py-1.5 rounded-lg shadow-xs hover:shadow transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
                             title="Convert this JD and ranking into a live QuestEdge hiring mandate"
                           >
-                            <Briefcase className="w-3.5 h-3.5 text-purple-200" />
+                            <Briefcase className="w-3.5 h-3.5 text-emerald-100" />
                             <span>Save as Mandate</span>
                           </button>
                         </div>
@@ -2049,46 +2052,46 @@ export default function ResumeRankerPage() {
 
                     {/* AI Pool Summary Banner if available (Screen Only) */}
                     {(results?.summary || results?.poolSummary) && (
-                      <div className="bg-gradient-to-r from-blue-50/90 via-indigo-50/50 to-slate-50/80 border border-blue-200/90 rounded-2xl p-4.5 text-xs text-blue-950 leading-relaxed shadow-xs space-y-3 print:hidden">
+                      <div className="bg-gradient-to-r from-emerald-50/90 dark:from-emerald-950/40 via-emerald-50/50 to-slate-50/80 dark:to-slate-900 border border-emerald-200/90 dark:border-emerald-900/60 rounded-2xl p-4.5 text-xs text-emerald-950 dark:text-emerald-100 leading-relaxed shadow-xs space-y-3 print:hidden">
                         {/* Header & KPI Metric Strip */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-blue-100">
-                          <span className="font-bold text-blue-950 flex items-center gap-1.5 text-xs tracking-tight">
-                            <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-emerald-100 dark:border-emerald-900/60">
+                          <span className="font-bold text-emerald-950 dark:text-emerald-100 flex items-center gap-1.5 text-xs tracking-tight">
+                            <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
                             AI Candidate Pool Assessment
                           </span>
 
                           {/* 3-Stat KPI Strip */}
                           <div className="flex items-center gap-2 flex-wrap">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 border border-blue-200/80 shadow-2xs text-[11px] font-semibold text-slate-800">
-                              <span className="text-emerald-600">🎯</span>
-                              <span className="text-slate-500 font-medium">Top Contenders:</span>
-                              <span className="text-emerald-700 font-bold">{topFitCount} Candidate{topFitCount === 1 ? "" : "s"}</span>
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-emerald-200/80 dark:border-emerald-900/60 shadow-2xs text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                              <Target className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                              <span className="text-slate-500 dark:text-slate-400 font-medium">Top Contenders:</span>
+                              <span className="text-emerald-700 dark:text-emerald-400 font-bold">{topFitCount} Candidate{topFitCount === 1 ? "" : "s"}</span>
                             </div>
 
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 border border-blue-200/80 shadow-2xs text-[11px] font-semibold text-slate-800">
-                              <span className="text-blue-600">📊</span>
-                              <span className="text-slate-500 font-medium">Pool Average:</span>
-                              <span className="text-blue-700 font-bold">{poolAverage}/100</span>
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-emerald-200/80 dark:border-emerald-900/60 shadow-2xs text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                              <BarChart3 className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
+                              <span className="text-slate-500 dark:text-slate-400 font-medium">Pool Average:</span>
+                              <span className="text-emerald-800 dark:text-emerald-300 font-bold">{poolAverage}/100</span>
                             </div>
 
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 border border-blue-200/80 shadow-2xs text-[11px] font-semibold text-slate-800">
-                              <span className="text-amber-500">⚡</span>
-                              <span className="text-slate-500 font-medium">Analysis Speed:</span>
-                              <span className="text-slate-700 font-bold">{candidateList.length} resumes in {processingSec}s</span>
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-emerald-200/80 dark:border-emerald-900/60 shadow-2xs text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                              <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                              <span className="text-slate-500 dark:text-slate-400 font-medium">Analysis Speed:</span>
+                              <span className="text-slate-700 dark:text-slate-300 font-bold">{candidateList.length} resumes in {processingSec}s</span>
                             </div>
 
                             {disqualifiedCount > 0 && (
-                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 shadow-2xs text-[11px] font-semibold text-rose-900">
-                                <span>⛔</span>
-                                <span className="text-rose-600 font-medium">Knocked Out:</span>
-                                <span className="text-rose-700 font-bold">{disqualifiedCount} Candidate{disqualifiedCount === 1 ? "" : "s"}</span>
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 shadow-2xs text-[11px] font-semibold text-rose-900 dark:text-rose-200">
+                                <Ban className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+                                <span className="text-rose-600 dark:text-rose-400 font-medium">Knocked Out:</span>
+                                <span className="text-rose-700 dark:text-rose-400 font-bold">{disqualifiedCount} Candidate{disqualifiedCount === 1 ? "" : "s"}</span>
                               </div>
                             )}
                           </div>
                         </div>
 
                         {/* Interactive Summary with clickable candidate tags */}
-                        <div className="text-slate-700 text-xs leading-relaxed font-normal">
+                        <div className="text-slate-700 dark:text-slate-300 text-xs leading-relaxed font-normal">
                           {renderInteractiveSummary(results.summary || results.poolSummary, candidateList)}
                         </div>
                       </div>
@@ -2097,13 +2100,13 @@ export default function ResumeRankerPage() {
                     {/* Quick Fit Filter Pills */}
                     {candidateList.length > 1 && (
                       <div className="flex items-center gap-2 flex-wrap pt-1 print:hidden">
-                        <span className="text-xs font-semibold text-slate-500">Filter by Fit:</span>
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Filter by Fit:</span>
                         <button
                           type="button"
                           onClick={() => setFitFilter("ALL")}
                           className={`px-3 py-1 text-xs rounded-full font-medium transition-colors cursor-pointer ${fitFilter === "ALL"
                             ? "bg-slate-900 text-white font-semibold shadow-2xs"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
                             }`}
                         >
                           All ({candidateList.length})
@@ -2114,11 +2117,11 @@ export default function ResumeRankerPage() {
                             onClick={() => setFitFilter("TOP")}
                             className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-full font-medium transition-colors cursor-pointer border ${fitFilter === "TOP"
                               ? "bg-emerald-600 text-white border-emerald-600 font-semibold shadow-2xs"
-                              : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border-emerald-200"
+                              : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-emerald-200 dark:border-emerald-900/60"
                               }`}
                           >
                             <span
-                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "TOP" ? "bg-white" : "bg-emerald-500"
+                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "TOP" ? "bg-white dark:bg-slate-900" : "bg-emerald-500"
                                 }`}
                             />
                             Top Fits ({topFitCount})
@@ -2130,11 +2133,11 @@ export default function ResumeRankerPage() {
                             onClick={() => setFitFilter("GOOD")}
                             className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-full font-medium transition-colors cursor-pointer border ${fitFilter === "GOOD"
                               ? "bg-amber-600 text-white border-amber-600 font-semibold shadow-2xs"
-                              : "bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-200"
+                              : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 border-amber-200 dark:border-amber-900/60"
                               }`}
                           >
                             <span
-                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "GOOD" ? "bg-white" : "bg-amber-500"
+                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "GOOD" ? "bg-white dark:bg-slate-900" : "bg-amber-500"
                                 }`}
                             />
                             Moderate Fit ({goodFitCount})
@@ -2146,11 +2149,11 @@ export default function ResumeRankerPage() {
                             onClick={() => setFitFilter("REVIEW")}
                             className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-full font-medium transition-colors cursor-pointer border ${fitFilter === "REVIEW"
                               ? "bg-rose-600 text-white border-rose-600 font-semibold shadow-2xs"
-                              : "bg-rose-50 text-rose-800 hover:bg-rose-100 border-rose-200"
+                              : "bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 hover:bg-rose-100 border-rose-200 dark:border-rose-900/60"
                               }`}
                           >
                             <span
-                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "REVIEW" ? "bg-white" : "bg-rose-500"
+                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "REVIEW" ? "bg-white dark:bg-slate-900" : "bg-rose-500"
                                 }`}
                             />
                             Needs Review ({reviewFitCount})
@@ -2162,11 +2165,11 @@ export default function ResumeRankerPage() {
                             onClick={() => setFitFilter("KNOCKED_OUT")}
                             className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-full font-medium transition-colors cursor-pointer border ${fitFilter === "KNOCKED_OUT"
                               ? "bg-rose-600 text-white border-rose-600 font-semibold shadow-2xs"
-                              : "bg-rose-50 text-rose-800 hover:bg-rose-100 border-rose-200"
+                              : "bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 hover:bg-rose-100 border-rose-200 dark:border-rose-900/60"
                               }`}
                           >
                             <span
-                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "KNOCKED_OUT" ? "bg-white" : "bg-rose-500"
+                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "KNOCKED_OUT" ? "bg-white dark:bg-slate-900" : "bg-rose-500"
                                 }`}
                             />
                             Knocked Out ({disqualifiedCount})
@@ -2245,12 +2248,12 @@ export default function ResumeRankerPage() {
                         })}
                       </div>
                     ) : (
-                      <div className="text-center py-8 bg-gray-50 rounded-xl border border-gray-200 text-gray-500 text-xs space-y-2">
+                      <div className="text-center py-8 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs space-y-2">
                         <p>No candidates match the selected fit filter.</p>
                         <button
                           type="button"
                           onClick={() => setFitFilter("ALL")}
-                          className="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition-colors cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
                         >
                           Show All {candidateList.length} Candidates
                         </button>
@@ -2270,23 +2273,23 @@ export default function ResumeRankerPage() {
                   }}
                 >
                   <div
-                    className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[85vh] overflow-hidden"
+                    className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[85vh] overflow-hidden"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* Header */}
-                    <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                    <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <h3 className="text-base font-bold text-slate-900 truncate">
+                          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
                             {formatCandidateName(viewingResume.name)}
                           </h3>
                           {viewingResume.fileType && (
-                            <span className="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-200">
+                            <span className="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-900/60">
                               {viewingResume.fileType}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 truncate mt-0.5">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           {viewingResume.fileName || "Uploaded Resume Document"}
                           {(viewingResume.currentRole || viewingResume.currentCompany) && (
                             <span>
@@ -2308,17 +2311,17 @@ export default function ResumeRankerPage() {
                               setTimeout(() => setCopiedResumeText(false), 2000);
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg font-medium transition-colors cursor-pointer shadow-2xs"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg font-medium transition-colors cursor-pointer shadow-2xs"
                           title="Copy raw resume text to clipboard"
                         >
                           {copiedResumeText ? (
                             <>
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
-                              <span className="text-emerald-700 font-semibold">Copied!</span>
+                              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span className="text-emerald-700 dark:text-emerald-400 font-semibold">Copied!</span>
                             </>
                           ) : (
                             <>
-                              <Copy className="w-3.5 h-3.5 text-slate-500" />
+                              <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                               <span>Copy Text</span>
                             </>
                           )}
@@ -2329,7 +2332,7 @@ export default function ResumeRankerPage() {
                             setViewingResume(null);
                             setResumeSearchTerm("");
                           }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                           title="Close resume viewer"
                         >
                           <X className="w-5 h-5" />
@@ -2338,20 +2341,20 @@ export default function ResumeRankerPage() {
                     </div>
 
                     {/* Search inside resume toolbar */}
-                    <div className="px-6 py-2.5 bg-white border-b border-slate-100 flex items-center gap-2">
-                      <Search className="w-4 h-4 text-slate-400 shrink-0" />
+                    <div className="px-6 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                      <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
                       <input
                         type="text"
                         value={resumeSearchTerm}
                         onChange={(e) => setResumeSearchTerm(e.target.value)}
                         placeholder="Search keywords in resume (e.g., React, Python, AWS, education)..."
-                        className="w-full text-xs bg-transparent border-0 outline-none text-slate-800 placeholder:text-slate-400"
+                        className="w-full text-xs bg-transparent border-0 outline-none text-slate-800 dark:text-slate-200 placeholder:text-slate-400"
                       />
                       {resumeSearchTerm && (
                         <button
                           type="button"
                           onClick={() => setResumeSearchTerm("")}
-                          className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+                          className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer"
                         >
                           Clear
                         </button>
@@ -2359,13 +2362,13 @@ export default function ResumeRankerPage() {
                     </div>
 
                     {/* Resume Body */}
-                    <div className="p-6 overflow-y-auto flex-1 font-mono text-xs leading-relaxed text-slate-800 bg-slate-50/50 whitespace-pre-wrap select-text">
+                    <div className="p-6 overflow-y-auto flex-1 font-mono text-xs leading-relaxed text-slate-800 dark:text-slate-200 bg-slate-50/50 dark:bg-slate-800/50 whitespace-pre-wrap select-text">
                       {viewingResume.text}
                     </div>
 
                     {/* Footer */}
-                    <div className="px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-3 text-xs text-slate-500">
+                    <div className="px-6 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                         {viewingResume.email && <span>Email: {viewingResume.email}</span>}
                         {viewingResume.phone && <span>Phone: {viewingResume.phone}</span>}
                       </div>
@@ -2375,7 +2378,7 @@ export default function ResumeRankerPage() {
                           setViewingResume(null);
                           setResumeSearchTerm("");
                         }}
-                        className="px-4 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                        className="px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
                       >
                         Close
                       </button>
@@ -2413,7 +2416,7 @@ export default function ResumeRankerPage() {
               {selectedCandidateIds.length >= 2 && !showComparison && (
                 <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-4 backdrop-blur-md animate-in slide-in-from-bottom-4 print:hidden">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500 text-xs font-bold">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold">
                       {selectedCandidateIds.length}
                     </span>
                     <span className="text-xs font-medium">candidates selected</span>
@@ -2422,7 +2425,7 @@ export default function ResumeRankerPage() {
                   <button
                     type="button"
                     onClick={() => setShowComparison(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
                   >
                     <BarChart3 className="w-3.5 h-3.5" />
                     Compare Side-by-Side →
@@ -2430,7 +2433,7 @@ export default function ResumeRankerPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedCandidateIds([])}
-                    className="text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+                    className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     Clear
                   </button>
@@ -2438,18 +2441,18 @@ export default function ResumeRankerPage() {
               )}
 
               {/* New Ranking buttons */}
-              <div className="pt-4 border-t border-gray-200 flex justify-between items-center print:hidden">
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center print:hidden">
                 <button
                   type="button"
                   onClick={handleClearAll}
-                  className="text-xs text-gray-500 hover:text-gray-700 cursor-pointer"
+                  className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
                 >
                   Start New Ranking
                 </button>
                 <button
                   type="button"
                   onClick={() => setResults(null)}
-                  className="text-xs text-blue-600 hover:text-blue-800 font-medium cursor-pointer"
+                  className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 font-medium cursor-pointer"
                 >
                   Adjust Inputs & Re-run
                 </button>

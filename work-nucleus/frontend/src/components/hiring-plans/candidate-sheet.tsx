@@ -120,16 +120,16 @@ const sourceLabel: Record<string, string> = {
 };
 
 const statusPillClass: Record<string, string> = {
-  ACTIVE: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  SELECTED: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  REJECTED: "bg-red-50 text-red-700 border-red-200",
-  ON_HOLD: "bg-amber-50 text-amber-700 border-amber-200",
-  WITHDRAWN: "bg-slate-100 text-slate-700 border-slate-200",
+  ACTIVE: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60",
+  SELECTED: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60",
+  REJECTED: "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60",
+  ON_HOLD: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60",
+  WITHDRAWN: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800",
 };
 
 const statusDotClass: Record<string, string> = {
   ACTIVE: "bg-emerald-500",
-  SELECTED: "bg-indigo-500",
+  SELECTED: "bg-emerald-600",
   REJECTED: "bg-red-500",
   ON_HOLD: "bg-amber-500",
   WITHDRAWN: "bg-slate-400",
@@ -244,8 +244,8 @@ function printCandidateScorecard(app: ApplicationDetail) {
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
-      background: #e0e7ff;
-      color: #3730a3;
+      background: #e8f1ec;
+      color: #0e3f2b;
     }
     .score-banner {
       background: #f8fafc;
@@ -261,7 +261,7 @@ function printCandidateScorecard(app: ApplicationDetail) {
       width: 56px;
       height: 56px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #4f46e5, #06b6d4);
+      background: linear-gradient(135deg, #047857, #0f766e);
       color: #fff;
       display: flex;
       align-items: center;
@@ -297,7 +297,7 @@ function printCandidateScorecard(app: ApplicationDetail) {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: #4f46e5;
+      background: #047857;
     }
     .footer {
       margin-top: 32px;
@@ -370,7 +370,7 @@ function printCandidateScorecard(app: ApplicationDetail) {
     <div class="timeline">
       ${app.stageHistory.map(h => `
         <div class="timeline-item">
-          <div style="font-weight: 600; color: #1e293b;">${escapeHtml(h.stage.name)} ${h.outcome ? `— <span style="color:#4f46e5;">${escapeHtml(h.outcome)}</span>` : ""}</div>
+          <div style="font-weight: 600; color: #1e293b;">${escapeHtml(h.stage.name)} ${h.outcome ? `— <span style="color:#047857;">${escapeHtml(h.outcome)}</span>` : ""}</div>
           <div style="font-size: 11px; color: #64748b;">
             Entered: ${new Date(h.enteredAt).toLocaleDateString()} ${h.exitedAt ? `· Completed: ${new Date(h.exitedAt).toLocaleDateString()}` : "· Active / In Progress"}
           </div>
@@ -617,31 +617,31 @@ export function CandidateSheet({
         aria-modal="true"
         aria-label={app ? `Candidate evaluation: ${app.candidate.name}` : "Candidate evaluation drawer"}
         tabIndex={-1}
-        className="flex h-full w-full max-w-7xl flex-col overflow-hidden border-l border-slate-200 bg-slate-50 shadow-2xl outline-none"
+        className="flex h-full w-full max-w-7xl flex-col overflow-hidden border-l border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 shadow-2xl outline-none"
       >
         {loading || !app ? (
           <div className="flex h-full items-center justify-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-700 border-t-transparent" />
           </div>
         ) : (
           <>
             {/* Top bar */}
-            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
-              <nav className="flex items-center gap-1.5 text-xs text-slate-400">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 py-3">
+              <nav className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
                 <span>{mandateTitle || app.mandate?.title ? "Mandates" : "Hiring Plans"}</span>
                 <span className="text-slate-300">/</span>
                 <span>{mandateTitle || app.mandate?.title || app.hiringPlan.title}</span>
                 <span className="text-slate-300">/</span>
                 <span>Pipeline</span>
                 <span className="text-slate-300">/</span>
-                <span className="font-medium text-slate-700">
+                <span className="font-medium text-slate-700 dark:text-slate-300">
                   {app.candidate.name}
                 </span>
               </nav>
               <button
                 onClick={onClose}
                 aria-label="Close candidate evaluation drawer"
-                className="rounded-md p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                className="rounded-md p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -671,7 +671,7 @@ export function CandidateSheet({
 
                 {/* Reject inline dialog */}
                 {showRejectDialog && (
-                  <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
+                  <div className="mt-4 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 p-4">
                     <p className="text-sm font-medium text-red-900">
                       Reject Candidate
                     </p>
@@ -705,10 +705,10 @@ export function CandidateSheet({
                   <TabsList>
                     <TabsTrigger value="overview">Overview</TabsTrigger>
                     <TabsTrigger value="ai-questions" className="gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
+                      <Sparkles className="h-3.5 w-3.5 text-purple-500" />
                       AI Questions
                       {questionsData && (
-                        <span className="ml-1 rounded-full bg-indigo-100 px-1.5 py-0.2 text-[10px] font-semibold text-indigo-700">
+                        <span className="ml-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
                           {questionsData.questions.length}
                         </span>
                       )}
@@ -734,11 +734,11 @@ export function CandidateSheet({
 
                     {/* Cover Letter */}
                     {app.coverLetter && (
-                      <div className="rounded-xl border border-slate-200/70 bg-white p-5 shadow-sm">
-                        <h3 className="text-sm font-semibold text-slate-900">
+                      <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                           Cover Letter
                         </h3>
-                        <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
+                        <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                           {app.coverLetter}
                         </p>
                       </div>
@@ -786,7 +786,7 @@ export function CandidateSheet({
               </div>
 
               {/* Right rail */}
-              <aside className="hidden w-[340px] shrink-0 overflow-y-auto border-l border-slate-200 bg-white lg:block">
+              <aside className="hidden w-[340px] shrink-0 overflow-y-auto border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:block">
                 <PipelineStageList
                   stages={stages}
                   history={app.stageHistory}
@@ -846,26 +846,26 @@ export function CandidateSheet({
 
       {showAssessmentPicker && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Send Assessment Invite</h3>
-                <p className="text-xs text-slate-500">Choose an assessment for {app?.candidate.name}</p>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Send Assessment Invite</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Choose an assessment for {app?.candidate.name}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAssessmentPicker(false)}
-                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="rounded-md p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {loadingAssessments ? (
-              <div className="py-8 text-center text-xs text-slate-500">Loading assessments...</div>
+              <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">Loading assessments...</div>
             ) : availableAssessments.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 p-5 text-center space-y-3">
-                <p className="text-xs text-slate-600">No assessments created yet.</p>
+              <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-5 text-center space-y-3">
+                <p className="text-xs text-slate-600 dark:text-slate-400">No assessments created yet.</p>
                 <Link href="/assessments/create">
                   <Button size="sm">
                     <Plus className="h-3.5 w-3.5" /> Create Assessment
@@ -882,16 +882,16 @@ export function CandidateSheet({
                       setShowAssessmentPicker(false);
                       setSelectedAssessmentForInvite(assess);
                     }}
-                    className="w-full flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left hover:border-indigo-300 hover:bg-indigo-50/40 transition-colors"
+                    className="w-full flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-left hover:border-emerald-300 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/60 transition-colors"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-900 truncate">{assess.title}</p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{assess.title}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         {assess.type} · {assess.durationMinutes} min
                         {assess.mandate?.title ? ` · ${assess.mandate.title}` : ""}
                       </p>
                     </div>
-                    <span className="text-xs font-semibold text-indigo-600 shrink-0 ml-2">
+                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0 ml-2">
                       Invite →
                     </span>
                   </button>
@@ -957,14 +957,14 @@ function HeroCard({
   const [stageMenuOpen, setStageMenuOpen] = useState(false);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
+    <div className="overflow-hidden rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
       {/* Banner with subtle dot pattern */}
-      <div className="relative h-20 bg-gradient-to-br from-indigo-50 to-cyan-50">
+      <div className="relative h-20 bg-gradient-to-br from-emerald-50 dark:from-emerald-950/40 to-teal-50 dark:to-teal-950/40">
         <div
           className="absolute inset-0 opacity-[0.04]"
           style={{
             backgroundImage:
-              "radial-gradient(circle, #4f46e5 1px, transparent 1px)",
+              "radial-gradient(circle, #047857 1px, transparent 1px)",
             backgroundSize: "24px 24px",
           }}
         />
@@ -990,7 +990,7 @@ function HeroCard({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
                 statusPillClass[app.status] ??
-                  "bg-slate-100 text-slate-700 border-slate-200"
+                  "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800"
               )}
             >
               <span
@@ -1002,7 +1002,7 @@ function HeroCard({
               {app.status.replace("_", " ")}
             </span>
             {app.currentStage && (
-              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+              <span className="rounded-full border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
                 {app.currentStage.name}
               </span>
             )}
@@ -1011,14 +1011,14 @@ function HeroCard({
                 type="button"
                 aria-label="Move to stage"
                 onClick={() => setStageMenuOpen((v) => !v)}
-                className="rounded-md border border-slate-200 p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-600"
+                className="rounded-md border border-slate-200 dark:border-slate-800 p-1.5 text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300"
                 title="Jump to stage"
               >
                 <MoreHorizontal className="h-3.5 w-3.5" />
               </button>
               {stageMenuOpen && isActive && stages.length > 0 && (
-                <div className="absolute right-0 mt-1 w-48 rounded-xl border border-slate-200 bg-white py-1 shadow-lg z-20">
-                  <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="absolute right-0 mt-1 w-48 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1 shadow-lg z-20">
+                  <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                     Jump to Stage
                   </p>
                   {[...stages]
@@ -1032,7 +1032,7 @@ function HeroCard({
                           setStageMenuOpen(false);
                           onMoveToStage(s.id);
                         }}
-                        className="w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-40"
+                        className="w-full px-3 py-1.5 text-left text-xs text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-40"
                       >
                         {s.stageOrder}. {s.name}
                       </button>
@@ -1045,11 +1045,11 @@ function HeroCard({
 
         {/* Name + role */}
         <div className="mt-2.5">
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
             {app.candidate.name}
           </h2>
           {(app.candidate.currentRole || app.candidate.currentCompany) && (
-            <p className="mt-0.5 text-sm text-slate-500">
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
               {[app.candidate.currentRole, app.candidate.currentCompany]
                 .filter(Boolean)
                 .join(" · ")}
@@ -1058,7 +1058,7 @@ function HeroCard({
         </div>
 
         {/* Meta row */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
           <MetaItem icon={Mail}>{app.candidate.email}</MetaItem>
           {app.candidate.phone && (
             <MetaItem icon={Phone}>{app.candidate.phone}</MetaItem>
@@ -1077,7 +1077,7 @@ function HeroCard({
         </div>
 
         {/* Action row */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 dark:border-slate-800 pt-4">
           {isActive && hasNextStage && (
             <Button size="sm" onClick={onMoveToNext} disabled={acting}>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1146,37 +1146,37 @@ function HeroCard({
             variant="outline"
             size="sm"
             onClick={onSendAssessment}
-            className="gap-1.5 text-slate-700 hover:bg-slate-50"
+            className="gap-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
           >
-            <ClipboardCheck className="h-3.5 w-3.5 text-indigo-600" />
+            <ClipboardCheck className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
             Send Assessment
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={onScheduleVideo}
-            className="gap-1.5 text-slate-700 hover:bg-slate-50"
+            className="gap-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
           >
-            <Video className="h-3.5 w-3.5 text-sky-600" />
+            <Video className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
             Schedule Video
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={onOpenAiQuestions}
-            className="ml-auto gap-1.5 border-indigo-200 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100/50"
+            className="ml-auto gap-1.5 border-purple-200 dark:border-purple-900/60 bg-purple-50/50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100/50 dark:hover:bg-purple-900/50"
           >
-            <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+            <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-purple-300" />
             AI Questions
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={onExportScorecard}
-            className="gap-1.5 text-slate-700 hover:bg-slate-50"
+            className="gap-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
             title="Download client-ready scorecard PDF"
           >
-            <Download className="h-3.5 w-3.5 text-slate-500" />
+            <Download className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
             Export Scorecard
           </Button>
           {isActive && (
@@ -1205,7 +1205,7 @@ function MetaItem({
 }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Icon className="h-3.5 w-3.5 text-slate-400" />
+      <Icon className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
       {children}
     </span>
   );
@@ -1221,12 +1221,12 @@ function ProfileCard({ app }: { app: ApplicationDetail }) {
   const currentCtc = formatINR(c.currentCtc);
 
   return (
-    <div className="rounded-xl border border-slate-200/70 bg-white shadow-sm">
+    <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-50 px-5 py-3.5">
-        <span className="text-sm font-semibold text-slate-900">Profile</span>
+        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">Profile</span>
       </div>
       <div className="px-5 py-4">
-        <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
           Background
         </p>
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">
@@ -1264,12 +1264,12 @@ function ScorecardCard({
       : null;
 
   return (
-    <div className="rounded-xl border border-slate-200/70 bg-white shadow-sm">
+    <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-50 px-5 py-3.5">
-        <span className="text-sm font-semibold text-slate-900">Scorecard</span>
+        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">Scorecard</span>
         <div className="flex items-center gap-2">
           {overall !== null && (
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-slate-400 dark:text-slate-500">
               {app.totalScore ? "From feedback" : "AI match estimate"}
             </span>
           )}
@@ -1278,7 +1278,7 @@ function ScorecardCard({
               variant="outline"
               size="sm"
               onClick={onExport}
-              className="h-7 gap-1 px-2 text-[11px] text-slate-600 hover:text-slate-900"
+              className="h-7 gap-1 px-2 text-[11px] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
               title="Download client-ready scorecard PDF"
             >
               <Download className="h-3 w-3" />
@@ -1289,15 +1289,15 @@ function ScorecardCard({
       </div>
       <div className="px-5 py-4">
         {overall === null ? (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-400 dark:text-slate-500">
             No score yet. Submit interview feedback to compute scores.
           </p>
         ) : (
           <div className="flex items-center gap-5">
             <ScoreRing value={overall} />
             <div className="flex-1">
-              <p className="text-[11px] text-slate-400">Overall</p>
-              <p className="mt-0.5 text-sm font-medium text-slate-700">
+              <p className="text-[11px] text-slate-400 dark:text-slate-500">Overall</p>
+              <p className="mt-0.5 text-sm font-medium text-slate-700 dark:text-slate-300">
                 {overall >= 80
                   ? "Strong candidate"
                   : overall >= 60
@@ -1305,7 +1305,7 @@ function ScorecardCard({
                     : "Needs more signal"}
               </p>
               {app.aiMatchSummary && (
-                <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-500">
+                <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                   {app.aiMatchSummary}
                 </p>
               )}
@@ -1315,16 +1315,16 @@ function ScorecardCard({
 
         {/* AI assessment card */}
         {app.aiMatchSummary && overall !== null && (
-          <div className="mt-4 rounded-xl border border-indigo-100 bg-gradient-to-br from-purple-50 to-cyan-50 px-4 py-3">
+          <div className="mt-4 rounded-xl border border-purple-100 bg-gradient-to-br from-purple-50 to-white dark:border-purple-900/60 dark:from-purple-950/40 dark:to-slate-900 px-4 py-3">
             <div className="mb-2 flex items-center gap-2">
-              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-purple-600 to-indigo-600">
+              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-purple-600 to-purple-700">
                 <Sparkles className="h-2.5 w-2.5 text-white" />
               </span>
-              <span className="text-xs font-bold text-slate-800">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                 AI Assessment
               </span>
             </div>
-            <p className="text-xs leading-relaxed text-slate-600">
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               {app.aiMatchSummary}
             </p>
           </div>
@@ -1363,12 +1363,12 @@ function ScoreRing({ value }: { value: number }) {
         />
         <defs>
           <linearGradient id="scoreRingGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#6366f1" />
-            <stop offset="100%" stopColor="#06b6d4" />
+            <stop offset="0%" stopColor="#059669" />
+            <stop offset="100%" stopColor="#0f766e" />
           </linearGradient>
         </defs>
       </svg>
-      <div className="absolute inset-0 flex items-center justify-center text-lg font-bold text-slate-900">
+      <div className="absolute inset-0 flex items-center justify-center text-lg font-bold text-slate-900 dark:text-slate-100">
         {value}
       </div>
     </div>
@@ -1383,9 +1383,9 @@ function InterviewHistoryCard({ app }: { app: ApplicationDetail }) {
   if (!app.stageHistory || app.stageHistory.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-slate-200/70 bg-white shadow-sm">
+    <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-50 px-5 py-3.5">
-        <span className="text-sm font-semibold text-slate-900">
+        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           Interview History
         </span>
       </div>
@@ -1412,19 +1412,19 @@ function InterviewHistoryCard({ app }: { app: ApplicationDetail }) {
                     className={cn(
                       "flex h-7 w-7 items-center justify-center rounded-full",
                       isOpen
-                        ? "bg-indigo-50"
+                        ? "bg-emerald-50 dark:bg-emerald-950/40"
                         : verdict === "PASSED"
-                          ? "bg-emerald-50"
+                          ? "bg-emerald-50 dark:bg-emerald-950/40"
                           : verdict === "REJECTED"
-                            ? "bg-red-50"
-                            : "bg-slate-100"
+                            ? "bg-red-50 dark:bg-red-950/40"
+                            : "bg-slate-100 dark:bg-slate-800"
                     )}
                   >
                     <span
                       className={cn(
                         "h-2.5 w-2.5 rounded-full",
                         isOpen
-                          ? "bg-indigo-500"
+                          ? "bg-emerald-600"
                           : verdict === "PASSED"
                             ? "bg-emerald-500"
                             : verdict === "REJECTED"
@@ -1434,14 +1434,14 @@ function InterviewHistoryCard({ app }: { app: ApplicationDetail }) {
                     />
                   </div>
                   {idx < app.stageHistory.length - 1 && (
-                    <span className="my-1 w-px flex-1 bg-slate-200" />
+                    <span className="my-1 w-px flex-1 bg-slate-200 dark:bg-slate-700" />
                   )}
                 </div>
                 <div className="flex-1 pb-1">
-                  <p className="text-sm font-semibold text-slate-800">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                     {h.stage.name}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                     {formatRelativeDate(h.enteredAt)}
                     {h.exitedAt && ` → ${formatRelativeDate(h.exitedAt)}`}
                     {!h.exitedAt && " · current"}
@@ -1454,12 +1454,12 @@ function InterviewHistoryCard({ app }: { app: ApplicationDetail }) {
                       className={cn(
                         "mt-2 text-[10px]",
                         verdict === "PASSED" &&
-                          "border-emerald-200 bg-emerald-50 text-emerald-700",
+                          "border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400",
                         verdict === "REJECTED" &&
-                          "border-red-200 bg-red-50 text-red-700",
+                          "border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400",
                         verdict !== "PASSED" &&
                           verdict !== "REJECTED" &&
-                          "border-slate-200 bg-slate-50 text-slate-600"
+                          "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400"
                       )}
                     >
                       {verdict === "PASSED"
@@ -1512,8 +1512,8 @@ function PipelineStageList({
     : null;
 
   return (
-    <div className="border-b border-slate-200 px-5 py-4">
-      <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+    <div className="border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+      <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
         Pipeline Stage
       </p>
       <ul className="space-y-2">
@@ -1526,30 +1526,30 @@ function PipelineStageList({
                 className={cn(
                   "h-2 w-2 shrink-0 rounded-full",
                   isCurrent
-                    ? "bg-indigo-600 ring-[3px] ring-indigo-100"
+                    ? "bg-emerald-700 ring-[3px] ring-emerald-100"
                     : isDone
                       ? "bg-emerald-500"
-                      : "bg-slate-200"
+                      : "bg-slate-200 dark:bg-slate-700"
                 )}
               />
               <span
                 className={cn(
                   "flex-1 text-xs font-medium",
                   isCurrent
-                    ? "text-indigo-700"
+                    ? "text-emerald-800 dark:text-emerald-300"
                     : isDone
-                      ? "text-slate-700"
-                      : "text-slate-400"
+                      ? "text-slate-700 dark:text-slate-300"
+                      : "text-slate-400 dark:text-slate-500"
                 )}
               >
                 {s.name}
               </span>
               {isDone ? (
-                <span className="text-[11px] font-semibold text-emerald-600">
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                   ✓
                 </span>
               ) : isCurrent ? (
-                <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                <span className="rounded bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
                   Active
                 </span>
               ) : (
@@ -1560,8 +1560,8 @@ function PipelineStageList({
         })}
       </ul>
       {dayInPipeline !== null && (
-        <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-          <span className="font-semibold text-slate-700">
+        <div className="mt-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
+          <span className="font-semibold text-slate-700 dark:text-slate-300">
             Day {dayInPipeline}
           </span>{" "}
           in pipeline
@@ -1583,8 +1583,8 @@ function DocumentsSection({ app }: { app: ApplicationDetail }) {
   };
 
   return (
-    <div className="border-b border-slate-200 px-5 py-4">
-      <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+    <div className="border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+      <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
         Documents
       </p>
       <div className="space-y-1.5">
@@ -1593,16 +1593,16 @@ function DocumentsSection({ app }: { app: ApplicationDetail }) {
             type="button"
             onClick={handleOpenResume}
             disabled={opening}
-            className="flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left hover:border-indigo-200 hover:bg-white disabled:opacity-60 transition-colors"
+            className="flex w-full items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-left hover:border-emerald-200 hover:bg-white disabled:opacity-60 transition-colors"
           >
-            <FileText className="h-4 w-4 shrink-0 text-indigo-600" />
-            <span className="flex-1 truncate text-xs font-medium text-slate-700">
+            <FileText className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            <span className="flex-1 truncate text-xs font-medium text-slate-700 dark:text-slate-300">
               {app.candidate.name.replace(/\s+/g, "_")}_CV
             </span>
-            <ExternalLink className="h-3 w-3 text-slate-400" />
+            <ExternalLink className="h-3 w-3 text-slate-400 dark:text-slate-500" />
           </button>
         ) : (
-          <p className="rounded-lg border border-dashed border-slate-200 px-3 py-3 text-center text-xs text-slate-400">
+          <p className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-3 py-3 text-center text-xs text-slate-400 dark:text-slate-500">
             No documents uploaded
           </p>
         )}
@@ -1630,12 +1630,12 @@ function NotesSection({
 }) {
   return (
     <div className="px-5 py-4">
-      <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+      <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
         Internal Notes
       </p>
       {candidateNotes && (
-        <div className="mb-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">
-          <p className="mb-1 flex items-center gap-1 text-[10px] font-semibold text-slate-400">
+        <div className="mb-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+          <p className="mb-1 flex items-center gap-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500">
             <Clock className="h-2.5 w-2.5" />
             Saved note
           </p>
@@ -1677,9 +1677,9 @@ function Field({
 }) {
   return (
     <div>
-      <p className="text-[11px] text-slate-400">{label}</p>
-      <p className="mt-0.5 inline-flex items-center gap-1 text-sm font-medium text-slate-700">
-        {Icon && <Icon className="h-3.5 w-3.5 text-slate-400" />}
+      <p className="text-[11px] text-slate-400 dark:text-slate-500">{label}</p>
+      <p className="mt-0.5 inline-flex items-center gap-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+        {Icon && <Icon className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />}
         {value || "—"}
       </p>
     </div>
@@ -1712,14 +1712,14 @@ function AiQuestionsTab({
   return (
     <div className="space-y-4">
       {/* Banner */}
-      <div className="rounded-xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 via-purple-50/50 to-cyan-50/60 p-5 shadow-xs">
+      <div className="rounded-xl border border-purple-200/80 bg-gradient-to-r from-purple-50/80 via-purple-50/40 to-white dark:border-purple-900/60 dark:from-purple-950/40 dark:via-purple-950/20 dark:to-slate-900 p-5 shadow-xs">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-purple-600 text-white shadow-xs">
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 AI Interview Question Generator
               </h3>
               {questionsData && (
@@ -1728,17 +1728,17 @@ function AiQuestionsTab({
                   className={cn(
                     "text-[10px] font-semibold",
                     questionsData.source === "gemini-ai"
-                      ? "border-purple-300 bg-purple-50 text-purple-700"
-                      : "border-indigo-300 bg-indigo-50 text-indigo-700"
+                      ? "border-purple-300 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300"
+                      : "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300"
                   )}
                 >
                   {questionsData.source === "gemini-ai"
-                    ? "✨ Powered by QuestEdge AI"
-                    : "🎯 Curated Role Evaluator"}
+                    ? "Powered by QuestEdge AI"
+                    : "Curated role evaluator"}
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               Generates 5 tailored technical &amp; behavioral interview questions with answer rubrics comparing {app.candidate.name}’s specific skills against the {app.hiringPlan.designation} requirements.
             </p>
           </div>
@@ -1750,12 +1750,12 @@ function AiQuestionsTab({
                   variant="outline"
                   size="sm"
                   onClick={onCopyAll}
-                  className="gap-1.5 text-xs bg-white"
+                  className="gap-1.5 text-xs bg-white dark:bg-slate-900"
                 >
                   {copiedAll ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5 text-slate-500" />
+                    <Copy className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                   )}
                   {copiedAll ? "Copied All!" : "Copy All"}
                 </Button>
@@ -1763,9 +1763,9 @@ function AiQuestionsTab({
                   variant="outline"
                   size="sm"
                   onClick={() => printCandidateScorecard(app)}
-                  className="gap-1.5 text-xs bg-white"
+                  className="gap-1.5 text-xs bg-white dark:bg-slate-900"
                 >
-                  <Printer className="h-3.5 w-3.5 text-slate-500" />
+                  <Printer className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                   Print / PDF
                 </Button>
               </>
@@ -1774,7 +1774,7 @@ function AiQuestionsTab({
               size="sm"
               onClick={onGenerate}
               disabled={loading}
-              className="gap-1.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white shadow-sm"
+              className="gap-1.5 bg-gradient-to-r from-purple-600 to-purple-700 hover:brightness-110 text-white shadow-sm"
             >
               <Sparkles className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
               {loading
@@ -1789,15 +1789,15 @@ function AiQuestionsTab({
 
       {/* Loading state */}
       {loading && (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white py-14 shadow-sm">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-14 shadow-sm">
           <div className="relative mb-3">
-            <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
-            <Sparkles className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 text-indigo-600" />
+            <div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-200 dark:border-emerald-900/60 border-t-emerald-700" />
+            <Sparkles className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-300" />
           </div>
-          <p className="text-sm font-semibold text-slate-800">
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
             Analyzing candidate resume &amp; job mandate…
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Synthesizing background, years of experience, and role competency rubrics.
           </p>
         </div>
@@ -1805,20 +1805,20 @@ function AiQuestionsTab({
 
       {/* Empty state when not loaded */}
       {!loading && !questionsData && (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white py-14 text-center shadow-xs">
-          <div className="mb-3 rounded-full bg-indigo-50 p-3 text-indigo-600">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-14 text-center shadow-xs">
+          <div className="mb-3 rounded-full bg-emerald-50 dark:bg-emerald-950/40 p-3 text-emerald-700 dark:text-emerald-400">
             <Sparkles className="h-6 w-6" />
           </div>
-          <h4 className="text-sm font-semibold text-slate-900">
+          <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             Ready to generate interview questions
           </h4>
-          <p className="mt-1 max-w-md text-xs text-slate-500">
+          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
             Click &ldquo;Generate Questions&rdquo; to analyze {app.candidate.name}’s profile against the {app.hiringPlan.designation} role requirements and produce 5 targeted questions with answer rubrics and red flags.
           </p>
           <Button
             size="sm"
             onClick={onGenerate}
-            className="mt-4 gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white"
+            className="mt-4 gap-1.5 bg-gradient-to-r from-purple-600 to-purple-700 hover:brightness-110 text-white"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Generate 5 Tailored Questions
@@ -1836,15 +1836,15 @@ function AiQuestionsTab({
             return (
               <div
                 key={qId}
-                className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs transition hover:border-slate-300"
+                className="overflow-hidden rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs transition hover:border-slate-300"
               >
                 {/* Header */}
-                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-4 py-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-600 text-[11px] font-bold text-white">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-700 text-[11px] font-bold text-white">
                       {idx + 1}
                     </span>
-                    <Badge variant="outline" className="border-indigo-200 bg-indigo-50 text-[11px] font-semibold text-indigo-700">
+                    <Badge variant="outline" className="border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
                       {item.category}
                     </Badge>
                   </div>
@@ -1852,12 +1852,12 @@ function AiQuestionsTab({
                     variant="ghost"
                     size="sm"
                     onClick={() => onCopyQuestion(item.question, qId)}
-                    className="h-7 gap-1 px-2 text-xs text-slate-600 hover:text-slate-900"
+                    className="h-7 gap-1 px-2 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                   >
                     {isCopied ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        <span className="text-emerald-700">Copied</span>
+                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span className="text-emerald-700 dark:text-emerald-400">Copied</span>
                       </>
                     ) : (
                       <>
@@ -1871,41 +1871,41 @@ function AiQuestionsTab({
                 {/* Body */}
                 <div className="p-4 space-y-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                       Interview Question
                     </p>
-                    <p className="mt-1 text-sm font-semibold leading-snug text-slate-900">
+                    <p className="mt-1 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">
                       &ldquo;{item.question}&rdquo;
                     </p>
                   </div>
 
                   {item.rationale && (
-                    <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                      <span className="font-semibold text-slate-700">Interviewer Rationale: </span>
+                    <div className="rounded-lg bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">Interviewer Rationale: </span>
                       {item.rationale}
                     </div>
                   )}
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     {item.idealAnswerRubric && (
-                      <div className="rounded-lg border border-emerald-100 bg-emerald-50/60 p-3">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      <div className="rounded-lg border border-emerald-100 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/40 p-3">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           Ideal Answer Indicators
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-emerald-900">
+                        <p className="mt-1 text-xs leading-relaxed text-emerald-900 dark:text-emerald-200">
                           {item.idealAnswerRubric}
                         </p>
                       </div>
                     )}
 
                     {item.redFlags && (
-                      <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
-                          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                      <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/40 p-3">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                           Red Flags to Watch For
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-amber-900">
+                        <p className="mt-1 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
                           {item.redFlags}
                         </p>
                       </div>
