@@ -8,6 +8,7 @@ import {
   createMandate,
   publishMandate,
   updateMandate,
+  formatMandateRewardLabel,
   Mandate,
 } from "@/lib/marketplace-api";
 import { useProfile } from "@/hooks/use-profile";
@@ -15,7 +16,7 @@ import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
-import { formatRequiredExperience } from "@/lib/mandate-utils";
+import { formatCompensationRange, formatRequiredExperience } from "@/lib/mandate-utils";
 import { cn } from "@/lib/utils";
 import {
   ChevronRight,
@@ -333,7 +334,7 @@ function SkillTagInput({
       <SkillComboboxInput
         values={skills}
         onChange={onChange}
-        accent="indigo"
+        accent="emerald"
         hasWarningBorder={Boolean(required && skills.length === 0)}
         placeholder={placeholder}
         ariaLabel={label}
@@ -1246,6 +1247,59 @@ function CreateMandateContent() {
 
   const isEditingActiveMandate = isEditMode && editingStatus === "ACTIVE";
 
+  const previewCompRange = formatCompensationRange(
+    form.compensationMin,
+    form.compensationMax,
+    form.currency,
+  );
+  const previewRewardLabel = formatMandateRewardLabel(
+    form.referralRewardAmount,
+    form.referralRewardType,
+    form.currency,
+  );
+  const previewExperience =
+    formatRequiredExperience(form.requiredExperience) || form.requiredExperience.trim();
+
+  const hasCoreIdentity = Boolean(form.title.trim() && form.location.trim() && form.workModel);
+  const hasCompAndBounty = Boolean(
+    (form.compensationMin || form.compensationMax) &&
+      (!form.acceptsReferrals || Number(form.referralRewardAmount) > 0),
+  );
+
+  const readinessChecks = [
+    {
+      label: hasCoreIdentity
+        ? `Clear title, location & ${form.workModel} mode set`
+        : "Add role title, location & work mode",
+      done: hasCoreIdentity,
+      targetStep: 1,
+    },
+    {
+      label:
+        form.mandatorySkills.length >= 2
+          ? `${form.mandatorySkills.length} core skills added for AI matching`
+          : "Add at least 2 mandatory skills",
+      done: form.mandatorySkills.length >= 2,
+      targetStep: 1,
+    },
+    {
+      label:
+        form.description.trim().length >= 50
+          ? "Role brief ready for AI & scouts"
+          : "Write or AI-draft job description",
+      done: form.description.trim().length >= 50,
+      targetStep: 1,
+    },
+    {
+      label: hasCompAndBounty
+        ? "CTC band & referral bounty configured"
+        : "Add CTC & bounty in Step 2",
+      done: hasCompAndBounty,
+      targetStep: 2,
+    },
+  ];
+  const readinessScore = readinessChecks.filter((c) => c.done).length * 25;
+
   const pageTitle = isEditMode
     ? "Edit Mandate"
     : isDuplicateMode
@@ -1253,10 +1307,10 @@ function CreateMandateContent() {
       : "Create Mandate";
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-800/50">
+    <div className="min-h-screen bg-slate-50/70 dark:bg-slate-900/40">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4">
-        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-4">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4">
             <button
               type="button"
@@ -1280,90 +1334,119 @@ function CreateMandateContent() {
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Step {step} of {STEPS.length} — {STEPS[step - 1].description}
               </p>
             </div>
           </div>
 
-          {!sourceMandateId && (hasRestoredDraft || hasAnyDraftContent(form)) && (
-            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <span>{hasRestoredDraft ? "Restored unsaved draft" : "Autosaved locally"}</span>
-              <button
-                type="button"
-                onClick={handleResetDraft}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1 font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100 transition-colors"
-              >
-                <RotateCcw className="h-3 w-3" />
-                Reset
-              </button>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!sourceMandateId && (hasRestoredDraft || hasAnyDraftContent(form)) && (
+              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span>{hasRestoredDraft ? "Restored unsaved draft" : "Autosaved locally"}</span>
+                <button
+                  type="button"
+                  onClick={handleResetDraft}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1 font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100 transition-colors"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Reset
+                </button>
+              </div>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleSaveDraftOrChanges}
+              disabled={saving || isAiBusy}
+            >
+              {saving && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
+              {isEditMode ? "Save Changes" : "Save Draft"}
+            </Button>
+          </div>
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-6 py-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {/* Clickable 3-Step Horizontal Stepper */}
-        <div className="flex items-center mb-8">
-          {STEPS.map((s, idx) => {
-            const Icon = s.icon;
-            const isDone = step > s.id;
-            const isCurrent = step === s.id;
-            return (
-              <div
-                key={s.id}
-                className={cn("flex items-center", idx < STEPS.length - 1 ? "flex-1" : "flex-none")}
-              >
-                <button
-                  type="button"
-                  onClick={() => navigateToStep(s.id)}
-                  className="group flex w-24 sm:w-32 shrink-0 flex-col items-center gap-1.5 focus:outline-none"
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 sm:px-6 py-4 mb-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center flex-1">
+            {STEPS.map((s, idx) => {
+              const Icon = s.icon;
+              const isDone = step > s.id;
+              const isCurrent = step === s.id;
+              return (
+                <div
+                  key={s.id}
+                  className={cn("flex items-center", idx < STEPS.length - 1 ? "flex-1" : "flex-none")}
                 >
-                  <div
-                    className={cn(
-                      "flex h-9 w-9 items-center justify-center rounded-full border-2 transition-all",
-                      isDone
-                        ? "bg-emerald-700 border-emerald-700 group-hover:bg-emerald-800"
-                        : isCurrent
-                          ? "border-emerald-700 bg-white dark:bg-slate-900 shadow-xs"
-                          : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 group-hover:border-emerald-300"
-                    )}
+                  <button
+                    type="button"
+                    onClick={() => navigateToStep(s.id)}
+                    className="group flex w-24 sm:w-32 shrink-0 flex-col items-center gap-1.5 focus:outline-none"
                   >
-                    {isDone ? (
-                      <CheckCircle2 className="h-5 w-5 text-white" />
-                    ) : (
-                      <Icon
-                        className={cn(
-                          "h-4 w-4 transition-colors",
-                          isCurrent ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-300"
-                        )}
-                      />
-                    )}
-                  </div>
-                  <span
-                    className={cn(
-                      "text-xs font-medium transition-colors text-center sm:whitespace-nowrap",
-                      isCurrent
-                        ? "text-emerald-800 dark:text-emerald-300 font-semibold"
-                        : isDone
-                          ? "text-slate-700 dark:text-slate-300"
-                          : "text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300"
-                    )}
-                  >
-                    {s.title}
-                  </span>
-                </button>
-                {idx < STEPS.length - 1 && (
-                  <div
-                    className={cn(
-                      "flex-1 h-0.5 mx-3 mt-[-18px] transition-colors",
-                      step > s.id ? "bg-emerald-700" : "bg-slate-200 dark:bg-slate-700"
-                    )}
-                  />
-                )}
-              </div>
-            );
-          })}
+                    <div
+                      className={cn(
+                        "flex h-9 w-9 items-center justify-center rounded-full border-2 transition-all",
+                        isDone
+                          ? "bg-emerald-700 border-emerald-700 group-hover:bg-emerald-800"
+                          : isCurrent
+                            ? "border-emerald-700 bg-white dark:bg-slate-900 shadow-xs"
+                            : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 group-hover:border-emerald-300"
+                      )}
+                    >
+                      {isDone ? (
+                        <CheckCircle2 className="h-5 w-5 text-white" />
+                      ) : (
+                        <Icon
+                          className={cn(
+                            "h-4 w-4 transition-colors",
+                            isCurrent ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-300"
+                          )}
+                        />
+                      )}
+                    </div>
+                    <span
+                      className={cn(
+                        "text-xs font-medium transition-colors text-center sm:whitespace-nowrap",
+                        isCurrent
+                          ? "text-emerald-800 dark:text-emerald-300 font-semibold"
+                          : isDone
+                            ? "text-slate-700 dark:text-slate-300"
+                            : "text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300"
+                      )}
+                    >
+                      {s.title}
+                    </span>
+                  </button>
+                  {idx < STEPS.length - 1 && (
+                    <div
+                      className={cn(
+                        "flex-1 h-0.5 mx-2 sm:mx-3 mt-[-18px] transition-colors",
+                        step > s.id ? "bg-emerald-700" : "bg-slate-200 dark:bg-slate-700"
+                      )}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {step < STEPS.length && (
+            <div className="hidden lg:flex items-center shrink-0">
+              <Button
+                type="button"
+                size="sm"
+                className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5"
+                onClick={() => navigateToStep(step + 1)}
+                disabled={saving || isAiBusy}
+              >
+                {step === 1 ? "Next: Pay & Bounty" : "Next: Review & Publish"}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Duplicate expired deadline notice */}
@@ -1405,8 +1488,17 @@ function CreateMandateContent() {
           </div>
         )}
 
-        {/* Step content */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6">
+        {/* Main authoring layout: 2-column with live preview rail on Steps 1–2 */}
+        <div
+          className={cn(
+            "grid gap-6 items-start",
+            step < 3
+              ? "grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]"
+              : "grid-cols-1 max-w-4xl mx-auto",
+          )}
+        >
+          {/* Step content */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6 min-w-0">
           {/* Step 1: Job Details */}
           {step === 1 && (
             <>
@@ -2333,6 +2425,143 @@ function CreateMandateContent() {
               )}
             </div>
           </div>
+          </div>
+
+          {step < 3 && (
+            <aside className="space-y-4 lg:sticky lg:top-20">
+              {/* Live Scout Card Preview */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    Live Scout Card Preview
+                  </p>
+                  <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    Step {step} preview
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-slate-600 dark:text-slate-300 truncate">
+                      {profile?.organization?.name || "Your Company"}
+                    </span>
+                    <span className="rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 shrink-0 tabular-nums">
+                      {Number(form.numberOfOpenings) > 1
+                        ? `${form.numberOfOpenings} openings`
+                        : form.workModel || "Opening"}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h4 className="font-bold text-slate-900 dark:text-slate-100 text-base leading-snug">
+                      {form.title.trim() || "Untitled Role"}
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {[form.department, form.location, form.workModel, previewExperience]
+                        .filter(Boolean)
+                        .join(" · ") || "Add department, location & experience"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        Referral bounty
+                      </span>
+                      {previewRewardLabel ? (
+                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                          {previewRewardLabel}
+                        </span>
+                      ) : step === 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => navigateToStep(2)}
+                          className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                        >
+                          Set in Step 2 →
+                        </button>
+                      ) : (
+                        <span className="text-xs text-slate-400 dark:text-slate-500">Not set</span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <span>{previewCompRange ? `${previewCompRange} CTC` : "CTC not disclosed"}</span>
+                      {estimatedRewardText && (
+                        <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                          Est. {estimatedRewardText}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {form.mandatorySkills.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {form.mandatorySkills.slice(0, 4).map((skill) => (
+                        <span
+                          key={skill}
+                          className="rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-300"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                      {form.mandatorySkills.length > 4 && (
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 self-center">
+                          +{form.mandatorySkills.length - 4} more
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Mandate Readiness Checklist */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Mandate readiness
+                  </h3>
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    {readinessScore}%
+                  </span>
+                </div>
+
+                <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                    style={{ width: `${readinessScore}%` }}
+                  />
+                </div>
+
+                <ul className="space-y-2.5 pt-1">
+                  {readinessChecks.map((check) => (
+                    <li key={check.label}>
+                      <button
+                        type="button"
+                        onClick={() => navigateToStep(check.targetStep)}
+                        className="flex items-start gap-2 text-left text-xs w-full group"
+                      >
+                        {check.done ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                        ) : (
+                          <span className="mt-1 h-3.5 w-3.5 rounded-full border-2 border-amber-500 dark:border-amber-400 shrink-0 ml-0.5" />
+                        )}
+                        <span
+                          className={cn(
+                            "leading-snug",
+                            check.done
+                              ? "text-slate-600 dark:text-slate-300"
+                              : "text-amber-800 dark:text-amber-300 font-medium group-hover:underline",
+                          )}
+                        >
+                          {check.label}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </aside>
+          )}
         </div>
       </div>
     </div>
