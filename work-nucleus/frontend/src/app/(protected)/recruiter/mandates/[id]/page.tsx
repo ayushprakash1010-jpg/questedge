@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   getMandate,
-  joinMandate,
-  leaveMandate,
   getRecruiterTalentPoolMatches,
   runPreflightMatchCheck,
   submitReferral,
@@ -22,7 +20,7 @@ import {
 import { apiClient } from "@/lib/api";
 import { MandateStatusBadge, RewardBadge, SkillChip } from "@/components/marketplace/MandateCard";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
-import { formatRequiredExperience } from "@/lib/mandate-utils";
+import { formatCompensationRange, formatRequiredExperience } from "@/lib/mandate-utils";
 import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 import {
   Loader2,
@@ -37,7 +35,6 @@ import {
   Sparkles,
   Users,
   ShieldCheck,
-  Zap,
   Clock,
   FileText,
   Send,
@@ -106,14 +103,12 @@ export default function RecruiterMandateDetail() {
         const tokenRes = await fetch("/api/auth/token");
         const { accessToken } = await tokenRes.json();
 
-        // 1. Fetch mandate data and render the job card instantly (< 100ms)
         const data = await getMandate(accessToken, id);
         if (isMounted) {
           setMandate({ ...data, isJoined: data.isJoined ?? false });
           setLoading(false);
         }
 
-        // 2. Load AI matched talent pool non-blockingly in the background
         if (isMounted) setTalentLoading(true);
         try {
           const pool = await getRecruiterTalentPoolMatches(accessToken, id, 6);
@@ -126,7 +121,6 @@ export default function RecruiterMandateDetail() {
           if (isMounted) setTalentLoading(false);
         }
 
-        // 3. Load recruiter's own candidate profile & direct application state if available
         const [candResult, appsResult] = await Promise.allSettled([
           getCandidateProfile(accessToken),
           getMyApplications(accessToken),
@@ -192,7 +186,6 @@ export default function RecruiterMandateDetail() {
       const tokenRes = await fetch("/api/auth/token");
       const { accessToken } = await tokenRes.json();
 
-      // Upload resume to S3 in parallel with client-side text extraction
       const [uploadedResult, textResult] = await Promise.allSettled([
         uploadReferralResume(accessToken, file),
         extractResumeText(file).then((text) =>
@@ -209,8 +202,7 @@ export default function RecruiterMandateDetail() {
         );
       }
 
-      const parsedData =
-        textResult.status === "fulfilled" ? textResult.value : null;
+      const parsedData = textResult.status === "fulfilled" ? textResult.value : null;
 
       if (parsedData) {
         setFormData((prev) => ({
@@ -220,16 +212,16 @@ export default function RecruiterMandateDetail() {
           candidatePhone: parsedData.phone || prev.candidatePhone,
         }));
         const skills = parsedData.skills || [];
-        const exp = parsedData.experienceYears !== undefined && parsedData.experienceYears !== null
-          ? Number(parsedData.experienceYears)
-          : undefined;
+        const exp =
+          parsedData.experienceYears !== undefined && parsedData.experienceYears !== null
+            ? Number(parsedData.experienceYears)
+            : undefined;
         setCandidateSkills(skills);
         setCandidateExperience(exp);
         setCandidateHeadline(parsedData.headline || parsedData.currentDesignation || "");
 
         toast.success(`Resume uploaded & parsed! Found ${skills.length} skills.`);
 
-        // Auto-evaluate match against this mandate
         const res = await runPreflightMatchCheck(accessToken, {
           mandateId: id,
           candidateName: parsedData.name || formData.candidateName || "Candidate",
@@ -395,10 +387,10 @@ export default function RecruiterMandateDetail() {
           phone: parsedData.phone || undefined,
           currentDesignation: parsedData.currentDesignation || undefined,
           currentCompany: parsedData.currentCompany || undefined,
-          experienceYears: parsedData.experienceYears
-            ? Number(parsedData.experienceYears)
-            : undefined,
-          skills: skills.map((s: any) => (typeof s === "string" ? s : s?.name || "")).filter(Boolean),
+          experienceYears: parsedData.experienceYears ? Number(parsedData.experienceYears) : undefined,
+          skills: skills
+            .map((s: any) => (typeof s === "string" ? s : s?.name || ""))
+            .filter(Boolean),
           headline: parsedData.headline || undefined,
         });
         setMyProfileCandidate((prev: any) => ({
@@ -414,9 +406,7 @@ export default function RecruiterMandateDetail() {
           mandateId: id,
           candidateName: parsedData.name || "Me",
           skills,
-          experienceYears: parsedData.experienceYears
-            ? Number(parsedData.experienceYears)
-            : undefined,
+          experienceYears: parsedData.experienceYears ? Number(parsedData.experienceYears) : undefined,
           headline: parsedData.headline || parsedData.currentDesignation || undefined,
         });
         setSelfPreflightResult(matchRes);
@@ -451,7 +441,7 @@ export default function RecruiterMandateDetail() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="flex min-h-[60vh] items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-emerald-600 dark:text-emerald-400" />
       </div>
     );
@@ -459,9 +449,9 @@ export default function RecruiterMandateDetail() {
 
   if (!mandate) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center shadow-xs space-y-4">
-          <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center mx-auto">
+      <div className="flex min-h-[60vh] items-center justify-center p-6">
+        <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
             <Briefcase className="h-6 w-6" />
           </div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Mandate Not Found</h2>
@@ -470,9 +460,9 @@ export default function RecruiterMandateDetail() {
           </p>
           <Button
             onClick={() => router.push("/recruiter/discover")}
-            className="bg-emerald-700 hover:bg-emerald-800 text-white"
+            className="bg-emerald-700 text-white hover:bg-emerald-800"
           >
-            <ArrowLeft className="h-4 w-4 mr-2" />
+            <ArrowLeft className="mr-2 h-4 w-4" />
             Back to Discover Mandates
           </Button>
         </div>
@@ -483,57 +473,84 @@ export default function RecruiterMandateDetail() {
   const isDeadlinePassed = mandate.applicationDeadline
     ? new Date(mandate.applicationDeadline).getTime() < Date.now()
     : false;
+  const compensationRange = formatCompensationRange(
+    mandate.compensationMin,
+    mandate.compensationMax,
+    mandate.currency,
+  );
+  const experienceText = formatRequiredExperience(mandate.requiredExperience);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 relative pb-16">
-      {/* Header Banner */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-5xl mx-auto px-6 py-6">
-          <button
-            onClick={() => router.back()}
-            className="text-slate-400 dark:text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors mb-4 flex items-center gap-1 text-sm font-medium"
-          >
-            <ArrowLeft className="h-4 w-4" /> Back to Discover
-          </button>
+    <div className="relative min-h-screen bg-slate-50/70 pb-16 dark:bg-slate-950">
+      {/* Light Editorial Hero Header */}
+      <div className="border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="mx-auto max-w-6xl px-6 py-7">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition-colors hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-300"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to Discover
+            </button>
+            <MandateStatusBadge status={mandate.status} isDeadlinePassed={isDeadlinePassed} />
+            {mandate.applicationDeadline && (
+              <span
+                className={`font-mono text-xs font-semibold ${
+                  isDeadlinePassed
+                    ? "text-red-600 dark:text-red-400"
+                    : "text-amber-700 dark:text-amber-400"
+                }`}
+              >
+                Closes{" "}
+                {new Date(mandate.applicationDeadline).toLocaleDateString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+                {isDeadlinePassed ? " (Expired)" : ""}
+              </span>
+            )}
+          </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-sm text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1">
-                  <Building2 className="h-4 w-4" /> {mandate.organization.name}
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+            <div className="space-y-1.5">
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
+                {mandate.title}
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-slate-600 dark:text-slate-400">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                  <Building2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                  {mandate.organization.name}
                 </span>
-              </div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-3">{mandate.title}</h1>
-              <div className="flex flex-wrap items-center gap-4 text-sm text-slate-600 dark:text-slate-400">
                 {mandate.location && (
-                  <span className="flex items-center gap-1.5">
-                    <MapPin className="h-4 w-4" />
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-4 w-4 text-slate-400" />
                     {mandate.location}
                   </span>
                 )}
                 {mandate.workModel && (
-                  <span className="flex items-center gap-1.5">
-                    <Briefcase className="h-4 w-4" />
+                  <span className="inline-flex items-center gap-1">
+                    <Briefcase className="h-4 w-4 text-slate-400" />
                     {mandate.workModel}
                   </span>
                 )}
-                {formatRequiredExperience(mandate.requiredExperience) && (
-                  <span className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
+                {experienceText && (
+                  <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
                     <Clock className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-                    {formatRequiredExperience(mandate.requiredExperience)}
+                    {experienceText}
                   </span>
                 )}
-                <MandateStatusBadge status={mandate.status} isDeadlinePassed={isDeadlinePassed} />
-                {mandate.applicationDeadline && (
-                  <span className={isDeadlinePassed ? "text-red-600 dark:text-red-400 font-medium" : "text-amber-700 dark:text-amber-400 font-medium"}>
-                    · Deadline: {new Date(mandate.applicationDeadline).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}
-                    {isDeadlinePassed ? " (Expired)" : ""}
+                {compensationRange && (
+                  <span className="font-mono text-xs font-bold text-[#0E3F2B] dark:text-emerald-300">
+                    · {compensationRange} CTC
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-col items-end gap-3">
+            <div className="flex flex-col items-start gap-2.5 lg:items-end">
               {mandate.referralRewardAmount && (
                 <RewardBadge
                   amount={mandate.referralRewardAmount}
@@ -543,13 +560,13 @@ export default function RecruiterMandateDetail() {
                   compensationMax={mandate.compensationMax}
                 />
               )}
-              <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <ShareMandateButton
                   variant="outline"
                   label="Share"
                   shareContext="recruiter"
                   mandate={mandate}
-                  className="h-11 px-4"
+                  className="h-10 px-4"
                 />
                 <Button
                   variant="outline"
@@ -560,11 +577,10 @@ export default function RecruiterMandateDetail() {
                     !mandate.acceptsDirectApply
                   }
                   onClick={handleOpenSelfApply}
-                  size="lg"
                   className={
                     isAlreadyApplied
-                      ? "border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold gap-2 w-full sm:w-auto cursor-default"
-                      : "border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 hover:border-teal-300 font-semibold shadow-xs gap-2 w-full sm:w-auto cursor-pointer"
+                      ? "h-10 cursor-default gap-2 border-slate-200 bg-slate-100 font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-400"
+                      : "h-10 cursor-pointer gap-2 border-teal-200 bg-teal-50/70 font-semibold text-teal-800 shadow-2xs hover:border-teal-300 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300 dark:hover:bg-teal-900/50"
                   }
                   title={
                     isAlreadyApplied
@@ -575,7 +591,11 @@ export default function RecruiterMandateDetail() {
                   }
                 >
                   <Briefcase
-                    className={`h-4 w-4 ${isAlreadyApplied ? "text-slate-400 dark:text-slate-500" : "text-teal-600 dark:text-teal-400"}`}
+                    className={`h-4 w-4 ${
+                      isAlreadyApplied
+                        ? "text-slate-400 dark:text-slate-500"
+                        : "text-teal-600 dark:text-teal-400"
+                    }`}
                   />
                   {isAlreadyApplied ? "Applied" : "Apply for Myself"}
                 </Button>
@@ -585,11 +605,14 @@ export default function RecruiterMandateDetail() {
                     setPreflightResult(null);
                     setIsModalOpen(true);
                   }}
-                  size="lg"
-                  className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white shadow-md gap-2 w-full sm:w-auto font-semibold cursor-pointer"
+                  className="h-10 cursor-pointer gap-2 bg-emerald-700 px-5 font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50 dark:hover:bg-emerald-600"
                 >
                   <UserPlus className="h-4 w-4" />
-                  {isDeadlinePassed ? "Deadline Passed" : mandate.status !== "ACTIVE" ? "Mandate Closed" : "Refer a Candidate"}
+                  {isDeadlinePassed
+                    ? "Deadline Passed"
+                    : mandate.status !== "ACTIVE"
+                    ? "Mandate Closed"
+                    : "Refer a Candidate"}
                 </Button>
               </div>
             </div>
@@ -597,82 +620,97 @@ export default function RecruiterMandateDetail() {
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-6 py-8 grid grid-cols-1 md:grid-cols-3 gap-8">
-        <div className="md:col-span-2 space-y-6">
-          {/* Job Description */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-lg mb-4">Job Description</h3>
-            <div className="prose prose-sm max-w-none text-slate-600 dark:text-slate-400 whitespace-pre-wrap leading-relaxed">
+      {/* Main Content + Rail */}
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-7 px-6 py-8 lg:grid-cols-3">
+        {/* Left Main */}
+        <div className="space-y-6 lg:col-span-2">
+          {/* Role Brief */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-slate-100">
+              Role brief &amp; core requirements
+            </h2>
+            <div className="prose prose-sm max-w-none whitespace-pre-wrap leading-relaxed text-slate-600 dark:text-slate-400">
               {mandate.description}
             </div>
           </div>
 
-          {/* ── AI Talent Pool Matcher Section ──────────────────────── */}
-          <div className="bg-gradient-to-br from-purple-50/50 dark:from-purple-950/30 via-white dark:via-slate-900 to-slate-50 dark:to-slate-900 rounded-xl border border-purple-200/80 dark:border-purple-900/60 p-6 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-purple-600 text-white shadow-2xs">
+          {/* AI Talent Pool Matcher Section */}
+          <div className="space-y-4 rounded-2xl border border-purple-200/80 bg-gradient-to-br from-purple-50/50 via-white to-slate-50 p-6 shadow-2xs dark:border-purple-900/60 dark:from-purple-950/30 dark:via-slate-900 dark:to-slate-900">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-600 text-white shadow-2xs">
                   <Sparkles className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
                     AI Talent Matcher for this Mandate
-                  </h3>
+                  </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Candidates from your talent network evaluated by QuestEdge AI
+                    Candidates from your network evaluated against role criteria
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">
+              <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
                 {talentMatches.length} Found
               </span>
             </div>
 
             {talentLoading ? (
-              <div className="py-8 text-center flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500 dark:text-slate-400">
                 <Loader2 className="h-5 w-5 animate-spin text-purple-600 dark:text-purple-400" />
                 <span>Evaluating talent network against mandate requirements...</span>
               </div>
             ) : talentMatches.length === 0 ? (
-              <div className="p-6 rounded-lg bg-white/70 dark:bg-slate-900/70 border border-slate-200/60 dark:border-slate-800 text-center">
-                <Users className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">No candidates in your network yet</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto mt-1 mb-3">
-                  As you refer candidates and build your talent pool, QuestEdge AI will automatically surface top matches here.
+              <div className="rounded-xl border border-slate-200/70 bg-white/80 p-6 text-center dark:border-slate-800 dark:bg-slate-900/70">
+                <Users className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                  No candidates in your network yet
+                </p>
+                <p className="mx-auto mb-3 mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
+                  As you refer candidates and build your talent pool, QuestEdge AI will automatically
+                  surface top matches here.
                 </p>
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={mandate.status !== "ACTIVE" || isDeadlinePassed}
                   onClick={() => setIsModalOpen(true)}
-                  className="text-xs text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 disabled:opacity-50"
+                  className="border-emerald-200 text-xs text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/60"
                 >
-                  <UserPlus className="h-3.5 w-3.5 mr-1" />
-                  {isDeadlinePassed ? "Deadline Passed" : mandate.status !== "ACTIVE" ? "Mandate Closed" : "Refer Candidate Directly"}
+                  <UserPlus className="mr-1 h-3.5 w-3.5" />
+                  {isDeadlinePassed
+                    ? "Deadline Passed"
+                    : mandate.status !== "ACTIVE"
+                    ? "Mandate Closed"
+                    : "Refer Candidate Directly"}
                 </Button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {talentMatches.map((item) => (
                   <div
                     key={item.candidate.id}
-                    className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs hover:border-emerald-300 hover:shadow-md transition-all flex flex-col justify-between"
+                    className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs transition-all hover:border-emerald-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm">{item.candidate.name}</h4>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
-                            {item.candidate.headline || item.candidate.currentDesignation || "Talent Pool Member"}
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {item.candidate.name}
+                          </h3>
+                          <p className="line-clamp-1 text-xs text-slate-500 dark:text-slate-400">
+                            {item.candidate.headline ||
+                              item.candidate.currentDesignation ||
+                              "Talent Pool Member"}
                           </p>
                         </div>
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black border ${
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-black ${
                             item.match.matchScore >= 80
-                              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
                               : item.match.matchScore >= 65
-                              ? "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800"
-                              : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                              ? "border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
+                              : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
                           }`}
                         >
                           <Sparkles className="h-3 w-3" />
@@ -680,12 +718,11 @@ export default function RecruiterMandateDetail() {
                         </span>
                       </div>
 
-                      {/* Skill tags */}
                       <div className="flex flex-wrap gap-1">
                         {item.match.matchedSkills.slice(0, 3).map((skill) => (
                           <span
                             key={skill}
-                            className="text-[10px] font-medium px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded"
+                            className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                           >
                             {skill}
                           </span>
@@ -693,17 +730,23 @@ export default function RecruiterMandateDetail() {
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 mt-3 flex items-center justify-between">
-                      <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                        {item.candidate.experienceYears ? `${item.candidate.experienceYears} yrs exp` : "Experienced"}
+                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {item.candidate.experienceYears
+                          ? `${item.candidate.experienceYears} yrs exp`
+                          : "Experienced"}
                       </span>
                       <Button
                         size="sm"
                         disabled={mandate.status !== "ACTIVE" || isDeadlinePassed}
                         onClick={() => handleQuickRefer(item)}
-                        className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-medium"
+                        className="h-7 bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                       >
-                        {isDeadlinePassed ? "Deadline Passed" : mandate.status !== "ACTIVE" ? "Closed" : "Refer Candidate"}
+                        {isDeadlinePassed
+                          ? "Deadline Passed"
+                          : mandate.status !== "ACTIVE"
+                          ? "Closed"
+                          : "Refer Candidate"}
                       </Button>
                     </div>
                   </div>
@@ -713,25 +756,72 @@ export default function RecruiterMandateDetail() {
           </div>
         </div>
 
+        {/* Right Sticky Action & Context Rail */}
         <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-4">Requirements</h3>
-            {formatRequiredExperience(mandate.requiredExperience) && (
+          {/* Quick Refer Card */}
+          <div className="space-y-4 rounded-2xl border border-emerald-700/30 bg-white p-6 shadow-xs dark:border-emerald-800 dark:bg-slate-900">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Mandate Actions
+                </h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                  <ShieldCheck className="h-3 w-3" />
+                  {mandate.ownershipPeriodDays}d lock
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                Consent-first: candidates receive a 7-day approval link before{" "}
+                {mandate.organization.name} sees their profile.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Button
+                onClick={() => {
+                  setPreflightResult(null);
+                  setIsModalOpen(true);
+                }}
+                disabled={mandate.status !== "ACTIVE" || isDeadlinePassed}
+                className="w-full cursor-pointer bg-emerald-700 font-semibold text-white hover:bg-emerald-800 dark:hover:bg-emerald-600"
+              >
+                <UserPlus className="mr-2 h-4 w-4" />
+                Submit Candidate Referral
+              </Button>
+              {mandate.acceptsDirectApply && (
+                <Button
+                  onClick={handleOpenSelfApply}
+                  disabled={isAlreadyApplied || mandate.status !== "ACTIVE" || isDeadlinePassed}
+                  variant="outline"
+                  className="w-full cursor-pointer border-teal-200 bg-white font-semibold text-teal-800 hover:bg-teal-50 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-950/60"
+                >
+                  <Briefcase className="mr-2 h-4 w-4 text-teal-600 dark:text-teal-400" />
+                  {isAlreadyApplied ? "Already Applied" : "Apply for Myself"}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="mb-4 text-base font-bold text-slate-900 dark:text-slate-100">
+              Requirements
+            </h2>
+            {experienceText && (
               <div className="mb-4">
-                <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Required Experience
                 </span>
                 <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  {formatRequiredExperience(mandate.requiredExperience)}
+                  {experienceText}
                 </p>
               </div>
             )}
             {mandate.educationRequirement && (
               <div className="mb-4">
-                <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Education / Minimum Qualification
                 </span>
-                <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-300">
                   {mandate.educationRequirement}
                 </p>
               </div>
@@ -746,109 +836,91 @@ export default function RecruiterMandateDetail() {
           <OrganizationOverviewCard organization={mandate.organization} />
 
           {(mandate.hiringManagerName || mandate.teamDescription) && (
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs">
-              <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-4">Team & Reporting</h3>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+              <h2 className="mb-4 text-base font-bold text-slate-900 dark:text-slate-100">
+                Team &amp; Reporting
+              </h2>
               {mandate.hiringManagerName && (
                 <div className="mb-4">
-                  <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Reports To
                   </span>
-                  <div className="font-medium text-slate-900 dark:text-slate-100">{mandate.hiringManagerName}</div>
+                  <div className="font-medium text-slate-900 dark:text-slate-100">
+                    {mandate.hiringManagerName}
+                  </div>
                   {mandate.hiringManagerTitle && (
-                    <div className="text-sm text-slate-500 dark:text-slate-400">{mandate.hiringManagerTitle}</div>
+                    <div className="text-sm text-slate-500 dark:text-slate-400">
+                      {mandate.hiringManagerTitle}
+                    </div>
                   )}
                 </div>
               )}
               {mandate.teamDescription && (
                 <div>
-                  <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     About the Team
                   </span>
-                  <div className="text-sm text-slate-600 dark:text-slate-400 whitespace-pre-wrap">{mandate.teamDescription}</div>
+                  <div className="whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-400">
+                    {mandate.teamDescription}
+                  </div>
                 </div>
               )}
             </div>
           )}
-
-          <div className="bg-slate-100/70 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 p-6 text-center shadow-2xs space-y-3">
-            <div>
-              <h3 className="font-semibold text-slate-800 dark:text-slate-200 mb-1">Mandate Actions</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Submit candidate referrals from your network, or apply for this role yourself.
-              </p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Button
-                onClick={() => {
-                  setPreflightResult(null);
-                  setIsModalOpen(true);
-                }}
-                disabled={mandate.status !== "ACTIVE" || isDeadlinePassed}
-                className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer"
-              >
-                <UserPlus className="h-4 w-4 mr-2" />
-                Submit Candidate Referral
-              </Button>
-              {mandate.acceptsDirectApply && (
-                <Button
-                  onClick={handleOpenSelfApply}
-                  disabled={mandate.status !== "ACTIVE" || isDeadlinePassed}
-                  variant="outline"
-                  className="w-full bg-white dark:bg-slate-900 border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/60 font-semibold cursor-pointer"
-                >
-                  <Briefcase className="h-4 w-4 mr-2 text-teal-600 dark:text-teal-400" />
-                  Apply for Myself
-                </Button>
-              )}
-            </div>
-          </div>
         </div>
       </div>
 
       {/* Referral Submission Modal with AI Pre-flight Checker */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden border border-slate-100 dark:border-slate-800 flex flex-col max-h-[92vh]">
-            <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-teal-700 text-white">
+                <div className="rounded-lg bg-teal-700 p-1.5 text-white">
                   <UserPlus className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">Refer a Candidate</h3>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    Refer a Candidate
+                  </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">For {mandate.title}</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 p-1"
+                className="p-1 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                aria-label="Close modal"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto space-y-4">
+            <div className="space-y-4 overflow-y-auto p-6">
               {submitSuccess ? (
-                <div className="py-8 text-center flex flex-col items-center">
-                  <div className="h-16 w-16 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mb-4">
+                <div className="flex flex-col items-center py-8 text-center">
+                  <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400">
                     <CheckCircle2 className="h-8 w-8" />
                   </div>
-                  <h4 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-1">Referral Submitted!</h4>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 text-center">
-                    An email has been dispatched to the candidate for consent. Your {mandate.ownershipPeriodDays}-day ownership lock is now active.
+                  <h4 className="mb-1 text-lg font-bold text-slate-900 dark:text-slate-100">
+                    Referral Submitted!
+                  </h4>
+                  <p className="text-center text-sm text-slate-500 dark:text-slate-400">
+                    A 7-day consent email has been dispatched to the candidate. Your{" "}
+                    {mandate.ownershipPeriodDays}-day ownership lock is now active.
                   </p>
                 </div>
               ) : (
                 <form onSubmit={handleReferralSubmit} className="space-y-4">
                   {/* Quick Resume Upload */}
-                  <div className="p-3.5 bg-slate-50 dark:bg-slate-950 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-950">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                         <Upload className="h-3.5 w-3.5 text-teal-700 dark:text-teal-300" />
                         Attach Candidate Resume (PDF or DOCX)
                       </label>
                       {resumeFileName && (
-                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                        <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                           <CheckCircle2 className="h-3 w-3" /> Auto-filled
                         </span>
                       )}
@@ -858,12 +930,12 @@ export default function RecruiterMandateDetail() {
                       accept={RESUME_FILE_ACCEPT}
                       onChange={handleResumeUpload}
                       disabled={isParsingResume}
-                      className="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-teal-50 dark:file:bg-teal-950/40 file:text-teal-800 dark:file:text-teal-300 hover:file:bg-teal-100 dark:hover:file:bg-teal-900/50 cursor-pointer disabled:opacity-50"
+                      className="block w-full cursor-pointer text-xs text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-teal-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-teal-800 hover:file:bg-teal-100 disabled:opacity-50 dark:text-slate-400 dark:file:bg-teal-950/40 dark:file:text-teal-300 dark:hover:file:bg-teal-900/50"
                     />
                     {isParsingResume && (
-                      <div className="flex items-center gap-1.5 mt-2 text-xs text-teal-700 dark:text-teal-300 font-medium">
+                      <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-teal-700 dark:text-teal-300">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Extracting resume skills & running AI match...
+                        Extracting resume skills &amp; running AI match...
                       </div>
                     )}
                     {candidateSkills.length > 0 && !isParsingResume && (
@@ -871,7 +943,7 @@ export default function RecruiterMandateDetail() {
                         {candidateSkills.slice(0, 5).map((s, idx) => (
                           <span
                             key={idx}
-                            className="text-[10px] bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 px-1.5 py-0.5 rounded font-medium"
+                            className="rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
                           >
                             {s}
                           </span>
@@ -886,7 +958,7 @@ export default function RecruiterMandateDetail() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">
                       Candidate Full Name
                     </label>
                     <Input
@@ -900,7 +972,7 @@ export default function RecruiterMandateDetail() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">
                       Candidate Email
                     </label>
                     <Input
@@ -912,29 +984,33 @@ export default function RecruiterMandateDetail() {
                         setFormData({ ...formData, candidateEmail: e.target.value })
                       }
                     />
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">We'll send the secure consent link here.</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      We&apos;ll send a secure 7-day consent verification link here.
+                    </p>
                   </div>
 
                   {/* Preflight AI Match Card */}
                   {preflightResult ? (
-                    <div className="p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-purple-950/30 space-y-2">
+                    <div className="space-y-2 rounded-xl border border-purple-200 bg-purple-50/50 p-4 dark:border-purple-800 dark:bg-purple-950/30">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-purple-950 dark:text-purple-100 flex items-center gap-1">
+                        <span className="flex items-center gap-1 text-xs font-bold text-purple-950 dark:text-purple-100">
                           <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
                           AI Match Score: {preflightResult.matchScore}%
                         </span>
-                        <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                        <span className="rounded border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase text-purple-700 dark:border-purple-800 dark:bg-slate-900 dark:text-purple-300">
                           {preflightResult.verdict.replace("_", " ")}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-400">{preflightResult.aiSummary}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        {preflightResult.aiSummary}
+                      </p>
                     </div>
                   ) : (
                     <button
                       type="button"
                       onClick={handleRunPreflightCheck}
                       disabled={preflightLoading}
-                      className="w-full py-2 px-3 rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-purple-950/30 hover:bg-purple-100/70 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50/50 px-3 py-2 text-xs font-semibold text-purple-700 transition-colors hover:bg-purple-100/70 dark:border-purple-800 dark:bg-purple-950/30 dark:text-purple-300 dark:hover:bg-purple-900/50"
                     >
                       {preflightLoading ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -946,8 +1022,11 @@ export default function RecruiterMandateDetail() {
                   )}
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Phone Number <span className="text-slate-400 dark:text-slate-500 font-normal">(Optional)</span>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      Phone Number{" "}
+                      <span className="font-normal text-slate-400 dark:text-slate-500">
+                        (Optional)
+                      </span>
                     </label>
                     <Input
                       placeholder="+91 98765 43210"
@@ -959,11 +1038,14 @@ export default function RecruiterMandateDetail() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Talent Scout Pitch Note <span className="text-slate-400 dark:text-slate-500 font-normal">(Optional)</span>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      Talent Scout Pitch Note{" "}
+                      <span className="font-normal text-slate-400 dark:text-slate-500">
+                        (Optional)
+                      </span>
                     </label>
                     <textarea
-                      className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-[75px]"
+                      className="flex min-h-[75px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                       placeholder="Why is this candidate an exceptional fit for this mandate?..."
                       value={formData.recruiterNote}
                       onChange={(e) =>
@@ -973,7 +1055,7 @@ export default function RecruiterMandateDetail() {
                   </div>
 
                   {submitError && (
-                    <div className="p-3 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-sm rounded-lg border border-red-100 dark:border-red-900/60">
+                    <div className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-600 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400">
                       {submitError}
                     </div>
                   )}
@@ -981,14 +1063,14 @@ export default function RecruiterMandateDetail() {
                   <Button
                     type="submit"
                     disabled={submitting}
-                    className="w-full bg-emerald-700 hover:bg-emerald-800 text-white mt-4 font-semibold"
+                    className="mt-4 w-full bg-emerald-700 font-semibold text-white hover:bg-emerald-800"
                   >
                     {submitting ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
-                      <UserPlus className="h-4 w-4 mr-2" />
+                      <UserPlus className="mr-2 h-4 w-4" />
                     )}
-                    {submitting ? "Submitting..." : "Send Consent Request"}
+                    {submitting ? "Submitting..." : "Send 7-day consent link & refer →"}
                   </Button>
                 </form>
               )}
@@ -997,49 +1079,56 @@ export default function RecruiterMandateDetail() {
         </div>
       )}
 
-      {/* ── Recruiter Self-Apply Modal ──────────────────────────────── */}
+      {/* Recruiter Self-Apply Modal */}
       {isSelfApplyModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden border border-slate-100 dark:border-slate-800 flex flex-col max-h-[92vh]">
-            <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-teal-700 text-white">
+                <div className="rounded-lg bg-teal-700 p-1.5 text-white">
                   <Briefcase className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">Apply for Myself</h3>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    Apply for Myself
+                  </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">For {mandate.title}</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setIsSelfApplyModalOpen(false)}
-                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 p-1 cursor-pointer"
+                className="cursor-pointer p-1 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                aria-label="Close modal"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto space-y-4">
+            <div className="space-y-4 overflow-y-auto p-6">
               {selfApplySuccess ? (
-                <div className="py-8 text-center flex flex-col items-center">
-                  <div className="h-16 w-16 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mb-4">
+                <div className="flex flex-col items-center py-8 text-center">
+                  <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400">
                     <CheckCircle2 className="h-8 w-8" />
                   </div>
-                  <h4 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-1">Application Submitted!</h4>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 text-center max-w-sm mb-5">
-                    Your application has been received by {mandate.organization.name}. You can track interview progress and updates in My Applications.
+                  <h4 className="mb-1 text-lg font-bold text-slate-900 dark:text-slate-100">
+                    Application Submitted!
+                  </h4>
+                  <p className="mb-5 max-w-sm text-center text-sm text-slate-500 dark:text-slate-400">
+                    Your application has been received by {mandate.organization.name}. You can track
+                    interview progress and updates in My Applications.
                   </p>
                   <div className="flex items-center gap-3">
                     <Button
                       onClick={() => router.push("/recruiter/applications")}
-                      className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+                      className="cursor-pointer bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800"
                     >
                       View in My Applications &rarr;
                     </Button>
                     <Button
                       variant="outline"
                       onClick={() => setIsSelfApplyModalOpen(false)}
-                      className="text-xs font-semibold cursor-pointer"
+                      className="cursor-pointer text-xs font-semibold"
                     >
                       Done
                     </Button>
@@ -1047,21 +1136,20 @@ export default function RecruiterMandateDetail() {
                 </div>
               ) : (
                 <form onSubmit={handleSelfApplySubmit} className="space-y-4">
-                  {/* Resume status or upload */}
-                  <div className="p-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2.5">
+                  <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                         <FileText className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
                         My Resume
                       </span>
                       {myProfileCandidate?.resumeUrl && (
-                        <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
+                        <span className="flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400">
                           <Check className="h-3 w-3" /> Attached from Profile
                         </span>
                       )}
                     </div>
 
-                    <div className="border border-dashed border-slate-300 dark:border-slate-700 hover:border-teal-400 rounded-lg p-3 bg-white dark:bg-slate-900 text-center transition-colors">
+                    <div className="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-center transition-colors hover:border-teal-400 dark:border-slate-700 dark:bg-slate-900">
                       <input
                         type="file"
                         id="self-apply-resume-upload"
@@ -1072,12 +1160,12 @@ export default function RecruiterMandateDetail() {
                       />
                       <label
                         htmlFor="self-apply-resume-upload"
-                        className="cursor-pointer flex flex-col items-center justify-center gap-1"
+                        className="flex cursor-pointer flex-col items-center justify-center gap-1"
                       >
                         {isParsingSelfResume ? (
-                          <div className="flex items-center gap-1.5 text-xs text-teal-600 dark:text-teal-400 font-medium py-1">
+                          <div className="flex items-center gap-1.5 py-1 text-xs font-medium text-teal-600 dark:text-teal-400">
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Extracting resume text & calculating AI fit...
+                            Extracting resume text &amp; calculating AI fit...
                           </div>
                         ) : (
                           <>
@@ -1097,7 +1185,7 @@ export default function RecruiterMandateDetail() {
                         {myCandidateSkills.slice(0, 6).map((skill, idx) => (
                           <span
                             key={idx}
-                            className="text-[10px] bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 px-1.5 py-0.5 rounded font-medium"
+                            className="rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
                           >
                             {skill}
                           </span>
@@ -1111,31 +1199,39 @@ export default function RecruiterMandateDetail() {
                     )}
                   </div>
 
-                  {/* AI Preflight Match Score for recruiter self-apply */}
+                  {selfPreflightLoading && (
+                    <div className="flex items-center gap-2 rounded-xl border border-purple-200 bg-purple-50/40 px-4 py-3 text-xs text-purple-700 dark:border-purple-800 dark:bg-purple-950/30 dark:text-purple-300">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Evaluating AI match for your profile...
+                    </div>
+                  )}
+
                   {selfPreflightResult && (
-                    <div className="p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-purple-950/30 space-y-2">
+                    <div className="space-y-2 rounded-xl border border-purple-200 bg-purple-50/50 p-4 dark:border-purple-800 dark:bg-purple-950/30">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-purple-950 dark:text-purple-100 flex items-center gap-1">
+                        <span className="flex items-center gap-1 text-xs font-bold text-purple-950 dark:text-purple-100">
                           <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
                           AI Match Fit: {selfPreflightResult.matchScore}%
                         </span>
-                        <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                        <span className="rounded border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase text-purple-700 dark:border-purple-800 dark:bg-slate-900 dark:text-purple-300">
                           {selfPreflightResult.verdict.replace("_", " ")}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                         {selfPreflightResult.aiSummary}
                       </p>
                     </div>
                   )}
 
-                  {/* Note / Cover Letter */}
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                      Cover Note to Hiring Manager <span className="text-slate-400 dark:text-slate-500 font-normal">(Optional)</span>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      Cover Note to Hiring Manager{" "}
+                      <span className="font-normal text-slate-400 dark:text-slate-500">
+                        (Optional)
+                      </span>
                     </label>
                     <textarea
-                      className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-[90px]"
+                      className="flex min-h-[90px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                       placeholder="Highlight your engineering/professional experience, availability, or reason for applying..."
                       value={selfApplyCoverLetter}
                       onChange={(e) => setSelfApplyCoverLetter(e.target.value)}
@@ -1143,7 +1239,7 @@ export default function RecruiterMandateDetail() {
                   </div>
 
                   {selfApplyError && (
-                    <div className="p-3 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-sm rounded-lg border border-red-100 dark:border-red-900/60">
+                    <div className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-600 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400">
                       {selfApplyError}
                     </div>
                   )}
@@ -1151,12 +1247,12 @@ export default function RecruiterMandateDetail() {
                   <Button
                     type="submit"
                     disabled={selfApplySubmitting || isParsingSelfResume}
-                    className="w-full bg-emerald-700 hover:bg-emerald-800 text-white mt-2 font-semibold cursor-pointer"
+                    className="mt-2 w-full cursor-pointer bg-emerald-700 font-semibold text-white hover:bg-emerald-800"
                   >
                     {selfApplySubmitting ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
-                      <Send className="h-4 w-4 mr-2" />
+                      <Send className="mr-2 h-4 w-4" />
                     )}
                     {selfApplySubmitting ? "Submitting Application..." : "Submit My Application"}
                   </Button>
