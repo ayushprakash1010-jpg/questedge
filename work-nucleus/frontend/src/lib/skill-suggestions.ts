@@ -1,0 +1,335 @@
+export interface BasicSkillOption {
+  id: string;
+  name: string;
+  category?: string;
+  industry?: string | null;
+}
+
+const AMBIGUOUS_CASE_SENSITIVE_SKILLS = new Set(["go", "r", "rust", "swift", "jest", "sales"]);
+
+const ROLE_SKILL_HINTS: Array<{ pattern: RegExp; skills: string[] }> = [
+  {
+    pattern: /\b(hr|human\s+resources?|hrbp|people\s+ops|talent\s+acquisition|recruiter|recruiting|staffing|payroll)\b/i,
+    skills: [
+      "Human Resources",
+      "Talent Acquisition",
+      "Candidate Sourcing",
+      "Employee Relations",
+      "Payroll & Compensation",
+      "HRIS Systems",
+      "Campus Recruitment",
+      "Performance Management",
+      "Conflict Resolution",
+    ],
+  },
+  {
+    pattern: /\b(frontend|front[- ]end|react|next\.?js|angular|vue|ui\s+developer|web\s+developer)\b/i,
+    skills: [
+      "React",
+      "TypeScript",
+      "JavaScript",
+      "Next.js",
+      "HTML/CSS",
+      "Tailwind CSS",
+      "REST API Design",
+    ],
+  },
+  {
+    pattern: /\b(backend|back[- ]end|node\.?js|nestjs|express|api\s+engineer|server[- ]side)\b/i,
+    skills: [
+      "Node.js",
+      "TypeScript",
+      "PostgreSQL",
+      "REST API Design",
+      "Microservices Architecture",
+      "Docker",
+      "System Design",
+      "Redis",
+    ],
+  },
+  {
+    pattern: /\b(full[- ]?stack)\b/i,
+    skills: [
+      "React",
+      "TypeScript",
+      "Node.js",
+      "PostgreSQL",
+      "Next.js",
+      "REST API Design",
+      "Docker",
+      "AWS",
+    ],
+  },
+  {
+    pattern: /\b(java|spring\s+boot)\b/i,
+    skills: ["Java", "Spring Boot", "Microservices Architecture", "SQL", "PostgreSQL", "Docker", "REST API Design"],
+  },
+  {
+    pattern: /\b(python|django|fastapi)\b/i,
+    skills: ["Python", "Django", "FastAPI", "PostgreSQL", "REST API Design", "Docker"],
+  },
+  {
+    pattern: /\b(\.net|dotnet|c#|asp\.net)\b/i,
+    skills: [".NET", "C#", "SQL", "REST API Design", "Azure", "Microservices Architecture"],
+  },
+  {
+    pattern: /\b(php|laravel)\b/i,
+    skills: ["PHP", "Laravel", "MySQL", "REST API Design", "JavaScript", "Git"],
+  },
+  {
+    pattern: /\b(mobile|flutter|react\s+native|ios|android|kotlin|swift)\b/i,
+    skills: ["React Native", "Flutter", "TypeScript", "Swift", "Kotlin", "REST API Design"],
+  },
+  {
+    pattern: /\b(devops|sre|site\s+reliability|cloud\s+engineer|platform\s+engineer|infrastructure)\b/i,
+    skills: ["AWS", "Docker", "Kubernetes", "CI/CD", "Terraform", "Linux", "DevOps"],
+  },
+  {
+    pattern: /\b(qa|quality\s+assurance|sdet|test\s+engineer|automation\s+test|selenium|playwright)\b/i,
+    skills: ["Automation Testing / QA", "Playwright", "Selenium", "Jest", "CI/CD", "REST API Design"],
+  },
+  {
+    pattern: /\b(data\s+scientist|machine\s+learning|ai\s+engineer|ml\s+engineer|nlp|llm|generative\s+ai)\b/i,
+    skills: [
+      "Python",
+      "Machine Learning",
+      "Generative AI / LLMs",
+      "Natural Language Processing (NLP)",
+      "PyTorch",
+      "TensorFlow",
+      "SQL",
+    ],
+  },
+  {
+    pattern: /\b(data\s+analyst|business\s+analyst|analytics|bi\s+developer|power\s+bi|tableau)\b/i,
+    skills: ["SQL", "Data Analysis", "Power BI", "Tableau", "Advanced Excel", "Python", "Business Analysis"],
+  },
+  {
+    pattern: /\b(data\s+engineer|etl|snowflake|spark|big\s+data)\b/i,
+    skills: ["Python", "SQL", "Data Engineering / ETL", "Apache Spark", "Snowflake", "AWS", "Apache Kafka"],
+  },
+  {
+    pattern: /\b(product\s+manager|product\s+owner|apm|program\s+manager|project\s+manager|scrum\s+master)\b/i,
+    skills: [
+      "Product Management",
+      "Project Management",
+      "Agile/Scrum",
+      "Stakeholder Management",
+      "Data Analysis",
+      "Cross-Functional Collaboration",
+    ],
+  },
+  {
+    pattern: /\b(designer|ui\/ux|ux|ui|product\s+design|graphic\s+design)\b/i,
+    skills: ["Figma", "UX/UI Design", "Design Systems", "User Research", "Canva", "Cross-Functional Collaboration"],
+  },
+  {
+    pattern: /\b(sales|business\s+development|bdm|bde|account\s+executive|account\s+manager|revenue|inside\s+sales)\b/i,
+    skills: [
+      "B2B Sales",
+      "Business Development",
+      "Lead Generation",
+      "Account Management",
+      "Negotiation",
+      "CRM (Salesforce)",
+      "Verbal Communication",
+    ],
+  },
+  {
+    pattern: /\b(marketing|seo|sem|growth|content\s+creator|social\s+media|brand|performance\s+marketing|copywriter)\b/i,
+    skills: [
+      "Content Marketing",
+      "Social Media Marketing",
+      "SEO/SEM",
+      "Performance Marketing",
+      "Google Analytics",
+      "Google Ads / Meta Ads",
+      "Brand Strategy",
+      "Copywriting",
+      "Canva",
+    ],
+  },
+  {
+    pattern: /\b(finance|accountant|accounting|chartered\s+accountant|tax|audit|controller|cfo|financial\s+analyst)\b/i,
+    skills: [
+      "Financial Accounting",
+      "Financial Modeling",
+      "Tax Planning",
+      "Audit & Assurance",
+      "Regulatory Compliance",
+      "Risk Assessment",
+      "Advanced Excel",
+    ],
+  },
+  {
+    pattern: /\b(operations|supply\s+chain|logistics|procurement|inventory|warehouse|manufacturing|plant)\b/i,
+    skills: [
+      "Operations Management",
+      "Supply Chain Management",
+      "Production Planning",
+      "Quality Control",
+      "ERP Systems (SAP)",
+      "Stakeholder Management",
+    ],
+  },
+  {
+    pattern: /\b(customer\s+success|customer\s+support|client\s+success|client\s+relations)\b/i,
+    skills: ["Customer Success", "Verbal Communication", "Written Communication", "Conflict Resolution", "CRM (Salesforce)"],
+  },
+  {
+    pattern: /\b(legal|counsel|compliance|contracts|advocate)\b/i,
+    skills: ["Legal & Contracts", "Regulatory Compliance", "Negotiation", "Risk Assessment", "Written Communication"],
+  },
+];
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildAliases(skillName: string): string[] {
+  const aliases = new Set<string>([skillName]);
+  const parenRemoved = skillName.replace(/\([^)]*\)/g, "").trim();
+  if (parenRemoved && parenRemoved.length >= 2) aliases.add(parenRemoved);
+
+  const parenMatches = skillName.match(/\(([^)]+)\)/g);
+  if (parenMatches) {
+    for (const raw of parenMatches) {
+      const inner = raw.slice(1, -1).trim();
+      if (inner.length >= 2) aliases.add(inner);
+    }
+  }
+
+  for (const part of skillName.split(/[\/,&]/)) {
+    const cleaned = part.replace(/[()]/g, "").trim();
+    if (cleaned.length >= 3) aliases.add(cleaned);
+  }
+
+  return Array.from(aliases);
+}
+
+function textContainsAlias(
+  text: string,
+  textLower: string,
+  alias: string,
+  caseSensitive: boolean,
+): boolean {
+  const target = caseSensitive ? alias : alias.toLowerCase();
+  const source = caseSensitive ? text : textLower;
+  if (!target) return false;
+
+  const escaped = escapeRegex(target);
+  const regex = new RegExp(`(?:^|[^a-zA-Z0-9])${escaped}(?=$|[^a-zA-Z0-9])`);
+  return regex.test(source);
+}
+
+/**
+ * Computes context-aware mandatory/preferred skill suggestions from Job Title,
+ * Department, and Job Description text combined with any AI-returned candidates.
+ */
+export function getContextualSkillSuggestions({
+  title = "",
+  department = "",
+  description = "",
+  catalog,
+  selected = [],
+  aiSuggested = [],
+  limit = 8,
+}: {
+  title?: string;
+  department?: string;
+  description?: string;
+  catalog: BasicSkillOption[];
+  selected?: string[];
+  aiSuggested?: string[];
+  limit?: number;
+}): string[] {
+  const cleanTitle = title.trim();
+  const cleanDept = department.trim();
+  const cleanDesc = description.trim();
+  if (!cleanTitle && !cleanDept && !cleanDesc && aiSuggested.length === 0) {
+    return [];
+  }
+
+  const selectedSet = new Set(selected.map((s) => s.trim().toLowerCase()));
+  const catalogByLower = new Map<string, BasicSkillOption>();
+  for (const item of catalog) {
+    catalogByLower.set(item.name.trim().toLowerCase(), item);
+  }
+
+  const scored = new Map<string, { name: string; score: number; order: number }>();
+  let orderCounter = 0;
+
+  const bump = (rawName: string, delta: number) => {
+    const trimmed = rawName.trim();
+    if (!trimmed) return;
+    const lower = trimmed.toLowerCase();
+    if (selectedSet.has(lower)) return;
+
+    const canonical = catalogByLower.get(lower)?.name ?? trimmed;
+    const key = canonical.toLowerCase();
+    const existing = scored.get(key);
+    if (existing) {
+      existing.score += delta;
+    } else {
+      scored.set(key, { name: canonical, score: delta, order: orderCounter++ });
+    }
+  };
+
+  // 1. AI-extracted/suggested skills get highest priority
+  for (const aiSkill of aiSuggested) {
+    bump(aiSkill, 100);
+  }
+
+  const titleAndDept = `${cleanTitle} ${cleanDept}`.trim();
+  const titleLower = cleanTitle.toLowerCase();
+  const deptLower = cleanDept.toLowerCase();
+  const descLower = cleanDesc.toLowerCase();
+
+  // 2. Role & department preset matches (helps immediately as soon as title is typed)
+  if (titleAndDept || cleanDesc) {
+    for (const rule of ROLE_SKILL_HINTS) {
+      if (titleAndDept && rule.pattern.test(titleAndDept)) {
+        rule.skills.forEach((skill, idx) => {
+          bump(skill, 40 - idx);
+        });
+      } else if (cleanDesc && rule.pattern.test(cleanDesc)) {
+        rule.skills.slice(0, 5).forEach((skill, idx) => {
+          bump(skill, 18 - idx);
+        });
+      }
+    }
+  }
+
+  // 3. Direct catalog mentions inside Title, Department, or JD text
+  for (const option of catalog) {
+    const lowerName = option.name.trim().toLowerCase();
+    if (selectedSet.has(lowerName)) continue;
+
+    const caseSensitive = AMBIGUOUS_CASE_SENSITIVE_SKILLS.has(lowerName);
+    const aliases = buildAliases(option.name);
+    let score = 0;
+
+    for (const alias of aliases) {
+      const aliasCaseSensitive =
+        caseSensitive || AMBIGUOUS_CASE_SENSITIVE_SKILLS.has(alias.toLowerCase());
+      if (cleanTitle && textContainsAlias(cleanTitle, titleLower, alias, aliasCaseSensitive)) {
+        score = Math.max(score, 55);
+      }
+      if (cleanDesc && textContainsAlias(cleanDesc, descLower, alias, aliasCaseSensitive)) {
+        score = Math.max(score, 32);
+      }
+      if (cleanDept && textContainsAlias(cleanDept, deptLower, alias, aliasCaseSensitive)) {
+        score = Math.max(score, 22);
+      }
+    }
+
+    if (score > 0) {
+      bump(option.name, score);
+    }
+  }
+
+  return Array.from(scored.values())
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, limit)
+    .map((entry) => entry.name);
+}

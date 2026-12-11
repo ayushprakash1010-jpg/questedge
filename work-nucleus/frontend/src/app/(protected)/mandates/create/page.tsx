@@ -302,6 +302,15 @@ function SkillTagInput({
   onChange,
   hint,
   placeholder = "Search or type a skill and press Enter",
+  contextTitle,
+  contextDepartment,
+  contextDescription,
+  aiSuggestedSkills,
+  showRoleSuggestions = false,
+  showSuggestionPanel = false,
+  onRequestAiSuggestions,
+  aiSuggestLoading = false,
+  aiSuggestDisabled = false,
 }: {
   label: string;
   required?: boolean;
@@ -309,6 +318,15 @@ function SkillTagInput({
   onChange: (s: string[]) => void;
   hint?: string;
   placeholder?: string;
+  contextTitle?: string;
+  contextDepartment?: string;
+  contextDescription?: string;
+  aiSuggestedSkills?: string[];
+  showRoleSuggestions?: boolean;
+  showSuggestionPanel?: boolean;
+  onRequestAiSuggestions?: () => void;
+  aiSuggestLoading?: boolean;
+  aiSuggestDisabled?: boolean;
 }) {
   return (
     <FormField label={label} required={required} hint={hint}>
@@ -319,6 +337,15 @@ function SkillTagInput({
         hasWarningBorder={Boolean(required && skills.length === 0)}
         placeholder={placeholder}
         ariaLabel={label}
+        contextTitle={contextTitle}
+        contextDepartment={contextDepartment}
+        contextDescription={contextDescription}
+        aiSuggestedSkills={aiSuggestedSkills}
+        showRoleSuggestions={showRoleSuggestions}
+        showSuggestionPanel={showSuggestionPanel}
+        onRequestAiSuggestions={onRequestAiSuggestions}
+        aiSuggestLoading={aiSuggestLoading}
+        aiSuggestDisabled={aiSuggestDisabled}
       />
     </FormField>
   );
@@ -706,12 +733,15 @@ function CreateMandateContent() {
     setJobDescriptionFileName("");
     setHasGeneratedOnce(false);
     setPreviousDescription(null);
+    setAiSuggestedSkills([]);
     toast.info("Cleared unsaved draft.");
   };
 
   const [aiPrompt, setAiPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [isDraftingJd, setIsDraftingJd] = useState(false);
+  const [isSuggestingSkills, setIsSuggestingSkills] = useState(false);
+  const [aiSuggestedSkills, setAiSuggestedSkills] = useState<string[]>([]);
   const [previousDescription, setPreviousDescription] = useState<string | null>(null);
   const isAiBusy = isGenerating || isReadingJobDescription || isDraftingJd;
 
@@ -906,6 +936,15 @@ function CreateMandateContent() {
       }
       setPreviousDescription(snapshot);
       update("description", cleanedJd);
+      if (Array.isArray(data?.suggestedSkills) && data.suggestedSkills.length > 0) {
+        const cleanSuggested = data.suggestedSkills
+          .filter((s: unknown): s is string => typeof s === "string")
+          .map((s: string) => s.trim())
+          .filter(Boolean);
+        if (cleanSuggested.length > 0) {
+          setAiSuggestedSkills(cleanSuggested);
+        }
+      }
       toast.success(
         hasExistingNotes
           ? "Job description polished! Review or undo anytime."
@@ -915,6 +954,54 @@ function CreateMandateContent() {
       toast.error(err?.message || "Failed to draft job description");
     } finally {
       setIsDraftingJd(false);
+    }
+  };
+
+  const handleSuggestSkillsWithAi = async () => {
+    if (isSuggestingSkills) return;
+    if (!form.title.trim() && !form.description.trim()) {
+      toast.info("Enter a Job Title or Job Description first to suggest skills.");
+      return;
+    }
+
+    setIsSuggestingSkills(true);
+    try {
+      const prompt = [
+        "[QUESTEDGE_SKILL_SUGGESTIONS_REQUEST]",
+        `Title: ${form.title.trim() || "Open Role"}`,
+        form.department.trim() ? `Department: ${form.department.trim()}` : "",
+        form.description.trim()
+          ? `<existing_notes>\n${form.description.trim().slice(0, 6000)}\n</existing_notes>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const res = await fetch("/api/mandates/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+      if (!res.ok) {
+        throw new Error("Could not suggest skills right now");
+      }
+      const data = await res.json();
+      const cleanSuggested = Array.isArray(data?.suggestedSkills)
+        ? data.suggestedSkills
+            .filter((s: unknown): s is string => typeof s === "string")
+            .map((s: string) => s.trim())
+            .filter(Boolean)
+        : [];
+      if (cleanSuggested.length === 0) {
+        toast.info("No extra AI skills found beyond catalog matches.");
+        return;
+      }
+      setAiSuggestedSkills(cleanSuggested);
+      toast.success("Skill suggestions updated from Job Title & JD!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to suggest skills");
+    } finally {
+      setIsSuggestingSkills(false);
     }
   };
 
@@ -1571,9 +1658,18 @@ function CreateMandateContent() {
                   required
                   skills={form.mandatorySkills}
                   onChange={(s) => update("mandatorySkills", s)}
+                  contextTitle={form.title}
+                  contextDepartment={form.department}
+                  contextDescription={form.description}
+                  aiSuggestedSkills={aiSuggestedSkills}
+                  showRoleSuggestions
+                  showSuggestionPanel
+                  onRequestAiSuggestions={handleSuggestSkillsWithAi}
+                  aiSuggestLoading={isSuggestingSkills}
+                  aiSuggestDisabled={!form.title.trim() && !form.description.trim()}
                   hint={
                     form.mandatorySkills.length === 0
-                      ? "Add at least 1 required skill (search catalog or type & press Enter)"
+                      ? "Pick from role suggestions below, search catalog, or type & press Enter"
                       : "Candidates must have these skills"
                   }
                 />
@@ -1662,6 +1758,11 @@ function CreateMandateContent() {
                     label="Preferred Skills"
                     skills={form.preferredSkills}
                     onChange={(s) => update("preferredSkills", s)}
+                    contextTitle={form.title}
+                    contextDepartment={form.department}
+                    contextDescription={form.description}
+                    aiSuggestedSkills={aiSuggestedSkills}
+                    showRoleSuggestions
                     hint="Nice-to-have — not required"
                   />
                 </AccordionSection>

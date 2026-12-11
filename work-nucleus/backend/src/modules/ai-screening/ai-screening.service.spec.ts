@@ -61,4 +61,35 @@ describe('AiScreeningService inline JD drafting', () => {
     expect(res.description).toContain('• Own design system components');
     expect(res.description).toContain('• Partner with engineering leads');
   });
+
+  it('returns context-aware suggestedSkills when drafting inline JD or requesting skill suggestions', async () => {
+    const service = createService();
+
+    const inlineRes = await service.generateMandate(
+      [
+        '[QUESTEDGE_INLINE_JD_REQUEST]',
+        '<role_context>',
+        'Title: Assistant HR Manager',
+        'Department: Human Resources',
+        '</role_context>',
+      ].join('\n'),
+    );
+    expect(inlineRes.suggestedSkills).toEqual(
+      expect.arrayContaining(['Human Resources', 'Talent Acquisition', 'Employee Relations']),
+    );
+
+    const skillRes = await service.generateMandate(
+      [
+        '[QUESTEDGE_SKILL_SUGGESTIONS_REQUEST]',
+        'Title: HR Executive',
+        'Department: Human Resources',
+        '<existing_notes>',
+        'Manage campus recruitment, onboarding, payroll, and employee relations.',
+        '</existing_notes>',
+      ].join('\n'),
+    );
+    expect(skillRes.suggestedSkills).toEqual(
+      expect.arrayContaining(['Human Resources', 'Talent Acquisition', 'Payroll & Compensation']),
+    );
+  });
 });
