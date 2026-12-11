@@ -444,9 +444,23 @@ export default function RecruiterProfilePage() {
               </p>
             </div>
             {resumeUrl ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-800">
-                <Check className="h-3.5 w-3.5" /> Resume Active
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.open(
+                      `/resume-viewer?myResume=true&scope=recruiter&name=${encodeURIComponent(form.name || "Scout")}`,
+                      "_blank",
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 dark:text-teal-300 bg-white dark:bg-slate-900 hover:bg-teal-50 dark:hover:bg-teal-950/40 px-2.5 py-1 rounded-full border border-teal-200 dark:border-teal-800 transition-colors"
+                >
+                  <ExternalLink className="h-3 w-3" /> Preview
+                </button>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-800">
+                  <Check className="h-3.5 w-3.5" /> Resume Active
+                </span>
+              </div>
             ) : pendingResumeFile ? (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 px-2.5 py-1 rounded-full border border-teal-200 dark:border-teal-800">
                 <FileText className="h-3.5 w-3.5" /> Ready to upload on Save

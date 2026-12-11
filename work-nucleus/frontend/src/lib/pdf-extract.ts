@@ -27,13 +27,22 @@ export function isSupportedResumeFile(file: File | null | undefined): boolean {
 }
 
 /**
+ * Extracts readable text from a .docx ArrayBuffer client-side using mammoth.
+ */
+export async function extractTextFromDocxBuffer(
+  arrayBuffer: ArrayBuffer,
+): Promise<string> {
+  const mammoth = await import("mammoth/mammoth.browser.js");
+  const result = await mammoth.extractRawText({ arrayBuffer });
+  return String(result?.value || "").replace(/\u0000/g, "").trim();
+}
+
+/**
  * Extracts readable text from a .docx file client-side using mammoth.
  */
 export async function extractTextFromDocx(file: File): Promise<string> {
-  const mammoth = await import("mammoth/mammoth.browser.js");
   const arrayBuffer = await file.arrayBuffer();
-  const result = await mammoth.extractRawText({ arrayBuffer });
-  return String(result?.value || "").replace(/\u0000/g, "").trim();
+  return extractTextFromDocxBuffer(arrayBuffer);
 }
 
 /**
