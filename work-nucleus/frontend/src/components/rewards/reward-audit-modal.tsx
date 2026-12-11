@@ -75,29 +75,29 @@ export function RewardAuditModal({
     >
       <div
         ref={containerRef}
-        className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600">
+            <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <h2
                 id="audit-modal-title"
-                className="text-lg font-bold text-slate-900"
+                className="text-lg font-bold text-slate-900 dark:text-slate-100"
               >
                 Immutable Audit Trail & Cryptographic Proof
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 SOC 2 SC-12 Tamper-Evident SHA-256 Ledger
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -108,17 +108,17 @@ export function RewardAuditModal({
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-16 gap-3">
-              <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
-              <p className="text-sm text-slate-500">
+              <Loader2 className="w-8 h-8 animate-spin text-emerald-600 dark:text-emerald-400" />
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 Verifying cryptographic hash chain & fetching logs...
               </p>
             </div>
           ) : error ? (
-            <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-start gap-3">
+            <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 text-sm flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">Verification Error</p>
-                <p className="text-xs text-red-600 mt-1">{error}</p>
+                <p className="text-xs text-red-600 dark:text-red-400 mt-1">{error}</p>
               </div>
             </div>
           ) : data ? (
@@ -127,15 +127,15 @@ export function RewardAuditModal({
               <div
                 className={`p-4 rounded-xl border flex items-start justify-between gap-4 ${
                   data.securityChain?.chainIntact
-                    ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
-                    : "bg-red-50/70 border-red-200 text-red-900"
+                    ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
+                    : "bg-red-50/70 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200"
                 }`}
               >
                 <div className="flex items-start gap-3">
                   {data.securityChain?.chainIntact ? (
-                    <CheckCircle2 className="w-6 h-6 text-emerald-600 flex-shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
                   ) : (
-                    <ShieldAlert className="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5" />
+                    <ShieldAlert className="w-6 h-6 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
                   )}
                   <div>
                     <h3 className="font-bold text-sm">
@@ -153,8 +153,8 @@ export function RewardAuditModal({
                 <span
                   className={`text-[10px] font-mono px-2 py-1 rounded-md uppercase font-bold tracking-wider ${
                     data.securityChain?.chainIntact
-                      ? "bg-emerald-200/60 text-emerald-800"
-                      : "bg-red-200/60 text-red-800"
+                      ? "bg-emerald-200/60 text-emerald-800 dark:text-emerald-300"
+                      : "bg-red-200/60 text-red-800 dark:text-red-300"
                   }`}
                 >
                   SHA-256 Validated
@@ -162,38 +162,38 @@ export function RewardAuditModal({
               </div>
 
               {/* Reward Snapshot */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-100 dark:border-slate-800 text-xs">
                 <div>
-                  <span className="text-slate-400 font-medium block">Amount</span>
-                  <span className="font-bold text-slate-800 text-sm">
+                  <span className="text-slate-400 dark:text-slate-500 font-medium block">Amount</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 text-sm">
                     ₹{Number(data.rewardAmount).toLocaleString("en-IN")}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-medium block">Status</span>
+                  <span className="text-slate-400 dark:text-slate-500 font-medium block">Status</span>
                   <span
                     className={`inline-block font-semibold px-2 py-0.5 rounded text-[10px] ${
                       data.status === "PAID" || data.status === "APPROVED"
-                        ? "bg-emerald-100 text-emerald-800"
+                        ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300"
                         : data.status === "DISPUTED"
-                        ? "bg-amber-100 text-amber-800"
+                        ? "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300"
                         : data.status === "CANCELLED"
-                        ? "bg-red-100 text-red-800"
-                        : "bg-indigo-100 text-indigo-800"
+                        ? "bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300"
+                        : "bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300"
                     }`}
                   >
                     {data.status}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-medium block">Talent Scout</span>
-                  <span className="font-semibold text-slate-800 truncate block">
+                  <span className="text-slate-400 dark:text-slate-500 font-medium block">Talent Scout</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
                     {data.recruiterName || "Talent Scout"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-medium block">Candidate</span>
-                  <span className="font-semibold text-slate-800 truncate block">
+                  <span className="text-slate-400 dark:text-slate-500 font-medium block">Candidate</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
                     {data.candidateName || "Candidate"}
                   </span>
                 </div>
@@ -201,20 +201,20 @@ export function RewardAuditModal({
 
               {/* Active Dispute Details (if any) */}
               {data.dispute && (
-                <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200 space-y-2 text-xs">
+                <div className="p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-amber-900 flex items-center gap-1.5">
-                      <AlertTriangle className="w-4 h-4 text-amber-600" />
+                    <span className="font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                       Dispute Case: {data.dispute.reason}
                     </span>
-                    <span className="font-semibold bg-amber-200 text-amber-900 px-2 py-0.5 rounded text-[10px]">
+                    <span className="font-semibold bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded text-[10px]">
                       {data.dispute.status}
                     </span>
                   </div>
-                  <p className="text-amber-800">{data.dispute.details}</p>
+                  <p className="text-amber-800 dark:text-amber-300">{data.dispute.details}</p>
                   {data.dispute.evidenceUrls?.length > 0 && (
                     <div className="pt-1">
-                      <span className="text-amber-700 font-medium">Evidence Documents: </span>
+                      <span className="text-amber-700 dark:text-amber-400 font-medium">Evidence Documents: </span>
                       <div className="flex flex-wrap gap-2 mt-1">
                         {data.dispute.evidenceUrls.map((url: string, i: number) => (
                           <a
@@ -222,7 +222,7 @@ export function RewardAuditModal({
                             href={url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] text-amber-900 underline hover:text-amber-700"
+                            className="inline-flex items-center gap-1 text-[11px] text-amber-900 dark:text-amber-200 underline hover:text-amber-700 dark:hover:text-amber-300"
                           >
                             <FileText className="w-3 h-3" /> Proof #{i + 1}
                           </a>
@@ -231,8 +231,8 @@ export function RewardAuditModal({
                     </div>
                   )}
                   {data.dispute.resolution && (
-                    <div className="mt-2 pt-2 border-t border-amber-200 text-amber-900 bg-white/60 p-2.5 rounded-lg">
-                      <span className="font-bold text-emerald-800 block">
+                    <div className="mt-2 pt-2 border-t border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 bg-white/60 dark:bg-slate-900/60 p-2.5 rounded-lg">
+                      <span className="font-bold text-emerald-800 dark:text-emerald-300 block">
                         Resolution: {data.dispute.resolution.decision}
                       </span>
                       <p className="mt-0.5">{data.dispute.resolution.resolutionNotes}</p>
@@ -243,7 +243,7 @@ export function RewardAuditModal({
 
               {/* Chronological Event History */}
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5" />
                   Chronological Transaction Log
                 </h4>
@@ -251,22 +251,22 @@ export function RewardAuditModal({
                   <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                     {data.history.map((ev: any, idx: number) => (
                       <div key={idx} className="relative text-xs">
-                        <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-indigo-500 ring-4 ring-white" />
+                        <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-white dark:ring-slate-900" />
                         <div className="flex items-baseline justify-between">
-                          <span className="font-bold text-slate-800">
+                          <span className="font-bold text-slate-800 dark:text-slate-200">
                             {ev.action?.replace(/_/g, " ")}
                           </span>
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[10px] text-slate-400 dark:text-slate-500">
                             {new Date(ev.timestamp).toLocaleString()}
                           </span>
                         </div>
                         {ev.reason && (
-                          <p className="text-slate-500 mt-0.5">
+                          <p className="text-slate-500 dark:text-slate-400 mt-0.5">
                             Reason: {ev.reason}
                           </p>
                         )}
                         {ev.decision && (
-                          <p className="text-emerald-700 font-medium mt-0.5">
+                          <p className="text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">
                             Decision: {ev.decision}
                           </p>
                         )}
@@ -274,7 +274,7 @@ export function RewardAuditModal({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-400 italic">
+                  <p className="text-xs text-slate-400 dark:text-slate-500 italic">
                     No custom dispute history recorded.
                   </p>
                 )}
@@ -283,7 +283,7 @@ export function RewardAuditModal({
               {/* Cryptographic Hash Blocks */}
               {data.securityChain?.entries?.length > 0 && (
                 <div className="space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
                     <Hash className="w-3.5 h-3.5" />
                     Cryptographic Ledger Hash Blocks
                   </h4>
@@ -293,16 +293,16 @@ export function RewardAuditModal({
                         key={b.id}
                         className="bg-slate-900 text-slate-300 p-3 rounded-lg font-mono text-[10px] space-y-1"
                       >
-                        <div className="flex items-center justify-between text-indigo-400">
+                        <div className="flex items-center justify-between text-teal-300">
                           <span>{b.payload?.action || b.eventType}</span>
-                          <span className="text-slate-500">
+                          <span className="text-slate-500 dark:text-slate-400">
                             {new Date(b.createdAt).toLocaleTimeString()}
                           </span>
                         </div>
                         <div className="truncate text-emerald-400">
                           hash: {b.hash}
                         </div>
-                        <div className="truncate text-slate-500">
+                        <div className="truncate text-slate-500 dark:text-slate-400">
                           prev: {b.prevHash || "0000000000000000000000000000000000000000000000000000000000000000"}
                         </div>
                       </div>
@@ -315,7 +315,7 @@ export function RewardAuditModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-slate-100 bg-slate-50 flex justify-end">
+        <div className="px-6 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex justify-end">
           <button
             onClick={onClose}
             className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 transition-colors"

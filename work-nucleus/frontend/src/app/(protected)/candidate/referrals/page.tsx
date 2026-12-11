@@ -97,7 +97,7 @@ export default function CandidateReferralsPage() {
   const totalActive = consents.length + acceptedReferrals.length;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-16">
       {/* ── Premium Dark Hero Banner ────────────────────────── */}
       <div className="relative overflow-hidden bg-slate-900 px-6 py-10 md:py-14">
         {/* Background Effects */}
@@ -108,7 +108,7 @@ export default function CandidateReferralsPage() {
         <div className="relative mx-auto max-w-4xl">
           <button
             onClick={() => router.push("/candidate/dashboard")}
-            className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-200 mb-5 transition-colors"
+            className="flex items-center gap-1.5 text-sm text-slate-400 dark:text-slate-500 hover:text-slate-200 mb-5 transition-colors"
           >
             <ArrowLeft className="h-4 w-4" /> Back to Dashboard
           </button>
@@ -123,7 +123,7 @@ export default function CandidateReferralsPage() {
               <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-2">
                 My <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">Referrals</span>
               </h1>
-              <p className="text-slate-400 text-sm md:text-base max-w-xl">
+              <p className="text-slate-400 dark:text-slate-500 text-sm md:text-base max-w-xl">
                 Manage consent requests from talent scouts and track the status of top companies you&apos;ve been referred to.
               </p>
             </div>
@@ -147,25 +147,25 @@ export default function CandidateReferralsPage() {
           <div className="flex justify-center py-20">
             <div className="text-center">
               <Loader2 className="h-8 w-8 animate-spin text-emerald-500 mx-auto mb-3" />
-              <p className="text-sm text-slate-400">Loading your referrals...</p>
+              <p className="text-sm text-slate-400 dark:text-slate-500">Loading your referrals...</p>
             </div>
           </div>
         ) : consents.length === 0 && acceptedReferrals.length === 0 ? (
           /* Empty state when truly no referrals exist */
-          <div className="relative overflow-hidden bg-white border border-slate-200 rounded-2xl p-12 md:p-16 text-center shadow-sm">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-50 rounded-full blur-3xl -mr-16 -mt-16 opacity-60" />
-            <div className="absolute bottom-0 left-0 w-40 h-40 bg-teal-50 rounded-full blur-3xl -ml-12 -mb-12 opacity-60" />
+          <div className="relative overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 md:p-16 text-center shadow-sm">
+            <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-50 dark:bg-emerald-950/40 rounded-full blur-3xl -mr-16 -mt-16 opacity-60" />
+            <div className="absolute bottom-0 left-0 w-40 h-40 bg-teal-50 dark:bg-teal-950/40 rounded-full blur-3xl -ml-12 -mb-12 opacity-60" />
             
             <div className="relative">
               <div className="relative mx-auto w-24 h-24 mb-6">
-                <div className="absolute inset-0 bg-emerald-100 rounded-3xl rotate-6 scale-105 opacity-40" />
-                <div className="absolute inset-0 bg-teal-50 rounded-3xl -rotate-3 scale-102 opacity-60" />
-                <div className="relative w-24 h-24 bg-gradient-to-br from-emerald-50 to-teal-50 rounded-3xl flex items-center justify-center border border-emerald-100 shadow-inner">
+                <div className="absolute inset-0 bg-emerald-100 dark:bg-emerald-900/40 rounded-3xl rotate-6 scale-105 opacity-40" />
+                <div className="absolute inset-0 bg-teal-50 dark:bg-teal-950/40 rounded-3xl -rotate-3 scale-102 opacity-60" />
+                <div className="relative w-24 h-24 bg-gradient-to-br from-emerald-50 dark:from-emerald-950/40 to-teal-50 dark:to-teal-950/30 rounded-3xl flex items-center justify-center border border-emerald-100 dark:border-emerald-900/60 shadow-inner">
                   <Users className="h-10 w-10 text-emerald-400" />
                 </div>
               </div>
-              <h3 className="text-xl font-bold text-slate-900 mb-2">No referrals yet</h3>
-              <p className="text-slate-500 mb-8 max-w-sm mx-auto">
+              <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2">No referrals yet</h3>
+              <p className="text-slate-500 dark:text-slate-400 mb-8 max-w-sm mx-auto">
                 When a talent scout refers you to a company, you&apos;ll see their request here to review, accept, and track.
               </p>
 
@@ -177,12 +177,12 @@ export default function CandidateReferralsPage() {
                   { step: "3", label: "Accept & get referred", icon: CheckCircle2 },
                 ].map(({ step, label }, i) => (
                   <div key={step} className="flex items-center gap-3">
-                    {i > 0 && <div className="hidden md:block w-8 h-px bg-slate-200" />}
+                    {i > 0 && <div className="hidden md:block w-8 h-px bg-slate-200 dark:bg-slate-700" />}
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center text-xs font-bold text-emerald-600">
+                      <div className="w-7 h-7 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center text-xs font-bold text-emerald-600 dark:text-emerald-400">
                         {step}
                       </div>
-                      <span className="text-sm text-slate-600 font-medium">{label}</span>
+                      <span className="text-sm text-slate-600 dark:text-slate-400 font-medium">{label}</span>
                     </div>
                   </div>
                 ))}
@@ -202,13 +202,13 @@ export default function CandidateReferralsPage() {
             {consents.length > 0 && (
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                     Pending Consent Requests
-                    <span className="bg-amber-100 text-amber-700 text-xs px-2.5 py-0.5 rounded-full font-semibold">
+                    <span className="bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 text-xs px-2.5 py-0.5 rounded-full font-semibold">
                       {consents.length}
                     </span>
                   </h2>
-                  <span className="text-xs text-slate-500">Requires your approval</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">Requires your approval</span>
                 </div>
 
                 <div className="space-y-4">
@@ -222,28 +222,28 @@ export default function CandidateReferralsPage() {
                     const isResponding = respondingTo === consent.consentToken;
 
                     return (
-                      <div key={consent.id} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow">
+                      <div key={consent.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow">
                         <div className="flex items-start gap-4">
-                          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-xl font-bold text-emerald-600 shrink-0">
+                          <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center text-xl font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
                             {mandate?.organization?.name?.[0] ?? "?"}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-3">
                               <div>
-                                <h3 className="font-bold text-slate-900 text-base">{mandate?.title ?? "Job Opportunity"}</h3>
-                                <div className="flex items-center gap-3 mt-1 text-sm text-slate-500 flex-wrap">
-                                  <span className="flex items-center gap-1 font-medium text-slate-700">
-                                    <Building2 className="h-3.5 w-3.5 text-slate-500" />
+                                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">{mandate?.title ?? "Job Opportunity"}</h3>
+                                <div className="flex items-center gap-3 mt-1 text-sm text-slate-500 dark:text-slate-400 flex-wrap">
+                                  <span className="flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
+                                    <Building2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                                     {mandate?.organization?.name}
                                   </span>
                                   {mandate?.location && (
                                     <span className="flex items-center gap-1">
-                                      <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                                      <MapPin className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
                                       {mandate.location}
                                     </span>
                                   )}
                                   {mandate?.workModel && (
-                                    <span className="bg-slate-100 text-slate-600 text-xs px-2 py-0.5 rounded-full">
+                                    <span className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs px-2 py-0.5 rounded-full">
                                       {mandate.workModel}
                                     </span>
                                   )}
@@ -251,8 +251,8 @@ export default function CandidateReferralsPage() {
                               </div>
                               <span className={`shrink-0 inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border ${
                                 daysLeft <= 2
-                                  ? "bg-red-50 text-red-700 border-red-200"
-                                  : "bg-amber-50 text-amber-700 border-amber-200"
+                                  ? "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800"
+                                  : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
                               }`}>
                                 <Clock className="h-3 w-3" />
                                 {daysLeft === 0 ? "Expires today" : `${daysLeft} days left`}
@@ -265,20 +265,20 @@ export default function CandidateReferralsPage() {
                               className="mt-3"
                             />
 
-                            <div className="mt-3 bg-slate-50 rounded-xl p-3 border border-slate-100">
-                              <p className="text-xs font-semibold text-slate-500 mb-1">Referred by</p>
+                            <div className="mt-3 bg-slate-50 dark:bg-slate-950 rounded-xl p-3 border border-slate-100 dark:border-slate-800">
+                              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Referred by</p>
                               <div className="flex items-center gap-2">
-                                <div className="w-7 h-7 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 font-bold text-xs">
+                                <div className="w-7 h-7 rounded-full bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-teal-300 font-bold text-xs">
                                   {recruiter?.name?.[0] ?? "R"}
                                 </div>
                                 <div>
-                                  <p className="text-sm font-medium text-slate-800">{recruiter?.name}</p>
+                                  <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{recruiter?.name}</p>
                                   {recruiter?.headline && (
-                                    <p className="text-xs text-slate-400">{recruiter.headline}</p>
+                                    <p className="text-xs text-slate-400 dark:text-slate-500">{recruiter.headline}</p>
                                   )}
                                 </div>
                                 {recruiter?.isVerified && (
-                                  <CheckCircle2 className="h-4 w-4 text-sky-500 ml-auto" />
+                                  <CheckCircle2 className="h-4 w-4 text-teal-600 dark:text-teal-400 ml-auto" />
                                 )}
                               </div>
                             </div>
@@ -289,7 +289,7 @@ export default function CandidateReferralsPage() {
                               mandate?.currency,
                             ) && (
                               <div className="mt-3 flex items-center gap-2 text-xs">
-                                <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
+                                <span className="inline-flex items-center rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-400">
                                   {formatCompensationRange(
                                     mandate?.compensationMin,
                                     mandate?.compensationMax,
@@ -304,7 +304,7 @@ export default function CandidateReferralsPage() {
                               <button
                                 disabled={isResponding}
                                 onClick={() => handleRespond(consent.consentToken, false)}
-                                className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 text-sm font-medium transition-colors disabled:opacity-50"
+                                className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/60 hover:text-red-600 dark:hover:text-red-400 text-sm font-medium transition-colors disabled:opacity-50"
                               >
                                 {isResponding ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
                                 Decline
@@ -312,7 +312,7 @@ export default function CandidateReferralsPage() {
                               <button
                                 disabled={isResponding}
                                 onClick={() => handleRespond(consent.consentToken, true)}
-                                className="flex items-center gap-1.5 px-6 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-colors shadow-sm disabled:opacity-50"
+                                className="flex items-center gap-1.5 px-6 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium transition-colors shadow-sm disabled:opacity-50"
                               >
                                 {isResponding ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                                 Accept Referral
@@ -331,15 +331,15 @@ export default function CandidateReferralsPage() {
             {acceptedReferrals.length > 0 && (
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                     Companies You&apos;ve Been Referred To
-                    <span className="bg-emerald-100 text-emerald-700 text-xs px-2.5 py-0.5 rounded-full font-semibold">
+                    <span className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 text-xs px-2.5 py-0.5 rounded-full font-semibold">
                       {acceptedReferrals.length} Active
                     </span>
                   </h2>
                   <Link
                     href="/candidate/applications"
-                    className="text-xs text-emerald-600 hover:text-emerald-700 font-semibold flex items-center gap-1"
+                    className="text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-semibold flex items-center gap-1"
                   >
                     All Applications <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -358,31 +358,31 @@ export default function CandidateReferralsPage() {
                     return (
                       <div
                         key={ref.id}
-                        className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs hover:shadow-sm transition-all"
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs hover:shadow-sm transition-all"
                       >
                         <div className="flex items-start gap-4">
-                          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-xl font-bold text-emerald-600 shrink-0">
+                          <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center text-xl font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
                             {ref.mandate?.organization?.name?.[0] ?? "C"}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-3 flex-wrap">
                               <div>
-                                <h3 className="font-bold text-slate-900 text-base">
+                                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
                                   {ref.mandate?.title ?? "Position"}
                                 </h3>
-                                <div className="flex items-center gap-3 mt-1 text-sm text-slate-600 flex-wrap">
-                                  <span className="flex items-center gap-1 font-semibold text-slate-800">
-                                    <Building2 className="h-3.5 w-3.5 text-emerald-600" />
+                                <div className="flex items-center gap-3 mt-1 text-sm text-slate-600 dark:text-slate-400 flex-wrap">
+                                  <span className="flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
+                                    <Building2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                                     {ref.mandate?.organization?.name ?? "Company"}
                                   </span>
                                   {ref.mandate?.location && (
-                                    <span className="flex items-center gap-1 text-slate-500">
+                                    <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
                                       <MapPin className="h-3.5 w-3.5" />
                                       {ref.mandate.location}
                                     </span>
                                   )}
                                   {ref.mandate?.workModel && (
-                                    <span className="bg-slate-100 text-slate-600 text-xs px-2 py-0.5 rounded-full">
+                                    <span className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs px-2 py-0.5 rounded-full">
                                       {ref.mandate.workModel}
                                     </span>
                                   )}
@@ -391,7 +391,7 @@ export default function CandidateReferralsPage() {
                               <span
                                 className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${statusMeta.color}`}
                               >
-                                {isHired ? `✓ ${statusMeta.label}` : statusMeta.label}
+                                {isHired && <CheckCircle2 className="h-3.5 w-3.5 mr-1 shrink-0" />}{statusMeta.label}
                               </span>
                             </div>
 
@@ -399,12 +399,12 @@ export default function CandidateReferralsPage() {
 
                             <div className="mt-5 flex items-center justify-between flex-wrap gap-3">
                               {ref.recruiter?.name && (
-                                <div className="bg-slate-50 rounded-xl px-3 py-2 border border-slate-100 flex items-center gap-2">
-                                  <div className="w-6 h-6 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 font-bold text-xs">
+                                <div className="bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2 border border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                                  <div className="w-6 h-6 rounded-full bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-teal-300 font-bold text-xs">
                                     {ref.recruiter.name[0]}
                                   </div>
-                                  <span className="text-xs text-slate-500">
-                                    Referred by <strong className="text-slate-800">{ref.recruiter.name}</strong>
+                                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                                    Referred by <strong className="text-slate-800 dark:text-slate-200">{ref.recruiter.name}</strong>
                                   </span>
                                 </div>
                               )}
@@ -415,7 +415,7 @@ export default function CandidateReferralsPage() {
                                     type="button"
                                     disabled={withdrawingReferralId === ref.id}
                                     onClick={() => handleWithdrawAcceptedReferral(ref.id)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/60 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-50"
                                   >
                                     {withdrawingReferralId === ref.id ? (
                                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -425,7 +425,7 @@ export default function CandidateReferralsPage() {
                                     Withdraw Consent
                                   </button>
                                 )}
-                                <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                                <div className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
                                   <Clock className="h-3 w-3" />
                                   Updated {formattedDate}
                                 </div>
@@ -441,21 +441,21 @@ export default function CandidateReferralsPage() {
             )}
 
             {/* ── Link to Direct Applications ───────────────────── */}
-            <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-400 shrink-0">
                   <Briefcase className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-semibold text-slate-900">Direct Job Applications</h4>
-                  <p className="text-xs text-slate-500">
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Direct Job Applications</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Track roles you applied for directly without a talent scout referral.
                   </p>
                 </div>
               </div>
               <Link
                 href="/candidate/applications"
-                className="shrink-0 inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs px-4 py-2 rounded-lg transition-colors"
+                className="shrink-0 inline-flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-semibold text-xs px-4 py-2 rounded-lg transition-colors"
               >
                 View Applications <ArrowRight className="h-3.5 w-3.5" />
               </Link>

@@ -145,26 +145,26 @@ export default function RecruiterDiscoverPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       {/* Premium Hero Banner */}
       <div className="relative overflow-hidden bg-slate-900 px-6 py-12 md:py-16">
         {/* Background Gradients */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-sky-500/20 via-slate-900 to-slate-900" />
-        <div className="absolute -left-20 -top-20 h-[300px] w-[300px] rounded-full bg-cyan-500/10 blur-[80px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-teal-500/20 via-slate-900 to-slate-900" />
+        <div className="absolute -left-20 -top-20 h-[300px] w-[300px] rounded-full bg-emerald-500/10 blur-[80px]" />
         
         <div className="relative mx-auto max-w-7xl">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/20 text-sky-400 ring-1 ring-sky-500/30">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-500/20 text-teal-300 ring-1 ring-teal-500/30">
                   <Compass className="h-4 w-4" />
                 </div>
-                <span className="text-sky-400 text-xs font-bold uppercase tracking-wider">Talent Marketplace</span>
+                <span className="text-teal-300 text-xs font-bold uppercase tracking-wider">Talent Marketplace</span>
               </div>
               <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-2">
-                Discover <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-cyan-400">High-Reward</span> Mandates
+                Discover <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">High-Reward</span> Mandates
               </h1>
-              <p className="text-slate-400 text-sm md:text-base max-w-xl">
+              <p className="text-slate-400 dark:text-slate-500 text-sm md:text-base max-w-xl">
                 {total > 0 
                   ? `Browse ${total} active ${total === 1 ? "job" : "jobs"} waiting for top talent. Refer your network and earn massive placement rewards.` 
                   : "Browse top companies actively looking to hire and earn rewards for successful referrals."}
@@ -174,9 +174,9 @@ export default function RecruiterDiscoverPage() {
             {/* Glassmorphic Search Bar */}
             <div className="w-full md:w-[400px] lg:w-[450px]">
               <div className="relative group">
-                <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-sky-500/30 to-cyan-500/30 blur opacity-30 group-focus-within:opacity-100 transition duration-500"></div>
-                <div className="relative flex items-center w-full bg-slate-900/80 backdrop-blur-md rounded-xl ring-1 ring-white/10 overflow-hidden shadow-2xl transition-all focus-within:ring-sky-500/50">
-                  <div className="pl-4 pr-2 text-slate-400">
+                <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-emerald-500/30 to-teal-500/30 blur opacity-30 group-focus-within:opacity-100 transition duration-500"></div>
+                <div className="relative flex items-center w-full bg-slate-900/80 backdrop-blur-md rounded-xl ring-1 ring-white/10 overflow-hidden shadow-2xl transition-all focus-within:ring-emerald-500/50">
+                  <div className="pl-4 pr-2 text-slate-400 dark:text-slate-500">
                     <Search className="h-4 w-4" />
                   </div>
                   <input
@@ -208,7 +208,7 @@ export default function RecruiterDiscoverPage() {
             <button
               type="button"
               onClick={clearAllFilters}
-              className="text-xs text-red-500 hover:text-red-600 font-medium"
+              className="text-xs text-red-500 hover:text-red-600 dark:hover:text-red-400 font-medium"
             >
               Clear all filters
             </button>
@@ -217,12 +217,12 @@ export default function RecruiterDiscoverPage() {
 
         {/* Sidebar filters */}
         <aside className={cn("w-full lg:w-60 shrink-0 space-y-6", showFilters ? "block" : "hidden lg:block")}>
-          <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-5">
-            <h3 className="font-semibold text-slate-800 text-sm">Filters</h3>
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-5">
+            <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-sm">Filters</h3>
 
             {/* Work model */}
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Work Model</p>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Work Model</p>
               <div className="space-y-1.5">
                 {WORK_MODELS.map((wm) => (
                   <button
@@ -231,8 +231,8 @@ export default function RecruiterDiscoverPage() {
                     className={cn(
                       "w-full text-left text-sm px-3 py-1.5 rounded-lg transition-colors",
                       workModel === wm
-                        ? "bg-sky-50 text-sky-700 font-semibold"
-                        : "text-slate-600 hover:bg-slate-50"
+                        ? "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 font-semibold"
+                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
                     )}
                   >
                     {wm}
@@ -243,7 +243,7 @@ export default function RecruiterDiscoverPage() {
 
             {/* Location */}
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Location</p>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Location</p>
               <Input
                 placeholder="e.g. Bangalore"
                 value={location}
@@ -254,7 +254,7 @@ export default function RecruiterDiscoverPage() {
 
             {/* Department */}
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Department</p>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Department</p>
               <Input
                 placeholder="e.g. Engineering"
                 value={department}
@@ -265,7 +265,7 @@ export default function RecruiterDiscoverPage() {
 
             {/* Industry */}
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Industry</p>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Industry</p>
               <Input
                 placeholder="e.g. FinTech"
                 value={industry}
@@ -276,7 +276,7 @@ export default function RecruiterDiscoverPage() {
 
             {/* Skills */}
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Skills</p>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Skills</p>
               <SkillComboboxInput
                 values={selectedSkills}
                 onChange={(next) => {
@@ -300,8 +300,8 @@ export default function RecruiterDiscoverPage() {
                     className={cn(
                       "text-xs px-2.5 py-1 rounded-full border transition-all",
                       selectedSkills.includes(skill)
-                        ? "bg-sky-600 text-white border-sky-600"
-                        : "bg-white text-slate-600 border-slate-200 hover:border-sky-300"
+                        ? "bg-emerald-700 text-white border-emerald-700"
+                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-teal-400"
                     )}
                   >
                     {skill}
@@ -314,7 +314,7 @@ export default function RecruiterDiscoverPage() {
                       key={skill}
                       type="button"
                       onClick={() => toggleSkill(skill)}
-                      className="text-xs px-2.5 py-1 rounded-full border bg-sky-600 text-white border-sky-600 transition-all"
+                      className="text-xs px-2.5 py-1 rounded-full border bg-emerald-700 text-white border-emerald-700 transition-all"
                     >
                       {skill} ×
                     </button>
@@ -324,7 +324,7 @@ export default function RecruiterDiscoverPage() {
 
             {/* Min reward */}
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Min. Reward (₹)</p>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Min. Reward (₹)</p>
               <Input
                 type="number"
                 placeholder="e.g. 25000"
@@ -338,7 +338,7 @@ export default function RecruiterDiscoverPage() {
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="text-xs text-red-500 hover:text-red-600 font-medium"
+                className="text-xs text-red-500 hover:text-red-600 dark:hover:text-red-400 font-medium"
               >
                 Clear all filters
               </button>
@@ -350,7 +350,7 @@ export default function RecruiterDiscoverPage() {
         <div className="flex-1 min-w-0 space-y-5">
           {/* Result count */}
           <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {loading ? "Loading..." : `${total} mandate${total !== 1 ? "s" : ""} found`}
             </p>
           </div>

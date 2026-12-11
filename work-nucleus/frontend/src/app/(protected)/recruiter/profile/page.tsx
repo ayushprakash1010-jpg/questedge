@@ -360,7 +360,7 @@ export default function RecruiterProfilePage() {
       }
 
       toast.success(
-        wasNew ? "Profile created! Welcome aboard 🎉" : "Profile updated!"
+        wasNew ? "Profile created! Welcome aboard!" : "Profile updated!"
       );
       if (wasNew) window.location.href = "/recruiter/dashboard";
     } catch (err: any) {
@@ -374,7 +374,7 @@ export default function RecruiterProfilePage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader className="h-8 w-8 animate-spin text-sky-500" />
+        <Loader className="h-8 w-8 animate-spin text-teal-600 dark:text-teal-400" />
       </div>
     );
   }
@@ -384,19 +384,19 @@ export default function RecruiterProfilePage() {
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center gap-3 mb-2">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-cyan-600 flex items-center justify-center shadow">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-600 to-emerald-700 flex items-center justify-center shadow">
             <User className="h-5 w-5 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               {isNew ? "Set Up Your Talent Scout Profile" : "My Profile & Resume"}
               {isVerified && (
-                <span className="flex items-center gap-1 bg-emerald-100 text-emerald-700 text-xs px-2 py-0.5 rounded-full font-medium">
+                <span className="flex items-center gap-1 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 text-xs px-2 py-0.5 rounded-full font-medium">
                   <Check className="h-3 w-3" /> Verified
                 </span>
               )}
             </h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {isNew
                 ? "Complete your profile to start submitting referrals, earning rewards, and applying directly."
                 : "Manage your talent scout info, specializations, and candidate resume for direct applications."}
@@ -407,23 +407,23 @@ export default function RecruiterProfilePage() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* ── Resume & Skills Card (For Direct Apply) ────────────────── */}
-        <div className="bg-gradient-to-br from-sky-50/60 to-white rounded-xl border border-sky-100 p-6 space-y-4 shadow-xs">
+        <div className="bg-gradient-to-br from-teal-50/60 dark:from-teal-950/30 to-white dark:to-slate-900 rounded-xl border border-teal-200/80 dark:border-teal-800 p-6 space-y-4 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-sky-950 uppercase tracking-wide flex items-center gap-2">
-                <FileText className="h-4 w-4 text-sky-600" />
+              <h2 className="text-sm font-semibold text-teal-950 dark:text-teal-100 uppercase tracking-wide flex items-center gap-2">
+                <FileText className="h-4 w-4 text-teal-700 dark:text-teal-300" />
                 My Resume & Technical Skills
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Upload your resume to apply for mandates directly and get instant AI job matching.
               </p>
             </div>
             {resumeUrl ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-800">
                 <Check className="h-3.5 w-3.5" /> Resume Active
               </span>
             ) : pendingResumeFile ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-full border border-sky-200">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 px-2.5 py-1 rounded-full border border-teal-200 dark:border-teal-800">
                 <FileText className="h-3.5 w-3.5" /> Ready to upload on Save
               </span>
             ) : null}
@@ -443,8 +443,8 @@ export default function RecruiterProfilePage() {
             onDrop={handleResumeDrop}
             className={`border-2 border-dashed rounded-xl p-5 text-center transition-colors ${
               isDraggingResume
-                ? "border-sky-500 bg-sky-50/70"
-                : "border-sky-200 hover:border-sky-400 bg-white/80"
+                ? "border-teal-600 bg-teal-50/70 dark:bg-teal-950/40"
+                : "border-teal-200 dark:border-teal-800 hover:border-teal-400 bg-white/80 dark:bg-slate-900/80"
             }`}
           >
             <input
@@ -461,23 +461,23 @@ export default function RecruiterProfilePage() {
             >
               {isUploadingResume ? (
                 <>
-                  <Loader className="h-7 w-7 text-sky-600 animate-spin" />
-                  <p className="text-xs font-semibold text-sky-700">
+                  <Loader className="h-7 w-7 text-teal-700 dark:text-teal-300 animate-spin" />
+                  <p className="text-xs font-semibold text-teal-800 dark:text-teal-300">
                     Extracting text & parsing with AI...
                   </p>
                 </>
               ) : (
                 <>
-                  <div className="w-10 h-10 rounded-full bg-sky-100 flex items-center justify-center text-sky-600">
+                  <div className="w-10 h-10 rounded-full bg-teal-100 dark:bg-teal-900/40 flex items-center justify-center text-teal-700 dark:text-teal-300">
                     <UploadCloud className="h-5 w-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-slate-800">
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                       {resumeUrl
                         ? "Click or drag & drop a new PDF resume to update your parsed profile"
                         : "Click or drag & drop to upload your resume (PDF)"}
                     </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
                       AI will automatically extract your technical skills, experience, and designation.
                     </p>
                   </div>
@@ -488,24 +488,24 @@ export default function RecruiterProfilePage() {
 
           {/* Parsed Technical Skills Chips */}
           {candidateSkills.length > 0 && (
-            <div className="space-y-2 pt-2 border-t border-sky-100/60">
+            <div className="space-y-2 pt-2 border-t border-teal-100/60 dark:border-teal-900/60">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                  <Sparkles className="h-3.5 w-3.5 text-sky-600" /> Extracted Skills ({candidateSkills.length})
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                  <Sparkles className="h-3.5 w-3.5 text-teal-700 dark:text-teal-300" /> Extracted Skills ({candidateSkills.length})
                 </span>
-                <span className="text-[11px] text-slate-400">Used for mandate match scoring</span>
+                <span className="text-[11px] text-slate-400 dark:text-slate-500">Used for mandate match scoring</span>
               </div>
               <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
                 {candidateSkills.map((skill) => (
                   <span
                     key={skill}
-                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 border border-sky-200/80 font-medium"
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 font-medium"
                   >
                     {skill}
                     <button
                       type="button"
                       onClick={() => handleRemoveSkill(skill)}
-                      className="text-sky-500 hover:text-sky-800 transition-colors"
+                      className="text-teal-600 dark:text-teal-400 hover:text-teal-900 dark:hover:text-teal-200 transition-colors"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -530,14 +530,14 @@ export default function RecruiterProfilePage() {
         </div>
 
         {/* Basic Info */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-          <h2 className="text-sm font-semibold text-slate-700 uppercase tracking-wide">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
             Basic Information
           </h2>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 Full Name *
               </label>
               <input
@@ -548,11 +548,11 @@ export default function RecruiterProfilePage() {
                   setForm((f) => ({ ...f, name: e.target.value }))
                 }
                 placeholder="Ayush Prakash"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 focus:border-transparent"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 Phone Number
               </label>
               <input
@@ -562,11 +562,11 @@ export default function RecruiterProfilePage() {
                   setForm((f) => ({ ...f, phone: e.target.value }))
                 }
                 placeholder="+91 98765 43210"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 focus:border-transparent"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 Years of Experience
               </label>
               <input
@@ -578,11 +578,11 @@ export default function RecruiterProfilePage() {
                   setForm((f) => ({ ...f, experienceYears: e.target.value }))
                 }
                 placeholder="5"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 focus:border-transparent"
               />
             </div>
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 Professional Headline
               </label>
               <input
@@ -592,11 +592,11 @@ export default function RecruiterProfilePage() {
                   setForm((f) => ({ ...f, headline: e.target.value }))
                 }
                 placeholder="Senior Full Stack Engineer & Technical Talent Partner"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 focus:border-transparent"
               />
             </div>
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 About / Bio
               </label>
               <textarea
@@ -605,21 +605,21 @@ export default function RecruiterProfilePage() {
                   setForm((f) => ({ ...f, bio: e.target.value }))
                 }
                 placeholder="Tell companies about your background, recruitment style, and engineering experience..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent min-h-[100px]"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 focus:border-transparent min-h-[100px]"
               />
             </div>
           </div>
         </div>
 
         {/* Online Presence */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6">
-          <h2 className="text-sm font-semibold text-slate-700 uppercase tracking-wide mb-4">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide mb-4">
             Online Presence
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <LinkIcon className="h-4 w-4 text-sky-600" /> LinkedIn URL
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                <LinkIcon className="h-4 w-4 text-teal-700 dark:text-teal-300" /> LinkedIn URL
               </label>
               <input
                 type="url"
@@ -628,12 +628,12 @@ export default function RecruiterProfilePage() {
                   setForm((f) => ({ ...f, linkedinUrl: e.target.value }))
                 }
                 placeholder="https://linkedin.com/in/your-profile"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 focus:border-transparent"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <Briefcase className="h-4 w-4 text-sky-600" /> Portfolio / GitHub URL
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                <Briefcase className="h-4 w-4 text-teal-700 dark:text-teal-300" /> Portfolio / GitHub URL
               </label>
               <input
                 type="url"
@@ -642,18 +642,18 @@ export default function RecruiterProfilePage() {
                   setForm((f) => ({ ...f, portfolioUrl: e.target.value }))
                 }
                 placeholder="https://github.com/your-username"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 focus:border-transparent"
               />
             </div>
           </div>
         </div>
 
         {/* Specializations */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6">
-          <h2 className="text-sm font-semibold text-slate-700 uppercase tracking-wide mb-1">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide mb-1">
             Specializations
           </h2>
-          <p className="text-xs text-slate-500 mb-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
             Select the domains you recruit or specialize in.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -666,8 +666,8 @@ export default function RecruiterProfilePage() {
                   onClick={() => toggleSpecialization(s)}
                   className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${
                     active
-                      ? "border-sky-500 bg-sky-50 text-sky-700 font-semibold"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-sky-300 hover:bg-sky-50/50"
+                      ? "border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 font-semibold"
+                      : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:border-teal-400 hover:bg-teal-50/50 dark:hover:bg-teal-950/40"
                   }`}
                 >
                   {active && <Check className="h-3 w-3" />}
@@ -677,7 +677,7 @@ export default function RecruiterProfilePage() {
             })}
           </div>
           {form.specializations.length > 0 && (
-            <p className="mt-3 text-xs text-sky-600 font-medium">
+            <p className="mt-3 text-xs text-teal-700 dark:text-teal-300 font-medium">
               {form.specializations.length} selected
             </p>
           )}
@@ -687,7 +687,7 @@ export default function RecruiterProfilePage() {
         <button
           type="submit"
           disabled={saving}
-          className="w-full flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-6 py-3 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-sm cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors shadow-sm cursor-pointer"
         >
           {saving ? (
             <Loader className="h-4 w-4 animate-spin" />

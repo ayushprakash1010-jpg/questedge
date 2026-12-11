@@ -39,10 +39,10 @@ function ApplicationProgressBar({ status }: { status: string }) {
   return (
     <div className="w-full mt-4">
       <div className="flex items-center justify-between relative">
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 h-1 w-full bg-slate-100 rounded-full" />
+        <div className="absolute left-0 top-1/2 -translate-y-1/2 h-1 w-full bg-slate-100 dark:bg-slate-800 rounded-full" />
         <div
           className={`absolute left-0 top-1/2 -translate-y-1/2 h-1 rounded-full transition-all ${
-            isRejected ? "bg-red-400" : "bg-sky-500"
+            isRejected ? "bg-red-400" : "bg-teal-600"
           }`}
           style={{ width: `${(currentIndex / (steps.length - 1)) * 100}%` }}
         />
@@ -51,14 +51,14 @@ function ApplicationProgressBar({ status }: { status: string }) {
           const isCompleted = idx <= currentIndex;
           const isCurrent = idx === currentIndex;
 
-          let circleColor = "bg-slate-200 border-slate-300";
+          let circleColor = "bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-700";
           if (isCompleted)
             circleColor =
               isRejected && isCurrent
                 ? "bg-red-500 border-red-500"
-                : "bg-sky-500 border-sky-500";
+                : "bg-teal-600 border-teal-600";
           if (isCurrent && !isRejected)
-            circleColor = "bg-white border-sky-500 ring-2 ring-sky-100";
+            circleColor = "bg-white dark:bg-slate-900 border-teal-600 ring-2 ring-teal-100";
 
           return (
             <div
@@ -72,11 +72,11 @@ function ApplicationProgressBar({ status }: { status: string }) {
                 className={`text-[11px] font-medium ${
                   isCurrent
                     ? isRejected
-                      ? "text-red-600"
-                      : "text-sky-700 font-bold"
+                      ? "text-red-600 dark:text-red-400"
+                      : "text-teal-700 dark:text-teal-300 font-bold"
                     : isCompleted
-                    ? "text-slate-700"
-                    : "text-slate-400"
+                    ? "text-slate-700 dark:text-slate-300"
+                    : "text-slate-400 dark:text-slate-500"
                 }`}
               >
                 {isRejected && isCurrent ? "Rejected" : step.label}
@@ -124,10 +124,10 @@ export default function RecruiterApplicationsPage() {
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
           My Direct Applications
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Track the status and progress of mandate positions you have applied for directly.
         </p>
       </div>
@@ -155,19 +155,19 @@ export default function RecruiterApplicationsPage() {
           {apps.map((app) => (
             <div
               key={app.id}
-              className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs hover:border-slate-300 transition-all space-y-4"
+              className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs hover:border-slate-300 transition-all space-y-4"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-900 text-base">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 text-base">
                       {app.mandate?.title || "Role Application"}
                     </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300 border border-forest-200 dark:border-emerald-800">
                       Direct Application
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                     {app.mandate?.organization?.name && (
                       <span className="flex items-center gap-1">
                         <Building2 className="h-3.5 w-3.5" />
@@ -193,7 +193,7 @@ export default function RecruiterApplicationsPage() {
                   {app.mandate?.id && (
                     <Link
                       href={`/recruiter/mandates/${app.mandate.id}`}
-                      className="text-xs font-semibold text-sky-600 hover:text-sky-700 transition-colors"
+                      className="text-xs font-semibold text-teal-700 dark:text-teal-300 hover:text-teal-900 dark:hover:text-teal-200 transition-colors"
                     >
                       View Mandate &rarr;
                     </Link>
@@ -202,8 +202,8 @@ export default function RecruiterApplicationsPage() {
               </div>
 
               {app.coverLetter && (
-                <div className="bg-slate-50 rounded-lg p-3 text-xs text-slate-600 border border-slate-100">
-                  <p className="font-medium text-slate-700 mb-0.5">Your Note / Cover Letter:</p>
+                <div className="bg-slate-50 dark:bg-slate-950 rounded-lg p-3 text-xs text-slate-600 dark:text-slate-400 border border-slate-100 dark:border-slate-800">
+                  <p className="font-medium text-slate-700 dark:text-slate-300 mb-0.5">Your Note / Cover Letter:</p>
                   <p className="line-clamp-2">{app.coverLetter}</p>
                 </div>
               )}

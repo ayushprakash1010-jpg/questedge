@@ -99,26 +99,26 @@ export default function CandidateApplicationsPage() {
   const total = (data.applications?.length || 0) + (data.referrals?.length || 0);
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16">
-      <div className="bg-white border-b border-slate-200 px-6 py-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-16">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-6">
         <div className="max-w-4xl mx-auto">
           <button
             onClick={() => router.push("/candidate/dashboard")}
-            className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4 font-medium transition-colors"
+            className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 mb-4 font-medium transition-colors"
           >
             <ArrowLeft className="h-4 w-4" /> Back to Dashboard
           </button>
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
                 My Applications & Referrals
               </h1>
-              <p className="text-sm text-slate-500 mt-1">
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                 Track the status of your direct applications and accepted referrals.
               </p>
             </div>
             {total > 0 && (
-              <span className="bg-emerald-100 text-emerald-700 font-semibold text-sm px-3 py-1.5 rounded-full">
+              <span className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 font-semibold text-sm px-3 py-1.5 rounded-full">
                 {total} Active
               </span>
             )}
@@ -140,7 +140,7 @@ export default function CandidateApplicationsPage() {
             <CardGridSkeleton count={2} columns={1} />
           </div>
         ) : total === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
             <MarketplaceEmptyState
               preset="applications"
               primaryAction={{
@@ -155,7 +155,7 @@ export default function CandidateApplicationsPage() {
             {/* Direct Applications */}
             {data.applications && data.applications.length > 0 && (
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 mb-4">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-4">
                   Direct Applications
                 </h2>
                 <div className="space-y-4">
@@ -164,18 +164,18 @@ export default function CandidateApplicationsPage() {
                     return (
                     <div
                       key={app.id}
-                      className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex items-start gap-4 hover:shadow-sm transition-shadow"
+                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex items-start gap-4 hover:shadow-sm transition-shadow"
                     >
-                      <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-xl font-bold text-slate-700 shrink-0">
+                      <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 flex items-center justify-center text-xl font-bold text-slate-700 dark:text-slate-300 shrink-0">
                         {app.mandate?.organization?.name?.[0] ?? "J"}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between">
                           <div>
-                            <h3 className="font-bold text-slate-900 text-base">
+                            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
                               {app.mandate?.title}
                             </h3>
-                            <div className="flex items-center gap-3 mt-1 text-sm text-slate-500 flex-wrap">
+                            <div className="flex items-center gap-3 mt-1 text-sm text-slate-500 dark:text-slate-400 flex-wrap">
                               <span className="flex items-center gap-1">
                                 <Building2 className="h-3.5 w-3.5" />{" "}
                                 {app.mandate?.organization?.name}
@@ -192,7 +192,7 @@ export default function CandidateApplicationsPage() {
                             {statusMeta.label}
                           </span>
                         </div>
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500">
                           <span className="flex items-center gap-2">
                             <Clock className="h-3.5 w-3.5" />
                             Applied {app.appliedAt ? formatDistanceToNow(new Date(app.appliedAt)) : "recently"} ago
@@ -204,7 +204,7 @@ export default function CandidateApplicationsPage() {
                                 type="button"
                                 disabled={withdrawingId === app.id}
                                 onClick={() => handleWithdrawDirect(app.id)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/60 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-50"
                               >
                                 {withdrawingId === app.id ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -227,7 +227,7 @@ export default function CandidateApplicationsPage() {
             {/* Accepted Referrals */}
             {data.referrals && data.referrals.length > 0 && (
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 mb-4 mt-8">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-4 mt-8">
                   Accepted Referrals
                 </h2>
                 <div className="space-y-4">
@@ -236,19 +236,19 @@ export default function CandidateApplicationsPage() {
                     return (
                     <div
                       key={ref.id}
-                      className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex items-start gap-4 hover:shadow-sm transition-shadow"
+                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex items-start gap-4 hover:shadow-sm transition-shadow"
                     >
-                      <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-xl font-bold text-emerald-600 shrink-0">
+                      <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center text-xl font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
                         {ref.mandate?.organization?.name?.[0] ?? "C"}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between">
                           <div>
-                            <h3 className="font-bold text-slate-900 text-base">
+                            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
                               {ref.mandate?.title ?? "Position"}
                             </h3>
-                            <div className="flex items-center gap-3 mt-1 text-sm text-slate-500 flex-wrap">
-                              <span className="flex items-center gap-1 font-medium text-slate-700">
+                            <div className="flex items-center gap-3 mt-1 text-sm text-slate-500 dark:text-slate-400 flex-wrap">
+                              <span className="flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
                                 <Building2 className="h-3.5 w-3.5" />{" "}
                                 {ref.mandate?.organization?.name ?? "Company"}
                               </span>
@@ -267,20 +267,20 @@ export default function CandidateApplicationsPage() {
                           </div>
                         </div>
                         <ReferralProgressBar status={ref.status} />
-                        <div className="mt-5 bg-slate-50 rounded-xl p-3 border border-slate-100 inline-block">
-                          <p className="text-xs font-semibold text-slate-500 mb-1">
+                        <div className="mt-5 bg-slate-50 dark:bg-slate-950 rounded-xl p-3 border border-slate-100 dark:border-slate-800 inline-block">
+                          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
                             Referred by
                           </p>
                           <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 font-bold text-xs">
+                            <div className="w-6 h-6 rounded-full bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-teal-300 font-bold text-xs">
                               {ref.recruiter?.name?.[0] ?? "R"}
                             </div>
-                            <span className="text-sm font-medium text-slate-800">
+                            <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
                               {ref.recruiter?.name ?? "Talent Scout"}
                             </span>
                           </div>
                         </div>
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500">
                           <span className="flex items-center gap-2">
                             <Clock className="h-3.5 w-3.5" />
                             Updated {ref.updatedAt ? formatDistanceToNow(new Date(ref.updatedAt)) : ref.createdAt ? formatDistanceToNow(new Date(ref.createdAt)) : "recently"} ago
@@ -292,7 +292,7 @@ export default function CandidateApplicationsPage() {
                                 type="button"
                                 disabled={withdrawingId === ref.id}
                                 onClick={() => handleWithdrawReferral(ref.id)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/60 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-50"
                               >
                                 {withdrawingId === ref.id ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />

@@ -45,19 +45,19 @@ export function OrganizationOverviewCard({
     <div
       className={cn(
         isCompact
-          ? "rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5"
-          : "rounded-xl border border-slate-200 bg-white p-6 shadow-2xs space-y-3",
+          ? "rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-4 space-y-2.5"
+          : "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xs space-y-3",
         className,
       )}
     >
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="h-7 w-7 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+          <div className="h-7 w-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
             <Building2 className="h-3.5 w-3.5" />
           </div>
           <h3
             className={cn(
-              "font-semibold text-slate-900 truncate",
+              "font-semibold text-slate-900 dark:text-slate-100 truncate",
               isCompact ? "text-sm" : "text-base",
             )}
           >
@@ -70,7 +70,7 @@ export function OrganizationOverviewCard({
             href={safeWebsite}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/80 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors shrink-0"
           >
             <Globe className="h-3 w-3" />
             <span>{formatWebsiteDisplay(safeWebsite)}</span>
@@ -80,21 +80,21 @@ export function OrganizationOverviewCard({
       </div>
 
       {(showIndustryBadge || companySize || location) && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
           {showIndustryBadge && (
-            <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+            <span className="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium text-slate-700 dark:text-slate-300">
               {industry}
             </span>
           )}
           {companySize && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-              <Users className="h-3 w-3 text-slate-500" />
+            <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium text-slate-700 dark:text-slate-300">
+              <Users className="h-3 w-3 text-slate-500 dark:text-slate-400" />
               {companySize}
             </span>
           )}
           {location && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-              <MapPin className="h-3 w-3 text-slate-500" />
+            <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium text-slate-700 dark:text-slate-300">
+              <MapPin className="h-3 w-3 text-slate-500 dark:text-slate-400" />
               {location}
             </span>
           )}
@@ -104,7 +104,7 @@ export function OrganizationOverviewCard({
       {description && (
         <p
           className={cn(
-            "text-slate-600 whitespace-pre-line leading-relaxed",
+            "text-slate-600 dark:text-slate-400 whitespace-pre-line leading-relaxed",
             isCompact ? "text-xs" : "text-sm",
           )}
         >

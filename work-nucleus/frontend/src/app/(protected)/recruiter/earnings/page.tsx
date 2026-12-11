@@ -10,6 +10,7 @@ import {
   AlertCircle,
   ShieldCheck,
   Scale,
+  CheckCircle2,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useRouter } from "next/navigation";
@@ -114,18 +115,18 @@ export default function EarningsDashboard() {
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8 space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">Earnings & Rewards</h1>
+      <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Earnings & Rewards</h1>
 
       {/* Payout Settlement Mode Banner */}
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-800 text-sm flex items-start gap-3">
-        <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+      <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-amber-800 dark:text-amber-300 text-sm flex items-start gap-3">
+        <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
         <div>
-          <p className="font-semibold text-amber-900">
+          <p className="font-semibold text-amber-900 dark:text-amber-200">
             {ALLOW_SIMULATED_PAYOUTS
               ? "Simulated Payout Environment"
               : "Manual Payout Settlement"}
           </p>
-          <p className="text-amber-700 text-xs mt-0.5">
+          <p className="text-amber-700 dark:text-amber-400 text-xs mt-0.5">
             {ALLOW_SIMULATED_PAYOUTS
               ? "Automated bank transfers and payouts are currently operating in sandbox simulation mode. Withdrawals generate test payment references for workflow testing."
               : "Approved rewards are verified and settled directly by QuestEdge Finance while automated bank/UPI rails are being enabled."}
@@ -150,55 +151,55 @@ export default function EarningsDashboard() {
         <>
           {/* Metrics Row */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm relative overflow-hidden group hover:border-emerald-200 transition-all">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-70 transition-opacity"></div>
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm relative overflow-hidden group hover:border-emerald-200 transition-all">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100 dark:bg-emerald-900/40 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-70 transition-opacity"></div>
           <div className="relative">
-            <div className="flex items-center gap-3 mb-2 text-emerald-600">
-              <div className="p-2 bg-emerald-50 rounded-lg"><DollarSign className="h-5 w-5" /></div>
+            <div className="flex items-center gap-3 mb-2 text-emerald-600 dark:text-emerald-400">
+              <div className="p-2 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg"><DollarSign className="h-5 w-5" /></div>
               <span className="font-semibold text-sm">Available to Withdraw</span>
             </div>
-            <p className="text-3xl font-bold text-slate-900">{formatCurrency(availableToWithdraw)}</p>
+            <p className="text-3xl font-bold text-slate-900 dark:text-slate-100">{formatCurrency(availableToWithdraw)}</p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm relative overflow-hidden group hover:border-indigo-200 transition-all">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-70 transition-opacity"></div>
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm relative overflow-hidden group hover:border-forest-200 transition-all">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100 dark:bg-emerald-900/40 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-70 transition-opacity"></div>
           <div className="relative">
-            <div className="flex items-center gap-3 mb-2 text-indigo-600">
-              <div className="p-2 bg-indigo-50 rounded-lg"><DollarSign className="h-5 w-5" /></div>
+            <div className="flex items-center gap-3 mb-2 text-forest-900 dark:text-emerald-300">
+              <div className="p-2 bg-forest-50 dark:bg-emerald-950/40 rounded-lg"><DollarSign className="h-5 w-5" /></div>
               <span className="font-semibold text-sm">Total Withdrawn</span>
             </div>
-            <p className="text-3xl font-bold text-slate-900">{formatCurrency(totalWithdrawn)}</p>
+            <p className="text-3xl font-bold text-slate-900 dark:text-slate-100">{formatCurrency(totalWithdrawn)}</p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm relative overflow-hidden group hover:border-amber-200 transition-all">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-amber-100 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-70 transition-opacity"></div>
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm relative overflow-hidden group hover:border-amber-200 transition-all">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-amber-100 dark:bg-amber-900/40 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-70 transition-opacity"></div>
           <div className="relative">
-            <div className="flex items-center gap-3 mb-2 text-amber-600">
-              <div className="p-2 bg-amber-50 rounded-lg"><Clock className="h-5 w-5" /></div>
+            <div className="flex items-center gap-3 mb-2 text-amber-600 dark:text-amber-400">
+              <div className="p-2 bg-amber-50 dark:bg-amber-950/40 rounded-lg"><Clock className="h-5 w-5" /></div>
               <span className="font-semibold text-sm">Pending Approvals</span>
             </div>
-            <p className="text-3xl font-bold text-slate-900">{formatCurrency(totalPending)}</p>
+            <p className="text-3xl font-bold text-slate-900 dark:text-slate-100">{formatCurrency(totalPending)}</p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm relative overflow-hidden group hover:border-sky-200 transition-all">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-sky-100 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-70 transition-opacity"></div>
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm relative overflow-hidden group hover:border-teal-200 transition-all">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-teal-100 dark:bg-teal-900/40 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-70 transition-opacity"></div>
           <div className="relative">
-            <div className="flex items-center gap-3 mb-2 text-sky-600">
-              <div className="p-2 bg-sky-50 rounded-lg"><TrendingUp className="h-5 w-5" /></div>
+            <div className="flex items-center gap-3 mb-2 text-teal-700 dark:text-teal-300">
+              <div className="p-2 bg-teal-50 dark:bg-teal-950/40 rounded-lg"><TrendingUp className="h-5 w-5" /></div>
               <span className="font-semibold text-sm">Pipeline Potential</span>
             </div>
-            <p className="text-3xl font-bold text-slate-900">{formatCurrency(totalPipelinePotential)}</p>
+            <p className="text-3xl font-bold text-slate-900 dark:text-slate-100">{formatCurrency(totalPipelinePotential)}</p>
           </div>
         </div>
       </div>
 
       {/* Rewards List */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-6 border-b border-slate-200 bg-slate-50">
-          <h2 className="font-bold text-lg text-slate-800">Historical Rewards</h2>
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+          <h2 className="font-bold text-lg text-slate-800 dark:text-slate-200">Historical Rewards</h2>
         </div>
         
         {(!data?.rewards || data.rewards.length === 0) ? (
@@ -213,39 +214,39 @@ export default function EarningsDashboard() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Candidate</th>
-                <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Role / Company</th>
-                <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Status</th>
-                <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Amount</th>
-                <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Date Triggered</th>
-                <th className="p-4 text-xs font-semibold text-slate-500 uppercase text-right">Action</th>
+              <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+                <th className="p-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Candidate</th>
+                <th className="p-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Role / Company</th>
+                <th className="p-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Status</th>
+                <th className="p-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Amount</th>
+                <th className="p-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Date Triggered</th>
+                <th className="p-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {data.rewards.map(reward => (
-                <tr key={reward.id} className="hover:bg-slate-50/50 transition-colors">
+                <tr key={reward.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
                   <td className="p-4">
-                    <p className="font-medium text-slate-900">{reward.referral?.candidateProfile?.name || "Unknown"}</p>
+                    <p className="font-medium text-slate-900 dark:text-slate-100">{reward.referral?.candidateProfile?.name || "Unknown"}</p>
                   </td>
                   <td className="p-4">
-                    <p className="font-medium text-slate-800">{reward.referral?.mandate?.title}</p>
-                    <p className="text-xs text-slate-500">{reward.referral?.mandate?.organization?.name}</p>
+                    <p className="font-medium text-slate-800 dark:text-slate-200">{reward.referral?.mandate?.title}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{reward.referral?.mandate?.organization?.name}</p>
                   </td>
                   <td className="p-4">
                     <span className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border
-                      ${reward.status === 'APPROVED' || reward.status === 'PAID' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' :
-                        reward.status === 'PENDING_APPROVAL' ? 'bg-amber-50 text-amber-700 border-amber-100' :
-                        'bg-slate-50 text-slate-700 border-slate-200'
+                      ${reward.status === 'APPROVED' || reward.status === 'PAID' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/60' :
+                        reward.status === 'PENDING_APPROVAL' ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-100 dark:border-amber-900/60' :
+                        'bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
                       }
                     `}>
                       {reward.status.replace("_", " ")}
                     </span>
                   </td>
-                  <td className="p-4 font-bold text-slate-700">
+                  <td className="p-4 font-bold text-slate-700 dark:text-slate-300">
                     {formatCurrency(Number(reward.rewardAmount || 0), reward.currency || "INR")}
                   </td>
-                  <td className="p-4 text-sm text-slate-500">
+                  <td className="p-4 text-sm text-slate-500 dark:text-slate-400">
                     {(() => {
                       const raw = reward.eligibleAt || reward.paidAt || reward.approvedAt || reward.createdAt;
                       return raw && !isNaN(new Date(raw).getTime())
@@ -257,16 +258,16 @@ export default function EarningsDashboard() {
                     <div className="flex items-center justify-end gap-1.5 flex-wrap">
                       <button
                         onClick={() => setAuditRewardId(reward.id)}
-                        className="inline-flex items-center gap-1 text-xs text-slate-600 hover:text-indigo-600 px-2 py-1 rounded border border-slate-200 hover:border-indigo-300 transition-colors"
+                        className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 px-2 py-1 rounded border border-slate-200 dark:border-slate-800 hover:border-emerald-300 transition-colors"
                         title="View immutable cryptographic audit trail"
                       >
-                        <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                         Audit
                       </button>
 
                       {reward.status === "DISPUTED" ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                          <AlertCircle className="w-3 h-3 text-amber-600" />
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                          <AlertCircle className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                           Disputed
                         </span>
                       ) : reward.status !== "CANCELLED" && (
@@ -280,7 +281,7 @@ export default function EarningsDashboard() {
                               mandateTitle: reward.referral?.mandate?.title,
                             })
                           }
-                          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-amber-600 px-2 py-1 rounded border border-slate-200 hover:border-amber-300 transition-colors"
+                          className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-300 px-2 py-1 rounded border border-slate-200 dark:border-slate-800 hover:border-amber-300 transition-colors"
                           title="Raise formal dispute"
                         >
                           <Scale className="w-3.5 h-3.5" />
@@ -294,18 +295,18 @@ export default function EarningsDashboard() {
                             size="sm"
                             onClick={() => handleWithdraw(reward.id)}
                             disabled={withdrawingId === reward.id}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm text-xs"
+                            className="bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm text-xs"
                           >
                             {withdrawingId === reward.id ? "Processing..." : "Withdraw (Demo)"}
                           </Button>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-1 rounded border border-emerald-200 dark:border-emerald-800">
                             Settlement Pending
                           </span>
                         ))}
                       {reward.status === "PAID" && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-200">
-                          ✓ {reward.paymentRef || "Paid"}
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-1 rounded border border-emerald-200 dark:border-emerald-800">
+                          <CheckCircle2 className="h-3 w-3 shrink-0" /> {reward.paymentRef || "Paid"}
                         </span>
                       )}
                     </div>
