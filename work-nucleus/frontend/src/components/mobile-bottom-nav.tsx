@@ -60,9 +60,21 @@ export function MobileBottomNav({ userType = "company" }: { userType?: PortalRol
     >
       <div className="grid h-16 grid-cols-4">
         {tabs.map((tab) => {
+          const isTokenApplicationRoute =
+            tab.href === "/candidate/applications" &&
+            (pathname.startsWith("/joining/") ||
+              pathname.startsWith("/bgv/consent/") ||
+              pathname.startsWith("/offer/"));
+          const isTokenReferralRoute =
+            tab.href === "/candidate/referrals" &&
+            (pathname.startsWith("/consent/") ||
+              pathname.startsWith("/status-check/"));
           const isActive = tab.exact
             ? pathname === tab.href
-            : pathname === tab.href || pathname.startsWith(tab.href + "/");
+            : pathname === tab.href ||
+              pathname.startsWith(tab.href + "/") ||
+              isTokenApplicationRoute ||
+              isTokenReferralRoute;
           const count = actionBadges[tab.href] || 0;
           // Paper 05a: amber = waiting on this user; solid amber-700 for
           // time-boxed candidate consent (white text clears AA).

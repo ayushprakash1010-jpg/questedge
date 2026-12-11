@@ -485,6 +485,11 @@ function CreateMandateContent() {
   const [loadingMandate, setLoadingMandate] = useState(Boolean(sourceMandateId));
   const [expiredDeadlineCleared, setExpiredDeadlineCleared] = useState(false);
   const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
+  const [pendingSavedDraft, setPendingSavedDraft] = useState<{
+    form: MandateFormState;
+    step: number;
+    updatedAt?: number;
+  } | null>(null);
   const [hasGeneratedOnce, setHasGeneratedOnce] = useState(false);
 
   const [showQualifications, setShowQualifications] = useState(false);
@@ -651,22 +656,30 @@ function CreateMandateContent() {
         console.warn("Failed to read mandate_draft_prefill from sessionStorage", e);
       }
 
-      // Check localStorage autosave only on fresh new mandate creation
+      // Check localStorage autosave only on fresh new mandate creation.
+      // Keep the form blank by default and let the user opt in to restoring it.
       try {
         const rawDraft = localStorage.getItem(DRAFT_AUTOSAVE_KEY);
         if (rawDraft) {
           const parsed = JSON.parse(rawDraft);
-          if (parsed?.form && hasAnyDraftContent(parsed.form)) {
-            setForm({ ...DEFAULT_FORM, ...parsed.form });
+          const ageMs = parsed?.updatedAt ? Date.now() - Number(parsed.updatedAt) : 0;
+          const isExpired = ageMs > 7 * 24 * 60 * 60 * 1000;
+          if (!isExpired && parsed?.form && hasAnyDraftContent(parsed.form)) {
             const restoredStep = Number(parsed.step);
-            if (Number.isInteger(restoredStep) && restoredStep >= 1 && restoredStep <= STEPS.length) {
-              setStep(restoredStep);
-            }
-            setHasRestoredDraft(true);
+            setPendingSavedDraft({
+              form: { ...DEFAULT_FORM, ...parsed.form },
+              step:
+                Number.isInteger(restoredStep) && restoredStep >= 1 && restoredStep <= STEPS.length
+                  ? restoredStep
+                  : 1,
+              updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : undefined,
+            });
+          } else if (isExpired) {
+            localStorage.removeItem(DRAFT_AUTOSAVE_KEY);
           }
         }
       } catch (e) {
-        console.warn("Failed to restore mandate draft from localStorage", e);
+        console.warn("Failed to inspect mandate draft from localStorage", e);
       } finally {
         hydratedRef.current = true;
         setLoadingMandate(false);
@@ -702,11 +715,12 @@ function CreateMandateContent() {
     const timer = window.setTimeout(() => {
       try {
         if (hasAnyDraftContent(form)) {
+          setPendingSavedDraft(null);
           localStorage.setItem(
             DRAFT_AUTOSAVE_KEY,
             JSON.stringify({ form, step, updatedAt: Date.now() })
           );
-        } else {
+        } else if (!pendingSavedDraft) {
           localStorage.removeItem(DRAFT_AUTOSAVE_KEY);
         }
       } catch {
@@ -714,7 +728,7 @@ function CreateMandateContent() {
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [form, step, sourceMandateId, loadingMandate]);
+  }, [form, step, sourceMandateId, loadingMandate, pendingSavedDraft]);
 
   const clearAutosavedDraft = () => {
     try {
@@ -723,6 +737,21 @@ function CreateMandateContent() {
       // Ignore storage errors
     }
     setHasRestoredDraft(false);
+    setPendingSavedDraft(null);
+  };
+
+  const handleRestoreSavedDraft = () => {
+    if (!pendingSavedDraft) return;
+    setForm(pendingSavedDraft.form);
+    setStep(pendingSavedDraft.step);
+    setHasRestoredDraft(true);
+    setPendingSavedDraft(null);
+    toast.success("Restored your previous unsaved mandate draft.");
+  };
+
+  const handleDiscardSavedDraft = () => {
+    clearAutosavedDraft();
+    toast.info("Discarded saved draft.");
   };
 
   const handleResetDraft = () => {
@@ -1369,6 +1398,28 @@ function CreateMandateContent() {
       </div>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {!sourceMandateId && pendingSavedDraft && (
+          <div className="mb-5 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-950 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="space-y-0.5">
+              <p className="font-semibold">
+                Unsaved draft available
+                {pendingSavedDraft.form.title.trim() ? `: "${pendingSavedDraft.form.title.trim()}"` : ""}
+              </p>
+              <p className="text-xs text-amber-800 dark:text-amber-300">
+                Restore your previous unfinished mandate or discard it to start from a blank form.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={handleDiscardSavedDraft}>
+                Discard
+              </Button>
+              <Button type="button" size="sm" onClick={handleRestoreSavedDraft}>
+                Restore Draft
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Clickable 3-Step Horizontal Stepper */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 sm:px-6 py-4 mb-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-center flex-1">
@@ -1975,7 +2026,7 @@ function CreateMandateContent() {
                       type="checkbox"
                       checked={form.acceptsDirectApply}
                       onChange={(e) => update("acceptsDirectApply", e.target.checked)}
-                      className="rounded"
+                      className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 accent-emerald-700 cursor-pointer"
                     />
                     <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Accept Direct Applications</span>
                   </label>
@@ -1984,7 +2035,7 @@ function CreateMandateContent() {
                       type="checkbox"
                       checked={form.acceptsReferrals}
                       onChange={(e) => update("acceptsReferrals", e.target.checked)}
-                      className="rounded"
+                      className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 accent-emerald-700 cursor-pointer"
                     />
                     <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Accept Talent Scout Referrals</span>
                   </label>
@@ -2484,7 +2535,7 @@ function CreateMandateContent() {
                         <span className="text-xs text-slate-400 dark:text-slate-500">Not set</span>
                       )}
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                       <span>{previewCompRange ? `${previewCompRange} CTC` : "CTC not disclosed"}</span>
                       {estimatedRewardText && (
                         <span className="text-emerald-700 dark:text-emerald-400 font-medium">

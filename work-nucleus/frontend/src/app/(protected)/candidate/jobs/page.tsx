@@ -420,88 +420,80 @@ export default function CandidateJobsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      {/* ── Premium Dark Hero Banner ────────────────────────── */}
-      <div className="relative overflow-hidden bg-slate-900 px-6 py-10 md:py-14">
-        {/* Background Effects */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-emerald-500/20 via-slate-900 to-slate-900" />
-        <div className="absolute -left-20 -top-20 h-[300px] w-[300px] rounded-full bg-emerald-500/10 blur-[80px]" />
-        <div className="absolute right-10 bottom-0 h-[200px] w-[200px] rounded-full bg-teal-500/8 blur-[60px]" />
+    <div className="min-h-screen bg-slate-50/70 pb-16 dark:bg-slate-950">
+      {/* Light Evergreen Editorial Header */}
+      <div className="border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="mx-auto max-w-7xl space-y-5 px-6 py-7">
+          {/* Tab Switcher */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => switchViewMode("all")}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === "all"
+                  ? "border-emerald-700 bg-emerald-700 text-white shadow-2xs"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-emerald-300"
+              }`}
+            >
+              <TrendingUp className="h-3.5 w-3.5" />
+              Browse All Jobs
+            </button>
 
-        <div className="relative mx-auto max-w-7xl">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div>
-              {/* Tab switcher in banner */}
-              <div className="flex flex-wrap items-center gap-2 mb-5">
-                <button
-                  onClick={() => switchViewMode("all")}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                    viewMode === "all"
-                      ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 font-semibold"
-                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
-                  }`}
-                >
-                  <TrendingUp className="h-4 w-4" />
-                  Browse All Jobs
-                </button>
+            <button
+              type="button"
+              onClick={() => switchViewMode("ai")}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === "ai"
+                  ? "border-purple-600 bg-purple-600 text-white shadow-2xs"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-purple-300 hover:text-purple-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-purple-300"
+              }`}
+            >
+              <Sparkles className={`h-3.5 w-3.5 ${viewMode === "ai" ? "text-white" : "text-purple-600 dark:text-purple-400"}`} />
+              AI Recommended
+            </button>
 
-                <button
-                  onClick={() => switchViewMode("ai")}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                    viewMode === "ai"
-                      ? "bg-gradient-to-r from-purple-500/25 to-emerald-500/20 text-purple-200 ring-1 ring-purple-400/40 font-semibold"
-                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
-                  }`}
-                >
-                  <Sparkles className="h-4 w-4 text-emerald-400" />
-                  AI Recommended
-                </button>
-
-                <button
-                  onClick={() => switchViewMode("saved")}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            <button
+              type="button"
+              onClick={() => switchViewMode("saved")}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === "saved"
+                  ? "border-emerald-700 bg-emerald-700 text-white shadow-2xs"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-emerald-300"
+              }`}
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              Saved Jobs
+              {viewMode === "saved" && loadedViewMode === "saved" && jobs.length > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                     viewMode === "saved"
-                      ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 font-semibold"
-                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
+                      ? "bg-white/20 text-white"
+                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                   }`}
                 >
-                  <Bookmark className="h-4 w-4" />
-                  Saved Jobs
-                  {viewMode === "saved" && loadedViewMode === "saved" && jobs.length > 0 && (
-                    <span className="bg-emerald-500 text-white text-xs px-1.5 py-0.5 rounded-full">
-                      {jobs.length}
-                    </span>
-                  )}
-                </button>
-              </div>
+                  {jobs.length}
+                </span>
+              )}
+            </button>
+          </div>
 
-              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-2">
-                {viewMode === "saved" ? (
-                  <>
-                    Your{" "}
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">
-                      Saved
-                    </span>{" "}
-                    Jobs
-                  </>
-                ) : viewMode === "ai" ? (
-                  <>
-                    AI{" "}
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-300 to-emerald-400">
-                      Smart Matches
-                    </span>{" "}
-                    for You
-                  </>
-                ) : (
-                  <>
-                    Discover{" "}
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">
-                      Opportunities
-                    </span>
-                  </>
-                )}
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div className="space-y-1">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                {viewMode === "ai"
+                  ? "AI-RANKED DISCOVERY"
+                  : viewMode === "saved"
+                    ? "SAVED ROLES"
+                    : "CANDIDATE MARKETPLACE"}
+              </div>
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
+                {viewMode === "saved"
+                  ? "Your Saved Jobs"
+                  : viewMode === "ai"
+                    ? "AI Smart Matches for You"
+                    : "Discover Opportunities"}
               </h1>
-              <p className="text-slate-400 dark:text-slate-500 text-sm md:text-base max-w-xl">
+              <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-400">
                 {viewMode === "saved"
                   ? "Jobs you've bookmarked to revisit later. Open any card to inspect company details and AI competency fit."
                   : viewMode === "ai"
@@ -510,25 +502,20 @@ export default function CandidateJobsPage() {
               </p>
             </div>
 
-            {/* Glassmorphic Search Bar */}
             {viewMode === "all" && (
-              <div className="w-full md:w-[400px] lg:w-[450px]">
-                <div className="relative group">
-                  <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-emerald-500/30 to-teal-500/30 blur opacity-30 group-focus-within:opacity-100 transition duration-500" />
-                  <div className="relative flex items-center w-full bg-slate-900/80 backdrop-blur-md rounded-xl ring-1 ring-white/10 overflow-hidden shadow-2xl transition-all focus-within:ring-emerald-500/50">
-                    <div className="pl-4 pr-2 text-slate-400 dark:text-slate-500">
-                      <Search className="h-4 w-4" />
-                    </div>
-                    <input
-                      value={search}
-                      onChange={(e) => {
-                        setSearch(e.target.value);
-                        setPage(1);
-                      }}
-                      placeholder="Search jobs by title or skill..."
-                      className="w-full py-3.5 bg-transparent border-0 text-white text-sm placeholder:text-slate-500 focus:outline-none focus:ring-0"
-                    />
-                  </div>
+              <div className="w-full md:w-[380px] lg:w-[420px]">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Search jobs by title or skill..."
+                    aria-label="Search jobs by title or skill"
+                    className="h-10 rounded-xl border-slate-200 bg-slate-50 pl-10 text-sm focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:focus:bg-slate-900"
+                  />
                 </div>
               </div>
             )}

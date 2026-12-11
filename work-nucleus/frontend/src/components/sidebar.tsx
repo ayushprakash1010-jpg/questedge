@@ -310,6 +310,22 @@ function isNavItemActive(
     itemPath === "/recruiter/dashboard" ||
     itemPath === "/candidate/dashboard";
 
+  if (
+    itemPath === "/candidate/applications" &&
+    (pathname.startsWith("/joining/") ||
+      pathname.startsWith("/bgv/consent/") ||
+      pathname.startsWith("/offer/"))
+  ) {
+    return true;
+  }
+
+  if (
+    itemPath === "/candidate/referrals" &&
+    (pathname.startsWith("/consent/") || pathname.startsWith("/status-check/"))
+  ) {
+    return true;
+  }
+
   return (
     pathname === itemPath ||
     (!isDashboardRoot && pathname.startsWith(itemPath + "/"))
@@ -343,7 +359,12 @@ function getSubPageLabel(pathname: string): string | undefined {
   if (/^\/appraisal\/cycles\/[^/]+\/assessment/.test(pathname)) return "Self Assessment";
   if (/^\/appraisal\/calibration\//.test(pathname)) return "Calibration";
   if (pathname === "/bgv/cost") return "Cost Report";
+  if (pathname.startsWith("/bgv/consent/")) return "BGV Consent";
   if (/^\/bgv\/[^/]+/.test(pathname)) return "Verification Details";
+  if (pathname.startsWith("/joining/")) return "Joining Checklist";
+  if (pathname.startsWith("/offer/")) return "Employment Offer";
+  if (pathname.startsWith("/consent/")) return "Referral Consent";
+  if (pathname.startsWith("/status-check/")) return "Status Check";
   if (pathname === "/admin/settings") return "Organization Settings";
   if (pathname === "/admin/users") return "User Management";
   if (pathname === "/admin/audit-log") return "Audit Log";
@@ -422,6 +443,20 @@ export function resolveNavContext(
       portalLabel: config.portalShortLabel,
       sectionLabel: userType === "company" ? "Operations" : "Account",
       pageLabel: "Profile",
+    };
+  }
+  if (
+    pathname.startsWith("/joining/") ||
+    pathname.startsWith("/bgv/consent/") ||
+    pathname.startsWith("/offer/") ||
+    pathname.startsWith("/consent/") ||
+    pathname.startsWith("/status-check/")
+  ) {
+    const label = getSubPageLabel(pathname) || "Candidate Record";
+    return {
+      portalLabel: config.portalShortLabel,
+      sectionLabel: userType === "candidate" ? "Opportunities" : "Portal",
+      pageLabel: label,
     };
   }
 

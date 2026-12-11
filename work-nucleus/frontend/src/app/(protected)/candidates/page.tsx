@@ -947,7 +947,7 @@ export default function CandidatesPage() {
                                 {score}% Match
                               </Badge>
                             ) : (
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500">Unscored</span>
+                              <span className="text-xs text-slate-600 dark:text-slate-400">Unscored</span>
                             )}
 
                             {mainApp?.id ? (

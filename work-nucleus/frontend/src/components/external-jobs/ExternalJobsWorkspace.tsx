@@ -42,18 +42,17 @@ interface CachedTabResult {
 const PORTAL_THEMES = {
   recruiter: {
     basePath: "/recruiter/external-jobs",
-    glowPrimary: "from-teal-500/20 via-slate-900 to-slate-900",
-    glowLeft: "bg-teal-500/10",
-    glowRight: "bg-emerald-500/10",
-    tabActive: "bg-teal-500/20 text-teal-300 ring-1 ring-teal-500/30 font-semibold",
+    eyebrow: "TALENT SCOUTS MARKETPLACE",
+    eyebrowColor: "text-teal-700 dark:text-teal-400",
+    tabActive:
+      "border-teal-700 bg-teal-700 text-white shadow-2xs",
+    tabHover:
+      "hover:border-teal-300 hover:text-teal-700 dark:hover:text-teal-300",
     recActive:
-      "bg-gradient-to-r from-purple-500/25 to-emerald-500/20 text-purple-200 ring-1 ring-purple-400/40 font-semibold",
-    recSparkle: "text-purple-300",
-    recTitleGradient: "from-purple-300 to-emerald-400",
-    altTitleGradient: "from-emerald-400 to-teal-300",
-    accentIcon: "text-teal-300",
+      "border-purple-600 bg-purple-600 text-white shadow-2xs",
+    accentIcon: "text-teal-700 dark:text-teal-400",
     syncBtn:
-      "bg-teal-500/20 text-teal-300 hover:bg-teal-500/30 ring-teal-500/40",
+      "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800",
     ctaBtn:
       "from-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600 shadow-emerald-200",
     emptyIconFrame: "bg-teal-100 dark:bg-teal-900/40",
@@ -71,19 +70,17 @@ const PORTAL_THEMES = {
   },
   candidate: {
     basePath: "/candidate/external-jobs",
-    glowPrimary: "from-emerald-500/20 via-slate-900 to-slate-900",
-    glowLeft: "bg-emerald-500/10",
-    glowRight: "bg-teal-500/8",
+    eyebrow: "CANDIDATE MARKETPLACE",
+    eyebrowColor: "text-emerald-700 dark:text-emerald-400",
     tabActive:
-      "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 font-semibold",
+      "border-emerald-700 bg-emerald-700 text-white shadow-2xs",
+    tabHover:
+      "hover:border-emerald-300 hover:text-emerald-700 dark:hover:text-emerald-300",
     recActive:
-      "bg-gradient-to-r from-purple-500/25 to-emerald-500/20 text-purple-200 ring-1 ring-purple-400/40 font-semibold",
-    recSparkle: "text-emerald-400",
-    recTitleGradient: "from-purple-300 to-emerald-400",
-    altTitleGradient: "from-emerald-400 to-teal-300",
-    accentIcon: "text-emerald-400",
+      "border-purple-600 bg-purple-600 text-white shadow-2xs",
+    accentIcon: "text-emerald-700 dark:text-emerald-400",
     syncBtn:
-      "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 ring-emerald-500/40",
+      "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:text-emerald-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800",
     ctaBtn:
       "from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-200",
     emptyIconFrame: "bg-emerald-100 dark:bg-emerald-900/40",
@@ -443,121 +440,101 @@ export function ExternalJobsWorkspace({
     Object.values(filters).some((v) => v !== "");
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      {/* Hero Banner */}
-      <div className="relative overflow-hidden bg-slate-900 px-6 py-10 md:py-14">
-        <div
-          className={`absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] ${theme.glowPrimary}`}
-        />
-        <div
-          className={`absolute -left-20 -top-20 h-[300px] w-[300px] rounded-full ${theme.glowLeft} blur-[80px]`}
-        />
-        <div
-          className={`absolute right-10 bottom-0 h-[200px] w-[200px] rounded-full ${theme.glowRight} blur-[60px]`}
-        />
+    <div className="min-h-screen bg-slate-50/70 pb-16 dark:bg-slate-950">
+      {/* Light Evergreen Editorial Header */}
+      <div className="border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="mx-auto max-w-7xl space-y-5 px-6 py-7">
+          {/* Tabs */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleTabChange("browse")}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === "browse"
+                  ? theme.tabActive
+                  : `border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 ${theme.tabHover}`
+              }`}
+            >
+              <Globe className="h-3.5 w-3.5" />
+              Explore Market
+            </button>
 
-        <div className="relative mx-auto max-w-7xl">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div>
-              {/* Tabs */}
-              <div className="flex flex-wrap items-center gap-2 mb-5">
-                <button
-                  onClick={() => handleTabChange("browse")}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                    viewMode === "browse"
-                      ? theme.tabActive
-                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
-                  }`}
-                >
-                  <Globe className="h-4 w-4" />
-                  Explore Market
-                </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange("recommended")}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === "recommended"
+                  ? theme.recActive
+                  : "border-slate-200 bg-white text-slate-600 hover:border-purple-300 hover:text-purple-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-purple-300"
+              }`}
+            >
+              <Sparkles
+                className={`h-3.5 w-3.5 ${
+                  viewMode === "recommended"
+                    ? "text-white"
+                    : "text-purple-600 dark:text-purple-400"
+                }`}
+              />
+              For You
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  viewMode === "recommended"
+                    ? "bg-white/20 text-white"
+                    : "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
+                }`}
+              >
+                AI
+              </span>
+            </button>
 
-                <button
-                  onClick={() => handleTabChange("recommended")}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                    viewMode === "recommended"
-                      ? theme.recActive
-                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
-                  }`}
-                >
-                  <Sparkles className={`h-4 w-4 ${theme.recSparkle}`} />
-                  For You
-                  <span className="bg-teal-500/30 text-teal-200 text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-                    AI
-                  </span>
-                </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange("saved")}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === "saved"
+                  ? theme.tabActive
+                  : `border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 ${theme.tabHover}`
+              }`}
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              Saved
+            </button>
 
-                <button
-                  onClick={() => handleTabChange("saved")}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                    viewMode === "saved"
-                      ? theme.tabActive
-                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
-                  }`}
-                >
-                  <Bookmark className="h-4 w-4" />
-                  Saved
-                </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange("history")}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === "history"
+                  ? theme.tabActive
+                  : `border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 ${theme.tabHover}`
+              }`}
+            >
+              <History className="h-3.5 w-3.5" />
+              Activity
+            </button>
+          </div>
 
-                <button
-                  onClick={() => handleTabChange("history")}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                    viewMode === "history"
-                      ? theme.tabActive
-                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
-                  }`}
-                >
-                  <History className="h-4 w-4" />
-                  Activity
-                </button>
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div className="space-y-1">
+              <div
+                className={`font-mono text-[11px] font-bold uppercase tracking-wider ${theme.eyebrowColor}`}
+              >
+                {theme.eyebrow}
               </div>
-
-              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-2">
-                {viewMode === "recommended" ? (
-                  <>
-                    Jobs{" "}
-                    <span
-                      className={`text-transparent bg-clip-text bg-gradient-to-r ${theme.recTitleGradient}`}
-                    >
-                      {portal === "recruiter"
-                        ? "Matched to Your Profile"
-                        : "Matched for You"}
-                    </span>
-                  </>
-                ) : viewMode === "saved" ? (
-                  <>
-                    Your{" "}
-                    <span
-                      className={`text-transparent bg-clip-text bg-gradient-to-r ${theme.altTitleGradient}`}
-                    >
-                      Saved
-                    </span>{" "}
-                    Jobs
-                  </>
-                ) : viewMode === "history" ? (
-                  <>
-                    Application{" "}
-                    <span
-                      className={`text-transparent bg-clip-text bg-gradient-to-r ${theme.altTitleGradient}`}
-                    >
-                      Activity
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    Explore the{" "}
-                    <span
-                      className={`text-transparent bg-clip-text bg-gradient-to-r ${theme.altTitleGradient}`}
-                    >
-                      {portal === "recruiter"
-                        ? "Global Job Market"
-                        : "Job Market"}
-                    </span>
-                  </>
-                )}
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
+                {viewMode === "recommended"
+                  ? portal === "recruiter"
+                    ? "Jobs Matched to Your Profile"
+                    : "Jobs Matched for You"
+                  : viewMode === "saved"
+                  ? "Your Saved Jobs"
+                  : viewMode === "history"
+                  ? "Application Activity"
+                  : portal === "recruiter"
+                  ? "Explore the Global Job Market"
+                  : "Explore the Job Market"}
               </h1>
-              <p className="text-slate-400 dark:text-slate-500 text-sm md:text-base max-w-xl">
+              <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-400">
                 {viewMode === "recommended"
                   ? theme.recommendedSubtitle
                   : viewMode === "saved"
@@ -571,16 +548,19 @@ export function ExternalJobsWorkspace({
             {viewMode === "browse" && (
               <div className="flex items-center gap-3">
                 {!loading && (
-                  <div className="flex items-center gap-1 text-sm text-slate-400 dark:text-slate-500">
-                    <TrendingUp className={`h-4 w-4 ${theme.accentIcon}`} />
-                    <span className="font-semibold text-white">{total}</span>{" "}
-                    jobs found
+                  <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                    <TrendingUp className={`h-3.5 w-3.5 ${theme.accentIcon}`} />
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                      {total}
+                    </span>
+                    <span>jobs found</span>
                   </div>
                 )}
                 <button
+                  type="button"
                   onClick={handleRefreshListings}
                   disabled={loading}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ring-1 transition-all disabled:opacity-50 cursor-pointer ${theme.syncBtn}`}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer ${theme.syncBtn}`}
                   title="Refresh aggregated job listings"
                 >
                   <RefreshCw
