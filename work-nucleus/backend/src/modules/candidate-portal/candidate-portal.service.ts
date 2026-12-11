@@ -14,6 +14,11 @@ import { AiScreeningService } from '../ai-screening/ai-screening.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
+import { JobQueueService } from '../job-queue/job-queue.service';
+import {
+  buildCandidateBackgroundPatch,
+  formatEducationSummary,
+} from '../../common/candidate-profile.util';
 import { hasSupportStaffPrivilege } from '../../auth/support-role.util';
 import {
   CandidateProfile,
@@ -42,6 +47,7 @@ export class CandidatePortalService {
     private readonly notifications: NotificationsService,
     @Optional() private readonly emailService?: EmailService,
     @Optional() private readonly fileUpload?: FileUploadService,
+    @Optional() private readonly queue?: JobQueueService,
   ) { }
 
   // ── Profile ─────────────────────────────────────────────────────
@@ -887,6 +893,23 @@ export class CandidatePortalService {
       where: { orgId: mandate.orgId, email: candidateProfile.email },
     });
 
+    const profileBackground = {
+      currentRole: candidateProfile.currentDesignation ?? undefined,
+      currentCompany: candidateProfile.currentCompany ?? undefined,
+      experienceYears:
+        candidateProfile.experienceYears !== null &&
+        candidateProfile.experienceYears !== undefined
+          ? Number(candidateProfile.experienceYears)
+          : undefined,
+      expectedCtc:
+        candidateProfile.expectedCtc !== null &&
+        candidateProfile.expectedCtc !== undefined
+          ? Number(candidateProfile.expectedCtc)
+          : undefined,
+      noticePeriodDays: candidateProfile.noticePeriodDays ?? undefined,
+      education: formatEducationSummary(candidateProfile.education) ?? undefined,
+    };
+
     if (!legacyCandidate) {
       legacyCandidate = await this.prisma.candidate.create({
         data: {
@@ -896,14 +919,14 @@ export class CandidatePortalService {
           phone: candidateProfile.phone ?? undefined,
           resumeUrl: candidateProfile.resumeUrl ?? undefined,
           source: isRecruiter ? ('RECRUITER_DIRECT' as any) : 'DIRECT',
-          currentRole: candidateProfile.currentDesignation ?? undefined,
-          currentCompany: candidateProfile.currentCompany ?? undefined,
-          experienceYears: candidateProfile.experienceYears ?? undefined,
-          expectedCtc: candidateProfile.expectedCtc ?? undefined,
+          ...buildCandidateBackgroundPatch({}, profileBackground),
         },
       });
     } else {
-      const updateData: any = {};
+      const updateData: any = buildCandidateBackgroundPatch(
+        legacyCandidate,
+        profileBackground,
+      );
       if (isRecruiter && legacyCandidate.source === 'DIRECT') {
         updateData.source = 'RECRUITER_DIRECT' as any;
       }
@@ -912,15 +935,6 @@ export class CandidatePortalService {
         legacyCandidate.resumeUrl !== candidateProfile.resumeUrl
       ) {
         updateData.resumeUrl = candidateProfile.resumeUrl;
-      }
-      if (!legacyCandidate.currentRole && candidateProfile.currentDesignation) {
-        updateData.currentRole = candidateProfile.currentDesignation;
-      }
-      if (!legacyCandidate.currentCompany && candidateProfile.currentCompany) {
-        updateData.currentCompany = candidateProfile.currentCompany;
-      }
-      if (!legacyCandidate.experienceYears && candidateProfile.experienceYears) {
-        updateData.experienceYears = candidateProfile.experienceYears;
       }
       if (Object.keys(updateData).length > 0) {
         legacyCandidate = await this.prisma.candidate.update({
@@ -1055,6 +1069,22 @@ export class CandidatePortalService {
           ownershipExpiresAt,
         },
       });
+    }
+
+    if (this.queue && legacyCandidate.resumeUrl) {
+      await this.queue
+        .enqueue('resume-score-one', {
+          applicationId: createdApp.id,
+          candidateId: legacyCandidate.id,
+          hiringPlanId: hiringPlan.id,
+          candidateName: candidateProfile.name,
+          resumeKey: legacyCandidate.resumeUrl,
+        })
+        .catch((err) =>
+          this.logger.warn(
+            `Failed to enqueue resume scoring for direct apply: ${err.message}`,
+          ),
+        );
     }
 
     return createdApp;

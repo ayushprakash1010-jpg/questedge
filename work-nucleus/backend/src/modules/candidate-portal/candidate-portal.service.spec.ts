@@ -796,6 +796,13 @@ describe('CandidatePortalService', () => {
           currentCompany: 'Tech Corp',
           experienceYears: 7.5,
         }),
+        update: jest.fn().mockImplementation(({ data }: any) =>
+          Promise.resolve({
+            id: 'legacy-cand-1',
+            resumeUrl: 'resumes/jane.pdf',
+            ...data,
+          }),
+        ),
       };
       prisma.hiringPlan = { findFirst: jest.fn().mockResolvedValue({ id: 'hp-1' }) };
       prisma.pipelineStage = { findFirst: jest.fn().mockResolvedValue({ id: 'stage-1' }) };

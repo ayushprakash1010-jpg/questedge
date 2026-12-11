@@ -581,7 +581,16 @@ describe('MandatesService', () => {
 
     const res = await svc.applyToPublicMandate(
       'backend-eng-m1',
-      { name: 'Riya Sharma', email: 'Riya@Example.com' },
+      {
+        name: 'Riya Sharma',
+        email: 'Riya@Example.com',
+        currentRole: 'Backend Engineer',
+        currentCompany: 'Acme Tech',
+        experienceYears: 4,
+        education: 'B.Tech CSE',
+        noticePeriodDays: 30,
+        expectedCtc: 1800000,
+      },
       {
         originalname: 'riya-cv.pdf',
         mimetype: 'application/pdf',
@@ -594,6 +603,18 @@ describe('MandatesService', () => {
       message: 'Application submitted successfully',
       applicationId: 'app-guest-1',
     });
+    expect(prisma.candidate.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          currentRole: 'Backend Engineer',
+          currentCompany: 'Acme Tech',
+          experienceYears: 4,
+          education: 'B.Tech CSE',
+          noticePeriodDays: 30,
+          expectedCtc: 1800000,
+        }),
+      }),
+    );
     expect(mockFileUpload.uploadResume).toHaveBeenCalledTimes(1);
     expect(mockQueue.enqueue).toHaveBeenCalledWith(
       'resume-score-one',

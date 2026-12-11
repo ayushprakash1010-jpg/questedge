@@ -1234,12 +1234,24 @@ function ProfileCard({ app }: { app: ApplicationDetail }) {
           <Field label="Company" value={c.currentCompany} />
           <Field
             label="Experience"
-            value={c.experienceYears ? `${c.experienceYears} years` : null}
+            value={
+              c.experienceYears !== null &&
+              c.experienceYears !== undefined &&
+              String(c.experienceYears).trim() !== ""
+                ? `${c.experienceYears} years`
+                : null
+            }
           />
           <Field label="Education" value={c.education} icon={GraduationCap} />
           <Field
             label="Notice Period"
-            value={c.noticePeriodDays ? `${c.noticePeriodDays} days` : null}
+            value={
+              c.noticePeriodDays !== null && c.noticePeriodDays !== undefined
+                ? c.noticePeriodDays === 0
+                  ? "Immediate (0 days)"
+                  : `${c.noticePeriodDays} days`
+                : null
+            }
           />
           <Field label="Expected CTC" value={expectedCtc} />
           {currentCtc && <Field label="Current CTC" value={currentCtc} />}

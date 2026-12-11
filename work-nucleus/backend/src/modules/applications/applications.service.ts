@@ -16,6 +16,7 @@ import { ConfigService } from '@nestjs/config';
 import { RewardsService } from '../rewards/rewards.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { formatEducationSummary } from '../../common/candidate-profile.util';
 
 @Injectable()
 export class ApplicationsService {
@@ -480,7 +481,19 @@ export class ApplicationsService {
       },
       include: {
         candidate: true,
-        candidateProfile: { select: { id: true, resumeUrl: true } },
+        candidateProfile: {
+          select: {
+            id: true,
+            resumeUrl: true,
+            currentDesignation: true,
+            currentCompany: true,
+            experienceYears: true,
+            education: true,
+            currentCtc: true,
+            expectedCtc: true,
+            noticePeriodDays: true,
+          },
+        },
         mandate: { select: { id: true, title: true } },
         hiringPlan: {
           select: {
@@ -511,9 +524,55 @@ export class ApplicationsService {
     });
     if (!app) throw new NotFoundException('Application not found');
 
-    // Backfill resumeUrl from candidateProfile onto candidate if missing
-    if (!app.candidate.resumeUrl && app.candidateProfile?.resumeUrl) {
-      app.candidate.resumeUrl = app.candidateProfile.resumeUrl;
+    // Backfill missing candidate background fields from linked CandidateProfile
+    const cp = app.candidateProfile;
+    const candidateObj = app.candidate as any;
+    if (!candidateObj.resumeUrl && cp?.resumeUrl) {
+      candidateObj.resumeUrl = cp.resumeUrl;
+    }
+    if (!candidateObj.currentRole && cp?.currentDesignation) {
+      candidateObj.currentRole = cp.currentDesignation;
+    }
+    if (!candidateObj.currentCompany && cp?.currentCompany) {
+      candidateObj.currentCompany = cp.currentCompany;
+    }
+    if (
+      (candidateObj.experienceYears === null ||
+        candidateObj.experienceYears === undefined) &&
+      cp?.experienceYears !== null &&
+      cp?.experienceYears !== undefined
+    ) {
+      candidateObj.experienceYears = cp.experienceYears;
+    }
+    if (!candidateObj.education && cp?.education) {
+      const formattedEducation = formatEducationSummary(cp.education);
+      if (formattedEducation) {
+        candidateObj.education = formattedEducation;
+      }
+    }
+    if (
+      (candidateObj.expectedCtc === null ||
+        candidateObj.expectedCtc === undefined) &&
+      cp?.expectedCtc !== null &&
+      cp?.expectedCtc !== undefined
+    ) {
+      candidateObj.expectedCtc = cp.expectedCtc;
+    }
+    if (
+      (candidateObj.currentCtc === null ||
+        candidateObj.currentCtc === undefined) &&
+      cp?.currentCtc !== null &&
+      cp?.currentCtc !== undefined
+    ) {
+      candidateObj.currentCtc = cp.currentCtc;
+    }
+    if (
+      (candidateObj.noticePeriodDays === null ||
+        candidateObj.noticePeriodDays === undefined) &&
+      cp?.noticePeriodDays !== null &&
+      cp?.noticePeriodDays !== undefined
+    ) {
+      candidateObj.noticePeriodDays = cp.noticePeriodDays;
     }
 
     return app;
