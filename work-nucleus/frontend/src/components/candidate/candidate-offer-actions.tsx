@@ -53,8 +53,8 @@ export function CandidateOfferActions({
           href={`/bgv/consent/${offer.bgv.consentToken}`}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
             isBgvPendingConsent
-              ? "bg-violet-600 hover:bg-violet-700 text-white"
-              : "border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
+              ? "bg-teal-700 hover:bg-teal-800 text-white"
+              : "border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50"
           }`}
         >
           <ShieldCheck className="h-3.5 w-3.5" />
@@ -67,8 +67,8 @@ export function CandidateOfferActions({
           href={`/joining/${offer.joining.candidateToken}`}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
             isJoiningPending
-              ? "bg-indigo-600 hover:bg-indigo-700 text-white"
-              : "border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+              ? "bg-forest-900 hover:bg-emerald-900 text-white"
+              : "border border-forest-200 dark:border-emerald-800 bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
           }`}
         >
           <ClipboardCheck className="h-3.5 w-3.5" />
@@ -81,8 +81,8 @@ export function CandidateOfferActions({
           href={`/offer/${offer.candidateToken}`}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
             isOfferPending
-              ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-              : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              ? "bg-emerald-700 hover:bg-emerald-800 text-white"
+              : "border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
           }`}
         >
           <FileText className="h-3.5 w-3.5" />

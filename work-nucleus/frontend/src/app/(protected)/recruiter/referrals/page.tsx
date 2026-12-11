@@ -109,18 +109,18 @@ export default function MyReferralsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16">
-      <div className="bg-white border-b border-slate-200 px-6 py-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-16">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-6">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">My Referrals</h1>
-            <p className="text-sm text-slate-500">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">My Referrals</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               Track the status of candidates you've referred to companies.
             </p>
           </div>
           <Link
             href="/recruiter/discover"
-            className="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors flex items-center gap-2"
+            className="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors flex items-center gap-2"
           >
             <UserPlus className="h-4 w-4" /> Refer New Candidate
           </Link>
@@ -139,7 +139,7 @@ export default function MyReferralsPage() {
         {loading ? (
           <TableSkeleton rows={6} columns={5} hasAvatar={true} />
         ) : referrals.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
             <MarketplaceEmptyState
               preset="referrals"
               primaryAction={{
@@ -150,10 +150,10 @@ export default function MyReferralsPage() {
             />
           </div>
         ) : (
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400">
                 <tr>
                   <th className="px-6 py-3 font-semibold">Candidate</th>
                   <th className="px-6 py-3 font-semibold">Job Mandate</th>
@@ -162,19 +162,19 @@ export default function MyReferralsPage() {
                   <th className="px-6 py-3 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {referrals.map((ref) => (
-                  <tr key={ref.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={ref.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/70 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-indigo-500 to-sky-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
+                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white font-bold text-sm shrink-0">
                           {ref.candidateProfile?.name?.[0] ?? "C"}
                         </div>
                         <div>
-                          <p className="font-semibold text-slate-900">
+                          <p className="font-semibold text-slate-900 dark:text-slate-100">
                             {ref.candidateProfile?.name}
                           </p>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
                             {ref.candidateProfile?.email}
                           </p>
                         </div>
@@ -182,9 +182,9 @@ export default function MyReferralsPage() {
                     </td>
 
                     <td className="px-6 py-4">
-                      <p className="font-medium text-slate-900">{ref.mandate?.title}</p>
-                      <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                        <Building2 className="h-3 w-3 text-slate-400" />
+                      <p className="font-medium text-slate-900 dark:text-slate-100">{ref.mandate?.title}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+                        <Building2 className="h-3 w-3 text-slate-400 dark:text-slate-500" />
                         {ref.mandate?.organization?.name}
                       </p>
                     </td>
@@ -199,7 +199,7 @@ export default function MyReferralsPage() {
                           compensationMax={ref.mandate.compensationMax}
                         />
                       ) : (
-                        <span className="text-xs text-slate-400">—</span>
+                        <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
                       )}
                     </td>
 
@@ -214,7 +214,7 @@ export default function MyReferralsPage() {
                               type="button"
                               onClick={() => handleResendConsent(ref.id)}
                               disabled={resendingId === ref.id}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-md transition-colors disabled:opacity-50"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800 px-2.5 py-1 rounded-md transition-colors disabled:opacity-50"
                               title="Resend consent link to candidate"
                             >
                               {resendingId === ref.id ? (
@@ -227,7 +227,7 @@ export default function MyReferralsPage() {
                             <button
                               type="button"
                               onClick={() => setWithdrawTarget(ref)}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 border border-red-200 px-2.5 py-1 rounded-md transition-colors"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800 px-2.5 py-1 rounded-md transition-colors"
                               title="Withdraw pending referral"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -240,7 +240,7 @@ export default function MyReferralsPage() {
                             type="button"
                             onClick={() => handleViewResume(ref.candidateProfile.id, ref.candidateProfile.name)}
                             disabled={openingResumeId === ref.candidateProfile.id}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-md transition-colors shadow-xs"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-md transition-colors shadow-xs"
                             title="View Candidate Resume in new tab"
                           >
                             {openingResumeId === ref.candidateProfile.id ? (
@@ -253,7 +253,7 @@ export default function MyReferralsPage() {
                         )}
                         <Link
                           href={`/recruiter/mandates/${ref.mandateId}`}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-800"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:text-teal-900 dark:hover:text-teal-200"
                         >
                           Inspect Mandate <ExternalLink className="h-3 w-3" />
                         </Link>

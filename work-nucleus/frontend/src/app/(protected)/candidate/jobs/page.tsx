@@ -230,7 +230,7 @@ export default function CandidateJobsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       {/* ── Premium Dark Hero Banner ────────────────────────── */}
       <div className="relative overflow-hidden bg-slate-900 px-6 py-10 md:py-14">
         {/* Background Effects */}
@@ -252,7 +252,7 @@ export default function CandidateJobsPage() {
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     viewMode === "all"
                       ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 font-semibold"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
                   }`}
                 >
                   <TrendingUp className="h-4 w-4" />
@@ -267,8 +267,8 @@ export default function CandidateJobsPage() {
                   }}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     viewMode === "ai"
-                      ? "bg-gradient-to-r from-emerald-500/20 to-indigo-500/20 text-emerald-300 ring-1 ring-indigo-400/40 font-semibold"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                      ? "bg-gradient-to-r from-purple-500/25 to-emerald-500/20 text-purple-200 ring-1 ring-purple-400/40 font-semibold"
+                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
                   }`}
                 >
                   <Sparkles className="h-4 w-4 text-emerald-400" />
@@ -284,7 +284,7 @@ export default function CandidateJobsPage() {
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     viewMode === "saved"
                       ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 font-semibold"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
                   }`}
                 >
                   <Bookmark className="h-4 w-4" />
@@ -309,7 +309,7 @@ export default function CandidateJobsPage() {
                 ) : viewMode === "ai" ? (
                   <>
                     AI{" "}
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-indigo-400">
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-300 to-emerald-400">
                       Smart Matches
                     </span>{" "}
                     for You
@@ -323,7 +323,7 @@ export default function CandidateJobsPage() {
                   </>
                 )}
               </h1>
-              <p className="text-slate-400 text-sm md:text-base max-w-xl">
+              <p className="text-slate-400 dark:text-slate-500 text-sm md:text-base max-w-xl">
                 {viewMode === "saved"
                   ? "Jobs you've bookmarked to revisit later. Open any card to inspect company details and AI competency fit."
                   : viewMode === "ai"
@@ -338,7 +338,7 @@ export default function CandidateJobsPage() {
                 <div className="relative group">
                   <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-emerald-500/30 to-teal-500/30 blur opacity-30 group-focus-within:opacity-100 transition duration-500" />
                   <div className="relative flex items-center w-full bg-slate-900/80 backdrop-blur-md rounded-xl ring-1 ring-white/10 overflow-hidden shadow-2xl transition-all focus-within:ring-emerald-500/50">
-                    <div className="pl-4 pr-2 text-slate-400">
+                    <div className="pl-4 pr-2 text-slate-400 dark:text-slate-500">
                       <Search className="h-4 w-4" />
                     </div>
                     <input
@@ -364,7 +364,7 @@ export default function CandidateJobsPage() {
           <div className="flex items-center justify-center py-20">
             <div className="text-center">
               <Loader2 className="h-8 w-8 animate-spin text-emerald-500 mx-auto mb-3" />
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 {viewMode === "ai"
                   ? "Evaluating matching opportunities with QuestEdge AI..."
                   : "Searching for the best opportunities..."}
@@ -374,26 +374,26 @@ export default function CandidateJobsPage() {
         ) : jobs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="relative mb-6">
-              <div className="absolute inset-0 bg-emerald-100 rounded-3xl rotate-6 scale-105 opacity-40" />
-              <div className="absolute inset-0 bg-teal-50 rounded-3xl -rotate-3 scale-102 opacity-60" />
-              <div className="relative w-24 h-24 bg-gradient-to-br from-emerald-50 to-teal-50 rounded-3xl flex items-center justify-center border border-emerald-100 shadow-inner">
+              <div className="absolute inset-0 bg-emerald-100 dark:bg-emerald-900/40 rounded-3xl rotate-6 scale-105 opacity-40" />
+              <div className="absolute inset-0 bg-teal-50 dark:bg-teal-950/40 rounded-3xl -rotate-3 scale-102 opacity-60" />
+              <div className="relative w-24 h-24 bg-gradient-to-br from-emerald-50 dark:from-emerald-950/40 to-teal-50 dark:to-teal-950/30 rounded-3xl flex items-center justify-center border border-emerald-100 dark:border-emerald-900/60 shadow-inner">
                 {viewMode === "saved" ? (
                   <Bookmark className="h-10 w-10 text-emerald-400" />
                 ) : viewMode === "ai" ? (
-                  <Sparkles className="h-10 w-10 text-indigo-400" />
+                  <Sparkles className="h-10 w-10 text-purple-500 dark:text-purple-400" />
                 ) : (
                   <Briefcase className="h-10 w-10 text-emerald-400" />
                 )}
               </div>
             </div>
-            <h3 className="text-xl font-bold text-slate-800 mb-2">
+            <h3 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">
               {viewMode === "saved"
                 ? "No saved jobs yet"
                 : viewMode === "ai"
                 ? "No AI recommendations yet"
                 : "No jobs found"}
             </h3>
-            <p className="text-sm text-slate-500 mb-6 max-w-sm">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 max-w-sm">
               {viewMode === "saved"
                 ? "When you find a job you love, click the bookmark icon to save it here for later."
                 : viewMode === "ai"
@@ -408,7 +408,7 @@ export default function CandidateJobsPage() {
                   router.push("/candidate/jobs");
                 }
               }}
-              className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-emerald-300 hover:-translate-y-0.5"
+              className="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-emerald-300 hover:-translate-y-0.5"
             >
               {viewMode === "ai" ? (
                 <>
@@ -446,17 +446,17 @@ export default function CandidateJobsPage() {
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40 hover:bg-slate-50 transition-colors shadow-sm"
+                  className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-sm"
                 >
                   <ChevronLeft className="h-4 w-4" /> Previous
                 </button>
-                <span className="text-sm text-slate-600">
+                <span className="text-sm text-slate-600 dark:text-slate-400">
                   Page <strong>{page}</strong> of <strong>{totalPages}</strong>
                 </span>
                 <button
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages}
-                  className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40 hover:bg-slate-50 transition-colors shadow-sm"
+                  className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-sm"
                 >
                   Next <ChevronRight className="h-4 w-4" />
                 </button>
@@ -488,21 +488,21 @@ export default function CandidateJobsPage() {
           onClick={() => setApplyModalJob(null)}
         >
           <div
-            className="relative w-full max-w-lg max-h-[90vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-100"
+            className="relative w-full max-w-lg max-h-[90vh] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-100 dark:border-slate-800"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-start justify-between bg-gradient-to-r from-emerald-50/50 to-white">
+            <div className="shrink-0 px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between bg-gradient-to-r from-emerald-50/50 to-white dark:to-slate-900">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-lg shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-bold text-lg shrink-0">
                   {applyModalJob.organization?.name?.[0] || "C"}
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-lg leading-tight">
+                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg leading-tight">
                     Apply to {applyModalJob.title}
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
-                    <span className="font-medium text-slate-700">{applyModalJob.organization?.name}</span>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
+                    <span className="font-medium text-slate-700 dark:text-slate-300">{applyModalJob.organization?.name}</span>
                     {applyModalJob.location && (
                       <>
                         <span>•</span>
@@ -514,7 +514,7 @@ export default function CandidateJobsPage() {
               </div>
               <button
                 onClick={() => setApplyModalJob(null)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
+                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -527,32 +527,32 @@ export default function CandidateJobsPage() {
                 variant="compact"
               />
 
-              <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3.5 flex items-start gap-3">
-                <Sparkles className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-                <div className="text-xs text-emerald-900 leading-relaxed">
+              <div className="bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 rounded-xl p-3.5 flex items-start gap-3">
+                <Sparkles className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
                   <strong>Direct ATS Submission:</strong> Your unified profile, verified skills, and resume will be sent directly to the hiring managers at <strong>{applyModalJob.organization?.name || "the company"}</strong>.
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">
-                  Cover Note / Pitch <span className="font-normal text-slate-400 lowercase">(optional)</span>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wide">
+                  Cover Note / Pitch <span className="font-normal text-slate-400 dark:text-slate-500 lowercase">(optional)</span>
                 </label>
                 <textarea
                   value={coverLetter}
                   onChange={(e) => setCoverLetter(e.target.value)}
                   placeholder="Share a brief note about why you're a great fit for this position or any relevant projects..."
                   rows={3}
-                  className="w-full text-sm rounded-xl border border-slate-200 p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent placeholder:text-slate-400 resize-none"
+                  className="w-full text-sm rounded-xl border border-slate-200 dark:border-slate-800 p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent placeholder:text-slate-400 resize-none"
                 />
               </div>
 
               {applyModalJob.mandatorySkills && applyModalJob.mandatorySkills.length > 0 && (
                 <div>
-                  <span className="text-xs text-slate-500 font-medium block mb-1.5">Required Skills:</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block mb-1.5">Required Skills:</span>
                   <div className="flex flex-wrap gap-1.5">
                     {applyModalJob.mandatorySkills.slice(0, 6).map((skill: string) => (
-                      <span key={skill} className="px-2 py-0.5 bg-slate-100 text-slate-600 text-xs rounded-md">
+                      <span key={skill} className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs rounded-md">
                         {skill}
                       </span>
                     ))}
@@ -562,11 +562,11 @@ export default function CandidateJobsPage() {
             </div>
 
             {/* Footer */}
-            <div className="shrink-0 px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+            <div className="shrink-0 px-6 py-4 bg-slate-50 dark:bg-slate-950 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => setApplyModalJob(null)}
-                className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 rounded-lg transition-colors"
+                className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg transition-colors"
               >
                 Cancel
               </button>
