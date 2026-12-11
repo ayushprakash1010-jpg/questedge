@@ -94,75 +94,75 @@ const STATUS_CONFIG: Record<
 > = {
   PENDING_CONSENT: {
     label: "Consent Pending",
-    color: "text-amber-700",
-    bg: "bg-amber-50",
-    border: "border-amber-200",
+    color: "text-amber-700 dark:text-amber-400",
+    bg: "bg-amber-50 dark:bg-amber-950/40",
+    border: "border-amber-200 dark:border-amber-900/60",
   },
   CONSENT_REQUESTED: {
     label: "Consent Sent",
-    color: "text-amber-700",
-    bg: "bg-amber-50",
-    border: "border-amber-200",
+    color: "text-amber-700 dark:text-amber-400",
+    bg: "bg-amber-50 dark:bg-amber-950/40",
+    border: "border-amber-200 dark:border-amber-900/60",
   },
   CANDIDATE_ACCEPTED: {
     label: "Accepted",
-    color: "text-emerald-700",
-    bg: "bg-emerald-50",
-    border: "border-emerald-200",
+    color: "text-emerald-700 dark:text-emerald-400",
+    bg: "bg-emerald-50 dark:bg-emerald-950/40",
+    border: "border-emerald-200 dark:border-emerald-900/60",
   },
   CANDIDATE_DECLINED: {
     label: "Declined",
-    color: "text-red-600",
-    bg: "bg-red-50",
-    border: "border-red-200",
+    color: "text-red-600 dark:text-red-400",
+    bg: "bg-red-50 dark:bg-red-950/40",
+    border: "border-red-200 dark:border-red-900/60",
   },
   ACTIVATED: {
     label: "Active",
-    color: "text-blue-700",
-    bg: "bg-blue-50",
-    border: "border-blue-200",
+    color: "text-slate-700 dark:text-slate-300",
+    bg: "bg-slate-100 dark:bg-slate-800",
+    border: "border-slate-200 dark:border-slate-700",
   },
   UNDER_REVIEW: {
     label: "Under Review",
-    color: "text-violet-700",
-    bg: "bg-violet-50",
-    border: "border-violet-200",
+    color: "text-slate-700 dark:text-slate-300",
+    bg: "bg-slate-100 dark:bg-slate-800",
+    border: "border-slate-200 dark:border-slate-700",
   },
   SHORTLISTED: {
     label: "Shortlisted",
-    color: "text-indigo-700",
-    bg: "bg-indigo-50",
-    border: "border-indigo-200",
+    color: "text-teal-800 dark:text-teal-300",
+    bg: "bg-teal-50 dark:bg-teal-950/40",
+    border: "border-teal-200 dark:border-teal-900/60",
   },
   INTERVIEW: {
     label: "Interview",
-    color: "text-sky-700",
-    bg: "bg-sky-50",
-    border: "border-sky-200",
+    color: "text-teal-800 dark:text-teal-300",
+    bg: "bg-teal-50 dark:bg-teal-950/40",
+    border: "border-teal-200 dark:border-teal-900/60",
   },
   SELECTED: {
     label: "Selected",
-    color: "text-emerald-700",
-    bg: "bg-emerald-100",
-    border: "border-emerald-300",
+    color: "text-emerald-700 dark:text-emerald-400",
+    bg: "bg-emerald-100 dark:bg-emerald-900/40",
+    border: "border-emerald-300 dark:border-emerald-800",
   },
   REJECTED: {
     label: "Rejected",
-    color: "text-slate-500",
-    bg: "bg-slate-50",
-    border: "border-slate-200",
+    color: "text-slate-500 dark:text-slate-400",
+    bg: "bg-slate-50 dark:bg-slate-800/50",
+    border: "border-slate-200 dark:border-slate-800",
   },
   HIRED: {
-    label: "Hired 🎉",
-    color: "text-emerald-700",
-    bg: "bg-emerald-50",
-    border: "border-emerald-200",
+    label: "Hired",
+    color: "text-emerald-700 dark:text-emerald-400",
+    bg: "bg-emerald-50 dark:bg-emerald-950/40",
+    border: "border-emerald-200 dark:border-emerald-900/60",
   },
   WITHDRAWN: {
     label: "Withdrawn",
-    color: "text-slate-400",
-    bg: "bg-slate-50",
-    border: "border-slate-100",
+    color: "text-slate-400 dark:text-slate-500",
+    bg: "bg-slate-50 dark:bg-slate-800/50",
+    border: "border-slate-100 dark:border-slate-800",
   },
 };
 
@@ -192,7 +192,7 @@ function getOwnershipDetails(claimScope?: Referral["claimScope"]) {
       status: "none",
       label: "No Lock",
       text: "Open sourcing — no exclusive talent scout lock active",
-      badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
+      badgeClass: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800",
       daysLeft: 0,
       isExpiringSoon: false,
     };
@@ -207,7 +207,7 @@ function getOwnershipDetails(claimScope?: Referral["claimScope"]) {
       status: "expired",
       label: "Lock Expired",
       text: "Talent scout ownership lock has expired — candidate open to marketplace re-claim",
-      badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+      badgeClass: "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/60",
       daysLeft: 0,
       isExpiringSoon: false,
     };
@@ -218,7 +218,7 @@ function getOwnershipDetails(claimScope?: Referral["claimScope"]) {
       status: "expiring_soon",
       label: `Lock Expiring (${daysLeft}d left)`,
       text: `Exclusive talent scout ownership lock expires in ${daysLeft} days`,
-      badgeClass: "bg-amber-50 text-amber-800 border-amber-300 font-semibold",
+      badgeClass: "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 font-semibold",
       daysLeft,
       isExpiringSoon: true,
     };
@@ -228,7 +228,7 @@ function getOwnershipDetails(claimScope?: Referral["claimScope"]) {
     status: "active",
     label: `Talent Scout Lock (${daysLeft}d)`,
     text: `Active talent scout ownership for ${daysLeft} more days`,
-    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    badgeClass: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60",
     daysLeft,
     isExpiringSoon: false,
   };
@@ -239,7 +239,7 @@ function getConsentSla(consent?: Referral["consent"], referralStatus?: string) {
     return {
       status: "none",
       label: "No Consent Record",
-      badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
+      badgeClass: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800",
       isUrgent: false,
       hoursLeft: 0,
     };
@@ -249,7 +249,7 @@ function getConsentSla(consent?: Referral["consent"], referralStatus?: string) {
     return {
       status: "accepted",
       label: `Consent Verified (${consent.respondedAt ? new Date(consent.respondedAt).toLocaleDateString() : "Active"})`,
-      badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      badgeClass: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60",
       isUrgent: false,
       hoursLeft: 0,
     };
@@ -259,7 +259,7 @@ function getConsentSla(consent?: Referral["consent"], referralStatus?: string) {
     return {
       status: "declined",
       label: "Consent Declined",
-      badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+      badgeClass: "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/60",
       isUrgent: false,
       hoursLeft: 0,
     };
@@ -274,7 +274,7 @@ function getConsentSla(consent?: Referral["consent"], referralStatus?: string) {
     return {
       status: "expired",
       label: "Consent Expired",
-      badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+      badgeClass: "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/60",
       isUrgent: true,
       hoursLeft: 0,
     };
@@ -285,8 +285,8 @@ function getConsentSla(consent?: Referral["consent"], referralStatus?: string) {
     status: "pending",
     label: hoursLeft <= 48 ? `Consent SLA: ${hoursLeft}h left` : `Consent Pending (${daysLeft}d left)`,
     badgeClass: isUrgent
-      ? "bg-amber-100 text-amber-900 border-amber-300 font-bold"
-      : "bg-amber-50 text-amber-700 border-amber-200",
+      ? "bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800 font-bold"
+      : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60",
     isUrgent,
     hoursLeft,
   };
@@ -316,9 +316,9 @@ function getReviewSla(referral: Referral) {
 function StatusBadge({ status }: { status: string }) {
   const cfg = STATUS_CONFIG[status] ?? {
     label: status,
-    color: "text-slate-600",
-    bg: "bg-slate-50",
-    border: "border-slate-200",
+    color: "text-slate-600 dark:text-slate-400",
+    bg: "bg-slate-50 dark:bg-slate-800/50",
+    border: "border-slate-200 dark:border-slate-800",
   };
   return (
     <span
@@ -397,13 +397,13 @@ function ReferralTimeline({ referral }: { referral: Referral }) {
   ];
 
   return (
-    <div className="border-t border-slate-200 bg-slate-50/80 px-6 py-5 space-y-4">
-      <div className="flex items-center justify-between text-xs font-semibold text-slate-800 pb-2 border-b border-slate-200/60">
+    <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 px-6 py-5 space-y-4">
+      <div className="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-200 pb-2 border-b border-slate-200/60 dark:border-slate-800">
         <span className="flex items-center gap-2">
-          <History className="h-4 w-4 text-indigo-600" />
+          <History className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
           Lifecycle & SLA Audit Trail
         </span>
-        <span className="text-xs font-mono text-slate-500 bg-white border border-slate-200 px-2.5 py-0.5 rounded-md shadow-2xs">
+        <span className="text-xs font-mono text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2.5 py-0.5 rounded-md shadow-2xs">
           Ref ID: {referral.id.slice(0, 8)}
         </span>
       </div>
@@ -413,14 +413,14 @@ function ReferralTimeline({ referral }: { referral: Referral }) {
           <div key={i} className="relative text-xs pr-2">
             {/* Timeline dot */}
             <div
-              className={`absolute -left-[21px] top-0.5 h-3.5 w-3.5 rounded-full border-2 flex items-center justify-center bg-white shadow-2xs ${
+              className={`absolute -left-[21px] top-0.5 h-3.5 w-3.5 rounded-full border-2 flex items-center justify-center bg-white dark:bg-slate-900 shadow-2xs ${
                 st.failed
-                  ? "border-rose-500 bg-rose-50"
+                  ? "border-rose-500 bg-rose-50 dark:bg-rose-950/40"
                   : st.completed
-                  ? "border-emerald-500 bg-emerald-50"
+                  ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40"
                   : st.active
-                  ? "border-amber-500 bg-amber-50 animate-pulse"
-                  : "border-slate-300"
+                  ? "border-amber-500 bg-amber-50 dark:bg-amber-950/40 animate-pulse"
+                  : "border-slate-300 dark:border-slate-700"
               }`}
             >
               {st.completed && <div className="h-1.5 w-1.5 rounded-full bg-emerald-600" />}
@@ -430,16 +430,16 @@ function ReferralTimeline({ referral }: { referral: Referral }) {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
               <span
                 className={`font-bold text-xs ${
-                  st.failed ? "text-rose-700" : st.completed ? "text-slate-900" : "text-slate-600"
+                  st.failed ? "text-rose-700 dark:text-rose-400" : st.completed ? "text-slate-900 dark:text-slate-100" : "text-slate-600 dark:text-slate-400"
                 }`}
               >
                 {st.title}
               </span>
-              <span className="text-xs text-slate-500 font-mono bg-white border border-slate-200/80 px-2.5 py-0.5 rounded-md self-start sm:self-auto shrink-0 shadow-2xs">
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-2.5 py-0.5 rounded-md self-start sm:self-auto shrink-0 shadow-2xs">
                 {st.date}
               </span>
             </div>
-            <p className="text-xs text-slate-600 mt-1 leading-relaxed pr-2">{st.desc}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed pr-2">{st.desc}</p>
           </div>
         ))}
       </div>
@@ -503,16 +503,16 @@ function ReferralCard({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all overflow-hidden">
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs hover:shadow-md transition-all overflow-hidden">
       {/* Card Header */}
-      <div className="p-6 pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-6 pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white font-bold text-lg shrink-0 shadow-xs">
+          <div className="h-12 w-12 rounded-xl bg-teal-700 flex items-center justify-center text-white font-bold text-lg shrink-0 shadow-xs">
             {referral.candidateProfile.name.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h3 className="font-bold text-base text-slate-900">
+              <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
                 {referral.candidateProfile.name}
               </h3>
               {ownership.status !== "none" && (
@@ -522,7 +522,7 @@ function ReferralCard({
                 </span>
               )}
             </div>
-            <p className="text-sm text-slate-600 mt-0.5 font-medium">
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5 font-medium">
               {referral.candidateProfile.currentDesignation ??
                 referral.candidateProfile.headline ??
                 "Candidate"}
@@ -538,14 +538,14 @@ function ReferralCard({
             <button
               type="button"
               onClick={handleOpenResume}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-colors shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-900/60 transition-colors shadow-2xs"
               title="Open candidate resume in new tab"
             >
-              <FileText className="h-4 w-4 text-indigo-600" />
+              <FileText className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
               View Resume
             </button>
           ) : (
-            <span className="text-xs text-slate-400 font-medium px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
+            <span className="text-xs text-slate-400 dark:text-slate-500 font-medium px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
               No Resume
             </span>
           )}
@@ -554,17 +554,17 @@ function ReferralCard({
       </div>
 
       {/* Meta & Skills Bar */}
-      <div className="px-6 py-3 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+      <div className="px-6 py-3 bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
         <div className="flex flex-wrap items-center gap-4">
           {referral.candidateProfile.experienceYears !== undefined && (
-            <span className="flex items-center gap-1.5 font-medium text-slate-700">
-              <Briefcase className="h-3.5 w-3.5 text-slate-400" />
+            <span className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
+              <Briefcase className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
               {referral.candidateProfile.experienceYears}y exp
             </span>
           )}
           {referral.candidateProfile.currentLocation && (
-            <span className="flex items-center gap-1.5 font-medium text-slate-700">
-              <MapPin className="h-3.5 w-3.5 text-slate-400" />
+            <span className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
+              <MapPin className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
               {referral.candidateProfile.currentLocation}
             </span>
           )}
@@ -572,8 +572,8 @@ function ReferralCard({
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold border ${
                 reviewSla.isBreached
-                  ? "bg-rose-50 text-rose-700 border-rose-200 animate-pulse"
-                  : "bg-amber-50 text-amber-800 border-amber-200"
+                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/60 animate-pulse"
+                  : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60"
               }`}
             >
               <Timer className="h-3.5 w-3.5" />
@@ -587,13 +587,13 @@ function ReferralCard({
             {referral.candidateProfile.skills.slice(0, 5).map((s) => (
               <span
                 key={s}
-                className="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 text-xs font-medium shadow-2xs"
+                className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium shadow-2xs"
               >
                 {s}
               </span>
             ))}
             {referral.candidateProfile.skills.length > 5 && (
-              <span className="text-xs text-slate-400 font-medium px-1">
+              <span className="text-xs text-slate-400 dark:text-slate-500 font-medium px-1">
                 +{referral.candidateProfile.skills.length - 5} more
               </span>
             )}
@@ -604,18 +604,18 @@ function ReferralCard({
       {/* AI Fit Quick Bar & Collapsible Breakdown */}
       {referral.aiMatchScore != null ? (
         <>
-          <div className="px-6 py-2.5 bg-gradient-to-r from-indigo-50/70 via-slate-50/40 to-white border-b border-indigo-100/60 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-6 py-2.5 bg-gradient-to-r from-emerald-50/70 dark:from-emerald-950/40 via-slate-50/40 dark:via-slate-900 to-white dark:to-slate-900 border-b border-emerald-100/60 dark:border-emerald-900/60 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold shadow-2xs shrink-0">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-xs font-bold shadow-2xs shrink-0">
                 <Star className="h-3.5 w-3.5 fill-white" />
                 {referral.aiMatchScore}% AI Match
               </span>
               {referral.aiMatchSummary && !showAiBreakdown ? (
-                <p className="text-xs text-slate-600 truncate font-medium max-w-xl hidden sm:block">
+                <p className="text-xs text-slate-600 dark:text-slate-400 truncate font-medium max-w-xl hidden sm:block">
                   {referral.aiMatchSummary}
                 </p>
               ) : (
-                <span className="text-xs font-semibold text-indigo-900/80 hidden sm:inline">
+                <span className="text-xs font-semibold text-emerald-950/80 dark:text-emerald-100 hidden sm:inline">
                   Automated Candidate-to-Mandate Rubric Fit
                 </span>
               )}
@@ -642,7 +642,7 @@ function ReferralCard({
                       setIsRetrying(false);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs text-indigo-600 hover:text-indigo-800 font-semibold bg-white hover:bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-lg transition-colors shadow-2xs disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 font-semibold bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900/60 px-2.5 py-1.5 rounded-lg transition-colors shadow-2xs disabled:opacity-50"
                   title="Re-run AI candidate rubric evaluation"
                 >
                   {isRetrying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -653,14 +653,14 @@ function ReferralCard({
               <button
                 type="button"
                 onClick={() => setShowAiBreakdown(!showAiBreakdown)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 hover:text-indigo-900 bg-white hover:bg-indigo-50/80 border border-indigo-200/90 px-3.5 py-1.5 rounded-lg transition-all shadow-2xs shrink-0"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-purple-700 dark:text-purple-300 hover:text-purple-900 dark:hover:text-purple-200 bg-white dark:bg-slate-900 hover:bg-purple-50/80 dark:hover:bg-purple-950/60 border border-purple-200/90 dark:border-purple-900/60 px-3.5 py-1.5 rounded-lg transition-all shadow-2xs shrink-0"
               >
-                <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-purple-300" />
                 {showAiBreakdown ? "Hide Match Breakdown" : breakdownLabel}
                 {showAiBreakdown ? (
-                  <ChevronUp className="h-3.5 w-3.5 text-indigo-500" />
+                  <ChevronUp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <ChevronDown className="h-3.5 w-3.5 text-indigo-500" />
+                  <ChevronDown className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 )}
               </button>
             </div>
@@ -668,10 +668,10 @@ function ReferralCard({
 
           {/* Expanded AI Rubric & Breakdown */}
           {showAiBreakdown && (
-            <div className="p-6 bg-gradient-to-b from-indigo-50/20 to-white border-b border-slate-100 transition-all">
-              <div className="rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 via-indigo-50/30 to-white p-5 space-y-4 shadow-2xs">
+            <div className="p-6 bg-gradient-to-b from-emerald-50/20 dark:from-emerald-950/40 to-white dark:to-slate-900 border-b border-slate-100 dark:border-slate-800 transition-all">
+              <div className="rounded-xl border border-emerald-100 dark:border-emerald-900/60 bg-gradient-to-br from-emerald-50/70 dark:from-emerald-950/40 via-emerald-50/30 to-white dark:to-slate-900 p-5 space-y-4 shadow-2xs">
                 {referral.aiMatchSummary && (
-                  <p className="text-sm text-slate-700 leading-relaxed bg-white/80 border border-indigo-100/70 p-3.5 rounded-lg shadow-2xs">
+                  <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed bg-white/80 dark:bg-slate-900/80 border border-emerald-100/70 dark:border-emerald-900/60 p-3.5 rounded-lg shadow-2xs">
                     {referral.aiMatchSummary}
                   </p>
                 )}
@@ -679,14 +679,14 @@ function ReferralCard({
                 {parsedAi && ((parsedAi.strengths?.length ?? 0) > 0 || (parsedAi.missingSkills?.length ?? 0) > 0) && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
                     {parsedAi.strengths && parsedAi.strengths.length > 0 && (
-                      <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 p-4 space-y-2">
-                        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <div className="rounded-lg border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/40 p-4 space-y-2">
+                        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                           Key Strengths
                         </div>
                         <ul className="space-y-1.5">
                           {parsedAi.strengths.map((s: string, idx: number) => (
-                            <li key={idx} className="text-xs text-emerald-950 leading-relaxed flex items-start gap-2">
+                            <li key={idx} className="text-xs text-emerald-950 dark:text-emerald-100 leading-relaxed flex items-start gap-2">
                               <span className="text-emerald-500 font-bold shrink-0 mt-0.5">•</span>
                               <span>{s}</span>
                             </li>
@@ -696,8 +696,8 @@ function ReferralCard({
                     )}
 
                     {parsedAi.missingSkills && parsedAi.missingSkills.length > 0 && (
-                      <div className="rounded-lg border border-rose-200/80 bg-rose-50/50 p-4 space-y-2">
-                        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-800">
+                      <div className="rounded-lg border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 p-4 space-y-2">
+                        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300">
                           <AlertCircle className="h-3.5 w-3.5 text-rose-500" />
                           Missing / Skill Gaps
                         </div>
@@ -718,8 +718,8 @@ function ReferralCard({
           )}
         </>
       ) : (
-        <div className="px-6 py-2.5 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-slate-500">
+        <div className="px-6 py-2.5 bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
             <Star className="h-4 w-4 text-slate-300" />
             <span className="font-medium">AI Evaluation Pending / Not Available</span>
           </div>
@@ -742,7 +742,7 @@ function ReferralCard({
                 setIsRetrying(false);
               }
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 px-3 py-1 rounded-md shadow-2xs transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 px-3 py-1 rounded-md shadow-2xs transition-colors disabled:opacity-50"
           >
             {isRetrying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             {isRetrying ? "Evaluating..." : "Run AI Match"}
@@ -751,13 +751,13 @@ function ReferralCard({
       )}
 
       {/* Recruiter & Consent Row */}
-      <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-4 text-xs">
+      <div className="px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex flex-wrap items-center justify-between gap-4 text-xs">
         <div className="flex items-center gap-2.5">
-          <div className="h-7 w-7 rounded-full bg-sky-100 flex items-center justify-center font-bold text-sky-700 text-xs">
+          <div className="h-7 w-7 rounded-full bg-teal-100 dark:bg-teal-900/40 flex items-center justify-center font-bold text-teal-800 dark:text-teal-300 text-xs">
             {referral.recruiter.name.charAt(0)}
           </div>
-          <span className="text-slate-600">
-            Referred by <strong className="text-slate-800">{referral.recruiter.name}</strong>
+          <span className="text-slate-600 dark:text-slate-400">
+            Referred by <strong className="text-slate-800 dark:text-slate-200">{referral.recruiter.name}</strong>
           </span>
           {referral.recruiter.isVerified && (
             <span title="Verified Talent Scout"><ShieldCheck className="h-4 w-4 text-emerald-500" /></span>
@@ -766,21 +766,21 @@ function ReferralCard({
 
         <div className="flex items-center gap-4 flex-wrap">
           {referral.consent ? (
-            <div className="flex items-center gap-1.5 text-slate-600">
+            <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
               {referral.consent.status === "ACCEPTED" ? (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
                   <span>
                     Consent accepted {referral.consent.respondedAt ? new Date(referral.consent.respondedAt).toLocaleDateString() : ""}
                   </span>
-                  <span className="ml-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  <span className="ml-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
                     Verified
                   </span>
                 </>
               ) : referral.consent.status === "DECLINED" ? (
                 <>
                   <XCircle className="h-4 w-4 text-rose-500 shrink-0" />
-                  <span className="text-rose-600 font-medium">Consent declined by candidate</span>
+                  <span className="text-rose-600 dark:text-rose-400 font-medium">Consent declined by candidate</span>
                 </>
               ) : (
                 <>
@@ -792,14 +792,14 @@ function ReferralCard({
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 text-slate-400">
+            <div className="flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
               <Clock className="h-3.5 w-3.5" />
               <span>No consent record (Legacy / Direct)</span>
             </div>
           )}
 
           {referral.reward && (
-            <span className="text-xs font-bold text-violet-700 bg-violet-50 border border-violet-200 px-3 py-1 rounded-full">
+            <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-3 py-1 rounded-full">
               ₹{Number(referral.reward.rewardAmount).toLocaleString()} reward
             </span>
           )}
@@ -807,20 +807,20 @@ function ReferralCard({
       </div>
 
       {/* Footer Toolbar: Pipeline Actions + Timeline Toggle */}
-      <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between gap-4 flex-wrap bg-white">
+      <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4 flex-wrap bg-white dark:bg-slate-900">
         <div>
           {isActionable ? (
             !showActions ? (
               <button
                 type="button"
                 onClick={() => setShowActions(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs transition-colors"
               >
                 Move Pipeline Stage <ChevronRight className="h-4 w-4" />
               </button>
             ) : (
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs text-slate-500 font-semibold mr-1">Move candidate to:</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold mr-1">Move candidate to:</span>
                 {PIPELINE_ACTIONS.map((action) => (
                   <button
                     key={action.status}
@@ -831,8 +831,8 @@ function ReferralCard({
                     }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
                       action.status === "REJECTED"
-                        ? "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
-                        : "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
+                        ? "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60 hover:bg-red-100"
+                        : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
                     }`}
                   >
                     {updating ? "..." : action.label}
@@ -841,24 +841,24 @@ function ReferralCard({
                 <button
                   type="button"
                   onClick={() => setShowActions(false)}
-                  className="text-xs text-slate-400 hover:text-slate-600 px-2 py-1"
+                  className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 px-2 py-1"
                 >
                   Cancel
                 </button>
               </div>
             )
           ) : referral.status === "PENDING_CONSENT" || referral.consent?.status === "PENDING" ? (
-            <span className="inline-flex items-center gap-1.5 text-xs text-amber-700 font-medium">
+            <span className="inline-flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 font-medium">
               <Lock className="h-3.5 w-3.5" /> Consent required before pipeline progression
             </span>
           ) : referral.status === "CANDIDATE_DECLINED" || referral.consent?.status === "DECLINED" ? (
-            <span className="inline-flex items-center gap-1.5 text-xs text-rose-600 font-medium">
+            <span className="inline-flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400 font-medium">
               <XCircle className="h-3.5 w-3.5" /> Pipeline locked: Candidate declined
             </span>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-slate-500">Current Stage:</span>
-              <span className="text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Current Stage:</span>
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 px-2.5 py-1 rounded-md">
                 {STATUS_CONFIG[referral.status]?.label ?? referral.status}
               </span>
             </div>
@@ -868,9 +868,9 @@ function ReferralCard({
         <button
           type="button"
           onClick={() => setShowTimeline(!showTimeline)}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-600 bg-slate-50 hover:bg-slate-100 px-3.5 py-2 rounded-lg border border-slate-200 transition-colors ml-auto shadow-2xs"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 transition-colors ml-auto shadow-2xs"
         >
-          <History className="h-4 w-4 text-slate-500" />
+          <History className="h-4 w-4 text-slate-500 dark:text-slate-400" />
           {showTimeline ? "Hide Audit & Timeline" : "View Audit & Timeline"}
           {showTimeline ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </button>
@@ -1033,7 +1033,7 @@ export default function MandateReferralsPage() {
   }).length;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-800/50">
       {/* Toast */}
       {toast && (
         <div
@@ -1051,24 +1051,24 @@ export default function MandateReferralsPage() {
       )}
 
       {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-6 py-4">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4">
         <div className="max-w-5xl mx-auto flex items-center gap-4">
           <button
             onClick={() => router.push(`/mandates/${id}`)}
-            className="text-slate-400 hover:text-slate-600 transition-colors"
+            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Referral Inbox</h1>
-            <p className="text-sm text-slate-500">
+            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Referral Inbox</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               Review candidates referred by talent scouts with live SLA & ownership tracking
             </p>
           </div>
           <div className="ml-auto flex items-center gap-3">
             <button
               onClick={() => router.push(`/mandates/${id}`)}
-              className="text-sm text-indigo-600 hover:text-indigo-700 font-medium"
+              className="text-sm text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 font-medium"
             >
               View Pipeline →
             </button>
@@ -1085,7 +1085,7 @@ export default function MandateReferralsPage() {
               value: referrals.length,
               sub: "All talent scout submissions",
               icon: Users,
-              color: "bg-indigo-500",
+              color: "bg-emerald-600",
             },
             {
               label: "Review SLA Alerts",
@@ -1099,7 +1099,7 @@ export default function MandateReferralsPage() {
               value: consentPending,
               sub: urgentConsent > 0 ? `${urgentConsent} urgent (<48h)` : "Awaiting candidate",
               icon: Clock,
-              color: urgentConsent > 0 ? "bg-rose-500" : "bg-sky-500",
+              color: urgentConsent > 0 ? "bg-rose-500" : "bg-teal-600",
             },
             {
               label: "Active Talent Scout Locks",
@@ -1111,7 +1111,7 @@ export default function MandateReferralsPage() {
           ].map((s) => (
             <div
               key={s.label}
-              className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3 shadow-sm"
+              className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex items-center gap-3 shadow-sm"
             >
               <div
                 className={`h-10 w-10 rounded-lg ${s.color} flex items-center justify-center flex-shrink-0`}
@@ -1119,9 +1119,9 @@ export default function MandateReferralsPage() {
                 <s.icon className="h-5 w-5 text-white" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs text-slate-500 font-medium truncate">{s.label}</p>
-                <p className="text-2xl font-bold text-slate-900">{s.value}</p>
-                <p className="text-[11px] text-slate-400 truncate">{s.sub}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate">{s.label}</p>
+                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">{s.value}</p>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">{s.sub}</p>
               </div>
             </div>
           ))}
@@ -1136,8 +1136,8 @@ export default function MandateReferralsPage() {
                 onClick={() => setFilter(tab.value)}
                 className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${
                   filter === tab.value
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                    : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-600"
+                    ? "bg-emerald-700 text-white border-emerald-700 shadow-sm"
+                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-emerald-300 hover:text-emerald-700 dark:hover:text-emerald-300"
                 }`}
               >
                 {tab.label}
@@ -1163,16 +1163,16 @@ export default function MandateReferralsPage() {
             <button
               type="button"
               onClick={() => setGlobalExpandAi(!globalExpandAi)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-600 bg-white hover:bg-slate-50 border border-slate-200/90 px-3 py-1.5 rounded-lg transition-colors shadow-2xs ml-auto"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 px-3 py-1.5 rounded-lg transition-colors shadow-2xs ml-auto"
             >
               {globalExpandAi ? (
                 <>
-                  <Minimize2 className="h-3.5 w-3.5 text-slate-500" />
+                  <Minimize2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                   Collapse All Match Breakdowns
                 </>
               ) : (
                 <>
-                  <Maximize2 className="h-3.5 w-3.5 text-slate-500" />
+                  <Maximize2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                   Expand All Match Breakdowns
                 </>
               )}

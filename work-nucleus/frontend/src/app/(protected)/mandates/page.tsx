@@ -49,9 +49,9 @@ function StatCard({
         <Icon className="h-5 w-5 text-white" />
       </div>
       <div>
-        <p className="text-sm text-slate-500 font-medium">{label}</p>
-        <p className="text-2xl font-bold text-slate-900 mt-0.5">{value}</p>
-        {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
+        <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{label}</p>
+        <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-0.5">{value}</p>
+        {sub && <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{sub}</p>}
       </div>
     </div>
   );
@@ -215,7 +215,7 @@ export default function MandatesPage() {
             {activeCount > 0 && (
               <Link
                 href="/candidates"
-                className="ml-2 inline-flex items-center gap-0.5 font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+                className="ml-2 inline-flex items-center gap-0.5 font-medium text-emerald-700 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors"
               >
                 View pipeline →
               </Link>
@@ -249,21 +249,21 @@ export default function MandatesPage() {
             label="Active Mandates"
             value={activeCount}
             icon={TrendingUp}
-            color="bg-indigo-500"
+            color="bg-forest-900"
             sub={`of ${total} matching`}
           />
           <StatCard
             label="Total Referrals"
             value={totalReferrals}
             icon={Users}
-            color="bg-sky-500"
+            color="bg-teal-700"
             sub="across visible mandates"
           />
           <StatCard
             label="Direct Applications"
             value={totalApplications}
             icon={FileText}
-            color="bg-violet-500"
+            color="bg-emerald-600"
             sub="across visible mandates"
           />
           <StatCard
@@ -279,7 +279,7 @@ export default function MandatesPage() {
         <div className="space-y-3">
           <div className="flex flex-col lg:flex-row lg:items-center gap-3">
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
               <Input
                 className="pl-9 pr-8 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
                 placeholder="Search title, description, or department..."
@@ -295,7 +295,7 @@ export default function MandatesPage() {
                     setPage(1);
                   }}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -313,8 +313,8 @@ export default function MandatesPage() {
                   }}
                   className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${
                     statusFilter === opt.value
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-300 hover:text-indigo-600"
+                      ? "bg-emerald-700 text-white border-emerald-700 shadow-sm"
+                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300 hover:text-emerald-700 dark:hover:text-emerald-300"
                   }`}
                 >
                   {opt.label}
@@ -324,7 +324,7 @@ export default function MandatesPage() {
 
             <div className="flex items-center gap-2 shrink-0">
               <div className="relative flex items-center">
-                <ArrowUpDown className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+                <ArrowUpDown className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
                 <select
                   aria-label="Sort mandates"
                   value={sortOption}
@@ -332,7 +332,7 @@ export default function MandatesPage() {
                     setSortOption(e.target.value);
                     setPage(1);
                   }}
-                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-8 pr-3 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-8 pr-3 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                 >
                   {Object.entries(SORT_OPTIONS).map(([key, cfg]) => (
                     <option key={key} value={key}>
@@ -349,14 +349,14 @@ export default function MandatesPage() {
                 onClick={() => setShowFilters((prev) => !prev)}
                 className={
                   showFilters || advancedFilterCount > 0
-                    ? "border-indigo-300 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100/70"
+                    ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/50"
                     : ""
                 }
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 <span>Filters</span>
                 {advancedFilterCount > 0 && (
-                  <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-bold text-white">
+                  <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold text-white">
                     {advancedFilterCount}
                   </span>
                 )}
@@ -365,7 +365,7 @@ export default function MandatesPage() {
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="text-xs font-medium text-slate-500 hover:text-indigo-600 px-1.5 py-1 transition-colors"
+                  className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 px-1.5 py-1 transition-colors"
                 >
                   Clear
                 </button>
@@ -378,7 +378,7 @@ export default function MandatesPage() {
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
                     Work Model
                   </label>
                   <select
@@ -400,7 +400,7 @@ export default function MandatesPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
                     Employment Type
                   </label>
                   <select
@@ -422,7 +422,7 @@ export default function MandatesPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
                     Department
                   </label>
                   <Input
@@ -434,7 +434,7 @@ export default function MandatesPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
                     Location
                   </label>
                   <Input
@@ -448,7 +448,7 @@ export default function MandatesPage() {
 
               <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div className="flex-1 max-w-xl">
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
                     Required Skills
                   </label>
                   <SkillComboboxInput
@@ -471,7 +471,7 @@ export default function MandatesPage() {
                     variant="ghost"
                     size="sm"
                     onClick={resetAllFilters}
-                    className="text-xs text-slate-500 hover:text-indigo-600 shrink-0"
+                    className="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 shrink-0"
                   >
                     <X className="h-3.5 w-3.5" />
                     Reset all filters

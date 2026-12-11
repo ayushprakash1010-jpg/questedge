@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Trophy, AlertTriangle, TrendingUp } from "lucide-react";
+import { X, Trophy, AlertTriangle, TrendingUp, Crown } from "lucide-react";
 
 interface ComparisonCandidate {
   candidateId: string;
@@ -45,19 +45,19 @@ const DIMENSION_LABELS: Record<string, string> = {
 };
 
 const VERDICT_COLORS: Record<string, string> = {
-  EXCELLENT_FIT: "text-emerald-600 bg-emerald-50",
-  STRONG_FIT: "text-blue-600 bg-blue-50",
-  GOOD_FIT: "text-cyan-600 bg-cyan-50",
-  MODERATE_FIT: "text-amber-600 bg-amber-50",
-  PARTIAL_FIT: "text-amber-600 bg-amber-50",
-  WEAK_FIT: "text-red-600 bg-red-50",
+  EXCELLENT_FIT: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40",
+  STRONG_FIT: "text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40",
+  GOOD_FIT: "text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40",
+  MODERATE_FIT: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40",
+  PARTIAL_FIT: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40",
+  WEAK_FIT: "text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40",
 };
 
 const CANDIDATE_COLORS = [
-  "bg-blue-500",
-  "bg-emerald-500",
-  "bg-purple-500",
-  "bg-amber-500",
+  "bg-[#059669]",
+  "bg-[#2F5FD0]",
+  "bg-[#D86B1F]",
+  "bg-[#B4317A]",
 ];
 
 export default function ComparisonView({
@@ -184,20 +184,20 @@ export default function ComparisonView({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
-      <div className="relative w-full max-w-6xl max-h-[90vh] overflow-auto rounded-xl bg-white shadow-2xl">
+      <div className="relative w-full max-w-6xl max-h-[90vh] overflow-auto rounded-xl bg-white dark:bg-slate-900 shadow-2xl">
         {/* Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-6 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white dark:bg-slate-900 px-6 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Side-by-Side Comparison
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               Select 2-4 candidates to compare
             </p>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            className="rounded-lg p-2 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300"
           >
             <X className="h-5 w-5" />
           </button>
@@ -216,22 +216,22 @@ export default function ComparisonView({
                     onClick={() => toggleCandidate(cid)}
                     className={`flex items-center gap-2 rounded-lg border-2 p-3 text-left transition-all ${
                       isSelected
-                        ? "border-indigo-500 bg-indigo-50"
-                        : "border-gray-200 hover:border-gray-300"
+                        ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
                     }`}
                   >
                     <div
                       className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white ${
-                        isSelected ? "bg-indigo-600" : "bg-gray-300"
+                        isSelected ? "bg-emerald-700" : "bg-slate-300"
                       }`}
                     >
                       #{r.rank}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-gray-900">
+                      <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                         {r.candidateName}
                       </p>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         Score: {Number(r.totalScore).toFixed(0)}/100
                       </p>
                     </div>
@@ -244,19 +244,19 @@ export default function ComparisonView({
               <button
                 onClick={() => runComparison()}
                 disabled={selectedIds.length < 2 || loading}
-                className="rounded-lg bg-indigo-600 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 disabled:bg-gray-300"
+                className="rounded-lg bg-emerald-700 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-800 disabled:bg-slate-300"
               >
                 {loading ? "Comparing..." : `Compare ${selectedIds.length} Candidates`}
               </button>
               {selectedIds.length < 2 && (
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-slate-500 dark:text-slate-400">
                   Select at least 2 candidates
                 </span>
               )}
             </div>
 
             {error && (
-              <div className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <div className="mt-3 rounded-lg bg-red-50 dark:bg-red-950/40 p-3 text-sm text-red-700 dark:text-red-400">
                 {error}
               </div>
             )}
@@ -268,7 +268,7 @@ export default function ComparisonView({
           <div className="p-6">
             <button
               onClick={() => setComparisonData(null)}
-              className="mb-4 text-sm text-indigo-600 hover:underline"
+              className="mb-4 text-sm text-emerald-700 dark:text-emerald-400 hover:underline"
             >
               ← Select different candidates
             </button>
@@ -278,7 +278,7 @@ export default function ComparisonView({
               <table className="w-full border-collapse">
                 <thead>
                   <tr>
-                    <th className="w-40 p-3 text-left text-xs font-medium text-gray-500 uppercase">
+                    <th className="w-40 p-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">
                       Dimension
                     </th>
                     {comparisonData.candidates.map(
@@ -295,7 +295,7 @@ export default function ComparisonView({
                               {c.candidateName}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-xs font-medium ${VERDICT_COLORS[c.verdict] || "text-gray-600 bg-gray-50"}`}
+                              className={`rounded-full px-2 py-0.5 text-xs font-medium ${VERDICT_COLORS[c.verdict] || "text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50"}`}
                             >
                               {c.verdict.replace("_", " ")}
                             </span>
@@ -312,12 +312,10 @@ export default function ComparisonView({
                     );
                     return (
                       <tr key={dim} className="border-t">
-                        <td className="p-3 text-sm font-medium text-gray-700">
+                        <td className="p-3 text-sm font-medium text-slate-700 dark:text-slate-300">
                           {DIMENSION_LABELS[dim]}
                           {leader && (
-                            <span className="ml-1 text-xs text-emerald-600">
-                              👑
-                            </span>
+                            <span className="ml-1 text-xs text-emerald-600 dark:text-emerald-400"><Crown className="inline h-3.5 w-3.5" /></span>
                           )}
                         </td>
                         {comparisonData.candidates.map(
@@ -364,24 +362,24 @@ export default function ComparisonView({
                                   <span
                                     className={`text-sm font-semibold ${
                                       isLeader
-                                        ? "text-emerald-600"
+                                        ? "text-emerald-600 dark:text-emerald-400"
                                         : isUnspecified
-                                        ? "text-slate-400 font-normal"
-                                        : "text-gray-700"
+                                        ? "text-slate-400 dark:text-slate-500 font-normal"
+                                        : "text-slate-700 dark:text-slate-300"
                                     }`}
                                   >
                                     {isUnspecified ? "N/A" : `${score}/${maxScore}`}
                                   </span>
-                                  <div className="h-2 w-full max-w-[100px] rounded-full bg-gray-100">
+                                  <div className="h-2 w-full max-w-[100px] rounded-full bg-slate-100 dark:bg-slate-800">
                                     <div
                                       className={`h-2 rounded-full ${
-                                        isUnspecified ? "bg-slate-200" : CANDIDATE_COLORS[i]
+                                        isUnspecified ? "bg-slate-200 dark:bg-slate-700" : CANDIDATE_COLORS[i]
                                       }`}
                                       style={{ width: `${pct}%` }}
                                     />
                                   </div>
                                   {displayComment && (
-                                    <span className="text-xs text-gray-400 text-center line-clamp-1">
+                                    <span className="text-xs text-slate-400 dark:text-slate-500 text-center line-clamp-1">
                                       {displayComment}
                                     </span>
                                   )}
@@ -395,13 +393,13 @@ export default function ComparisonView({
                   })}
 
                   {/* Total Score Row */}
-                  <tr className="border-t-2 border-gray-300 bg-gray-50 font-semibold">
-                    <td className="p-3 text-sm text-gray-900">Total Score</td>
+                  <tr className="border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 font-semibold">
+                    <td className="p-3 text-sm text-slate-900 dark:text-slate-100">Total Score</td>
                     {comparisonData.candidates.map(
                       (c: ComparisonCandidate) => (
                         <td
                           key={c.candidateId}
-                          className="p-3 text-center text-lg text-gray-900"
+                          className="p-3 text-center text-lg text-slate-900 dark:text-slate-100"
                         >
                           {Number(c.totalScore).toFixed(0)}/100
                         </td>
@@ -424,24 +422,24 @@ export default function ComparisonView({
                       <div
                         className={`h-3 w-3 rounded-full ${CANDIDATE_COLORS[i]}`}
                       />
-                      <h4 className="font-semibold text-gray-900">
+                      <h4 className="font-semibold text-slate-900 dark:text-slate-100">
                         {c.candidateName}
                       </h4>
-                      <span className="ml-auto text-sm text-gray-500">
+                      <span className="ml-auto text-sm text-slate-500 dark:text-slate-400">
                         Rank #{c.rank}
                       </span>
                     </div>
 
                     {c.strengths.length > 0 && (
                       <div className="mb-2">
-                        <p className="mb-1 flex items-center gap-1 text-xs font-medium text-emerald-600">
+                        <p className="mb-1 flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                           <TrendingUp className="h-3 w-3" /> Strengths
                         </p>
                         <ul className="space-y-0.5">
                           {c.strengths.slice(0, 3).map((s, j) => (
                             <li
                               key={j}
-                              className="text-xs text-gray-600"
+                              className="text-xs text-slate-600 dark:text-slate-400"
                             >
                               • {s}
                             </li>
@@ -452,14 +450,14 @@ export default function ComparisonView({
 
                     {c.gaps.length > 0 && (
                       <div className="mb-2">
-                        <p className="mb-1 flex items-center gap-1 text-xs font-medium text-amber-600">
+                        <p className="mb-1 flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400">
                           <AlertTriangle className="h-3 w-3" /> Gaps
                         </p>
                         <ul className="space-y-0.5">
                           {c.gaps.slice(0, 3).map((g, j) => (
                             <li
                               key={j}
-                              className="text-xs text-gray-600"
+                              className="text-xs text-slate-600 dark:text-slate-400"
                             >
                               • {g}
                             </li>
@@ -469,7 +467,7 @@ export default function ComparisonView({
                     )}
 
                     {c.recommendation && (
-                      <p className="mt-2 rounded bg-gray-50 p-2 text-xs text-gray-600 italic">
+                      <p className="mt-2 rounded bg-slate-50 dark:bg-slate-800/50 p-2 text-xs text-slate-600 dark:text-slate-400 italic">
                         {c.recommendation}
                       </p>
                     )}
