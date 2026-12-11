@@ -414,10 +414,40 @@ export class AiScreeningService {
         'REST APIs',
       ],
       flutter: ['Flutter', 'Dart', 'State Management', 'REST APIs'],
+      hr: [
+        'Human Resources',
+        'Talent Acquisition',
+        'Employee Relations',
+        'Payroll & Compensation',
+        'HRIS Systems',
+        'Performance Management',
+      ],
+      recruiter: [
+        'Talent Acquisition',
+        'Candidate Sourcing',
+        'Human Resources',
+        'Stakeholder Management',
+      ],
+      talent: [
+        'Talent Acquisition',
+        'Candidate Sourcing',
+        'Human Resources',
+        'Performance Management',
+      ],
+      finance: [
+        'Financial Accounting',
+        'Financial Modeling',
+        'Regulatory Compliance',
+        'Advanced Excel',
+      ],
+      accountant: ['Financial Accounting', 'Tax Planning', 'Audit & Assurance', 'Advanced Excel'],
+      qa: ['Automation Testing / QA', 'Playwright', 'Selenium', 'REST API Design'],
+      data: ['SQL', 'Data Analysis', 'Python', 'Power BI', 'Tableau'],
+      operations: ['Operations Management', 'Supply Chain Management', 'Stakeholder Management'],
       sales: [
         'B2B Sales',
         'Lead Generation',
-        'CRM (HubSpot/Salesforce)',
+        'CRM (Salesforce)',
         'Negotiation',
       ],
       marketing: [
@@ -509,6 +539,7 @@ export class AiScreeningService {
   private buildFallbackInlineJd(prompt: string): {
     title: string;
     description: string;
+    suggestedSkills: string[];
   } {
     const readLine = (label: string) => {
       const m = prompt.match(new RegExp(`^${label}:\\s*(.+)$`, 'mi'));
@@ -526,6 +557,13 @@ export class AiScreeningService {
     const mandatoryRaw = readLine('Mandatory Skills');
     const preferredRaw = readLine('Preferred Skills');
     const education = readLine('Education');
+
+    const derived = this.generateFallbackMandate(
+      [title, department, notes].filter(Boolean).join(' '),
+    );
+    const suggestedSkills = Array.from(
+      new Set([...(derived.mandatorySkills || []), ...(derived.preferredSkills || [])]),
+    ).slice(0, 8);
 
     const introParts = [
       company ? `${company} is looking for a ${title}` : `We are looking for a ${title}`,
@@ -581,12 +619,75 @@ export class AiScreeningService {
     return {
       title,
       description: lines.join('\n'),
+      suggestedSkills,
     };
+  }
+
+  private async suggestRoleSkills(prompt: string): Promise<{ suggestedSkills: string[] }> {
+    const readLine = (label: string) => {
+      const m = prompt.match(new RegExp(`^${label}:\\s*(.+)$`, 'mi'));
+      return m ? m[1].trim() : '';
+    };
+    const notesMatch = prompt.match(/<existing_notes>\s*([\s\S]*?)\s*<\/existing_notes>/i);
+    const title = readLine('Title');
+    const department = readLine('Department');
+    const jdNotes = notesMatch ? notesMatch[1].trim() : '';
+
+    const fallback = this.buildFallbackInlineJd(prompt).suggestedSkills;
+
+    if (!this.hasApiKey) {
+      return { suggestedSkills: fallback };
+    }
+
+    const systemPrompt = `
+      You are an expert technical and domain recruiter.
+      Based ONLY on the Job Title, Department, and Job Description details provided, suggest 5 to 8 concise, high-signal mandatory skills candidates must have.
+      Return ONLY valid JSON:
+      {
+        "suggestedSkills": ["Skill 1", "Skill 2", ...]
+      }
+    `;
+
+    for (const modelName of this.getCandidateModels()) {
+      try {
+        const response = await this.generateWithTimeout(
+          {
+            model: modelName,
+            contents: `Title: ${title}\nDepartment: ${department}\nJD:\n${jdNotes.slice(0, 6000)}`,
+            config: {
+              systemInstruction: systemPrompt,
+              responseMimeType: 'application/json',
+            },
+          },
+          10000,
+          { agentName: 'ai_screening.suggest_skills' },
+        );
+        const parsed = this.parseAiResponse(response.text || '');
+        if (Array.isArray(parsed?.suggestedSkills) && parsed.suggestedSkills.length > 0) {
+          const clean = Array.from(
+            new Set(
+              parsed.suggestedSkills
+                .map((s: any) => String(s || '').trim())
+                .filter(Boolean),
+            ),
+          ).slice(0, 10) as string[];
+          if (clean.length > 0) {
+            return { suggestedSkills: clean };
+          }
+        }
+      } catch (err: any) {
+        this.logger.warn(
+          `Model ${modelName} failed in suggestRoleSkills: ${this.extractErrorMessage(err)}`,
+        );
+      }
+    }
+
+    return { suggestedSkills: fallback };
   }
 
   private async draftInlineJobDescription(
     prompt: string,
-  ): Promise<{ title: string; description: string }> {
+  ): Promise<{ title: string; description: string; suggestedSkills?: string[] }> {
     this.logger.log(
       `Drafting inline JD from ${prompt.length} characters. Key present: ${this.hasApiKey}`,
     );
@@ -609,7 +710,8 @@ export class AiScreeningService {
       Return only valid JSON with exactly:
       {
         "title": "Job title from context",
-        "description": "Formatted plain-text JD string"
+        "description": "Formatted plain-text JD string",
+        "suggestedSkills": ["5 to 8 concise mandatory skills tailored to the role and JD"]
       }
     `;
 
@@ -632,9 +734,19 @@ export class AiScreeningService {
         if (content) {
           const parsed = this.parseAiResponse(content);
           if (parsed && typeof parsed.description === 'string' && parsed.description.trim()) {
+            const suggestedSkills = Array.isArray(parsed.suggestedSkills)
+              ? Array.from(
+                  new Set(
+                    parsed.suggestedSkills
+                      .map((s: any) => String(s || '').trim())
+                      .filter(Boolean),
+                  ),
+                ).slice(0, 8) as string[]
+              : this.buildFallbackInlineJd(prompt).suggestedSkills;
             return {
               title: typeof parsed.title === 'string' ? parsed.title : '',
               description: parsed.description.trim(),
+              suggestedSkills,
             };
           }
         }
@@ -650,6 +762,9 @@ export class AiScreeningService {
 
   // ── 2. Generate Mandate from Prompt ──────────────────────────
   async generateMandate(prompt: string): Promise<any> {
+    if (prompt.startsWith('[QUESTEDGE_SKILL_SUGGESTIONS_REQUEST]')) {
+      return this.suggestRoleSkills(prompt);
+    }
     if (prompt.startsWith('[QUESTEDGE_INLINE_JD_REQUEST]')) {
       return this.draftInlineJobDescription(prompt);
     }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Loader2, Plus, Search, X } from "lucide-react";
+import { ChevronDown, Loader2, Plus, Search, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getContextualSkillSuggestions } from "@/lib/skill-suggestions";
 
 export interface SkillOption {
   id: string;
@@ -150,12 +151,17 @@ async function fetchStarterCatalog(): Promise<SkillOption[]> {
   return starterInFlight;
 }
 
+interface RankedSkillOption extends SkillOption {
+  isRecommended?: boolean;
+}
+
 function rankSkills(
   options: SkillOption[],
   query: string,
   selected: string[],
-  categoryFilter: string
-): SkillOption[] {
+  categoryFilter: string,
+  recommendedNames: string[] = []
+): RankedSkillOption[] {
   const selectedSet = new Set(selected.map((s) => s.trim().toLowerCase()));
   const q = query.trim().toLowerCase();
 
@@ -167,7 +173,37 @@ function rankSkills(
     )
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  if (!q) return available;
+  if (!q) {
+    if (recommendedNames.length === 0) return available;
+
+    const byLower = new Map<string, SkillOption>();
+    for (const opt of options) {
+      byLower.set(opt.name.trim().toLowerCase(), opt);
+    }
+
+    const promoted: RankedSkillOption[] = [];
+    const promotedSet = new Set<string>();
+    for (const rawName of recommendedNames) {
+      const lower = rawName.trim().toLowerCase();
+      if (!lower || selectedSet.has(lower) || promotedSet.has(lower)) continue;
+      const match = byLower.get(lower);
+      if (match && categoryFilter !== "ALL" && match.category !== categoryFilter) {
+        continue;
+      }
+      if (!match && categoryFilter !== "ALL") {
+        continue;
+      }
+      promotedSet.add(lower);
+      promoted.push(
+        match
+          ? { ...match, isRecommended: true }
+          : { id: `suggested-${lower}`, name: rawName.trim(), category: "SUGGESTED", isRecommended: true }
+      );
+    }
+
+    const remaining = available.filter((opt) => !promotedSet.has(opt.name.trim().toLowerCase()));
+    return [...promoted, ...remaining];
+  }
 
   const prefix: SkillOption[] = [];
   const contains: SkillOption[] = [];
@@ -191,6 +227,15 @@ export interface SkillComboboxInputProps {
   disabled?: boolean;
   ariaLabel?: string;
   className?: string;
+  contextTitle?: string;
+  contextDepartment?: string;
+  contextDescription?: string;
+  aiSuggestedSkills?: string[];
+  showRoleSuggestions?: boolean;
+  showSuggestionPanel?: boolean;
+  onRequestAiSuggestions?: () => void;
+  aiSuggestLoading?: boolean;
+  aiSuggestDisabled?: boolean;
 }
 
 /**
@@ -209,6 +254,15 @@ export function SkillComboboxInput({
   disabled = false,
   ariaLabel = "Search or add skill",
   className,
+  contextTitle,
+  contextDepartment,
+  contextDescription,
+  aiSuggestedSkills,
+  showRoleSuggestions = false,
+  showSuggestionPanel = false,
+  onRequestAiSuggestions,
+  aiSuggestLoading = false,
+  aiSuggestDisabled = false,
 }: SkillComboboxInputProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -220,6 +274,13 @@ export function SkillComboboxInput({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const theme = ACCENT_STYLES[accent];
+  const hasContextInputs = Boolean(
+    showRoleSuggestions ||
+      contextTitle?.trim() ||
+      contextDepartment?.trim() ||
+      contextDescription?.trim() ||
+      (aiSuggestedSkills && aiSuggestedSkills.length > 0)
+  );
 
   // Ensure catalog loads cleanly once on mount / focus
   const ensureCatalogLoaded = () => {
@@ -227,6 +288,12 @@ export function SkillComboboxInput({
       if (items.length > 0) setCatalog(items);
     });
   };
+
+  useEffect(() => {
+    if (hasContextInputs) {
+      ensureCatalogLoaded();
+    }
+  }, [hasContextInputs]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -283,9 +350,30 @@ export function SkillComboboxInput({
     return combined;
   }, [catalog, remoteMatches]);
 
+  const contextualSuggestions = useMemo(() => {
+    if (!hasContextInputs) return [];
+    return getContextualSkillSuggestions({
+      title: contextTitle,
+      department: contextDepartment,
+      description: contextDescription,
+      catalog: mergedOptions,
+      selected: values,
+      aiSuggested: aiSuggestedSkills,
+      limit: 8,
+    });
+  }, [
+    hasContextInputs,
+    contextTitle,
+    contextDepartment,
+    contextDescription,
+    mergedOptions,
+    values,
+    aiSuggestedSkills,
+  ]);
+
   const suggestions = useMemo(
-    () => rankSkills(mergedOptions, query, values, categoryFilter),
-    [mergedOptions, query, values, categoryFilter]
+    () => rankSkills(mergedOptions, query, values, categoryFilter, contextualSuggestions),
+    [mergedOptions, query, values, categoryFilter, contextualSuggestions]
   );
 
   const trimmedQuery = query.trim();
@@ -453,7 +541,9 @@ export function SkillComboboxInput({
               <span>
                 {trimmedQuery
                   ? `Matching Skills (${suggestions.length})`
-                  : `Catalog Skills (${suggestions.length})`}
+                  : contextualSuggestions.length > 0
+                    ? `Suggested & Catalog Skills (${suggestions.length})`
+                    : `Catalog Skills (${suggestions.length})`}
               </span>
               <span>Click or press Enter</span>
             </div>
@@ -509,16 +599,23 @@ export function SkillComboboxInput({
                 )}
               >
                 <span className="truncate font-medium">{option.name}</span>
-                {option.category && (
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-                      categoryStyle
-                    )}
-                  >
-                    {option.category}
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {option.isRecommended && (
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                      Suggested
+                    </span>
+                  )}
+                  {option.category && option.category !== "SUGGESTED" && (
+                    <span
+                      className={cn(
+                        "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                        categoryStyle
+                      )}
+                    >
+                      {option.category}
+                    </span>
+                  )}
+                </div>
               </button>
             );
           })}
@@ -572,6 +669,70 @@ export function SkillComboboxInput({
               </button>
             </span>
           ))}
+        </div>
+      )}
+
+      {/* Contextual role & JD skill suggestions */}
+      {showSuggestionPanel && (contextualSuggestions.length > 0 || onRequestAiSuggestions) && (
+        <div className="mt-2.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+              <Sparkles className="h-3 w-3 text-emerald-600 shrink-0" />
+              {contextualSuggestions.length > 0
+                ? "Suggested from Title & JD"
+                : "Enter a Job Title or JD above to get skill suggestions"}
+            </span>
+            <div className="flex items-center gap-2">
+              {contextualSuggestions.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const top = contextualSuggestions.slice(0, 4);
+                    const merged = [...values];
+                    for (const skill of top) {
+                      if (!merged.some((existing) => existing.trim().toLowerCase() === skill.toLowerCase())) {
+                        merged.push(skill);
+                      }
+                    }
+                    onChange(merged);
+                  }}
+                  className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+                >
+                  + Add top {Math.min(4, contextualSuggestions.length)}
+                </button>
+              )}
+              {onRequestAiSuggestions && (
+                <button
+                  type="button"
+                  onClick={onRequestAiSuggestions}
+                  disabled={aiSuggestLoading || aiSuggestDisabled}
+                  className="inline-flex items-center gap-1 rounded-md border border-purple-200 bg-purple-50/80 px-2 py-0.5 text-[11px] font-semibold text-purple-700 hover:bg-purple-100 transition-colors disabled:opacity-50"
+                >
+                  {aiSuggestLoading ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3 w-3" />
+                  )}
+                  {aiSuggestLoading ? "Suggesting..." : "Suggest with AI"}
+                </button>
+              )}
+            </div>
+          </div>
+          {contextualSuggestions.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {contextualSuggestions.slice(0, 6).map((skill) => (
+                <button
+                  key={skill}
+                  type="button"
+                  onClick={() => addSkillName(skill)}
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200/90 bg-white px-2.5 py-0.5 text-xs font-medium text-emerald-800 hover:border-emerald-300 hover:bg-emerald-50 transition-colors"
+                >
+                  <Plus className="h-3 w-3 text-emerald-600" />
+                  {skill}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
