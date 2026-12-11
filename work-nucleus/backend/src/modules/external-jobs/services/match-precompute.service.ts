@@ -168,6 +168,8 @@ export class MatchPrecomputeService {
         preferredIndustries: true,
         currentDesignation: true,
         headline: true,
+        resumeSummary: true,
+        projects: true,
       },
     });
 
@@ -259,6 +261,21 @@ export class MatchPrecomputeService {
     }
 
     let candidateSkills = this.extractArray(candidate.skills);
+    if (Array.isArray(candidate.projects)) {
+      const seenSkill = new Set(
+        candidateSkills.map((s) => this.normalizeSkill(s)).filter(Boolean),
+      );
+      for (const project of candidate.projects) {
+        if (!project || typeof project !== 'object') continue;
+        for (const tech of this.extractArray((project as any).technologies)) {
+          const norm = this.normalizeSkill(tech);
+          if (norm && !seenSkill.has(norm)) {
+            seenSkill.add(norm);
+            candidateSkills.push(tech);
+          }
+        }
+      }
+    }
     const preferredRoles = this.extractArray(candidate.preferredRoles);
     const preferredLocations = this.extractArray(candidate.preferredLocations);
     const candidateExp = candidate.experienceYears
@@ -271,13 +288,14 @@ export class MatchPrecomputeService {
       ? Number(candidate.expectedCtc)
       : 0;
 
-    // Fallback: If skills array is empty, extract from headline/designation/name or seed tech skills
+    // Fallback: If skills array is empty, extract from headline/designation/summary/name or seed tech skills
     if (candidateSkills.length === 0) {
       const bioText = [
         candidate.name,
         candidate.headline,
         candidate.currentDesignation,
         candidate.currentCompany,
+        candidate.resumeSummary,
       ]
         .filter(Boolean)
         .join(' ');

@@ -18,6 +18,7 @@ import {
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiTags,
   ApiOperation,
@@ -82,6 +83,7 @@ export class CandidatePortalController {
   }
 
   @Post('profile/parse-resume')
+  @Throttle({ default: { limit: 25, ttl: 60000 } })
   @ApiOperation({ summary: 'Parse raw resume text using Gemini AI' })
   async parseResume(@Body() body: ParseResumeTextDto) {
     if (!body.text) return {};

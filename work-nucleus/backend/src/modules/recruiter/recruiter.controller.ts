@@ -10,16 +10,23 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
   ApiParam,
+  ApiConsumes,
 } from '@nestjs/swagger';
 import { RecruiterService } from './recruiter.service';
 import {
+  AnalyzeRecruiterResumeDto,
   CreateRecruiterProfileDto,
   UpdateRecruiterProfileDto,
 } from './dto/recruiter-profile.dto';
@@ -61,10 +68,17 @@ export class RecruiterController {
         ? dto.fallbackEmail || dto.email || user.email
         : user.email;
     const isEmailVerified = hasTokenEmail && user.emailVerified === true;
+    const serverEval = dto.aiResumeEval
+      ? this.recruiterService.consumePendingResumeEval?.(user.auth0Sub, false)
+      : undefined;
+    const safeDto: CreateRecruiterProfileDto = {
+      ...dto,
+      aiResumeEval: serverEval as Record<string, any> | undefined,
+    };
     return this.recruiterService.createProfile(
       user.auth0Sub,
       emailToUse,
-      dto,
+      safeDto,
       isEmailVerified,
     );
   }
@@ -75,6 +89,47 @@ export class RecruiterController {
     return this.recruiterService.getMyProfile(user.id || user.auth0Sub);
   }
 
+  @Post('analyze-resume')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 25, ttl: 60000 } })
+  @ApiOperation({
+    summary:
+      'Recruiter: Parse and AI-evaluate resume text for Talent Scout onboarding/profile',
+  })
+  async analyzeResume(
+    @CurrentUser() user: any,
+    @Body() body: AnalyzeRecruiterResumeDto,
+  ) {
+    return this.recruiterService.analyzeResume(body?.text || '', user?.auth0Sub);
+  }
+
+  @Post('profile/upload-resume')
+  @ApiOperation({
+    summary:
+      'Recruiter: Upload PDF/DOCX resume directly — stores to S3 and saves key on RecruiterProfile',
+  })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('resume', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
+  )
+  async uploadResumeDirect(
+    @CurrentUser() user: any,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('No file uploaded');
+    return this.recruiterService.uploadMyResume(user.id || user.auth0Sub, file);
+  }
+
+  @Get('profile/resume')
+  @ApiOperation({
+    summary: 'Recruiter: Get short-lived presigned URL for own uploaded resume',
+  })
+  async getMyResumeUrl(@CurrentUser() user: any) {
+    return this.recruiterService.getMyResumeUrl(user.id || user.auth0Sub);
+  }
+
   @Patch('profile')
   @UserTypes(UserType.RECRUITER)
   @ApiOperation({ summary: 'Recruiter: Update own profile' })
@@ -82,7 +137,14 @@ export class RecruiterController {
     @CurrentUser() user: any,
     @Body() dto: UpdateRecruiterProfileDto,
   ) {
-    return this.recruiterService.updateProfile(user.id || user.auth0Sub, dto);
+    const serverEval = dto.aiResumeEval
+      ? this.recruiterService.consumePendingResumeEval?.(user.auth0Sub, false)
+      : undefined;
+    const safeDto: UpdateRecruiterProfileDto = {
+      ...dto,
+      aiResumeEval: serverEval as Record<string, any> | undefined,
+    };
+    return this.recruiterService.updateProfile(user.id || user.auth0Sub, safeDto);
   }
 
   @Get('dashboard')
@@ -129,7 +191,9 @@ export class RecruiterController {
     summary: 'Recruiter: Get own trust profile with score & tier breakdown',
   })
   async getMyTrustProfile(@CurrentUser() user: any) {
-    return this.recruiterService.getTrustProfile(user.id || user.auth0Sub);
+    return this.recruiterService.getTrustProfile(user.id || user.auth0Sub, {
+      includeResumeEval: true,
+    });
   }
 
   @Get('verification/queue')

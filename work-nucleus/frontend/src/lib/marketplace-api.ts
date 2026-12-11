@@ -280,6 +280,38 @@ export async function parseResumeText(token: string, text: string): Promise<any>
   });
 }
 
+export interface ScoutResumeEvaluation {
+  readinessScore: number;
+  domainFocus: string;
+  suggestedNiches: string[];
+  strengths: string[];
+  summary: string;
+  evaluatedAt: string;
+  isAiGenerated: boolean;
+}
+
+export async function analyzeRecruiterResume(
+  token: string,
+  text: string,
+): Promise<{
+  parsedProfile: any;
+  scoutEvaluation: ScoutResumeEvaluation | null;
+}> {
+  try {
+    return await apiClient("/api/v1/recruiter/analyze-resume", {
+      method: "POST",
+      token,
+      body: JSON.stringify({ text }),
+    });
+  } catch (err: any) {
+    if (err?.status === 404) {
+      const parsedProfile = await parseResumeText(token, text);
+      return { parsedProfile, scoutEvaluation: null };
+    }
+    throw err;
+  }
+}
+
 export async function discoverJobs(token: string, filters?: MandateFilters): Promise<PaginatedResult<Mandate>> {
   const params = new URLSearchParams();
   if (filters) {
@@ -435,6 +467,8 @@ export interface TrustProfile {
   specializations: string[];
   experienceYears: number | null;
   linkedinUrl: string | null;
+  hasResume?: boolean;
+  aiResumeEval?: ScoutResumeEvaluation | null;
   isVerified: boolean;
   verifiedAt: string | null;
   trustScore: number;

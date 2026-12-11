@@ -54,16 +54,34 @@ export async function POST(req: NextRequest) {
           experienceYears: expVal,
           bio: trimOrUndefined(body.bio),
           linkedinUrl: trimOrUndefined(body.linkedinUrl),
+          portfolioUrl: trimOrUndefined(body.portfolioUrl),
+          ...(body.aiResumeEval && typeof body.aiResumeEval === "object"
+            ? { aiResumeEval: body.aiResumeEval }
+            : {}),
         };
       } else if (role === "candidate") {
         targetEndpoint = `${apiUrl}/api/v1/candidate/profile`;
         payload = {
           name: trimOrUndefined(body.name) || session.user.name || "Candidate",
+          phone: trimOrUndefined(body.phone),
           headline: trimOrUndefined(body.headline),
+          currentCompany: trimOrUndefined(body.currentCompany),
           currentDesignation: trimOrUndefined(body.currentDesignation),
           experienceYears: expVal,
           skills: Array.isArray(body.skills) ? body.skills : [],
+          ...(Array.isArray(body.education) ? { education: body.education } : {}),
+          ...(Array.isArray(body.certifications)
+            ? { certifications: body.certifications }
+            : {}),
+          ...(Array.isArray(body.projects) ? { projects: body.projects } : {}),
+          currentLocation: trimOrUndefined(body.currentLocation),
           workModel: trimOrUndefined(body.workModel),
+          ...(body.profileLinks && typeof body.profileLinks === "object"
+            ? { profileLinks: body.profileLinks }
+            : {}),
+          ...(trimOrUndefined(body.resumeSummary)
+            ? { resumeSummary: trimOrUndefined(body.resumeSummary) }
+            : {}),
           fallbackEmail: session.user.email,
         };
       } else {

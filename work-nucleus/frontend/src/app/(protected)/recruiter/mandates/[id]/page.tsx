@@ -46,50 +46,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
-
-async function extractTextFromPDF(file: File): Promise<string> {
-  const pdfjsLib = await import("pdfjs-dist");
-  pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  let text = "";
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const textContent = await page.getTextContent();
-    let lastY: number | null = null;
-    let pageText = "";
-    for (const item of (textContent.items as any[])) {
-      if (!item.str && !item.hasEOL) continue;
-      if (lastY !== null && Math.abs(item.transform[5] - lastY) > 5) {
-        pageText += "\n";
-      } else if (pageText && !pageText.endsWith(" ") && !pageText.endsWith("\n") && item.str) {
-        pageText += " ";
-      }
-      pageText += item.str;
-      if (item.hasEOL) {
-        pageText += "\n";
-      }
-      lastY = item.transform[5];
-    }
-    text += pageText + "\n\n";
-
-    // Extract hidden hyperlinks from the PDF (e.g., behind text like "LinkedIn", "GitHub", "LeetCode")
-    try {
-      const annotations = await page.getAnnotations();
-      const links = annotations
-        .filter((anno: any) => anno.subtype === "Link" && (anno.url || anno.unsafeUrl))
-        .map((anno: any) => anno.url || anno.unsafeUrl)
-        .filter(Boolean)
-        .join(" ");
-      if (links) {
-        text += "\n[Links / Social Profiles in PDF: " + links + "]\n";
-      }
-    } catch (e) {
-      console.warn("Failed to parse annotations", e);
-    }
-  }
-  return text.trim();
-}
+import { extractTextFromPDF } from "@/lib/pdf-extract";
 
 export default function RecruiterMandateDetail() {
   const { id } = useParams<{ id: string }>();

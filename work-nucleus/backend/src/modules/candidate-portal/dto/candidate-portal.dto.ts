@@ -128,6 +128,15 @@ export class UpsertCandidateProfileDto {
   @ApiPropertyOptional({ description: 'Social/portfolio links as JSON object' })
   @IsOptional()
   profileLinks?: Record<string, string>;
+
+  @ApiPropertyOptional({
+    description: 'Concise professional summary extracted from candidate resume',
+    maxLength: 2000,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  resumeSummary?: string;
 }
 
 export class DirectApplyDto {

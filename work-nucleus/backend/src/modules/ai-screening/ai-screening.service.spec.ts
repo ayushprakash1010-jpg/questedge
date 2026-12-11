@@ -92,4 +92,29 @@ describe('AiScreeningService inline JD drafting', () => {
       expect.arrayContaining(['Human Resources', 'Talent Acquisition', 'Payroll & Compensation']),
     );
   });
+
+  it('parses and evaluates a Talent Scout resume with domain focus and suggested niches', async () => {
+    const service = createService();
+    const res = await service.analyzeRecruiterResume(
+      [
+        'Priya Nair',
+        'priya.nair@example.com | +91 9876543210',
+        'https://linkedin.com/in/priyanair-talent',
+        'Senior Technical Recruiter specializing in Full-Stack React, Node.js, AWS, and AI hiring across FinTech startups.',
+        'Education: B.Tech Computer Science, NIT Trichy',
+      ].join('\n'),
+    );
+
+    expect(res.parsedProfile).toBeDefined();
+    expect(res.parsedProfile.name).toBe('Priya Nair');
+    expect(res.parsedProfile.linkedin).toContain('linkedin.com/in/priyanair-talent');
+    expect(res.scoutEvaluation).toBeDefined();
+    expect(res.scoutEvaluation.readinessScore).toBeGreaterThanOrEqual(50);
+    expect(res.scoutEvaluation.readinessScore).toBeLessThanOrEqual(100);
+    expect(res.scoutEvaluation.suggestedNiches).toEqual(
+      expect.arrayContaining(['Software Engineering']),
+    );
+    expect(res.scoutEvaluation.strengths.length).toBeGreaterThan(0);
+    expect(res.scoutEvaluation.summary.length).toBeGreaterThan(10);
+  });
 });

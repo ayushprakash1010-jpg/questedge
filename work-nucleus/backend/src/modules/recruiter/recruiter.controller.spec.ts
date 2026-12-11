@@ -9,11 +9,17 @@ import {
 
 describe('RecruiterController', () => {
   let controller: RecruiterController;
-  let recruiterService: { createProfile: jest.Mock };
+  let recruiterService: {
+    createProfile: jest.Mock;
+    updateProfile: jest.Mock;
+    consumePendingResumeEval: jest.Mock;
+  };
 
   beforeEach(async () => {
     recruiterService = {
       createProfile: jest.fn().mockResolvedValue({ id: 'rec-1' }),
+      updateProfile: jest.fn().mockResolvedValue({ id: 'rec-1' }),
+      consumePendingResumeEval: jest.fn().mockReturnValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -24,7 +30,8 @@ describe('RecruiterController', () => {
           useValue: {
             getProfile: jest.fn(),
             createProfile: recruiterService.createProfile,
-            updateProfile: jest.fn(),
+            updateProfile: recruiterService.updateProfile,
+            consumePendingResumeEval: recruiterService.consumePendingResumeEval,
           },
         },
       ],
@@ -102,6 +109,75 @@ describe('RecruiterController', () => {
       'session@example.com',
       expect.any(Object),
       false,
+    );
+  });
+
+  it('ignores client-supplied aiResumeEval and attaches server-verified evaluation instead', async () => {
+    await controller.createProfile(
+      {
+        auth0Sub: 'auth0|forge',
+        email: 'forge@example.com',
+        emailVerified: true,
+      },
+      {
+        name: 'Forger',
+        aiResumeEval: { readinessScore: 100, domainFocus: 'Forged' },
+      } as any,
+    );
+
+    expect(recruiterService.createProfile).toHaveBeenLastCalledWith(
+      'auth0|forge',
+      'forge@example.com',
+      expect.objectContaining({
+        name: 'Forger',
+        aiResumeEval: undefined,
+      }),
+      true,
+    );
+
+    recruiterService.consumePendingResumeEval.mockReturnValueOnce({
+      readinessScore: 78,
+      domainFocus: 'Technical Recruiting',
+    });
+    await controller.updateProfile(
+      { id: 'rec-1', auth0Sub: 'auth0|verified' },
+      {
+        name: 'Verified Scout',
+        aiResumeEval: { readinessScore: 100 },
+      } as any,
+    );
+
+    expect(recruiterService.updateProfile).toHaveBeenLastCalledWith(
+      'rec-1',
+      expect.objectContaining({
+        name: 'Verified Scout',
+        aiResumeEval: {
+          readinessScore: 78,
+          domainFocus: 'Technical Recruiting',
+        },
+      }),
+    );
+
+    // If client omitted aiResumeEval (e.g. clicked Remove), cached server eval is NOT attached
+    recruiterService.consumePendingResumeEval.mockReturnValueOnce({
+      readinessScore: 78,
+    });
+    await controller.createProfile(
+      {
+        auth0Sub: 'auth0|removed',
+        email: 'removed@example.com',
+        emailVerified: true,
+      },
+      { name: 'Removed Resume Scout' } as any,
+    );
+    expect(recruiterService.createProfile).toHaveBeenLastCalledWith(
+      'auth0|removed',
+      'removed@example.com',
+      expect.objectContaining({
+        name: 'Removed Resume Scout',
+        aiResumeEval: undefined,
+      }),
+      true,
     );
   });
 });

@@ -3,15 +3,22 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateVerificationRequestDto } from './dto/verification-request.dto';
+import {
+  CreateVerificationRequestDto,
+} from './dto/verification-request.dto';
 import {
   CreateRecruiterProfileDto,
   UpdateRecruiterProfileDto,
 } from './dto/recruiter-profile.dto';
-import { RecruiterProfile } from '@prisma/client';
+import { Prisma, RecruiterProfile } from '@prisma/client';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
+import { AiScreeningService } from '../ai-screening/ai-screening.service';
+import { FileUploadService } from '../file-upload/file-upload.service';
+import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
+import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 
 export interface RecruiterDashboard {
   profile: RecruiterProfile;
@@ -68,7 +75,66 @@ export function calculateReputationTier(
 
 @Injectable()
 export class RecruiterService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly pendingResumeEvals = new BoundedTtlMap<
+    string,
+    Prisma.InputJsonValue
+  >(1000, 30 * 60 * 1000);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly aiScreening?: AiScreeningService,
+    @Optional() private readonly fileUpload?: FileUploadService,
+  ) {}
+
+  consumePendingResumeEval(
+    auth0Sub?: string,
+    consume = true,
+  ): Prisma.InputJsonValue | undefined {
+    if (!auth0Sub) return undefined;
+    const cached = this.pendingResumeEvals.get(auth0Sub);
+    if (cached !== undefined && consume) {
+      this.pendingResumeEvals.delete(auth0Sub);
+    }
+    return cached;
+  }
+
+  private sanitizeAiResumeEval(
+    raw: unknown,
+  ): Prisma.InputJsonValue | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return undefined;
+    }
+    const obj = raw as Record<string, unknown>;
+    const num = Number(obj.readinessScore);
+    const readinessScore = Number.isFinite(num)
+      ? Math.min(100, Math.max(0, Math.round(num)))
+      : 0;
+    const toStringArray = (val: unknown, limit: number, maxLen: number) =>
+      Array.isArray(val)
+        ? val
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .map((item) => item.trim().slice(0, maxLen))
+            .slice(0, limit)
+        : [];
+    return {
+      readinessScore,
+      domainFocus:
+        typeof obj.domainFocus === 'string'
+          ? obj.domainFocus.trim().slice(0, 120)
+          : '',
+      suggestedNiches: toStringArray(obj.suggestedNiches, 6, 80),
+      strengths: toStringArray(obj.strengths, 5, 180),
+      summary:
+        typeof obj.summary === 'string'
+          ? obj.summary.trim().slice(0, 600)
+          : '',
+      evaluatedAt:
+        typeof obj.evaluatedAt === 'string' && obj.evaluatedAt.trim()
+          ? obj.evaluatedAt.trim().slice(0, 64)
+          : new Date().toISOString(),
+      isAiGenerated: Boolean(obj.isAiGenerated),
+    } as Prisma.InputJsonValue;
+  }
 
   // ── Profile CRUD ────────────────────────────────────────────────
 
@@ -104,8 +170,9 @@ export class RecruiterService {
     }
 
     if (existing) {
+      const sanitizedEval = this.sanitizeAiResumeEval(dto.aiResumeEval);
       // Idempotent upsert: if the profile already exists, update it with the new onboarding details
-      return this.prisma.recruiterProfile.update({
+      const updated = await this.prisma.recruiterProfile.update({
         where: { id: existing.id },
         data: {
           auth0Sub,
@@ -123,8 +190,12 @@ export class RecruiterService {
           specializations: (dto.specializations ?? (existing.specializations as any)) ?? [],
           experienceYears: dto.experienceYears ?? existing.experienceYears,
           linkedinUrl: dto.linkedinUrl ?? existing.linkedinUrl,
+          ...(sanitizedEval ? { aiResumeEval: sanitizedEval } : {}),
         },
       });
+      Auth0JwtStrategy.invalidateCache(auth0Sub);
+      this.pendingResumeEvals.delete(auth0Sub);
+      return updated;
     }
 
     if (this.prisma.user) {
@@ -145,7 +216,9 @@ export class RecruiterService {
       }
     }
 
-    return this.prisma.recruiterProfile.create({
+    const sanitizedEval = this.sanitizeAiResumeEval(dto.aiResumeEval);
+
+    const created = await this.prisma.recruiterProfile.create({
       data: {
         auth0Sub,
         email: resolvedEmail,
@@ -158,8 +231,12 @@ export class RecruiterService {
         specializations: dto.specializations ?? [],
         experienceYears: dto.experienceYears,
         linkedinUrl: dto.linkedinUrl,
+        ...(sanitizedEval ? { aiResumeEval: sanitizedEval } : {}),
       },
     });
+    Auth0JwtStrategy.invalidateCache(auth0Sub);
+    this.pendingResumeEvals.delete(auth0Sub);
+    return created;
   }
 
   async updateProfile(
@@ -167,8 +244,9 @@ export class RecruiterService {
     dto: UpdateRecruiterProfileDto,
   ): Promise<RecruiterProfile> {
     const profile = await this.findById(recruiterId);
+    const sanitizedEval = this.sanitizeAiResumeEval(dto.aiResumeEval);
 
-    return this.prisma.recruiterProfile.update({
+    const updated = await this.prisma.recruiterProfile.update({
       where: { id: profile.id },
       data: {
         name: dto.name,
@@ -180,8 +258,112 @@ export class RecruiterService {
         specializations: dto.specializations ?? undefined,
         experienceYears: dto.experienceYears,
         linkedinUrl: dto.linkedinUrl,
+        ...(sanitizedEval ? { aiResumeEval: sanitizedEval } : {}),
       },
     });
+    if (profile.auth0Sub) {
+      Auth0JwtStrategy.invalidateCache(profile.auth0Sub);
+      this.pendingResumeEvals.delete(profile.auth0Sub);
+    }
+    return updated;
+  }
+
+  async analyzeResume(text: string, auth0Sub?: string) {
+    const analysis = this.aiScreening
+      ? await this.aiScreening.analyzeRecruiterResume(text)
+      : {
+          parsedProfile: {},
+          scoutEvaluation: {
+            readinessScore: 60,
+            domainFocus: 'General Talent & Referral Network',
+            suggestedNiches: [],
+            strengths: ['Resume uploaded for Talent Scout onboarding'],
+            summary: 'Resume processed for Talent Scout setup.',
+            evaluatedAt: new Date().toISOString(),
+            isAiGenerated: false,
+          },
+        };
+    if (auth0Sub && analysis?.scoutEvaluation) {
+      const sanitized = this.sanitizeAiResumeEval(analysis.scoutEvaluation);
+      if (sanitized) {
+        this.pendingResumeEvals.set(auth0Sub, sanitized);
+      }
+    }
+    return analysis;
+  }
+
+  async uploadMyResume(
+    recruiterIdOrSub: string,
+    file: Express.Multer.File,
+  ): Promise<{ resumeUrl: string; message: string }> {
+    if (!file) {
+      throw new BadRequestException('No file uploaded');
+    }
+    if (!this.fileUpload) {
+      throw new BadRequestException('Resume storage service is not available');
+    }
+    const profile = await this.findById(recruiterIdOrSub);
+    const resumeKey = await this.fileUpload.uploadResume(
+      file,
+      `recruiter-${profile.id}`,
+    );
+
+    await this.prisma.recruiterProfile.update({
+      where: { id: profile.id },
+      data: { resumeUrl: resumeKey },
+    });
+
+    // Also keep an existing self-apply CandidateProfile resume link in sync if present
+    if (profile.auth0Sub && this.prisma.candidateProfile) {
+      await this.prisma.candidateProfile
+        .updateMany({
+          where: { auth0Sub: profile.auth0Sub },
+          data: { resumeUrl: resumeKey },
+        })
+        .catch(() => undefined);
+    }
+
+    return { resumeUrl: resumeKey, message: 'Resume uploaded successfully' };
+  }
+
+  async getMyResumeUrl(recruiterIdOrSub: string): Promise<{
+    url: string;
+    expiresInSeconds: number;
+  }> {
+    if (!this.fileUpload) {
+      throw new BadRequestException('Resume storage service is not available');
+    }
+    const profile = await this.findById(recruiterIdOrSub);
+    if (!profile.resumeUrl) {
+      throw new NotFoundException('No resume uploaded for this scout profile.');
+    }
+    if (
+      profile.resumeUrl.startsWith('http://') ||
+      profile.resumeUrl.startsWith('https://')
+    ) {
+      return { url: profile.resumeUrl, expiresInSeconds: 3600 };
+    }
+    if (
+      !profile.resumeUrl.startsWith('resumes/') ||
+      profile.resumeUrl.includes('..') ||
+      profile.resumeUrl.includes('\\')
+    ) {
+      throw new BadRequestException('Invalid resume storage key.');
+    }
+    const cleanName = (profile.name || 'Scout')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '_');
+    const lowerKey = profile.resumeUrl.toLowerCase();
+    const ext = lowerKey.endsWith('.docx')
+      ? 'docx'
+      : lowerKey.endsWith('.doc')
+        ? 'doc'
+        : 'pdf';
+    const url = await this.fileUpload.getPresignedUrl(
+      profile.resumeUrl,
+      `${cleanName}_Resume.${ext}`,
+    );
+    return { url, expiresInSeconds: 3600 };
   }
 
   async getMyProfile(
@@ -773,6 +955,8 @@ export class RecruiterService {
           specializations: true,
           experienceYears: true,
           avatarUrl: true,
+          resumeUrl: true,
+          aiResumeEval: true,
           isVerified: true,
           createdAt: true,
           _count: {
@@ -832,7 +1016,10 @@ export class RecruiterService {
   /**
    * Get recruiter's public trust profile with score and verification status.
    */
-  async getTrustProfile(recruiterId: string) {
+  async getTrustProfile(
+    recruiterId: string,
+    options?: { includeResumeEval?: boolean },
+  ) {
     const raw = await this.findById(recruiterId);
     recruiterId = raw.id;
 
@@ -846,6 +1033,8 @@ export class RecruiterService {
         specializations: true,
         experienceYears: true,
         linkedinUrl: true,
+        resumeUrl: true,
+        aiResumeEval: true,
         isVerified: true,
         verifiedAt: true,
         createdAt: true,
@@ -870,8 +1059,14 @@ export class RecruiterService {
       },
     });
 
+    const { resumeUrl, aiResumeEval, ...safeProfile } = profile;
+
     return {
-      ...profile,
+      ...safeProfile,
+      hasResume: Boolean(resumeUrl),
+      ...(options?.includeResumeEval
+        ? { aiResumeEval: aiResumeEval ?? null }
+        : {}),
       trustScore: trustScore.score,
       trustTier: trustScore.tier,
       trustBreakdown: trustScore.breakdown,
