@@ -178,12 +178,16 @@ export class AiMatchingService {
         return {
           mandate: {
             id: mandate.id,
+            publicSlug: mandate.publicSlug ?? null,
             title: mandate.title,
             department: mandate.department,
             location: mandate.location,
             workModel: mandate.workModel,
+            requiredExperience: mandate.requiredExperience ?? null,
+            numberOfOpenings: mandate.numberOfOpenings ?? null,
             status: mandate.status,
             acceptsDirectApply: mandate.acceptsDirectApply,
+            publishedAt: mandate.publishedAt ?? mandate.createdAt ?? null,
             applicationDeadline: mandate.applicationDeadline ?? null,
             mandatorySkills: Array.isArray(mandate.mandatorySkills)
               ? (mandate.mandatorySkills as string[])

@@ -23,10 +23,13 @@ export interface MatchEvaluationResult {
 export interface MandateMatchItem {
   mandate: {
     id: string;
+    publicSlug?: string | null;
     title: string;
     department: string | null;
     location: string | null;
     workModel: string | null;
+    requiredExperience?: string | null;
+    numberOfOpenings?: number | null;
     mandatorySkills: string[];
     preferredSkills: string[];
     referralRewardAmount: number | null;
@@ -36,6 +39,7 @@ export interface MandateMatchItem {
     currency: string;
     status?: string;
     acceptsDirectApply?: boolean;
+    publishedAt?: Date | string | null;
     applicationDeadline?: Date | string | null;
     organization: {
       id: string;

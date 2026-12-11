@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   discoverJobs,
   getSavedJobs,
@@ -40,6 +40,14 @@ interface EnhancedMandate extends Mandate {
   matchResult?: MatchEvaluationResult;
 }
 
+const TOKEN_CACHE_TTL_MS = 3 * 60 * 1000;
+
+interface CachedMandateTab {
+  jobs: EnhancedMandate[];
+  total: number;
+  totalPages: number;
+}
+
 export default function CandidateJobsPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -48,9 +56,14 @@ export default function CandidateJobsPage() {
   const isAiParam = searchParams.get("ai") === "true";
   const qParam = searchParams.get("q") || "";
 
-  const [viewMode, setViewMode] = useState<"all" | "ai" | "saved">(
-    isSavedParam ? "saved" : isAiParam ? "ai" : "all",
-  );
+  const initialMode: "all" | "ai" | "saved" = isSavedParam
+    ? "saved"
+    : isAiParam
+    ? "ai"
+    : "all";
+
+  const [viewMode, setViewMode] = useState<"all" | "ai" | "saved">(initialMode);
+  const [loadedViewMode, setLoadedViewMode] = useState<"all" | "ai" | "saved" | null>(null);
 
   const [jobs, setJobs] = useState<EnhancedMandate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,11 +82,112 @@ export default function CandidateJobsPage() {
   const [isApplying, setIsApplying] = useState(false);
   const [coverLetter, setCoverLetter] = useState("");
 
+  // Request deduping, tab cache & stale-response guard
+  const tokenCacheRef = useRef<{ token: string; expiresAt: number } | null>(null);
+  const tokenPromiseRef = useRef<Promise<string> | null>(null);
+  const appsLoadedRef = useRef(false);
+  const activeFetchSeqRef = useRef(0);
+  const savedIdsRef = useRef<Set<string>>(new Set());
+  const defaultAllCacheRef = useRef<CachedMandateTab | null>(null);
+  const aiCacheRef = useRef<CachedMandateTab | null>(null);
+  const savedCacheRef = useRef<CachedMandateTab | null>(null);
+  const prevTabQueryRef = useRef({ isSaved: isSavedParam, isAi: isAiParam });
+
+  const getAccessToken = useCallback(async (): Promise<string> => {
+    const cached = tokenCacheRef.current;
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.token;
+    }
+    if (tokenPromiseRef.current) {
+      return tokenPromiseRef.current;
+    }
+    const promise = fetch("/api/auth/token")
+      .then((res) => res.json())
+      .then((data) => {
+        const token = data.accessToken as string;
+        tokenCacheRef.current = {
+          token,
+          expiresAt: Date.now() + TOKEN_CACHE_TTL_MS,
+        };
+        return token;
+      })
+      .finally(() => {
+        tokenPromiseRef.current = null;
+      });
+    tokenPromiseRef.current = promise;
+    return promise;
+  }, []);
+
+  const applySavedFlags = useCallback(
+    (list: EnhancedMandate[], forceSaved?: boolean): EnhancedMandate[] =>
+      list.map((j) => ({
+        ...j,
+        isSaved: forceSaved ?? (j.isSaved || savedIdsRef.current.has(j.id)),
+      })),
+    [],
+  );
+
+  const getWarmCache = useCallback(
+    (mode: "all" | "ai" | "saved", searchQuery: string, pageNum: number): CachedMandateTab | null => {
+      if (mode === "ai") return aiCacheRef.current;
+      if (mode === "saved") return savedCacheRef.current;
+      if (mode === "all" && pageNum === 1 && !searchQuery.trim()) {
+        return defaultAllCacheRef.current;
+      }
+      return null;
+    },
+    [],
+  );
+
+  const switchViewMode = useCallback(
+    (nextMode: "all" | "ai" | "saved", updateRoute = true) => {
+      if (nextMode === viewMode) return;
+      const cached = getWarmCache(nextMode, search, 1);
+      if (cached) {
+        setJobs(applySavedFlags(cached.jobs, nextMode === "saved" ? true : undefined));
+        setTotal(cached.total);
+        setTotalPages(cached.totalPages);
+        setLoadedViewMode(nextMode);
+        setLoading(false);
+      } else {
+        // Clear previous tab cards immediately so stale jobs never flash while AI matches load
+        setJobs([]);
+        setTotal(0);
+        setTotalPages(1);
+        setLoadedViewMode(null);
+        setLoading(true);
+      }
+
+      setPage(1);
+      setViewMode(nextMode);
+      prevTabQueryRef.current = {
+        isSaved: nextMode === "saved",
+        isAi: nextMode === "ai",
+      };
+      if (updateRoute) {
+        const target =
+          nextMode === "ai"
+            ? "/candidate/jobs?ai=true"
+            : nextMode === "saved"
+            ? "/candidate/jobs?saved=true"
+            : "/candidate/jobs";
+        router.replace(target, { scroll: false });
+      }
+    },
+    [viewMode, getWarmCache, search, applySavedFlags, router],
+  );
+
   useEffect(() => {
-    if (isSavedParam) setViewMode("saved");
-    else if (isAiParam) setViewMode("ai");
-    else setViewMode("all");
-  }, [isSavedParam, isAiParam]);
+    const prev = prevTabQueryRef.current;
+    if (prev.isSaved === isSavedParam && prev.isAi === isAiParam) return;
+    prevTabQueryRef.current = { isSaved: isSavedParam, isAi: isAiParam };
+    const nextMode: "all" | "ai" | "saved" = isSavedParam
+      ? "saved"
+      : isAiParam
+      ? "ai"
+      : "all";
+    switchViewMode(nextMode, false);
+  }, [isSavedParam, isAiParam, switchViewMode]);
 
   useEffect(() => {
     if (qParam) {
@@ -83,95 +197,172 @@ export default function CandidateJobsPage() {
     }
   }, [qParam]);
 
-  const fetchJobs = async () => {
+  const fetchJobs = useCallback(async () => {
+    const seq = ++activeFetchSeqRef.current;
+    const warm = getWarmCache(viewMode, search, page);
+    if (warm) {
+      setJobs(applySavedFlags(warm.jobs, viewMode === "saved" ? true : undefined));
+      setTotal(warm.total);
+      setTotalPages(warm.totalPages);
+      setLoadedViewMode(viewMode);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
-      const tokenRes = await fetch("/api/auth/token");
-      const { accessToken } = await tokenRes.json();
+      const accessToken = await getAccessToken();
+      if (seq !== activeFetchSeqRef.current) return;
 
-      // Fetch user's existing applications/referrals to mark "Applied ✓"
-      getMyApplications(accessToken)
-        .then((appsData) => {
-          const ids = new Set<string>();
-          (appsData?.applications || []).forEach((a: any) => {
-            if (a.status === "WITHDRAWN") return;
-            if (a.mandateId) ids.add(a.mandateId);
-            if (a.mandate?.id) ids.add(a.mandate.id);
+      // Fetch user's existing applications/referrals once on initial load to mark "Applied ✓"
+      if (!appsLoadedRef.current) {
+        appsLoadedRef.current = true;
+        getMyApplications(accessToken)
+          .then((appsData) => {
+            const ids = new Set<string>();
+            (appsData?.applications || []).forEach((a: any) => {
+              if (a.status === "WITHDRAWN") return;
+              if (a.mandateId) ids.add(a.mandateId);
+              if (a.mandate?.id) ids.add(a.mandate.id);
+            });
+            (appsData?.referrals || []).forEach((r: any) => {
+              if (
+                r.status === "CANDIDATE_DECLINED" ||
+                r.status === "WITHDRAWN" ||
+                r.status === "EXPIRED"
+              )
+                return;
+              if (r.mandateId) ids.add(r.mandateId);
+              if (r.mandate?.id) ids.add(r.mandate.id);
+            });
+            setAppliedJobIds(ids);
+          })
+          .catch(() => {
+            appsLoadedRef.current = false;
           });
-          (appsData?.referrals || []).forEach((r: any) => {
-            if (
-              r.status === "CANDIDATE_DECLINED" ||
-              r.status === "WITHDRAWN" ||
-              r.status === "EXPIRED"
-            )
-              return;
-            if (r.mandateId) ids.add(r.mandateId);
-            if (r.mandate?.id) ids.add(r.mandate.id);
-          });
-          setAppliedJobIds(ids);
-        })
-        .catch(() => {});
+      }
 
       if (viewMode === "saved") {
-        // Fetch saved jobs
         const savedRaw = await getSavedJobs(accessToken);
+        if (seq !== activeFetchSeqRef.current) return;
         const mandates = savedRaw.map((s: any) => ({
           ...s.mandate,
           isSaved: true,
         }));
-        setJobs(mandates);
-        setTotal(mandates.length);
-        setTotalPages(1);
+        const nextIds = new Set<string>(mandates.map((m: any) => m.id));
+        savedIdsRef.current = nextIds;
+        const entry: CachedMandateTab = {
+          jobs: mandates,
+          total: mandates.length,
+          totalPages: 1,
+        };
+        savedCacheRef.current = entry;
+        setJobs(entry.jobs);
+        setTotal(entry.total);
+        setTotalPages(entry.totalPages);
+        setLoadedViewMode("saved");
       } else if (viewMode === "ai") {
-        // Fetch AI Recommended jobs with match scores
         const recommendations = await getCandidateRecommendations(accessToken, 15);
+        if (seq !== activeFetchSeqRef.current) return;
         const mapped: EnhancedMandate[] = recommendations
           .filter((item) => item?.mandate && item?.match)
           .map((item) => ({
             ...item.mandate,
             status: ((item.mandate as any).status as any) || "ACTIVE",
             organization: item.mandate.organization || { id: "", name: "Company" },
+            isSaved: savedIdsRef.current.has(item.mandate.id),
             aiMatchScore: item.match.matchScore,
             aiMatchVerdict: item.match.verdict,
             matchResult: item.match,
           }));
-        setJobs(mapped);
-        setTotal(mapped.length);
-        setTotalPages(1);
+        const entry: CachedMandateTab = {
+          jobs: mapped,
+          total: mapped.length,
+          totalPages: 1,
+        };
+        aiCacheRef.current = entry;
+        setJobs(entry.jobs);
+        setTotal(entry.total);
+        setTotalPages(entry.totalPages);
+        setLoadedViewMode("ai");
       } else {
-        // Fetch all jobs
         const result = await discoverJobs(accessToken, {
           q: search || undefined,
           page,
           limit: 12,
         });
-        setJobs(result.data);
-        setTotal(result.meta.total);
-        setTotalPages(result.meta.totalPages || 1);
+        if (seq !== activeFetchSeqRef.current) return;
+        result.data.forEach((m) => {
+          if (m.isSaved) savedIdsRef.current.add(m.id);
+        });
+        const entry: CachedMandateTab = {
+          jobs: result.data,
+          total: result.meta.total,
+          totalPages: result.meta.totalPages || 1,
+        };
+        if (page === 1 && !search.trim()) {
+          defaultAllCacheRef.current = entry;
+        }
+        setJobs(entry.jobs);
+        setTotal(entry.total);
+        setTotalPages(entry.totalPages);
+        setLoadedViewMode("all");
       }
     } catch (err) {
+      if (seq !== activeFetchSeqRef.current) return;
       console.error("Error loading candidate jobs:", err);
+      setLoadedViewMode(viewMode);
     } finally {
-      setLoading(false);
+      if (seq === activeFetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [viewMode, search, page, getWarmCache, applySavedFlags, getAccessToken]);
 
   useEffect(() => {
     if (viewMode === "saved" || viewMode === "ai") {
-      fetchJobs();
+      void fetchJobs();
+      return;
+    }
+    if (page === 1 && !search.trim() && defaultAllCacheRef.current) {
+      void fetchJobs();
       return;
     }
     const timer = setTimeout(() => {
-      fetchJobs();
+      void fetchJobs();
     }, 300);
     return () => clearTimeout(timer);
-  }, [search, page, viewMode]);
+  }, [fetchJobs, viewMode, search, page]);
 
   const handleSave = async (mandateId: string) => {
     try {
-      const tokenRes = await fetch("/api/auth/token");
-      const { accessToken } = await tokenRes.json();
+      const accessToken = await getAccessToken();
       const { saved } = await toggleSaveJob(accessToken, mandateId);
+      const nextSaved = new Set(savedIdsRef.current);
+      if (saved) nextSaved.add(mandateId);
+      else nextSaved.delete(mandateId);
+      savedIdsRef.current = nextSaved;
+
+      const updateCacheList = (cache: CachedMandateTab | null) => {
+        if (!cache) return;
+        cache.jobs = cache.jobs.map((j) =>
+          j.id === mandateId ? { ...j, isSaved: saved } : j,
+        );
+      };
+      updateCacheList(defaultAllCacheRef.current);
+      updateCacheList(aiCacheRef.current);
+      if (savedCacheRef.current) {
+        if (!saved) {
+          savedCacheRef.current.jobs = savedCacheRef.current.jobs.filter(
+            (j) => j.id !== mandateId,
+          );
+          savedCacheRef.current.total = savedCacheRef.current.jobs.length;
+        } else {
+          // Force fresh fetch next time user opens Saved Jobs so added card metadata is complete
+          savedCacheRef.current = null;
+        }
+      }
+
       if (viewMode === "saved" && !saved) {
         setJobs((prev) => prev.filter((j) => j.id !== mandateId));
       } else {
@@ -211,8 +402,7 @@ export default function CandidateJobsPage() {
     if (!applyModalJob) return;
     setIsApplying(true);
     try {
-      const tokenRes = await fetch("/api/auth/token");
-      const { accessToken } = await tokenRes.json();
+      const accessToken = await getAccessToken();
       await applyDirectly(applyModalJob.id, accessToken, coverLetter);
       setAppliedJobIds((prev) => new Set(prev).add(applyModalJob.id));
       toast.success(
@@ -244,11 +434,7 @@ export default function CandidateJobsPage() {
               {/* Tab switcher in banner */}
               <div className="flex flex-wrap items-center gap-2 mb-5">
                 <button
-                  onClick={() => {
-                    setPage(1);
-                    setViewMode("all");
-                    router.push("/candidate/jobs");
-                  }}
+                  onClick={() => switchViewMode("all")}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     viewMode === "all"
                       ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 font-semibold"
@@ -260,11 +446,7 @@ export default function CandidateJobsPage() {
                 </button>
 
                 <button
-                  onClick={() => {
-                    setPage(1);
-                    setViewMode("ai");
-                    router.push("/candidate/jobs?ai=true");
-                  }}
+                  onClick={() => switchViewMode("ai")}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     viewMode === "ai"
                       ? "bg-gradient-to-r from-purple-500/25 to-emerald-500/20 text-purple-200 ring-1 ring-purple-400/40 font-semibold"
@@ -276,11 +458,7 @@ export default function CandidateJobsPage() {
                 </button>
 
                 <button
-                  onClick={() => {
-                    setPage(1);
-                    setViewMode("saved");
-                    router.push("/candidate/jobs?saved=true");
-                  }}
+                  onClick={() => switchViewMode("saved")}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     viewMode === "saved"
                       ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 font-semibold"
@@ -289,7 +467,7 @@ export default function CandidateJobsPage() {
                 >
                   <Bookmark className="h-4 w-4" />
                   Saved Jobs
-                  {viewMode === "saved" && jobs.length > 0 && (
+                  {viewMode === "saved" && loadedViewMode === "saved" && jobs.length > 0 && (
                     <span className="bg-emerald-500 text-white text-xs px-1.5 py-0.5 rounded-full">
                       {jobs.length}
                     </span>
@@ -360,18 +538,49 @@ export default function CandidateJobsPage() {
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-6 py-8">
-        {loading && jobs.length === 0 ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="text-center">
-              <Loader2 className="h-8 w-8 animate-spin text-emerald-500 mx-auto mb-3" />
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+        {loadedViewMode !== viewMode || (loading && jobs.length === 0) ? (
+          <div className="space-y-6">
+            <div className="flex items-center justify-center gap-2.5 text-sm font-medium text-slate-600 dark:text-slate-300">
+              <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
+              <span>
                 {viewMode === "ai"
                   ? "Evaluating matching opportunities with QuestEdge AI..."
+                  : viewMode === "saved"
+                  ? "Loading your saved jobs..."
                   : "Searching for the best opportunities..."}
-              </p>
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 animate-pulse"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-5 w-16 rounded-full bg-slate-200 dark:bg-slate-800" />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="h-5 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-3.5 w-1/2 rounded bg-slate-100 dark:bg-slate-800/70" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="h-3 w-2/3 rounded bg-slate-100 dark:bg-slate-800/70" />
+                    <div className="h-3 w-1/3 rounded bg-slate-100 dark:bg-slate-800/70" />
+                  </div>
+                  <div className="flex gap-1.5">
+                    <div className="h-5 w-16 rounded-md bg-slate-100 dark:bg-slate-800/70" />
+                    <div className="h-5 w-20 rounded-md bg-slate-100 dark:bg-slate-800/70" />
+                  </div>
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
+                    <div className="h-7 w-16 rounded-md bg-slate-100 dark:bg-slate-800/70" />
+                    <div className="h-7 w-20 rounded-md bg-slate-200 dark:bg-slate-800" />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-        ) : jobs.length === 0 ? (
+        ) : loadedViewMode === viewMode && jobs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="relative mb-6">
               <div className="absolute inset-0 bg-emerald-100 dark:bg-emerald-900/40 rounded-3xl rotate-6 scale-105 opacity-40" />
@@ -404,8 +613,10 @@ export default function CandidateJobsPage() {
               onClick={() => {
                 if (viewMode === "ai") router.push("/candidate/profile");
                 else {
-                  setViewMode("all");
-                  router.push("/candidate/jobs");
+                  setSearch("");
+                  setPage(1);
+                  if (viewMode !== "all") switchViewMode("all");
+                  else router.replace("/candidate/jobs", { scroll: false });
                 }
               }}
               className="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-emerald-300 hover:-translate-y-0.5"

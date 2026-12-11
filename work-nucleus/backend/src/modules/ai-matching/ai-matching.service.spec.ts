@@ -177,6 +177,9 @@ describe('AiMatchingService', () => {
       prisma.mandate.findMany.mockResolvedValue([
         {
           ...mockMandate,
+          publicSlug: 'senior-frontend-mandate',
+          numberOfOpenings: 3,
+          publishedAt: new Date('2026-12-03T10:00:00.000Z'),
           acceptsDirectApply: false,
           applicationDeadline: new Date('2027-01-15T23:59:59.999Z'),
         },
@@ -201,6 +204,12 @@ describe('AiMatchingService', () => {
 
       expect(recommendations.length).toBe(2);
       expect(recommendations[0].mandate.id).toBe('mandate-uuid-1');
+      expect(recommendations[0].mandate.publicSlug).toBe('senior-frontend-mandate');
+      expect(recommendations[0].mandate.numberOfOpenings).toBe(3);
+      expect(recommendations[0].mandate.requiredExperience).toBe(mockMandate.requiredExperience);
+      expect(recommendations[0].mandate.publishedAt).toEqual(
+        new Date('2026-12-03T10:00:00.000Z'),
+      );
       expect(recommendations[0].mandate.acceptsDirectApply).toBe(false);
       expect(recommendations[0].mandate.applicationDeadline).toEqual(
         new Date('2027-01-15T23:59:59.999Z'),
