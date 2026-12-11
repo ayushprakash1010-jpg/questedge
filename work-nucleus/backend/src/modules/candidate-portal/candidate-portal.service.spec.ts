@@ -6,6 +6,8 @@ import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConsentStatus } from '@prisma/client';
+import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
+import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 
 describe('CandidatePortalService', () => {
   let service: CandidatePortalService;
@@ -275,6 +277,58 @@ describe('CandidatePortalService', () => {
         { title: { contains: 'Backend', mode: 'insensitive' } },
         { description: { contains: 'Backend', mode: 'insensitive' } },
       ]);
+      expect(callArg.select).toBe(CANDIDATE_MANDATE_SELECT);
+      expect(callArg.include).toBeUndefined();
+    });
+
+    it('projects only candidate-safe fields and ignores minReward filters in discoverJobs and getSavedJobs', async () => {
+      prisma.mandate.findMany.mockResolvedValue([]);
+      prisma.mandate.count.mockResolvedValue(0);
+      prisma.savedJob.findMany.mockResolvedValue([]);
+      prisma.candidateProfile.findUnique.mockResolvedValue({
+        id: 'profile-uuid-1',
+        emailHash: null,
+        email: 'candidate@example.com',
+      });
+
+      await service.discoverJobs('profile-uuid-1', {
+        minReward: 50000,
+        page: 1,
+        limit: 10,
+      } as any);
+
+      const discoverArg = prisma.mandate.findMany.mock.calls[0][0];
+      expect(discoverArg.include).toBeUndefined();
+      expect(discoverArg.select).toBe(CANDIDATE_MANDATE_SELECT);
+      expect(discoverArg.where.referralRewardAmount).toBeUndefined();
+
+      const exposed = Object.keys(discoverArg.select);
+      for (const forbidden of [
+        'referralRewardAmount',
+        'referralRewardType',
+        'ownershipPeriodDays',
+        'participationType',
+        'hiringManagerName',
+        'hiringManagerTitle',
+        'hiringManagerPhone',
+        'teamDescription',
+        'interviewProcess',
+        '_count',
+      ]) {
+        expect(exposed).not.toContain(forbidden);
+      }
+      expect(discoverArg.select.organization).toEqual({ select: PUBLIC_ORG_SELECT });
+
+      await service.getSavedJobs('profile-uuid-1');
+      expect(prisma.savedJob.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: {
+            mandate: {
+              select: CANDIDATE_MANDATE_SELECT,
+            },
+          },
+        }),
+      );
     });
   });
 
@@ -905,7 +959,7 @@ describe('CandidatePortalService', () => {
       );
     });
 
-    it('includes referralRewardType and currency in getPendingConsents and previewConsent selects', async () => {
+    it('projects candidate-safe mandate fields without referral rewards in getPendingConsents and previewConsent selects', async () => {
       prisma.candidateProfile.findUnique.mockResolvedValue({
         id: 'profile-uuid-1',
         emailHash: null,
@@ -914,23 +968,12 @@ describe('CandidatePortalService', () => {
       prisma.candidateConsent.findMany = jest.fn().mockResolvedValue([]);
       await service.getPendingConsents('profile-uuid-1');
 
-      expect(prisma.candidateConsent.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          include: expect.objectContaining({
-            referral: expect.objectContaining({
-              include: expect.objectContaining({
-                mandate: expect.objectContaining({
-                  select: expect.objectContaining({
-                    referralRewardAmount: true,
-                    referralRewardType: true,
-                    currency: true,
-                  }),
-                }),
-              }),
-            }),
-          }),
-        }),
-      );
+      const pendingCall = (prisma.candidateConsent.findMany as jest.Mock).mock.calls[0][0];
+      const pendingMandateSelect = pendingCall.include.referral.include.mandate.select;
+      expect(pendingMandateSelect).toBe(CANDIDATE_MANDATE_SELECT);
+      expect(pendingMandateSelect.referralRewardAmount).toBeUndefined();
+      expect(pendingMandateSelect.referralRewardType).toBeUndefined();
+      expect(pendingMandateSelect.currency).toBe(true);
 
       prisma.candidateConsent.findUnique.mockResolvedValueOnce({
         id: 'c-prev-1',
@@ -938,23 +981,12 @@ describe('CandidatePortalService', () => {
       });
       await service.previewConsent('tok-prev-1');
 
-      expect(prisma.candidateConsent.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({
-          include: expect.objectContaining({
-            referral: expect.objectContaining({
-              include: expect.objectContaining({
-                mandate: expect.objectContaining({
-                  select: expect.objectContaining({
-                    referralRewardAmount: true,
-                    referralRewardType: true,
-                    currency: true,
-                  }),
-                }),
-              }),
-            }),
-          }),
-        }),
-      );
+      const previewCall = prisma.candidateConsent.findUnique.mock.calls[0][0];
+      const previewMandateSelect = previewCall.include.referral.include.mandate.select;
+      expect(previewMandateSelect).toBe(CANDIDATE_MANDATE_SELECT);
+      expect(previewMandateSelect.referralRewardAmount).toBeUndefined();
+      expect(previewMandateSelect.referralRewardType).toBeUndefined();
+      expect(previewMandateSelect.currency).toBe(true);
     });
   });
 });

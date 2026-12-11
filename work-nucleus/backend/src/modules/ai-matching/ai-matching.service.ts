@@ -13,6 +13,7 @@ import { FileUploadService } from '../file-upload/file-upload.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 import { formatEducationSummary } from '../../common/candidate-profile.util';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
+import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
 import {
   MatchEvaluationResult,
   MatchScoreBreakdown,
@@ -147,9 +148,7 @@ export class AiMatchingService {
       },
       take: 100,
       orderBy: { createdAt: 'desc' },
-      include: {
-        organization: { select: PUBLIC_ORG_SELECT },
-      },
+      select: CANDIDATE_MANDATE_SELECT,
     });
 
     // 1. Fast deterministic scoring across mandates (< 5ms)
@@ -195,10 +194,6 @@ export class AiMatchingService {
             preferredSkills: Array.isArray(mandate.preferredSkills)
               ? (mandate.preferredSkills as string[])
               : [],
-            referralRewardAmount: mandate.referralRewardAmount
-              ? Number(mandate.referralRewardAmount)
-              : null,
-            referralRewardType: mandate.referralRewardType || 'FIXED',
             compensationMin: mandate.compensationMin
               ? Number(mandate.compensationMin)
               : null,
