@@ -107,7 +107,7 @@ export default function ShortlistingRulesComponent({
         {/* Legend */}
         <div className="flex items-center gap-3 text-xs shrink-0 self-start sm:self-auto bg-slate-100/70 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200/60 dark:border-slate-800">
           <div className="flex items-center gap-1.5">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-600 shadow-2xs" />
+            <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-700 shadow-2xs" />
             <span className="text-slate-700 dark:text-slate-300 font-medium text-[11px]">
               <span className="font-bold text-emerald-700 dark:text-emerald-400">Required</span> — must match (Knockout)
             </span>
@@ -153,7 +153,7 @@ export default function ShortlistingRulesComponent({
                   onClick={() => handleToggle(key, "REQUIRED")}
                   className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
                     isRequired
-                      ? "bg-emerald-600 text-white shadow-xs"
+                      ? "bg-emerald-700 text-white shadow-xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/60 dark:hover:bg-slate-700"
                   }`}
                   title="Candidate is rejected outright if this criteria is not met"

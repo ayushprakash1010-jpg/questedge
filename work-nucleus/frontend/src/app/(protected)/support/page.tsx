@@ -100,7 +100,7 @@ export default function SupportPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <LifeBuoy className="h-5 w-5 text-indigo-500" />
+            <LifeBuoy className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
             Your Tickets
           </CardTitle>
         </CardHeader>
@@ -108,7 +108,7 @@ export default function SupportPage() {
           {loading ? (
             <BrandLoader fullscreen={false} message="Loading support tickets..." />
           ) : tickets.length === 0 ? (
-            <div className="text-center text-slate-500 py-8">
+            <div className="text-center text-slate-500 dark:text-slate-400 py-8">
               No support tickets found. 
             </div>
           ) : (
@@ -144,10 +144,10 @@ export default function SupportPage() {
 
       {dialogOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/50">
-              <h3 className="font-bold text-lg text-slate-900">Create Support Ticket</h3>
-              <button onClick={() => setDialogOpen(false)} className="text-slate-400 hover:text-slate-600">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+              <h3 className="font-bold text-lg text-slate-900 dark:text-slate-100">Create Support Ticket</h3>
+              <button onClick={() => setDialogOpen(false)} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
                 <Plus className="h-5 w-5 rotate-45" />
               </button>
             </div>
@@ -201,7 +201,7 @@ export default function SupportPage() {
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 mt-6">
+                <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800 mt-6">
                   <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                     Cancel
                   </Button>

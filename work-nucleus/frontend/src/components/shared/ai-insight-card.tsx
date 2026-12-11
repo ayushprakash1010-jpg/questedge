@@ -24,33 +24,33 @@ interface SeverityConfig {
 
 const severityConfig: Record<Severity, SeverityConfig> = {
   info: {
-    bg: "bg-blue-50/50",
-    border: "border-blue-200",
-    iconBg: "bg-blue-100",
-    iconColor: "text-blue-600",
-    recBorder: "border-blue-200/40",
-    recLabel: "text-blue-700",
-    linkColor: "text-blue-600 hover:text-blue-800",
+    bg: "bg-teal-50/50 dark:bg-teal-950/30",
+    border: "border-teal-200 dark:border-teal-800",
+    iconBg: "bg-teal-100 dark:bg-teal-900/40",
+    iconColor: "text-teal-700 dark:text-teal-300",
+    recBorder: "border-teal-200/40 dark:border-teal-800/60",
+    recLabel: "text-teal-800 dark:text-teal-300",
+    linkColor: "text-teal-700 dark:text-teal-300 hover:text-teal-900 dark:hover:text-teal-200",
     Icon: Info,
   },
   warning: {
-    bg: "bg-amber-50/50",
-    border: "border-amber-200",
-    iconBg: "bg-amber-100",
-    iconColor: "text-amber-600",
+    bg: "bg-amber-50/50 dark:bg-amber-950/30",
+    border: "border-amber-200 dark:border-amber-800",
+    iconBg: "bg-amber-100 dark:bg-amber-900/40",
+    iconColor: "text-amber-600 dark:text-amber-400",
     recBorder: "border-amber-200/40",
-    recLabel: "text-amber-900",
-    linkColor: "text-amber-700 hover:text-amber-900",
+    recLabel: "text-amber-900 dark:text-amber-200",
+    linkColor: "text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200",
     Icon: AlertTriangle,
   },
   critical: {
-    bg: "bg-red-50/50",
-    border: "border-red-200",
-    iconBg: "bg-red-100",
-    iconColor: "text-red-600",
+    bg: "bg-red-50/50 dark:bg-red-950/30",
+    border: "border-red-200 dark:border-red-800",
+    iconBg: "bg-red-100 dark:bg-red-900/40",
+    iconColor: "text-red-600 dark:text-red-400",
     recBorder: "border-red-200/40",
-    recLabel: "text-red-700",
-    linkColor: "text-red-600 hover:text-red-800",
+    recLabel: "text-red-700 dark:text-red-400",
+    linkColor: "text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300",
     Icon: AlertCircle,
   },
 };
@@ -99,8 +99,8 @@ export function AiInsightCard({
         <cfg.Icon className={cn("h-3.5 w-3.5", cfg.iconColor)} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold text-slate-900">{title}</p>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</p>
+        <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
           {description}
         </p>
         {recommendation ? (
@@ -118,7 +118,7 @@ export function AiInsightCard({
             >
               Recommendation
             </p>
-            <p className="text-xs leading-relaxed text-slate-700">
+            <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
               {recommendation}
             </p>
           </div>

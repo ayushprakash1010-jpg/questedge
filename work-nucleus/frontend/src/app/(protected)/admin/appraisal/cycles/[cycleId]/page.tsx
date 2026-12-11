@@ -134,12 +134,12 @@ export default function AdminAppraisalCycleDetailPage() {
   if (error || !cycle) {
     return (
       <div className="mx-auto max-w-2xl py-10">
-        <Card className="border-rose-200 bg-rose-50/40">
+        <Card className="border-rose-200 dark:border-rose-800 bg-rose-50/40">
           <CardHeader>
             <CardTitle className="text-rose-900">Cycle Unavailable</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-rose-700">{error || "Cycle not found."}</p>
+            <p className="text-sm text-rose-700 dark:text-rose-400">{error || "Cycle not found."}</p>
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" onClick={loadCycle}>
                 Retry
@@ -219,10 +219,10 @@ export default function AdminAppraisalCycleDetailPage() {
                   className={cn(
                     "rounded-lg border px-3 py-2 text-xs font-medium transition-colors",
                     active
-                      ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                      ? "border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300"
                       : completed
-                        ? "border-emerald-200 bg-emerald-50/70 text-emerald-700"
-                        : "border-slate-200 bg-white text-slate-500"
+                        ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400"
+                        : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400"
                   )}
                 >
                   <div className="flex items-center justify-between gap-1">
@@ -240,11 +240,11 @@ export default function AdminAppraisalCycleDetailPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-indigo-600" />
+              <Calendar className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
               Deadlines & Milestones
             </CardTitle>
           </CardHeader>
-          <CardContent className="divide-y divide-slate-100 text-sm">
+          <CardContent className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
             {[
               ["Cycle Start", cycle.startDate],
               ["Goal Setting Deadline", cycle.goalSettingDeadline],
@@ -254,8 +254,8 @@ export default function AdminAppraisalCycleDetailPage() {
               ["Cycle End", cycle.endDate],
             ].map(([label, date]) => (
               <div key={label} className="flex items-center justify-between py-2.5">
-                <span className="text-slate-600">{label}</span>
-                <span className="font-medium text-slate-900">{formatDate(date)}</span>
+                <span className="text-slate-600 dark:text-slate-400">{label}</span>
+                <span className="font-medium text-slate-900 dark:text-slate-100">{formatDate(date)}</span>
               </div>
             ))}
           </CardContent>
@@ -267,16 +267,16 @@ export default function AdminAppraisalCycleDetailPage() {
           </CardHeader>
           <CardContent>
             {scale.length === 0 ? (
-              <p className="text-sm text-slate-500">Default scale configured.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Default scale configured.</p>
             ) : (
               <div className="space-y-2">
                 {scale.map((item) => (
                   <div
                     key={item.value}
-                    className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 text-sm"
+                    className="flex items-center justify-between rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/60 px-3 py-2 text-sm"
                   >
-                    <span className="font-semibold text-indigo-600">{item.value}</span>
-                    <span className="text-slate-700">{item.label}</span>
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">{item.value}</span>
+                    <span className="text-slate-700 dark:text-slate-300">{item.label}</span>
                   </div>
                 ))}
               </div>
@@ -289,7 +289,7 @@ export default function AdminAppraisalCycleDetailPage() {
         <CardHeader className="flex flex-row items-center justify-between">
           <div className="flex items-center gap-2">
             <CardTitle className="flex items-center gap-2">
-              <ListChecks className="h-4 w-4 text-indigo-600" />
+              <ListChecks className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
               Cycle Goals ({cycleGoals.length})
             </CardTitle>
             {cycleGoals.length === 0 ? (
@@ -305,7 +305,7 @@ export default function AdminAppraisalCycleDetailPage() {
         </CardHeader>
         <CardContent>
           {cycleGoals.length === 0 ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               No employee goals have been created for this cycle yet. Add a goal to unblock advancing past Goal Setting.
             </p>
           ) : (
@@ -313,11 +313,11 @@ export default function AdminAppraisalCycleDetailPage() {
               {cycleGoals.map((g) => (
                 <div
                   key={g.id}
-                  className="flex flex-col gap-2 rounded-lg border border-slate-200 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 rounded-lg border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div>
-                    <p className="text-sm font-medium text-slate-900">{g.title}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{g.title}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {g.employee?.name || "Employee"} · Reviewer: {g.manager?.name || "Manager"} · {g.type} · {g.weight}%
                     </p>
                   </div>

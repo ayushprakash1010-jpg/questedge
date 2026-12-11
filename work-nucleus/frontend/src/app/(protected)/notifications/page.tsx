@@ -240,87 +240,87 @@ export default function NotificationsPage() {
       return {
         label: "Referral",
         icon: Target,
-        badgeBg: "bg-violet-50 text-violet-700 border-violet-200",
-        iconBg: "bg-violet-100 text-violet-600",
+        badgeBg: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800",
+        iconBg: "bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300",
       };
     }
     if (t.includes("DECISION")) {
       return {
         label: "Decision",
         icon: Sparkles,
-        badgeBg: "bg-emerald-50 text-emerald-700 border-emerald-200",
-        iconBg: "bg-emerald-100 text-emerald-600",
+        badgeBg: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800",
+        iconBg: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400",
       };
     }
     if (t.includes("OFFER")) {
       return {
         label: "Offer",
         icon: FileText,
-        badgeBg: "bg-teal-50 text-teal-700 border-teal-200",
-        iconBg: "bg-teal-100 text-teal-600",
+        badgeBg: "bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800",
+        iconBg: "bg-teal-100 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400",
       };
     }
     if (t.includes("ASSESSMENT")) {
       return {
         label: "Assessment",
         icon: ClipboardCheck,
-        badgeBg: "bg-sky-50 text-sky-700 border-sky-200",
-        iconBg: "bg-sky-100 text-sky-600",
+        badgeBg: "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+        iconBg: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400",
       };
     }
     if (t.includes("JOINING")) {
       return {
         label: "Onboarding",
         icon: Check,
-        badgeBg: "bg-cyan-50 text-cyan-700 border-cyan-200",
-        iconBg: "bg-cyan-100 text-cyan-600",
+        badgeBg: "bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800",
+        iconBg: "bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300",
       };
     }
     if (t.includes("BGV")) {
       return {
         label: "Verification",
         icon: ShieldCheck,
-        badgeBg: "bg-blue-50 text-blue-700 border-blue-200",
-        iconBg: "bg-blue-100 text-blue-600",
+        badgeBg: "bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300 border-forest-200 dark:border-emerald-800",
+        iconBg: "bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300",
       };
     }
     if (t.includes("PIPELINE") || t.includes("STAGE") || t.includes("MANDATE")) {
       return {
         label: t.includes("PIPELINE") || t.includes("STAGE") ? "Pipeline" : "Mandate",
         icon: Briefcase,
-        badgeBg: "bg-indigo-50 text-indigo-700 border-indigo-200",
-        iconBg: "bg-indigo-100 text-indigo-600",
+        badgeBg: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800",
+        iconBg: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400",
       };
     }
     if (t.includes("REWARD")) {
       return {
         label: "Reward",
         icon: Gift,
-        badgeBg: "bg-emerald-50 text-emerald-700 border-emerald-200",
-        iconBg: "bg-emerald-100 text-emerald-600",
+        badgeBg: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800",
+        iconBg: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400",
       };
     }
     if (t.includes("CLAIM")) {
       return {
         label: "Claim Scope",
         icon: Clock,
-        badgeBg: "bg-amber-50 text-amber-700 border-amber-200",
-        iconBg: "bg-amber-100 text-amber-600",
+        badgeBg: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800",
+        iconBg: "bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400",
       };
     }
     if (t.includes("BYPASS") || t.includes("HIRE")) {
       return {
         label: "Hire Check",
         icon: ShieldCheck,
-        badgeBg: "bg-amber-50 text-amber-700 border-amber-200",
-        iconBg: "bg-amber-100 text-amber-600",
+        badgeBg: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800",
+        iconBg: "bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400",
       };
     }
     return {
       label: "System",
       icon: Bell,
-      badgeBg: "bg-slate-50 text-slate-700 border-slate-200",
-      iconBg: "bg-slate-100 text-slate-600",
+      badgeBg: "bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800",
+      iconBg: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400",
     };
   };
 
@@ -345,17 +345,17 @@ export default function NotificationsPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-600/20">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-md shadow-emerald-700/20">
               <Bell className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 Notification Center
               </h1>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 {isCandidatePortal
                   ? "Live activity feed for referral invitations, pipeline stages, assessments, and offers."
                   : shell?.userType === "company"
@@ -371,9 +371,9 @@ export default function NotificationsPage() {
             <button
               onClick={handleMarkAllRead}
               disabled={markingAllRead}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:border-slate-300 disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 shadow-xs hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 disabled:opacity-60 transition-colors"
             >
-              <CheckCheck className="h-3.5 w-3.5 text-indigo-600" />
+              <CheckCheck className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
               {markingAllRead ? "Marking..." : `Mark all read (${unreadCount})`}
             </button>
           )}
@@ -382,17 +382,17 @@ export default function NotificationsPage() {
             onClick={() => {
               void fetchNotifications();
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 shadow-xs hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 shadow-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             title="Refresh feed"
           >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin text-indigo-600")} />
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin text-emerald-700 dark:text-emerald-400")} />
             Refresh
           </button>
         </div>
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-2">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-800 pb-2">
         {categoryTabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -403,7 +403,7 @@ export default function NotificationsPage() {
                 "whitespace-nowrap px-4 py-2 text-xs font-semibold rounded-xl transition-all",
                 isActive
                   ? "bg-slate-900 text-white shadow-sm"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300"
+                  : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300"
               )}
             >
               {tab.label}
@@ -435,12 +435,12 @@ export default function NotificationsPage() {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="h-24 w-full rounded-2xl bg-white border border-slate-200 p-4 animate-pulse flex items-start gap-4"
+              className="h-24 w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 animate-pulse flex items-start gap-4"
             >
-              <div className="h-10 w-10 rounded-xl bg-slate-100 shrink-0" />
+              <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0" />
               <div className="flex-1 space-y-2">
-                <div className="h-4 bg-slate-100 rounded w-1/3" />
-                <div className="h-3 bg-slate-100 rounded w-3/4" />
+                <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded w-1/3" />
+                <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-3/4" />
               </div>
             </div>
           ))}
@@ -480,15 +480,15 @@ export default function NotificationsPage() {
                 className={cn(
                   "group relative flex items-start gap-4 p-5 rounded-2xl border transition-all cursor-pointer shadow-xs dark:border-slate-800 dark:bg-slate-900",
                   !n.read
-                    ? "bg-white border-indigo-200 hover:border-indigo-300 hover:shadow-md ring-1 ring-indigo-50 dark:border-indigo-800 dark:ring-indigo-950/60"
-                    : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm"
+                    ? "bg-white dark:bg-slate-900 border-emerald-200 hover:border-emerald-300 hover:shadow-md ring-1 ring-emerald-50 dark:border-emerald-800 dark:ring-emerald-950/60"
+                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 hover:shadow-sm"
                 )}
               >
                 {/* Unread pulse dot */}
                 {!n.read && (
                   <div className="absolute top-5 right-5 flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-indigo-600 animate-pulse" />
-                    <span className="text-[10px] font-semibold text-indigo-600">New</span>
+                    <span className="h-2 w-2 rounded-full bg-emerald-700 animate-pulse" />
+                    <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">New</span>
                   </div>
                 )}
 
@@ -503,7 +503,7 @@ export default function NotificationsPage() {
                     <span className={cn("px-2 py-0.5 rounded-md text-[10px] font-bold border", cat.badgeBg)}>
                       {cat.label}
                     </span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-slate-400 dark:text-slate-500">
                       {formatTimestamp(n.createdAt)}
                     </span>
                   </div>
@@ -511,20 +511,20 @@ export default function NotificationsPage() {
                   <h4
                     className={cn(
                       "text-sm font-semibold tracking-tight",
-                      !n.read ? "text-slate-900 font-bold" : "text-slate-800"
+                      !n.read ? "text-slate-900 dark:text-slate-100 font-bold" : "text-slate-800 dark:text-slate-200"
                     )}
                   >
                     {n.title}
                   </h4>
 
-                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                     {n.body}
                   </p>
 
                   {/* Actions Bar */}
                   <div className="mt-3 flex items-center gap-4">
                     {n.actionUrl && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 group-hover:text-indigo-700 transition-colors">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors">
                         View details
                         <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
                       </span>
@@ -533,7 +533,7 @@ export default function NotificationsPage() {
                     {!n.read && (
                       <button
                         onClick={(e) => handleMarkRead(n.id, e)}
-                        className="text-[11px] font-medium text-slate-400 hover:text-slate-600 transition-colors"
+                        className="text-[11px] font-medium text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
                       >
                         Mark as read
                       </button>
@@ -548,24 +548,24 @@ export default function NotificationsPage() {
 
       {/* Pagination Controls */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-slate-200 pt-4">
-          <p className="text-xs text-slate-500">
-            Showing Page <span className="font-semibold text-slate-900">{page}</span> of{" "}
-            <span className="font-semibold text-slate-900">{totalPages}</span> ({totalItems} total)
+        <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 pt-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Showing Page <span className="font-semibold text-slate-900 dark:text-slate-100">{page}</span> of{" "}
+            <span className="font-semibold text-slate-900 dark:text-slate-100">{totalPages}</span> ({totalItems} total)
           </p>
 
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               Previous
             </button>
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               Next
             </button>

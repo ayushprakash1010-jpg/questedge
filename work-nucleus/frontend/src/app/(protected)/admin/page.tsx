@@ -123,8 +123,8 @@ export default function AdminPage() {
       />
 
       {profile?.role && !["ADMIN", "HR"].includes(profile.role) ? (
-        <Card className="border-amber-200 bg-amber-50/40">
-          <CardContent className="py-6 text-sm text-amber-800">
+        <Card className="border-amber-200 dark:border-amber-800 bg-amber-50/40">
+          <CardContent className="py-6 text-sm text-amber-800 dark:text-amber-300">
             Admin Settings require ADMIN or HR permissions. Contact your organization administrator if you need elevated access.
           </CardContent>
         </Card>
@@ -134,14 +134,14 @@ export default function AdminPage() {
             <Link key={link.href} href={link.href}>
               <Card className="card-hover cursor-pointer h-full">
                 <CardContent className="flex items-start gap-4 py-5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-50 to-indigo-100">
-                    <link.icon className="h-5 w-5 text-indigo-600" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-50 to-emerald-100">
+                    <link.icon className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {link.title}
                     </h3>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                       {link.description}
                     </p>
                   </div>

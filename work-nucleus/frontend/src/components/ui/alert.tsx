@@ -11,10 +11,10 @@ const alertVariants = cva(
   {
     variants: {
       variant: {
-        info: "bg-blue-50/50 border-blue-200 text-blue-900 [&>svg]:text-blue-600",
-        success: "bg-emerald-50/50 border-emerald-200 text-emerald-900 [&>svg]:text-emerald-600",
-        warning: "bg-amber-50/50 border-amber-200 text-amber-900 [&>svg]:text-amber-600",
-        destructive: "bg-red-50/50 border-red-200 text-red-900 [&>svg]:text-red-600",
+        info: "bg-teal-50/60 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-100 [&>svg]:text-teal-700 dark:[&>svg]:text-teal-400",
+        success: "bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 [&>svg]:text-emerald-600",
+        warning: "bg-amber-50/50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 [&>svg]:text-amber-600",
+        destructive: "bg-red-50/50 dark:bg-red-950/30 border-red-200 dark:border-red-800 text-red-900 [&>svg]:text-red-600",
       },
     },
     defaultVariants: { variant: "info" },

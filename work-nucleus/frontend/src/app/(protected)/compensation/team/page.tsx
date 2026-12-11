@@ -166,13 +166,13 @@ export default function CompTeamPage() {
       />
 
       {cycles.length > 0 && (
-        <div className="flex items-center gap-3 bg-slate-50 border border-slate-200/60 p-3 rounded-xl">
-          <Calendar className="h-4 w-4 text-slate-500" />
-          <span className="text-xs font-semibold text-slate-700">Compensation Cycle:</span>
+        <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800 p-3 rounded-xl">
+          <Calendar className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Compensation Cycle:</span>
           <select
             value={activeCycleId}
             onChange={(e) => handleCycleChange(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
           >
             {cycles.map((c) => (
               <option key={c.id} value={c.id}>
@@ -184,13 +184,13 @@ export default function CompTeamPage() {
       )}
 
       {!activeCycleId && !loadingCycles ? (
-        <Card className="border-dashed border-slate-200/80 bg-slate-50/40">
+        <Card className="border-dashed border-slate-200/80 dark:border-slate-800 bg-slate-50/40">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 mb-4 shadow-sm">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 mb-4 shadow-sm">
               <Wallet className="h-6 w-6" />
             </div>
-            <h3 className="text-base font-semibold text-slate-800">No active compensation cycle</h3>
-            <p className="mt-1.5 max-w-md text-sm text-slate-500">
+            <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200">No active compensation cycle</h3>
+            <p className="mt-1.5 max-w-md text-sm text-slate-500 dark:text-slate-400">
               Compensation cycles allow organizations to calibrate salary hikes, bonuses, and equity revisions linked to performance appraisals.
             </p>
             <div className="mt-6 flex items-center gap-3">
@@ -204,9 +204,9 @@ export default function CompTeamPage() {
           </CardContent>
         </Card>
       ) : rows.length === 0 ? (
-        <Card className="border-dashed border-slate-200/80 bg-slate-50/40">
+        <Card className="border-dashed border-slate-200/80 dark:border-slate-800 bg-slate-50/40">
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <p className="text-sm text-slate-500">No revisions generated for this cycle yet.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">No revisions generated for this cycle yet.</p>
           </CardContent>
         </Card>
       ) : (
@@ -229,7 +229,7 @@ export default function CompTeamPage() {
               const e = edits[r.id] ?? { reason: "" };
               return (
                 <DataTableRow key={r.id}>
-                  <DataTableCell className="font-medium text-slate-900">
+                  <DataTableCell className="font-medium text-slate-900 dark:text-slate-100">
                     {r.employee.name}
                   </DataTableCell>
                   <DataTableCell>{r.rating ?? "—"}</DataTableCell>

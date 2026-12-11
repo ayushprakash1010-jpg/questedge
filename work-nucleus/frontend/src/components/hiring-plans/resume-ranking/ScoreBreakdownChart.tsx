@@ -1,6 +1,16 @@
 "use client";
 
 import React from "react";
+import {
+  Wrench,
+  Briefcase,
+  FolderKanban,
+  GraduationCap,
+  Building2,
+  BarChart3,
+  Handshake,
+  MapPin,
+} from "lucide-react";
 
 interface DimensionScore {
   score: number;
@@ -23,21 +33,21 @@ interface ScoreBreakdown {
 const DIMENSION_CONFIG: Array<{
   key: keyof ScoreBreakdown;
   label: string;
-  icon: string;
+  Icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { key: "skillsMatch", label: "Skills Match", icon: "🛠️" },
-  { key: "experienceRelevance", label: "Experience", icon: "💼" },
-  { key: "projectRelevance", label: "Projects", icon: "📂" },
-  { key: "educationCertifications", label: "Education", icon: "🎓" },
-  { key: "domainIndustryFit", label: "Domain Fit", icon: "🏢" },
-  { key: "roleSeniorityFit", label: "Seniority", icon: "📊" },
-  { key: "culturalSoftSignals", label: "Cultural", icon: "🤝" },
-  { key: "logisticsAvailability", label: "Logistics", icon: "📍" },
+  { key: "skillsMatch", label: "Skills Match", Icon: Wrench },
+  { key: "experienceRelevance", label: "Experience", Icon: Briefcase },
+  { key: "projectRelevance", label: "Projects", Icon: FolderKanban },
+  { key: "educationCertifications", label: "Education", Icon: GraduationCap },
+  { key: "domainIndustryFit", label: "Domain Fit", Icon: Building2 },
+  { key: "roleSeniorityFit", label: "Seniority", Icon: BarChart3 },
+  { key: "culturalSoftSignals", label: "Cultural", Icon: Handshake },
+  { key: "logisticsAvailability", label: "Logistics", Icon: MapPin },
 ];
 
 function barColor(ratio: number): string {
   if (ratio >= 0.8) return "bg-emerald-500";
-  if (ratio >= 0.6) return "bg-blue-500";
+  if (ratio >= 0.6) return "bg-teal-600";
   if (ratio >= 0.4) return "bg-amber-500";
   return "bg-red-400";
 }
@@ -57,7 +67,7 @@ export default function ScoreBreakdownChart({
 
   return (
     <div className={compact ? "space-y-1.5" : "space-y-2.5"}>
-      {DIMENSION_CONFIG.map(({ key, label, icon }) => {
+      {DIMENSION_CONFIG.map(({ key, label, Icon }) => {
         const dim = scoreBreakdown[key];
         if (!dim) return null;
 
@@ -97,22 +107,22 @@ export default function ScoreBreakdownChart({
         return (
           <div key={key}>
             <div className="flex items-center gap-2">
-              {!compact && <span className="text-sm">{icon}</span>}
+              {!compact && <Icon className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />}
               <span
                 className={`${
                   compact ? "text-[11px] w-16" : "text-xs w-24"
-                } text-gray-600 shrink-0`}
+                } text-slate-600 dark:text-slate-400 shrink-0`}
               >
                 {label}
               </span>
               <div
                 className={`flex-1 ${
                   compact ? "h-2" : "h-3"
-                } bg-gray-100 print:bg-slate-100 print:border print:border-slate-300 rounded-full overflow-hidden`}
+                } bg-slate-100 dark:bg-slate-800 print:bg-slate-100 print:border print:border-slate-300 rounded-full overflow-hidden`}
               >
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${
-                    isUnspecified ? "bg-slate-200" : barColor(ratio)
+                    isUnspecified ? "bg-slate-200 dark:bg-slate-700" : barColor(ratio)
                   }`}
                   style={{
                     width: `${pct}%`,
@@ -126,8 +136,8 @@ export default function ScoreBreakdownChart({
                   compact ? "text-[10px]" : "text-xs"
                 } ${
                   isUnspecified
-                    ? "font-medium text-slate-400"
-                    : "font-mono text-gray-700"
+                    ? "font-medium text-slate-400 dark:text-slate-500"
+                    : "font-mono text-slate-700 dark:text-slate-300"
                 } w-10 text-right shrink-0`}
                 title={isUnspecified ? "Not specified in resume (neutral)" : undefined}
               >
@@ -137,7 +147,7 @@ export default function ScoreBreakdownChart({
             {showEvidence && displayComment && (
               <p
                 className={`text-[11px] ${
-                  isUnspecified ? "text-slate-400 italic" : "text-gray-500"
+                  isUnspecified ? "text-slate-400 dark:text-slate-500 italic" : "text-slate-500 dark:text-slate-400"
                 } ml-8 mt-0.5`}
               >
                 {displayComment}
