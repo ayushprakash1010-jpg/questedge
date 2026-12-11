@@ -168,19 +168,42 @@ export function buildResumeDownloadFilename(
 }
 
 function decodeXmlEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  const named: Record<string, string> = {
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+  };
+  return text.replace(
+    /&(amp|lt|gt|quot|apos|#(\d+)|#x([0-9a-f]+));/gi,
+    (full, token: string, dec?: string, hex?: string) => {
+      if (dec !== undefined) {
+        const code = Number(dec);
+        return Number.isInteger(code) &&
+          code >= 0 &&
+          code <= 0x10ffff &&
+          (code < 0xd800 || code > 0xdfff)
+          ? String.fromCodePoint(code)
+          : '';
+      }
+      if (hex !== undefined) {
+        const code = parseInt(hex, 16);
+        return Number.isInteger(code) &&
+          code >= 0 &&
+          code <= 0x10ffff &&
+          (code < 0xd800 || code > 0xdfff)
+          ? String.fromCodePoint(code)
+          : '';
+      }
+      return named[token.toLowerCase()] ?? full;
+    },
+  );
 }
 
 /**
  * Extracts readable text from a .docx buffer using Node's built-in zlib without extra packages.
- * Reads ZIP central directory entries for word/document.xml (+ headers/footers) with size guards.
+ * Deduplicates entry names and enforces total inflated-byte and text-length budgets to block zip bombs.
  */
 export function extractDocxTextFromBuffer(buffer: Buffer): string {
   if (
@@ -210,12 +233,24 @@ export function extractDocxTextFromBuffer(buffer: Buffer): string {
   }
   if (eocdOffset < 0) return '';
 
-  const totalEntries = Math.min(256, buffer.readUInt16LE(eocdOffset + 10));
+  const totalEntries = Math.min(4096, buffer.readUInt16LE(eocdOffset + 10));
   let offset = buffer.readUInt32LE(eocdOffset + 16);
   const xmlSegments: Array<{ name: string; text: string }> = [];
-  const MAX_XML_BYTES = 2 * 1024 * 1024;
+  const seenEntries = new Set<string>();
+  const MAX_PART_XML_BYTES = 2 * 1024 * 1024;
+  const MAX_TOTAL_INFLATED_BYTES = 4 * 1024 * 1024;
+  const MAX_TEXT_CHARS = 50_000;
+  let remainingInflateBudget = MAX_TOTAL_INFLATED_BYTES;
+  let totalChars = 0;
 
-  for (let i = 0; i < totalEntries && offset + 46 <= eocdOffset; i++) {
+  for (
+    let i = 0;
+    i < totalEntries &&
+    offset + 46 <= eocdOffset &&
+    remainingInflateBudget > 0 &&
+    totalChars < MAX_TEXT_CHARS;
+    i++
+  ) {
     if (buffer.readUInt32LE(offset) !== 0x02014b50) break;
 
     const method = buffer.readUInt16LE(offset + 10);
@@ -231,28 +266,37 @@ export function extractDocxTextFromBuffer(buffer: Buffer): string {
     const entryName = buffer
       .subarray(offset + 46, offset + 46 + nameLen)
       .toString('utf8');
+    const normalizedName = entryName.toLowerCase();
 
     if (
       /^word\/(?:document|header\d*|footer\d*)\.xml$/i.test(entryName) &&
+      !seenEntries.has(normalizedName) &&
       uncompressedSize > 0 &&
-      uncompressedSize <= MAX_XML_BYTES &&
+      uncompressedSize <= MAX_PART_XML_BYTES &&
       localHeaderOffset + 30 <= buffer.length &&
       buffer.readUInt32LE(localHeaderOffset) === 0x04034b50
     ) {
+      seenEntries.add(normalizedName);
       const localNameLen = buffer.readUInt16LE(localHeaderOffset + 26);
       const localExtraLen = buffer.readUInt16LE(localHeaderOffset + 28);
       const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
       const dataEnd = dataStart + compressedSize;
       if (dataEnd <= buffer.length) {
+        const partLimit = Math.min(MAX_PART_XML_BYTES, remainingInflateBudget);
         try {
           const rawSlice = buffer.subarray(dataStart, dataEnd);
-          const xmlBuffer =
-            method === 0
-              ? rawSlice
-              : method === 8
-                ? zlib.inflateRawSync(rawSlice, { maxOutputLength: MAX_XML_BYTES })
-                : null;
+          let xmlBuffer: Buffer | null = null;
+          if (method === 0) {
+            if (rawSlice.length <= partLimit) {
+              xmlBuffer = rawSlice;
+            }
+          } else if (method === 8) {
+            xmlBuffer = zlib.inflateRawSync(rawSlice, {
+              maxOutputLength: partLimit,
+            });
+          }
           if (xmlBuffer) {
+            remainingInflateBudget -= xmlBuffer.length;
             const plain = decodeXmlEntities(
               xmlBuffer
                 .toString('utf8')
@@ -264,11 +308,13 @@ export function extractDocxTextFromBuffer(buffer: Buffer): string {
               .replace(/\n{3,}/g, '\n\n')
               .trim();
             if (plain) {
-              xmlSegments.push({ name: entryName.toLowerCase(), text: plain });
+              const clipped = plain.slice(0, MAX_TEXT_CHARS - totalChars);
+              xmlSegments.push({ name: normalizedName, text: clipped });
+              totalChars += clipped.length;
             }
           }
         } catch {
-          // Ignore malformed XML part safely
+          // Ignore malformed XML part or inflated-size limit breach safely
         }
       }
     }
@@ -283,5 +329,5 @@ export function extractDocxTextFromBuffer(buffer: Buffer): string {
     .map((s) => s.text)
     .join('\n')
     .trim()
-    .slice(0, 50_000);
+    .slice(0, MAX_TEXT_CHARS);
 }

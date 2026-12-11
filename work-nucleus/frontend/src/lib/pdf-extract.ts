@@ -30,7 +30,6 @@ export function isSupportedResumeFile(file: File | null | undefined): boolean {
  * Extracts readable text from a .docx file client-side using mammoth.
  */
 export async function extractTextFromDocx(file: File): Promise<string> {
-  // @ts-ignore mammoth browser bundle ships untyped ESM entrypoint
   const mammoth = await import("mammoth/mammoth.browser.js");
   const arrayBuffer = await file.arrayBuffer();
   const result = await mammoth.extractRawText({ arrayBuffer });

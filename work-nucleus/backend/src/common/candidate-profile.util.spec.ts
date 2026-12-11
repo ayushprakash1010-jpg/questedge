@@ -116,4 +116,66 @@ describe('candidate-profile.util', () => {
     expect(extracted).toContain('Priya Nair & Team');
     expect(extracted).toContain('Senior React & Node.js Engineer');
   });
+
+  it('bounds memory against duplicate-entry zip bombs and handles archives with 300+ entries and unicode entities', () => {
+    const pre = '<w:document><w:body><w:p><w:r><w:t>&amp;lt;safe&amp;gt; &#128512; &#99999999; ';
+    const post = '</w:t></w:r></w:p></w:body></w:document>';
+    const rawXml = Buffer.from(
+      pre + 'A'.repeat(2 * 1024 * 1024 - pre.length - post.length) + post,
+      'utf8',
+    );
+    const compressed = zlib.deflateRawSync(rawXml);
+    const nameBuf = Buffer.from('word/document.xml', 'utf8');
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(8, 8);
+    localHeader.writeUInt32LE(compressed.length, 18);
+    localHeader.writeUInt32LE(rawXml.length, 22);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+
+    const centralEntries: Buffer[] = [];
+    // 300 media dummy entries first, then 256 duplicate word/document.xml pointers
+    for (let i = 0; i < 300; i++) {
+      const mediaName = Buffer.from(`word/media/img${i}.png`, 'utf8');
+      const ch = Buffer.alloc(46);
+      ch.writeUInt32LE(0x02014b50, 0);
+      ch.writeUInt16LE(20, 4);
+      ch.writeUInt16LE(20, 6);
+      ch.writeUInt16LE(0, 10);
+      ch.writeUInt32LE(0, 20);
+      ch.writeUInt32LE(0, 24);
+      ch.writeUInt16LE(mediaName.length, 28);
+      ch.writeUInt32LE(0, 42);
+      centralEntries.push(Buffer.concat([ch, mediaName]));
+    }
+    for (let i = 0; i < 256; i++) {
+      const ch = Buffer.alloc(46);
+      ch.writeUInt32LE(0x02014b50, 0);
+      ch.writeUInt16LE(20, 4);
+      ch.writeUInt16LE(20, 6);
+      ch.writeUInt16LE(8, 10);
+      ch.writeUInt32LE(compressed.length, 20);
+      ch.writeUInt32LE(rawXml.length, 24);
+      ch.writeUInt16LE(nameBuf.length, 28);
+      ch.writeUInt32LE(0, 42);
+      centralEntries.push(Buffer.concat([ch, nameBuf]));
+    }
+
+    const cd = Buffer.concat(centralEntries);
+    const cdOffset = localHeader.length + nameBuf.length + compressed.length;
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(556, 8);
+    eocd.writeUInt16LE(556, 10);
+    eocd.writeUInt32LE(cd.length, 12);
+    eocd.writeUInt32LE(cdOffset, 16);
+
+    const crafted = Buffer.concat([localHeader, nameBuf, compressed, cd, eocd]);
+    const out = extractDocxTextFromBuffer(crafted);
+    expect(out.length).toBe(50_000);
+    expect(out.startsWith('&lt;safe&gt; 😀')).toBe(true);
+    expect(out.includes('<safe>')).toBe(false);
+  });
 });

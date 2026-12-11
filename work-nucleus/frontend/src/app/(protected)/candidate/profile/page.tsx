@@ -482,6 +482,7 @@ export default function CandidateProfilePage() {
       return;
     }
 
+    let uploadSucceeded = false;
     try {
       setIsParsing(true);
       setIsUploadingResume(true);
@@ -508,6 +509,7 @@ export default function CandidateProfilePage() {
       const uploadData = await uploadRes.json();
       setResumeUrl(uploadData.resumeUrl);
       setResumeUploadStatus('success');
+      uploadSucceeded = true;
 
       // 2. Extract text client-side and parse with AI
       const text = await extractResumeText(file);
@@ -554,8 +556,12 @@ export default function CandidateProfilePage() {
       setTimeout(() => setResumeUploadStatus('idle'), 4000);
     } catch (err) {
       console.error('Unified resume upload/parse failed', err);
-      setResumeUploadStatus('error');
-      toast.error('Upload failed or could not extract data. You can still fill it manually.');
+      if (uploadSucceeded) {
+        toast.warning('Resume saved, but AI auto-fill could not read this file. You can fill details manually below.');
+      } else {
+        setResumeUploadStatus('error');
+        toast.error('Upload failed or could not extract data. You can still fill it manually.');
+      }
       setTimeout(() => setResumeUploadStatus('idle'), 4000);
     } finally {
       setIsParsing(false);

@@ -106,6 +106,7 @@ export class ResumeScoringWorker implements OnModuleInit {
         hiringPlanId: true,
         candidate: { select: { name: true, resumeUrl: true } },
       },
+      orderBy: { appliedAt: 'desc' },
       take: 500, // safety limit per run
     });
 
