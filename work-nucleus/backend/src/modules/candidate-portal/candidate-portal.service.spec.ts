@@ -644,7 +644,7 @@ describe('CandidatePortalService', () => {
       expect(mockFileUpload.deleteFile).toHaveBeenCalledWith('resumes/profile-uuid-1/123-cv.pdf');
       expect(prisma.candidateProfile.update).toHaveBeenCalledWith({
         where: { id: 'profile-uuid-1' },
-        data: { resumeUrl: null },
+        data: { resumeUrl: null, resumeSummary: null },
       });
     });
 

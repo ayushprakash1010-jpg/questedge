@@ -98,7 +98,7 @@ function getSafeReturnTo(raw: string | null): string | null {
         ? window.location.origin
         : "https://questedge.local";
     const parsed = new URL(trimmed, originBase);
-    if (parsed.origin !== originBase) {
+    if (parsed.origin !== originBase || parsed.pathname.startsWith("//")) {
       return null;
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;

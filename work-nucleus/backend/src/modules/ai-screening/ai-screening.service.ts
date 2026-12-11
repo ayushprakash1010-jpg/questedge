@@ -1243,10 +1243,15 @@ export class AiScreeningService {
       }
     `;
 
-    const safeText = cleanText.replace(
-      /<\/?(?:recruiter_resume|candidate_resume|candidate_profile)[^>]*>/gi,
-      '',
-    );
+    let safeText = cleanText;
+    let prevText: string;
+    do {
+      prevText = safeText;
+      safeText = safeText.replace(
+        /<\/?(?:recruiter_resume|candidate_resume|candidate_profile)[^>]*>/gi,
+        '',
+      );
+    } while (safeText !== prevText);
     const wrappedResume = `<recruiter_resume>\n${safeText}\n</recruiter_resume>`;
 
     if (this.hasApiKey && cleanText.length >= 20) {

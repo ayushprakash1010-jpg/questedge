@@ -570,7 +570,7 @@ export class CandidatePortalService {
       const sharedRecruiterCount = this.prisma.recruiterProfile?.count
         ? await this.prisma.recruiterProfile
             .count({ where: { resumeUrl: profile.resumeUrl } })
-            .catch(() => 0)
+            .catch(() => 1)
         : 0;
       if (sharedRecruiterCount === 0) {
         await this.fileUpload
@@ -581,7 +581,7 @@ export class CandidatePortalService {
 
     await this.prisma.candidateProfile.update({
       where: { id: candidateId },
-      data: { resumeUrl: null },
+      data: { resumeUrl: null, resumeSummary: null },
     });
 
     return { success: true, resumeUrl: null };

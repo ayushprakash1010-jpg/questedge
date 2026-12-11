@@ -417,10 +417,16 @@ export class AiMatchingService {
   }
 
   private sanitizePromptValue(value: unknown, maxLen = 2000): string {
-    return String(value ?? '')
-      .replace(/<\/?(?:candidate_profile|mandate_requirements|recruiter_resume|candidate_resume)[^>]*>/gi, '')
-      .trim()
-      .slice(0, maxLen);
+    let clean = String(value ?? '');
+    let prev: string;
+    do {
+      prev = clean;
+      clean = clean.replace(
+        /<\/?(?:candidate_profile|mandate_requirements|recruiter_resume|candidate_resume)[^>]*>/gi,
+        '',
+      );
+    } while (clean !== prev);
+    return clean.trim().slice(0, maxLen);
   }
 
   private extractResumeSkillEvidence(candidate: any): string[] {

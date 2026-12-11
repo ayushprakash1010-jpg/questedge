@@ -86,10 +86,13 @@ export class RecruiterService {
     @Optional() private readonly fileUpload?: FileUploadService,
   ) {}
 
-  consumePendingResumeEval(auth0Sub?: string): Prisma.InputJsonValue | undefined {
+  consumePendingResumeEval(
+    auth0Sub?: string,
+    consume = true,
+  ): Prisma.InputJsonValue | undefined {
     if (!auth0Sub) return undefined;
     const cached = this.pendingResumeEvals.get(auth0Sub);
-    if (cached !== undefined) {
+    if (cached !== undefined && consume) {
       this.pendingResumeEvals.delete(auth0Sub);
     }
     return cached;
@@ -191,6 +194,7 @@ export class RecruiterService {
         },
       });
       Auth0JwtStrategy.invalidateCache(auth0Sub);
+      this.pendingResumeEvals.delete(auth0Sub);
       return updated;
     }
 
@@ -231,6 +235,7 @@ export class RecruiterService {
       },
     });
     Auth0JwtStrategy.invalidateCache(auth0Sub);
+    this.pendingResumeEvals.delete(auth0Sub);
     return created;
   }
 
@@ -258,6 +263,7 @@ export class RecruiterService {
     });
     if (profile.auth0Sub) {
       Auth0JwtStrategy.invalidateCache(profile.auth0Sub);
+      this.pendingResumeEvals.delete(profile.auth0Sub);
     }
     return updated;
   }

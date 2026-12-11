@@ -68,9 +68,9 @@ export class RecruiterController {
         ? dto.fallbackEmail || dto.email || user.email
         : user.email;
     const isEmailVerified = hasTokenEmail && user.emailVerified === true;
-    const serverEval = this.recruiterService.consumePendingResumeEval?.(
-      user.auth0Sub,
-    );
+    const serverEval = dto.aiResumeEval
+      ? this.recruiterService.consumePendingResumeEval?.(user.auth0Sub, false)
+      : undefined;
     const safeDto: CreateRecruiterProfileDto = {
       ...dto,
       aiResumeEval: serverEval as Record<string, any> | undefined,
@@ -91,7 +91,7 @@ export class RecruiterController {
 
   @Post('analyze-resume')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Throttle({ default: { limit: 25, ttl: 60000 } })
   @ApiOperation({
     summary:
       'Recruiter: Parse and AI-evaluate resume text for Talent Scout onboarding/profile',
@@ -137,9 +137,9 @@ export class RecruiterController {
     @CurrentUser() user: any,
     @Body() dto: UpdateRecruiterProfileDto,
   ) {
-    const serverEval = this.recruiterService.consumePendingResumeEval?.(
-      user.auth0Sub,
-    );
+    const serverEval = dto.aiResumeEval
+      ? this.recruiterService.consumePendingResumeEval?.(user.auth0Sub, false)
+      : undefined;
     const safeDto: UpdateRecruiterProfileDto = {
       ...dto,
       aiResumeEval: serverEval as Record<string, any> | undefined,

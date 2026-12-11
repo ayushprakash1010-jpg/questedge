@@ -157,5 +157,27 @@ describe('RecruiterController', () => {
         },
       }),
     );
+
+    // If client omitted aiResumeEval (e.g. clicked Remove), cached server eval is NOT attached
+    recruiterService.consumePendingResumeEval.mockReturnValueOnce({
+      readinessScore: 78,
+    });
+    await controller.createProfile(
+      {
+        auth0Sub: 'auth0|removed',
+        email: 'removed@example.com',
+        emailVerified: true,
+      },
+      { name: 'Removed Resume Scout' } as any,
+    );
+    expect(recruiterService.createProfile).toHaveBeenLastCalledWith(
+      'auth0|removed',
+      'removed@example.com',
+      expect.objectContaining({
+        name: 'Removed Resume Scout',
+        aiResumeEval: undefined,
+      }),
+      true,
+    );
   });
 });
