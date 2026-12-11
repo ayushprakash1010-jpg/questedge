@@ -34,10 +34,10 @@ export function ReferralProgressBar({ status }: { status: string }) {
   return (
     <div className="w-full mt-4">
       <div className="flex items-center justify-between relative">
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 h-1 w-full bg-slate-100 rounded-full" />
+        <div className="absolute left-0 top-1/2 -translate-y-1/2 h-1 w-full bg-slate-100 dark:bg-slate-800 rounded-full" />
         <div
           className={`absolute left-0 top-1/2 -translate-y-1/2 h-1 rounded-full transition-all ${
-            isRejected ? "bg-red-400" : "bg-emerald-500"
+            isRejected ? "bg-slate-300 dark:bg-slate-600" : "bg-emerald-600"
           }`}
           style={{ width: `${(currentIndex / (steps.length - 1)) * 100}%` }}
         />
@@ -45,15 +45,20 @@ export function ReferralProgressBar({ status }: { status: string }) {
         {steps.map((step, idx) => {
           const isCompleted = idx <= currentIndex;
           const isCurrent = idx === currentIndex;
+          const isTerminalComplete = isCurrent && !isRejected && idx === steps.length - 1;
 
-          let circleColor = "bg-slate-200 border-slate-300";
-          if (isCompleted)
+          let circleColor =
+            "bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600";
+          if (isCompleted) {
             circleColor =
               isRejected && isCurrent
-                ? "bg-red-500 border-red-500"
-                : "bg-emerald-500 border-emerald-500";
-          if (isCurrent && !isRejected)
-            circleColor = "bg-white border-emerald-500 ring-2 ring-emerald-100";
+                ? "bg-rose-600 border-rose-600"
+                : "bg-emerald-600 border-emerald-600";
+          }
+          if (isCurrent && !isRejected && !isTerminalComplete) {
+            circleColor =
+              "bg-white dark:bg-slate-900 border-emerald-600 ring-2 ring-emerald-100 dark:ring-emerald-950/60";
+          }
 
           return (
             <div
@@ -67,11 +72,11 @@ export function ReferralProgressBar({ status }: { status: string }) {
                 className={`text-[11px] font-medium ${
                   isCurrent
                     ? isRejected
-                      ? "text-red-600"
-                      : "text-emerald-700 font-bold"
+                      ? "text-rose-700 dark:text-rose-400 font-semibold"
+                      : "text-emerald-700 dark:text-emerald-300 font-bold"
                     : isCompleted
-                    ? "text-slate-700"
-                    : "text-slate-400"
+                    ? "text-slate-700 dark:text-slate-300"
+                    : "text-slate-400 dark:text-slate-500"
                 }`}
               >
                 {isRejected && isCurrent ? "Rejected" : step.label}

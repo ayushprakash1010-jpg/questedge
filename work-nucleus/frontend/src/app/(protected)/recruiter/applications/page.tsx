@@ -42,7 +42,7 @@ function ApplicationProgressBar({ status }: { status: string }) {
         <div className="absolute left-0 top-1/2 -translate-y-1/2 h-1 w-full bg-slate-100 dark:bg-slate-800 rounded-full" />
         <div
           className={`absolute left-0 top-1/2 -translate-y-1/2 h-1 rounded-full transition-all ${
-            isRejected ? "bg-red-400" : "bg-teal-600"
+            isRejected ? "bg-slate-300 dark:bg-slate-600" : "bg-teal-600"
           }`}
           style={{ width: `${(currentIndex / (steps.length - 1)) * 100}%` }}
         />
@@ -50,15 +50,16 @@ function ApplicationProgressBar({ status }: { status: string }) {
         {steps.map((step, idx) => {
           const isCompleted = idx <= currentIndex;
           const isCurrent = idx === currentIndex;
+          const isTerminalComplete = isCurrent && !isRejected && idx === steps.length - 1;
 
           let circleColor = "bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-700";
           if (isCompleted)
             circleColor =
               isRejected && isCurrent
-                ? "bg-red-500 border-red-500"
+                ? "bg-rose-600 border-rose-600"
                 : "bg-teal-600 border-teal-600";
-          if (isCurrent && !isRejected)
-            circleColor = "bg-white dark:bg-slate-900 border-teal-600 ring-2 ring-teal-100";
+          if (isCurrent && !isRejected && !isTerminalComplete)
+            circleColor = "bg-white dark:bg-slate-900 border-teal-600 ring-2 ring-teal-100 dark:ring-teal-950/60";
 
           return (
             <div
@@ -72,7 +73,7 @@ function ApplicationProgressBar({ status }: { status: string }) {
                 className={`text-[11px] font-medium ${
                   isCurrent
                     ? isRejected
-                      ? "text-red-600 dark:text-red-400"
+                      ? "text-rose-700 dark:text-rose-400 font-semibold"
                       : "text-teal-700 dark:text-teal-300 font-bold"
                     : isCompleted
                     ? "text-slate-700 dark:text-slate-300"
@@ -123,11 +124,21 @@ export default function RecruiterApplicationsPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+      <div className="border-b border-slate-200/80 dark:border-slate-800 pb-5">
+        <Link
+          href="/recruiter/referrals"
+          className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-teal-700 dark:text-slate-400 dark:hover:text-teal-300 transition-colors"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Referrals
+        </Link>
+        <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+          TALENT SCOUTS APPLICATIONS
+        </div>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
           My Direct Applications
         </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
           Track the status and progress of mandate positions you have applied for directly.
         </p>
       </div>

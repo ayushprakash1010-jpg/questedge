@@ -1,11 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { getClientApiUrl } from "@/lib/api";
+import { useOptionalWorkspaceShell } from "@/components/workspace-shell-context";
 import { cn } from "@/lib/utils";
 import {
+  ArrowLeft,
   Building2,
   Briefcase,
   CheckCircle2,
@@ -63,6 +66,8 @@ const RESPONSE_OPTIONS = [
 
 export default function StatusCheckPage() {
   const { token } = useParams<{ token: string }>();
+  const shell = useOptionalWorkspaceShell();
+  const backHref = shell?.userType === "recruiter" ? "/recruiter/referrals" : "/candidate/referrals";
 
   const [check, setCheck] = useState<StatusCheckData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -129,11 +134,20 @@ export default function StatusCheckPage() {
 
   if (error) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+      <div className={cn("flex flex-1 items-center justify-center px-4 py-12", !shell && "bg-[#F6FBF8] dark:bg-slate-950")}>
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <AlertTriangle className="mx-auto mb-4 h-12 w-12 text-amber-500" />
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Unable to Load</h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{error}</p>
+          {shell && (
+            <Link
+              href={backHref}
+              className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Referral Requests
+            </Link>
+          )}
         </div>
       </div>
     );
@@ -141,13 +155,22 @@ export default function StatusCheckPage() {
 
   if (check?.hasResponded) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+      <div className={cn("flex flex-1 items-center justify-center px-4 py-12", !shell && "bg-[#F6FBF8] dark:bg-slate-950")}>
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-emerald-600 dark:text-emerald-400" />
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Already Responded</h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
             You&apos;ve already submitted your response for this status check. Thank you!
           </p>
+          {shell && (
+            <Link
+              href={backHref}
+              className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Referral Requests
+            </Link>
+          )}
         </div>
       </div>
     );
@@ -155,13 +178,22 @@ export default function StatusCheckPage() {
 
   if (check?.isExpired) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+      <div className={cn("flex flex-1 items-center justify-center px-4 py-12", !shell && "bg-[#F6FBF8] dark:bg-slate-950")}>
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <Clock className="mx-auto mb-4 h-12 w-12 text-amber-500" />
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Link Expired</h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
             This status check link has expired. If you need to update your status, please contact our support team.
           </p>
+          {shell && (
+            <Link
+              href={backHref}
+              className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Referral Requests
+            </Link>
+          )}
         </div>
       </div>
     );
@@ -169,7 +201,7 @@ export default function StatusCheckPage() {
 
   if (result) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+      <div className={cn("flex flex-1 items-center justify-center px-4 py-12", !shell && "bg-[#F6FBF8] dark:bg-slate-950")}>
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
           {result.success ? (
             <>
@@ -183,14 +215,32 @@ export default function StatusCheckPage() {
             </>
           )}
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{result.message}</p>
+          {shell && (
+            <Link
+              href={backHref}
+              className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Referral Requests
+            </Link>
+          )}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-10 sm:py-12 dark:bg-slate-950">
-      <div className="w-full max-w-[640px]">
+    <div className={cn("flex flex-1 items-center justify-center px-4", shell ? "py-4" : "bg-[#F6FBF8] py-10 sm:py-12 dark:bg-slate-950")}>
+      <div className="w-full max-w-[640px] space-y-4">
+        {shell && (
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-400"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Referral Requests
+          </Link>
+        )}
         <div className="rounded-[18px] border border-slate-200 bg-white p-6 shadow-[0_10px_30px_rgba(15,23,42,0.06)] sm:p-8 dark:border-slate-800 dark:bg-slate-900">
           <div className="space-y-5">
             {/* Editorial heading */}

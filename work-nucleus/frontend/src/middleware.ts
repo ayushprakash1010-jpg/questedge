@@ -77,9 +77,14 @@ export async function middleware(request: NextRequest) {
   }
 
   // ── Server-side protected route guard (P3-01) ─────────────────
-  const isProtected = PROTECTED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
+  // Candidate token-gated BGV consent links (/bgv/consent/[token]) must remain
+  // accessible without prior login even though /bgv is protected for company HR.
+  const isPublicTokenException = pathname.startsWith("/bgv/consent/");
+  const isProtected =
+    !isPublicTokenException &&
+    PROTECTED_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    );
 
   if (isProtected) {
     const session = await auth0.getSession(request);

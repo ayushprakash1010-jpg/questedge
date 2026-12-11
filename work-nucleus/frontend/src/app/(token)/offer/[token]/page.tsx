@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { toast } from "@/components/ui/toaster";
-import { CheckCircle2, Eye, FileText, XCircle, MessageSquare } from "lucide-react";
+import { useOptionalWorkspaceShell } from "@/components/workspace-shell-context";
+import { ArrowLeft, CheckCircle2, Eye, FileText, XCircle, MessageSquare } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -50,6 +52,15 @@ function PublicOfferContent() {
   const { token } = useParams<{ token: string }>();
   const searchParams = useSearchParams();
   const isPreview = searchParams.get("preview") === "1";
+  const shell = useOptionalWorkspaceShell();
+  const backHref =
+    shell?.userType === "company"
+      ? "/offers"
+      : shell?.userType === "recruiter"
+        ? "/recruiter/applications"
+        : "/candidate/applications";
+  const backLabel =
+    shell?.userType === "company" ? "Back to Offers" : "Back to Applications & Referrals";
   const [offer, setOffer] = useState<OfferView | null>(null);
   const [docUrl, setDocUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -152,12 +163,21 @@ function PublicOfferContent() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-8">
-        <Card className="max-w-md w-full">
+      <div className={shell ? "mx-auto max-w-md py-12" : "flex flex-1 items-center justify-center px-4 py-12"}>
+        <Card className="w-full max-w-md">
           <CardContent className="p-8 text-center">
-            <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+            <XCircle className="mx-auto mb-4 h-12 w-12 text-red-500" />
             <p className="text-lg font-medium">{error}</p>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">If you believe this is wrong, contact your hiring manager.</p>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">If you believe this is wrong, contact your hiring manager.</p>
+            {shell && (
+              <Link
+                href={backHref}
+                className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                {backLabel}
+              </Link>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -172,10 +192,24 @@ function PublicOfferContent() {
   const declined = offer.status === "DECLINED";
   const closed = accepted || declined || offer.status === "REVOKED" || offer.status === "EXPIRED";
   const comp = offer.compensation;
+  const statusBadgeClass = accepted
+    ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+    : declined || offer.status === "REVOKED" || offer.status === "EXPIRED"
+      ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+      : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300";
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <div className="max-w-4xl mx-auto px-6 py-12">
+    <div className={shell ? "mx-auto max-w-4xl space-y-6 pb-8" : "mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12 space-y-6"}>
+      <div>
+        {shell && (
+          <Link
+            href={backHref}
+            className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-400"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            {backLabel}
+          </Link>
+        )}
         {isPreview && (
           <div className="mb-6 flex items-center gap-3 rounded-xl border border-forest-200 dark:border-emerald-800 bg-forest-50 dark:bg-emerald-950/40 px-4 py-3 text-sm text-forest-900 dark:text-emerald-300">
             <Eye className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
@@ -186,22 +220,25 @@ function PublicOfferContent() {
             </div>
           </div>
         )}
-        <header className="mb-8">
-          <p className="text-sm uppercase tracking-wider text-slate-500 dark:text-slate-400">Offer of employment</p>
-          <h1 className="mt-2 text-3xl font-semibold text-slate-900 dark:text-slate-100">{offer.organization.name}</h1>
-          <p className="mt-1 text-slate-600 dark:text-slate-400">
+        <header>
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+            Offer of employment
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">{offer.organization.name}</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             For {offer.application.candidate.name} — {offer.application.hiringPlan.designation},{" "}
             {offer.application.hiringPlan.department}
           </p>
         </header>
+      </div>
 
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
-              <span>Compensation summary</span>
-              <Badge>{offer.status}</Badge>
-            </CardTitle>
-          </CardHeader>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <span>Compensation summary</span>
+            <Badge variant="outline" className={statusBadgeClass}>{offer.status}</Badge>
+          </CardTitle>
+        </CardHeader>
           <CardContent>
             {comp ? (
               <div className="grid sm:grid-cols-2 gap-4">
@@ -333,7 +370,7 @@ function PublicOfferContent() {
                       <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                         <input
                           type="checkbox"
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-emerald-600 dark:text-emerald-400"
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 accent-emerald-700"
                           checked={agreedToTerms}
                           onChange={(e) => setAgreedToTerms(e.target.checked)}
                         />
@@ -420,7 +457,6 @@ function PublicOfferContent() {
             </CardContent>
           </Card>
         )}
-      </div>
     </div>
   );
 }

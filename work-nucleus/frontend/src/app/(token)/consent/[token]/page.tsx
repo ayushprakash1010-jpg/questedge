@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { respondToConsent } from "@/lib/marketplace-api";
 import { getClientApiUrl } from "@/lib/api";
@@ -11,8 +12,10 @@ import {
 import { cn } from "@/lib/utils";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
+import { useOptionalWorkspaceShell } from "@/components/workspace-shell-context";
 import type { PublicOrganizationProfile } from "@/lib/organization-utils";
 import {
+  ArrowLeft,
   Building2,
   MapPin,
   Briefcase,
@@ -77,6 +80,8 @@ function formatExpiryBadge(expiresAt: string): {
 export default function ConsentPage() {
   const { token } = useParams<{ token: string }>();
   const router = useRouter();
+  const shell = useOptionalWorkspaceShell();
+  const backHref = shell?.userType === "recruiter" ? "/recruiter/referrals" : "/candidate/referrals";
 
   const [consent, setConsent] = useState<ConsentData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -125,13 +130,22 @@ export default function ConsentPage() {
 
   if (error && !consent) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+      <div className={cn("flex flex-1 items-center justify-center px-4 py-12", !shell && "bg-[#F6FBF8] dark:bg-slate-950")}>
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 dark:bg-red-950/40">
             <AlertTriangle className="h-7 w-7 text-red-500 dark:text-red-400" />
           </div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Link Unavailable</h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{error}</p>
+          {shell && (
+            <Link
+              href={backHref}
+              className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Referral Requests
+            </Link>
+          )}
         </div>
       </div>
     );
@@ -139,7 +153,7 @@ export default function ConsentPage() {
 
   if (result) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+      <div className={cn("flex flex-1 items-center justify-center px-4 py-12", !shell && "bg-[#F6FBF8] dark:bg-slate-950")}>
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div
             className={cn(
@@ -168,6 +182,15 @@ export default function ConsentPage() {
               View Your Dashboard →
             </button>
           )}
+          {shell && !result.accepted && (
+            <Link
+              href={backHref}
+              className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Referral Requests
+            </Link>
+          )}
         </div>
       </div>
     );
@@ -190,8 +213,17 @@ export default function ConsentPage() {
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-10 sm:py-12 dark:bg-slate-950">
+    <div className={cn("flex flex-1 items-center justify-center px-4", shell ? "py-4" : "bg-[#F6FBF8] py-10 sm:py-12 dark:bg-slate-950")}>
       <div className="w-full max-w-[680px] space-y-4">
+        {shell && (
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-400"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Referral Requests
+          </Link>
+        )}
         <div className="rounded-[18px] border border-slate-200 bg-white p-6 shadow-[0_10px_30px_rgba(15,23,42,0.06)] sm:p-8 dark:border-slate-800 dark:bg-slate-900">
           <div className="space-y-5">
             {/* Top status row: expiry & guarantee */}
