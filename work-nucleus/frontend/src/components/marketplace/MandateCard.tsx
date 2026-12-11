@@ -180,7 +180,7 @@ export function SkillChip({ skill }: { skill: string }) {
   return (
     <span
       title={skill}
-      className="inline-flex items-center max-w-[175px] rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
+      className="inline-flex items-center max-w-[210px] rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
     >
       <span className="truncate">{skill}</span>
     </span>
@@ -234,8 +234,18 @@ export function MandateCard({
   const formattedExperience = formatRequiredExperience(requiredExperience);
   const compensationLabel = formatCompensationRange(compensationMin, compensationMax, currency);
   const safeWebsite = getSafeExternalUrl(organization?.website);
+  const orgName = organization?.name?.trim() || "Company";
+  const orgContextParts = [
+    organization?.industry &&
+    organization.industry.toLowerCase() !== "general"
+      ? organization.industry.trim()
+      : null,
+    department?.trim() || null,
+  ].filter(Boolean) as string[];
   const companyPreview = viewAs !== "company" ? organization?.description?.trim() || "" : "";
   const hasActionBar = viewAs === "candidate" || viewAs === "recruiter";
+  const hasBottomStatsRow =
+    viewAs !== "candidate" || Boolean(compensationLabel) || Boolean(formattedExperience);
   const candidateApplyState = getCandidateApplyState({
     status,
     applicationDeadline,
@@ -255,65 +265,13 @@ export function MandateCard({
       )}
       onClick={() => onClick?.(id)}
     >
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-x-2 gap-y-1 mb-1 flex-wrap">
-            <span className="text-xs text-slate-500 font-medium flex items-center gap-1 dark:text-slate-400">
-              <Building2 className="h-3 w-3 shrink-0" />
-              {organization?.name || "Company"}
-            </span>
-            {organization?.industry &&
-              organization.industry.toLowerCase() !== "general" && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="text-slate-300 dark:text-slate-600">·</span>
-                  <span>{organization.industry}</span>
-                </span>
-              )}
-            {department && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <span className="text-slate-300 dark:text-slate-600">·</span>
-                <span>{department}</span>
-              </span>
-            )}
-            {safeWebsite && viewAs !== "company" && (
-              <a
-                href={safeWebsite}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                title={`Visit ${formatWebsiteDisplay(safeWebsite)}`}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-100 bg-emerald-50/70 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 transition-colors dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
-              >
-                <Globe className="h-2.5 w-2.5 shrink-0" />
-                <span className="truncate max-w-[130px]">{formatWebsiteDisplay(safeWebsite)}</span>
-                <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-75" />
-              </a>
-            )}
-            {aiMatchScore !== undefined && (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border",
-                  aiMatchScore >= 80
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900"
-                    : aiMatchScore >= 65
-                    ? "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-900"
-                    : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900/60"
-                )}
-              >
-                <Sparkles className="h-2.5 w-2.5 text-purple-600 dark:text-purple-300" />
-                {aiMatchScore}% Match
-              </span>
-            )}
-          </div>
-          <h3 className="font-semibold text-slate-900 text-base leading-tight truncate group-hover:text-emerald-700 transition-colors dark:text-slate-100 dark:group-hover:text-emerald-400">
-            {title}
-          </h3>
-          {companyPreview && (
-            <p className="mt-1 text-xs text-slate-500 line-clamp-1 dark:text-slate-400">
-              {companyPreview}
-            </p>
-          )}
+      {/* Top utility row: single-line company label + right actions */}
+      <div className="flex items-center justify-between gap-2 min-h-[28px]">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          <span className="truncate" title={orgName}>
+            {orgName}
+          </span>
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {showShareButton && (
@@ -364,53 +322,111 @@ export function MandateCard({
         </div>
       </div>
 
-      {/* Meta row */}
-      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-        {location && (
-          <span className="flex items-center gap-1">
-            <MapPin className="h-3.5 w-3.5" />
-            {location}
-          </span>
-        )}
-        {workModel && (
-          <span className="flex items-center gap-1">
-            <Briefcase className="h-3.5 w-3.5" />
-            {workModel}
-          </span>
-        )}
-        {numberOfOpenings && (
-          <span className="flex items-center gap-1">
-            <Users className="h-3.5 w-3.5" />
-            {numberOfOpenings} opening{numberOfOpenings > 1 ? "s" : ""}
-          </span>
-        )}
-        {(deadlineText || publishedDateStr) && (
-          <div className="flex items-center gap-2.5 ml-auto text-xs">
-            {deadlineText ? (
-              <span
-                className={cn(
-                  "flex items-center gap-1 font-medium",
-                  isDeadlinePassed ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400"
-                )}
-              >
-                <Clock className="h-3 w-3" />
-                {deadlineText}
-              </span>
-            ) : (
-              <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                <Clock className="h-3 w-3" />
-                No deadline
+      {/* Role title & org context (full card width so titles stay aligned across grid columns) */}
+      <div className="min-w-0">
+        <h3
+          title={title}
+          className="font-semibold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors dark:text-slate-100 dark:group-hover:text-emerald-400"
+        >
+          {title}
+        </h3>
+        {(orgContextParts.length > 0 || (safeWebsite && viewAs !== "company")) && (
+          <div className="mt-1.5 flex items-center gap-2 min-h-[22px] min-w-0 text-xs text-slate-500 dark:text-slate-400">
+            {orgContextParts.length > 0 && (
+              <span className="truncate min-w-0" title={orgContextParts.join(" · ")}>
+                {orgContextParts.join(" · ")}
               </span>
             )}
-            {publishedDateStr && (
-              <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                <Calendar className="h-3 w-3" />
-                Posted {publishedDateStr}
-              </span>
+            {safeWebsite && viewAs !== "company" && (
+              <a
+                href={safeWebsite}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                title={`Visit ${formatWebsiteDisplay(safeWebsite)}`}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-100 bg-emerald-50/70 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 transition-colors dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
+              >
+                <Globe className="h-2.5 w-2.5 shrink-0" />
+                <span className="truncate max-w-[130px]">{formatWebsiteDisplay(safeWebsite)}</span>
+                <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-75" />
+              </a>
             )}
           </div>
         )}
+        {aiMatchScore !== undefined && (
+          <div className="mt-1.5">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border",
+                aiMatchScore >= 80
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900"
+                  : aiMatchScore >= 65
+                  ? "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-900"
+                  : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900/60"
+              )}
+            >
+              <Sparkles className="h-2.5 w-2.5 text-purple-600 dark:text-purple-300" />
+              {aiMatchScore}% Match
+            </span>
+          </div>
+        )}
+        {companyPreview && (
+          <p className="mt-1.5 text-xs text-slate-500 line-clamp-1 dark:text-slate-400">
+            {companyPreview}
+          </p>
+        )}
       </div>
+
+      {/* Meta rows */}
+      {(location || workModel || numberOfOpenings || deadlineText || publishedDateStr) && (
+        <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+          {(location || workModel || numberOfOpenings) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {location && (
+                <span className="inline-flex items-center gap-1 min-w-0">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate max-w-[180px]" title={location}>
+                    {location}
+                  </span>
+                </span>
+              )}
+              {workModel && (
+                <span className="inline-flex items-center gap-1 shrink-0">
+                  <Briefcase className="h-3.5 w-3.5 shrink-0" />
+                  {workModel}
+                </span>
+              )}
+              {numberOfOpenings && (
+                <span className="inline-flex items-center gap-1 shrink-0">
+                  <Users className="h-3.5 w-3.5 shrink-0" />
+                  {numberOfOpenings} opening{numberOfOpenings > 1 ? "s" : ""}
+                </span>
+              )}
+            </div>
+          )}
+          {(deadlineText || publishedDateStr) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {deadlineText && (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 font-medium",
+                    isDeadlinePassed ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-400"
+                  )}
+                >
+                  <Clock className="h-3 w-3 shrink-0" />
+                  {deadlineText}
+                </span>
+              )}
+              {publishedDateStr && (
+                <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                  <Calendar className="h-3 w-3 shrink-0" />
+                  Posted {publishedDateStr}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Skills */}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -422,152 +438,156 @@ export function MandateCard({
         )}
       </div>
 
-      {/* Compensation (Candidate) or Reward & stats row (Company / Scout) */}
-      {(viewAs !== "candidate" || compensationLabel || formattedExperience) && (
-        <div
-          className={cn(
-            "mt-auto flex flex-wrap items-center justify-between gap-2",
-            hasActionBar ? "pt-1" : "pt-3 border-t border-slate-100 dark:border-slate-800"
-          )}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            {viewAs === "candidate" ? (
-              <>
-                {compensationLabel && (
-                  <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-900 dark:text-emerald-300">
-                    {compensationLabel} CTC
-                  </span>
-                )}
-                {formattedExperience && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300">
-                    <Clock className="h-3 w-3 text-slate-500 dark:text-slate-400" />
-                    {formattedExperience}
-                  </span>
-                )}
-              </>
-            ) : (
-              <>
-                {referralRewardAmount && referralRewardAmount > 0 ? (
-                  <RewardBadge
-                    amount={referralRewardAmount}
-                    rewardType={referralRewardType}
-                    currency={currency}
-                    compensationMin={compensationMin}
-                    compensationMax={compensationMax}
-                  />
-                ) : (
-                  <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400">
-                    No referral reward
-                  </span>
-                )}
-                {referralCount !== undefined && (
-                  <span className="text-xs text-slate-500 font-medium flex items-center gap-1 dark:text-slate-400">
-                    <Users className="h-3 w-3 text-teal-600 dark:text-teal-400" />
-                    {referralCount} referral{referralCount === 1 ? "" : "s"}
-                  </span>
-                )}
-                {recruiterCount !== undefined && (
-                  <span className="text-xs text-slate-500 flex items-center gap-1 dark:text-slate-400">
-                    <Users className="h-3 w-3" />
-                    {recruiterCount} scout{recruiterCount === 1 ? "" : "s"}
-                  </span>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Dedicated action bar based on viewAs */}
-      {hasActionBar && (
-        <div
-          className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {viewAs === "recruiter" && (
-            <div className="flex items-center gap-1.5">
-              {acceptsDirectApply && onApply && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={isApplied || candidateApplyState.isClosed}
-                  className={cn(
-                    "h-7 px-2.5 text-xs font-semibold transition-all",
-                    isApplied
-                      ? "bg-slate-100 border border-slate-200 text-slate-500 cursor-default dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400"
-                      : "border-emerald-200 text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
-                  )}
-                  onClick={() => onApply?.(id)}
-                >
-                  {isApplied ? "Applied ✓" : candidateApplyState.isClosed ? "Closed" : "Apply"}
-                </Button>
+      {/* Bottom anchor: compensation / reward pills + footer actions */}
+      {(hasBottomStatsRow || hasActionBar) && (
+        <div className="mt-auto flex flex-col gap-2.5 pt-1">
+          {hasBottomStatsRow && (
+            <div
+              className={cn(
+                "flex flex-wrap items-center justify-between gap-2",
+                !hasActionBar && "pt-3 border-t border-slate-100 dark:border-slate-800"
               )}
-              <Button
-                size="sm"
-                variant={isJoined ? "outline" : "default"}
-                className={cn(
-                  "h-7 px-3 text-xs font-semibold transition-all",
-                  isJoined
-                    ? "border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
-                    : "bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm hover:shadow dark:hover:bg-emerald-600"
-                )}
-                onClick={() => onJoin?.(id)}
-              >
-                {isJoined ? (
-                  <span className="flex items-center gap-1">
-                    <CheckCircle2 className="h-3 w-3" /> Joined
-                  </span>
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                {viewAs === "candidate" ? (
+                  <>
+                    {compensationLabel && (
+                      <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-900 dark:text-emerald-300">
+                        {compensationLabel} CTC
+                      </span>
+                    )}
+                    {formattedExperience && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300">
+                        <Clock className="h-3 w-3 text-slate-500 dark:text-slate-400" />
+                        {formattedExperience}
+                      </span>
+                    )}
+                  </>
                 ) : (
-                  "Join & Refer"
+                  <>
+                    {referralRewardAmount && referralRewardAmount > 0 ? (
+                      <RewardBadge
+                        amount={referralRewardAmount}
+                        rewardType={referralRewardType}
+                        currency={currency}
+                        compensationMin={compensationMin}
+                        compensationMax={compensationMax}
+                      />
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400">
+                        No referral reward
+                      </span>
+                    )}
+                    {referralCount !== undefined && (
+                      <span className="text-xs text-slate-500 font-medium flex items-center gap-1 dark:text-slate-400">
+                        <Users className="h-3 w-3 text-teal-600 dark:text-teal-400" />
+                        {referralCount} referral{referralCount === 1 ? "" : "s"}
+                      </span>
+                    )}
+                    {recruiterCount !== undefined && (
+                      <span className="text-xs text-slate-500 flex items-center gap-1 dark:text-slate-400">
+                        <Users className="h-3 w-3" />
+                        {recruiterCount} scout{recruiterCount === 1 ? "" : "s"}
+                      </span>
+                    )}
+                  </>
                 )}
-              </Button>
+              </div>
             </div>
           )}
 
-          {viewAs === "candidate" && (
-            <div className="flex items-center gap-1.5">
-              {onClick ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  title="View company profile, requirements & AI match"
-                  className="h-7 px-2.5 text-xs font-semibold border-emerald-200 text-emerald-800 bg-emerald-50/50 hover:bg-emerald-100 hover:border-emerald-300 transition-all dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
-                  onClick={() => onClick(id)}
-                >
-                  <span>Details</span>
-                  <ChevronRight className="h-3 w-3 ml-0.5" />
-                </Button>
-              ) : (
-                onSave && (
+          {/* Dedicated action bar based on viewAs */}
+          {hasActionBar && (
+            <div
+              className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {viewAs === "recruiter" && (
+                <div className="flex items-center gap-1.5">
+                  {acceptsDirectApply && onApply && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isApplied || candidateApplyState.isClosed}
+                      className={cn(
+                        "h-7 px-2.5 text-xs font-semibold transition-all",
+                        isApplied
+                          ? "bg-slate-100 border border-slate-200 text-slate-500 cursor-default dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400"
+                          : "border-emerald-200 text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
+                      )}
+                      onClick={() => onApply?.(id)}
+                    >
+                      {isApplied ? "Applied ✓" : candidateApplyState.isClosed ? "Closed" : "Apply"}
+                    </Button>
+                  )}
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant={isJoined ? "outline" : "default"}
                     className={cn(
-                      "h-7 px-2.5 text-xs font-semibold transition-all",
-                      isSaved
+                      "h-7 px-3 text-xs font-semibold transition-all",
+                      isJoined
                         ? "border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
-                        : "border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                        : "bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm hover:shadow dark:hover:bg-emerald-600"
                     )}
-                    onClick={() => onSave(id)}
+                    onClick={() => onJoin?.(id)}
                   >
-                    {isSaved ? "Saved ✓" : "Save"}
+                    {isJoined ? (
+                      <span className="flex items-center gap-1">
+                        <CheckCircle2 className="h-3 w-3" /> Joined
+                      </span>
+                    ) : (
+                      "Join & Refer"
+                    )}
                   </Button>
-                )
+                </div>
               )}
-              <Button
-                size="sm"
-                disabled={candidateApplyState.disabled}
-                title={candidateApplyState.title}
-                className={cn(
-                  "h-7 px-3 text-xs font-semibold shadow-xs transition-all",
-                  candidateApplyState.disabled
-                    ? "bg-slate-100 border border-slate-200 text-slate-500 cursor-default dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400"
-                    : "bg-emerald-700 hover:bg-emerald-800 text-white dark:hover:bg-emerald-600"
-                )}
-                onClick={() => onApply?.(id)}
-              >
-                {candidateApplyState.label}
-              </Button>
+
+              {viewAs === "candidate" && (
+                <div className="flex items-center gap-1.5">
+                  {onClick ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      title="View company profile, requirements & AI match"
+                      className="h-7 px-2.5 text-xs font-semibold border-emerald-200 text-emerald-800 bg-emerald-50/50 hover:bg-emerald-100 hover:border-emerald-300 transition-all dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
+                      onClick={() => onClick(id)}
+                    >
+                      <span>Details</span>
+                      <ChevronRight className="h-3 w-3 ml-0.5" />
+                    </Button>
+                  ) : (
+                    onSave && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className={cn(
+                          "h-7 px-2.5 text-xs font-semibold transition-all",
+                          isSaved
+                            ? "border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                            : "border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                        )}
+                        onClick={() => onSave(id)}
+                      >
+                        {isSaved ? "Saved ✓" : "Save"}
+                      </Button>
+                    )
+                  )}
+                  <Button
+                    size="sm"
+                    disabled={candidateApplyState.disabled}
+                    title={candidateApplyState.title}
+                    className={cn(
+                      "h-7 px-3 text-xs font-semibold shadow-xs transition-all",
+                      candidateApplyState.disabled
+                        ? "bg-slate-100 border border-slate-200 text-slate-500 cursor-default dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400"
+                        : "bg-emerald-700 hover:bg-emerald-800 text-white dark:hover:bg-emerald-600"
+                    )}
+                    onClick={() => onApply?.(id)}
+                  >
+                    {candidateApplyState.label}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>
