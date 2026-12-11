@@ -236,6 +236,7 @@ export interface SkillComboboxInputProps {
   onRequestAiSuggestions?: () => void;
   aiSuggestLoading?: boolean;
   aiSuggestDisabled?: boolean;
+  dropdownPlacement?: "auto" | "top" | "bottom";
 }
 
 /**
@@ -263,15 +264,18 @@ export function SkillComboboxInput({
   onRequestAiSuggestions,
   aiSuggestLoading = false,
   aiSuggestDisabled = false,
+  dropdownPlacement = "auto",
 }: SkillComboboxInputProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [openUpward, setOpenUpward] = useState(dropdownPlacement === "top");
   const [catalog, setCatalog] = useState<SkillOption[]>(cachedStarterCatalog || FALLBACK_SKILLS);
   const [remoteMatches, setRemoteMatches] = useState<SkillOption[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState<number>(-1);
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputBarRef = useRef<HTMLDivElement>(null);
 
   const theme = ACCENT_STYLES[accent];
   const hasContextInputs = Boolean(
@@ -289,11 +293,61 @@ export function SkillComboboxInput({
     });
   };
 
+  const updateDropdownPlacement = () => {
+    if (dropdownPlacement === "top") {
+      setOpenUpward(true);
+      return;
+    }
+    if (dropdownPlacement === "bottom") {
+      setOpenUpward(false);
+      return;
+    }
+    const el = inputBarRef.current;
+    if (!el || typeof window === "undefined") {
+      setOpenUpward(false);
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    setOpenUpward(spaceBelow < 280 && spaceAbove > spaceBelow);
+  };
+
+  const openMenu = () => {
+    ensureCatalogLoaded();
+    updateDropdownPlacement();
+    setOpen(true);
+  };
+
   useEffect(() => {
     if (hasContextInputs) {
       ensureCatalogLoaded();
     }
   }, [hasContextInputs]);
+
+  useEffect(() => {
+    if (!open) return;
+    updateDropdownPlacement();
+    const handleViewportChange = (event?: Event) => {
+      const target = event?.target;
+      if (
+        event?.type === "scroll" &&
+        target instanceof Node &&
+        target !== document &&
+        inputBarRef.current &&
+        !target.contains(inputBarRef.current)
+      ) {
+        return;
+      }
+      updateDropdownPlacement();
+    };
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("scroll", handleViewportChange, true);
+    return () => {
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("scroll", handleViewportChange, true);
+    };
+  }, [open, dropdownPlacement]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -411,8 +465,7 @@ export function SkillComboboxInput({
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (!open) {
-        ensureCatalogLoaded();
-        setOpen(true);
+        openMenu();
       }
       if (totalItems > 0) {
         setHighlightIndex((prev) => (prev + 1) % totalItems);
@@ -446,96 +499,101 @@ export function SkillComboboxInput({
   };
 
   return (
-    <div ref={containerRef} className={cn("relative", className)}>
-      <div className="flex gap-2">
-        <div
-          className={cn(
-            "relative flex flex-1 items-center rounded-lg border bg-white transition-colors",
-            compact ? "min-h-8" : "h-10 shadow-sm",
-            hasWarningBorder ? "border-amber-300" : "border-slate-200",
-            theme.ring,
-            disabled && "opacity-60 pointer-events-none"
-          )}
-        >
-          <Search
+    <div ref={containerRef} className={cn(className)}>
+      <div ref={inputBarRef} className="relative">
+        <div className="flex gap-2">
+          <div
             className={cn(
-              "pointer-events-none shrink-0 text-slate-400",
-              compact ? "ml-2.5 h-3.5 w-3.5" : "ml-3 h-4 w-4"
+              "relative flex flex-1 items-center rounded-lg border bg-white transition-colors",
+              compact ? "min-h-8" : "h-10 shadow-sm",
+              hasWarningBorder ? "border-amber-300" : "border-slate-200",
+              theme.ring,
+              disabled && "opacity-60 pointer-events-none"
             )}
-          />
-          <input
-            type="text"
-            value={query}
-            disabled={disabled}
-            aria-label={ariaLabel}
-            aria-expanded={open}
-            role="combobox"
-            aria-autocomplete="list"
-            placeholder={placeholder}
-            onFocus={() => {
-              ensureCatalogLoaded();
-              setOpen(true);
-            }}
-            onChange={(e) => {
-              ensureCatalogLoaded();
-              setQuery(e.target.value);
-              setOpen(true);
-              setHighlightIndex(-1);
-            }}
-            onKeyDown={handleKeyDown}
-            className={cn(
-              "cmdk-input w-full bg-transparent outline-none focus:outline-none focus-visible:outline-none placeholder:text-slate-400 text-slate-800",
-              compact ? "px-2 py-1.5 text-xs" : "px-2.5 py-2 text-sm"
+          >
+            <Search
+              className={cn(
+                "pointer-events-none shrink-0 text-slate-400",
+                compact ? "ml-2.5 h-3.5 w-3.5" : "ml-3 h-4 w-4"
+              )}
+            />
+            <input
+              type="text"
+              value={query}
+              disabled={disabled}
+              aria-label={ariaLabel}
+              aria-expanded={open}
+              role="combobox"
+              aria-autocomplete="list"
+              placeholder={placeholder}
+              onFocus={() => {
+                openMenu();
+              }}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                openMenu();
+                setHighlightIndex(-1);
+              }}
+              onKeyDown={handleKeyDown}
+              className={cn(
+                "cmdk-input w-full bg-transparent outline-none focus:outline-none focus-visible:outline-none placeholder:text-slate-400 text-slate-800",
+                compact ? "px-2 py-1.5 text-xs" : "px-2.5 py-2 text-sm"
+              )}
+            />
+            {searching ? (
+              <Loader2 className="mr-2.5 h-3.5 w-3.5 animate-spin text-slate-400 shrink-0" />
+            ) : (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label="Toggle skills dropdown"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  if (open) {
+                    setOpen(false);
+                  } else {
+                    openMenu();
+                  }
+                }}
+                className="cmdk-input mr-2 rounded p-0.5 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
+              >
+                <ChevronDown
+                  className={cn(
+                    "transition-transform",
+                    compact ? "h-3.5 w-3.5" : "h-4 w-4",
+                    open && "rotate-180"
+                  )}
+                />
+              </button>
             )}
-          />
-          {searching ? (
-            <Loader2 className="mr-2.5 h-3.5 w-3.5 animate-spin text-slate-400 shrink-0" />
-          ) : (
+          </div>
+
+          {showAddButton && (
             <button
               type="button"
-              tabIndex={-1}
-              aria-label="Toggle skills dropdown"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                ensureCatalogLoaded();
-                setOpen((prev) => !prev);
-              }}
-              className="cmdk-input mr-2 rounded p-0.5 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
+              disabled={disabled || !trimmedQuery}
+              onClick={() => addSkillName(trimmedQuery)}
+              className={cn(
+                "inline-flex items-center justify-center rounded-lg border font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0",
+                compact ? "px-2.5 py-1.5 text-xs gap-1" : "h-10 w-10 text-sm",
+                theme.addBtn
+              )}
             >
-              <ChevronDown
-                className={cn(
-                  "transition-transform",
-                  compact ? "h-3.5 w-3.5" : "h-4 w-4",
-                  open && "rotate-180"
-                )}
-              />
+              <Plus className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+              {compact && <span>Add</span>}
             </button>
           )}
         </div>
 
-        {showAddButton && (
-          <button
-            type="button"
-            disabled={disabled || !trimmedQuery}
-            onClick={() => addSkillName(trimmedQuery)}
+        {/* Searchable dropdown menu */}
+        {open && (suggestions.length > 0 || canAddCustom || categoryFilter !== "ALL") && (
+          <div
+            role="listbox"
             className={cn(
-              "inline-flex items-center justify-center rounded-lg border font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0",
-              compact ? "px-2.5 py-1.5 text-xs gap-1" : "h-10 w-10 text-sm",
-              theme.addBtn
+              "absolute left-0 right-0 z-50 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl",
+              openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
             )}
           >
-            <Plus className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
-            {compact && <span>Add</span>}
-          </button>
-        )}
-      </div>
-
-      {/* Searchable dropdown menu */}
-      {open && (suggestions.length > 0 || canAddCustom || categoryFilter !== "ALL") && (
-        <div
-          role="listbox"
-          className="absolute left-0 right-0 z-30 mt-1.5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
-        >
           <div className="border-b border-slate-100 bg-slate-50/70 px-2.5 py-2 space-y-1.5">
             <div className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
               <span>
@@ -645,7 +703,8 @@ export function SkillComboboxInput({
           )}
           </div>
         </div>
-      )}
+        )}
+      </div>
 
       {/* Selected skill chips */}
       {showChips && values.length > 0 && (

@@ -680,7 +680,7 @@ function OnboardingContent() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-x-clip">
       {/* Background Decor */}
       <div className="absolute top-0 left-0 w-full h-96 bg-gradient-to-b from-[#0E3F2B]/15 via-emerald-900/5 to-transparent -z-10" />
       <div className="absolute top-[-20%] left-[-10%] w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl -z-10" />
@@ -705,7 +705,7 @@ function OnboardingContent() {
           </p>
         </motion.div>
 
-        <div className="bg-white dark:bg-slate-900 py-10 px-6 shadow-2xl rounded-3xl border border-slate-100 dark:border-slate-800 sm:px-10 overflow-hidden relative">
+        <div className="bg-white dark:bg-slate-900 py-10 px-6 shadow-2xl rounded-3xl border border-slate-100 dark:border-slate-800 sm:px-10 overflow-visible relative">
           <AnimatePresence mode="wait">
             {/* ─── STEP 1: ROLE SELECTION ─── */}
             {step === "role" && (
