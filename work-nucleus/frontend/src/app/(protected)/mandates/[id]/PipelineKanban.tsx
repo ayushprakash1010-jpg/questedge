@@ -424,7 +424,7 @@ export function PipelineKanban({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search name, email, talent scout..."
-                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-8 pr-7 text-xs text-slate-700 dark:text-slate-300 placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-8 pr-7 text-xs text-slate-700 dark:text-slate-300 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
               />
               {searchQuery && (
                 <button
@@ -485,7 +485,7 @@ export function PipelineKanban({
                 className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors",
                   viewMode === "kanban"
-                    ? "bg-slate-900 text-white"
+                    ? "bg-emerald-700 text-white shadow-xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100",
                 )}
               >
@@ -498,7 +498,7 @@ export function PipelineKanban({
                 className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors",
                   viewMode === "list"
-                    ? "bg-slate-900 text-white"
+                    ? "bg-emerald-700 text-white shadow-xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100",
                 )}
               >
@@ -520,7 +520,7 @@ export function PipelineKanban({
 
       {viewMode === "kanban" ? (
         <div className="flex gap-3.5 overflow-x-auto pb-2">
-          {stages.map((stage) => {
+          {stages.map((stage, stageIndex) => {
             const totalStageCount = applications.filter(
               (a) => resolveStageForApp(a)?.id === stage.id,
             ).length;
@@ -528,6 +528,14 @@ export function PipelineKanban({
               (a) => resolveStageForApp(a)?.id === stage.id,
             );
             const isDropTarget = dragOverStageId === stage.id;
+            const stageDotColors = [
+              "bg-slate-400",
+              "bg-teal-600",
+              "bg-emerald-500",
+              "bg-emerald-600",
+              "bg-emerald-800",
+            ];
+            const stageDot = stageDotColors[Math.min(stageIndex, stageDotColors.length - 1)];
 
             return (
               <div
@@ -541,10 +549,11 @@ export function PipelineKanban({
                 onDrop={(e) => handleDrop(e, stage.id)}
               >
                 <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-100/60 dark:bg-slate-800 rounded-t-xl shrink-0">
-                  <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-sm truncate pr-2">
-                    {stage.name}
+                  <h3 className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200 text-sm truncate pr-2">
+                    <span className={`h-2 w-2 rounded-full shrink-0 ${stageDot}`} />
+                    <span className="truncate">{stage.name}</span>
                   </h3>
-                  <span className="bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 font-semibold text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-800 shadow-sm shrink-0">
+                  <span className="bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 font-semibold text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-800 shadow-sm shrink-0 tabular-nums">
                     {hasActiveFilter && stageApps.length !== totalStageCount
                       ? `${stageApps.length}/${totalStageCount}`
                       : stageApps.length}

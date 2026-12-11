@@ -3,12 +3,19 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getOrgMandates, publishMandate, pauseMandate, deleteMandate, Mandate } from "@/lib/marketplace-api";
+import { getOrgMandates, formatMandateRewardLabel, Mandate } from "@/lib/marketplace-api";
+import {
+  formatCompensationRange,
+  formatRequiredExperience,
+  getMandateDeadlineState,
+} from "@/lib/mandate-utils";
 import { MandateCard } from "@/components/marketplace/MandateCard";
+import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
+import { toast } from "@/components/ui/toaster";
 import {
   Plus,
   Search,
@@ -22,6 +29,10 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  Download,
+  LayoutGrid,
+  List,
+  ArrowRight,
 } from "lucide-react";
 import { useUser } from "@auth0/nextjs-auth0/client";
 import { CardGridSkeleton } from "@/components/ui/skeleton-states";
@@ -34,25 +45,27 @@ function StatCard({
   label,
   value,
   icon: Icon,
-  color,
+  iconTone,
   sub,
 }: {
   label: string;
   value: number | string;
   icon: React.ElementType;
-  color: string;
+  iconTone: string;
   sub?: string;
 }) {
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 flex items-start gap-4">
-      <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${color}`}>
-        <Icon className="h-5 w-5 text-white" />
+    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconTone}`}>
+          <Icon className="h-4 w-4" />
+        </div>
       </div>
-      <div>
-        <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{label}</p>
-        <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-0.5">{value}</p>
-        {sub && <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{sub}</p>}
-      </div>
+      <p className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 tabular-nums mt-2">
+        {value}
+      </p>
+      {sub && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{sub}</p>}
     </div>
   );
 }
@@ -102,6 +115,7 @@ export default function MandatesPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
 
   // Debounce text filters to avoid redundant requests while typing
   useEffect(() => {
@@ -204,10 +218,63 @@ export default function MandatesPage() {
   const activeCount = mandates.filter((m) => m.status === "ACTIVE").length;
   const totalReferrals = mandates.reduce((acc, m) => acc + (m._count?.referrals ?? 0), 0);
   const totalApplications = mandates.reduce((acc, m) => acc + (m._count?.applications ?? 0), 0);
+  const orgName = mandates[0]?.organization?.name;
+
+  const handleExportCsv = () => {
+    if (mandates.length === 0) return;
+    const escapeCell = (raw: string | number | null | undefined): string => {
+      const str = String(raw ?? "");
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const headers = [
+      "Title",
+      "Status",
+      "Department",
+      "Location",
+      "Work Model",
+      "Experience",
+      "Compensation",
+      "Referral Reward",
+      "Referrals",
+      "Direct Applications",
+      "Active Scouts",
+      "Deadline",
+    ];
+    const rows = mandates.map((m) => [
+      m.title,
+      m.status,
+      m.department ?? "",
+      m.location ?? "",
+      m.workModel ?? "",
+      formatRequiredExperience(m.requiredExperience) ?? "",
+      formatCompensationRange(m.compensationMin, m.compensationMax, m.currency) ?? "",
+      formatMandateRewardLabel(m.referralRewardAmount, m.referralRewardType, m.currency) || "",
+      m._count?.referrals ?? 0,
+      m._count?.applications ?? 0,
+      m._count?.participations ?? 0,
+      getMandateDeadlineState(m.applicationDeadline).formattedDeadline ?? "",
+    ]);
+    const csv = [
+      headers.map(escapeCell).join(","),
+      ...rows.map((r) => r.map(escapeCell).join(",")),
+    ].join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `questedge-mandates-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${mandates.length} mandate${mandates.length === 1 ? "" : "s"} to CSV`);
+  };
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-8">
       <PageHeader
+        eyebrow={`${orgName ? `${orgName} · ` : ""}Hiring Pipelines`}
         title="Mandates"
         subtitle={
           <>
@@ -223,7 +290,17 @@ export default function MandatesPage() {
           </>
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={loading || mandates.length === 0}
+              aria-label="Export mandates CSV"
+            >
+              <Download className="h-4 w-4" />
+              Export CSV
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -249,35 +326,35 @@ export default function MandatesPage() {
             label="Active Mandates"
             value={activeCount}
             icon={TrendingUp}
-            color="bg-forest-900"
+            iconTone="bg-forest-50 text-forest-900 dark:bg-emerald-950/60 dark:text-emerald-300"
             sub={`of ${total} matching`}
           />
           <StatCard
             label="Total Referrals"
             value={totalReferrals}
             icon={Users}
-            color="bg-teal-700"
+            iconTone="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
             sub="across visible mandates"
           />
           <StatCard
             label="Direct Applications"
             value={totalApplications}
             icon={FileText}
-            color="bg-emerald-600"
+            iconTone="bg-teal-50 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300"
             sub="across visible mandates"
           />
           <StatCard
             label="Positions Filled"
             value={mandates.filter((m) => m.status === "FILLED").length}
             icon={CheckCircle2}
-            color="bg-emerald-500"
+            iconTone="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
             sub="in current view"
           />
         </div>
 
         {/* Filters & Sort */}
         <div className="space-y-3">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-xs flex flex-col xl:flex-row xl:items-center gap-3">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
               <Input
@@ -370,6 +447,37 @@ export default function MandatesPage() {
                   Clear
                 </button>
               )}
+
+              <div
+                role="group"
+                aria-label="Mandates view mode"
+                className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setViewMode("cards")}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    viewMode === "cards"
+                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs"
+                      : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  Cards
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("table")}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    viewMode === "table"
+                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs"
+                      : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" />
+                  Table
+                </button>
+              </div>
             </div>
           </div>
 
@@ -457,7 +565,7 @@ export default function MandatesPage() {
                       setSelectedSkills(next);
                       setPage(1);
                     }}
-                    accent="indigo"
+                    accent="emerald"
                     showAddButton={false}
                     compact
                     placeholder="Filter by mandatory skills..."
@@ -530,18 +638,140 @@ export default function MandatesPage() {
           )
         ) : (
           <div className="space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {mandates.map((mandate) => (
-                <MandateCard
-                  key={mandate.id}
-                  {...mandate}
-                  recruiterCount={mandate._count?.participations}
-                  referralCount={mandate._count?.referrals}
-                  viewAs="company"
-                  onClick={(id) => router.push(`/mandates/${id}`)}
-                />
-              ))}
-            </div>
+            {viewMode === "cards" ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {mandates.map((mandate) => (
+                  <MandateCard
+                    key={mandate.id}
+                    {...mandate}
+                    recruiterCount={mandate._count?.participations}
+                    referralCount={mandate._count?.referrals}
+                    viewAs="company"
+                    onClick={(id) => router.push(`/mandates/${id}`)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto shadow-xs">
+                <table className="w-full min-w-[780px] text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="py-3 px-4">Role</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Compensation &amp; Bounty</th>
+                      <th className="py-3 px-4 text-right">Pipeline</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                    {mandates.map((m) => {
+                      const comp = formatCompensationRange(m.compensationMin, m.compensationMax, m.currency);
+                      const reward = formatMandateRewardLabel(m.referralRewardAmount, m.referralRewardType, m.currency);
+                      const exp = formatRequiredExperience(m.requiredExperience);
+                      const deadlineState = getMandateDeadlineState(m.applicationDeadline);
+                      const statusPill =
+                        m.status === "ACTIVE"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60"
+                          : m.status === "PAUSED"
+                          ? "bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60"
+                          : m.status === "FILLED"
+                          ? "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/60"
+                          : m.status === "CLOSED"
+                          ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800/60"
+                          : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+
+                      return (
+                        <tr
+                          key={m.id}
+                          onClick={() => router.push(`/mandates/${m.id}`)}
+                          className="cursor-pointer hover:bg-mint-50/70 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          <td className="py-3.5 px-4">
+                            <p className="font-semibold text-slate-900 dark:text-slate-100">{m.title}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              {[m.department, m.location, m.workModel, exp].filter(Boolean).join(" · ")}
+                            </p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusPill}`}
+                            >
+                              {m.status === "ACTIVE"
+                                ? "Active"
+                                : m.status === "PAUSED"
+                                ? "Paused"
+                                : m.status === "FILLED"
+                                ? "Filled"
+                                : m.status === "CLOSED"
+                                ? "Closed"
+                                : "Draft"}
+                            </span>
+                            {deadlineState.deadlineText && (
+                              <p
+                                className={`text-[11px] mt-1 ${
+                                  deadlineState.isDeadlinePassed
+                                    ? "text-red-600 dark:text-red-400 font-medium"
+                                    : "text-slate-500 dark:text-slate-400"
+                                }`}
+                              >
+                                {deadlineState.deadlineText}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            {reward ? (
+                              <span className="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                                {reward} bounty
+                              </span>
+                            ) : (
+                              <span className="text-xs text-slate-400 dark:text-slate-500">No bounty set</span>
+                            )}
+                            {comp && (
+                              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                                {comp} CTC
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap tabular-nums">
+                            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                              {m._count?.referrals ?? 0} referred · {m._count?.applications ?? 0} direct
+                            </p>
+                            <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">
+                              {m._count?.participations ?? 0} scout{(m._count?.participations ?? 0) === 1 ? "" : "s"}
+                            </p>
+                          </td>
+                          <td
+                            className="py-3.5 px-4 text-right whitespace-nowrap"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="inline-flex items-center justify-end gap-2">
+                              {m.status !== "DRAFT" && (
+                                <ShareMandateButton
+                                  mandate={m}
+                                  variant="icon"
+                                  shareContext="company"
+                                />
+                              )}
+                              <Link
+                                href={
+                                  m.status === "DRAFT"
+                                    ? `/mandates/create?edit=${m.id}`
+                                    : `/mandates/${m.id}`
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                              >
+                                {m.status === "DRAFT" ? "Resume editor" : "Open pipeline"}
+                                <ArrowRight className="h-3.5 w-3.5" />
+                              </Link>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             {/* Pagination Controls */}
             {totalPages > 1 && (

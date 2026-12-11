@@ -1,11 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { getMandate, fillMandate, closeMandate, publishMandate, deleteMandate, Mandate } from "@/lib/marketplace-api";
+import {
+  getMandate,
+  fillMandate,
+  pauseMandate,
+  closeMandate,
+  publishMandate,
+  deleteMandate,
+  formatMandateRewardLabel,
+  Mandate,
+} from "@/lib/marketplace-api";
 import { MandateStatusBadge, RewardBadge, SkillChip } from "@/components/marketplace/MandateCard";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
-import { formatRequiredExperience } from "@/lib/mandate-utils";
+import { formatCompensationRange, formatRequiredExperience } from "@/lib/mandate-utils";
 import { useProfile } from "@/hooks/use-profile";
 import {
   Loader2,
@@ -24,6 +34,8 @@ import {
   Pencil,
   Copy,
   Trash2,
+  PauseCircle,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PipelineKanban } from "./PipelineKanban";
@@ -38,6 +50,7 @@ export default function MandateDetailPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [showFillModal, setShowFillModal] = useState(false);
+  const [showPauseModal, setShowPauseModal] = useState(false);
   const [showCloseModal, setShowCloseModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [actionMsg, setActionMsg] = useState<{ text: string; type: "ok" | "err" } | null>(null);
@@ -82,6 +95,26 @@ export default function MandateDetailPage() {
       });
     } catch (err: any) {
       setActionMsg({ text: err?.message || "Failed to mark as filled.", type: "err" });
+    } finally {
+      setActionLoading(false);
+      setTimeout(() => setActionMsg(null), 5000);
+    }
+  };
+
+  const handlePause = async () => {
+    setActionLoading(true);
+    try {
+      const tokenRes = await fetch("/api/auth/token");
+      const { accessToken } = await tokenRes.json();
+      const updated = await pauseMandate(accessToken, id);
+      setMandate(updated);
+      setShowPauseModal(false);
+      setActionMsg({
+        text: "Mandate has been PAUSED. New scout referrals and direct applications are temporarily on hold.",
+        type: "ok",
+      });
+    } catch (err: any) {
+      setActionMsg({ text: err?.message || "Failed to pause mandate.", type: "err" });
     } finally {
       setActionLoading(false);
       setTimeout(() => setActionMsg(null), 5000);
@@ -159,62 +192,115 @@ export default function MandateDetailPage() {
     : false;
 
   const canMutate = mandate.status === "ACTIVE" || mandate.status === "PAUSED";
+  const canPause = mandate.status === "ACTIVE";
   const canPublish = mandate.status === "DRAFT" || mandate.status === "PAUSED";
   const canEdit = mandate.status !== "CLOSED" && mandate.status !== "FILLED";
   const canDeleteDraft =
     mandate.status === "DRAFT" &&
     (!profile || (profile.userType === "COMPANY_ADMIN" && profile.role === "ADMIN"));
 
+  const referralCount = (mandate as any).stats?.totalReferrals ?? mandate._count?.referrals ?? 0;
+  const directCount = (mandate as any).stats?.totalApplications ?? mandate._count?.applications ?? 0;
+  const scoutCount = (mandate as any).stats?.activeRecruiters ?? mandate._count?.participations ?? 0;
+  const compRange = formatCompensationRange(mandate.compensationMin, mandate.compensationMax, mandate.currency);
+  const rewardLabel = formatMandateRewardLabel(mandate.referralRewardAmount, mandate.referralRewardType, mandate.currency);
+  const formattedDeadline = mandate.applicationDeadline
+    ? new Date(mandate.applicationDeadline).toLocaleDateString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : null;
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-800/50">
+    <div className="min-h-screen bg-slate-50/70 dark:bg-slate-900/40 pb-8">
       {/* Toast Alert */}
       {actionMsg && (
         <div
-          className={`px-6 py-3 text-sm font-medium text-center ${actionMsg.type === "ok"
-              ? "bg-emerald-600 text-white"
-              : "bg-red-600 text-white"
-            }`}
+          className={`px-6 py-3 text-sm font-medium text-center ${
+            actionMsg.type === "ok" ? "bg-emerald-700 text-white" : "bg-red-600 text-white"
+          }`}
         >
           {actionMsg.text}
         </div>
       )}
 
-      {/* Page header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4">
-        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center gap-4">
-          <button
-            onClick={() => router.back()}
-            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 truncate">{mandate.title}</h1>
-              <MandateStatusBadge status={mandate.status} isDeadlinePassed={isDeadlinePassed} />
-            </div>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {[mandate.department, mandate.location, mandate.workModel].filter(Boolean).join(" · ")}
-              {formatRequiredExperience(mandate.requiredExperience) && (
-                <span className="whitespace-nowrap">
-                  {[mandate.department, mandate.location, mandate.workModel].some(Boolean) ? " · " : ""}
-                  {formatRequiredExperience(mandate.requiredExperience)}
-                </span>
-              )}
-              {mandate.applicationDeadline ? (
-                <span className={`whitespace-nowrap ${isDeadlinePassed ? "ml-2 text-red-600 dark:text-red-400 font-medium" : "ml-2 text-amber-700 dark:text-amber-400 font-medium"}`}>
-                  · Deadline: {new Date(mandate.applicationDeadline).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}
-                  {isDeadlinePassed ? " (Expired)" : ""}
-                </span>
-              ) : (
-                <span className="ml-2 text-slate-400 dark:text-slate-500 whitespace-nowrap">
-                  · Deadline: None (Open until filled)
-                </span>
-              )}
-            </p>
+      {/* Evergreen Page Header Card */}
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-5 space-y-4">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs">
+          {/* Breadcrumb & Status Row */}
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <Link
+              href="/mandates"
+              className="inline-flex items-center gap-1.5 font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              All mandates
+            </Link>
+            <span className="text-slate-300 dark:text-slate-700">·</span>
+            <MandateStatusBadge status={mandate.status} isDeadlinePassed={isDeadlinePassed} />
+            <span className="text-slate-300 dark:text-slate-700">·</span>
+            {formattedDeadline ? (
+              <span
+                className={
+                  isDeadlinePassed
+                    ? "font-medium text-red-600 dark:text-red-400 whitespace-nowrap"
+                    : "font-medium text-amber-800 dark:text-amber-300 whitespace-nowrap"
+                }
+              >
+                {isDeadlinePassed ? `Expired ${formattedDeadline}` : `Closes ${formattedDeadline}`}
+              </span>
+            ) : (
+              <span className="text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                Open until filled
+              </span>
+            )}
           </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
+          {/* Title + Action Toolbar */}
+          <div className="mt-3 flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
+            <div className="min-w-0 space-y-2.5">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                {mandate.title}
+              </h1>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+                {[
+                  mandate.department,
+                  mandate.location,
+                  mandate.workModel,
+                  formatRequiredExperience(mandate.requiredExperience),
+                ]
+                  .filter(Boolean)
+                  .join(" · ") && (
+                  <span className="mr-1">
+                    {[
+                      mandate.department,
+                      mandate.location,
+                      mandate.workModel,
+                      formatRequiredExperience(mandate.requiredExperience),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
+
+                {(compRange || rewardLabel) && (
+                  <span className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1 font-mono text-xs font-medium text-slate-700 dark:text-slate-200 tabular-nums">
+                    {[compRange ? `${compRange} CTC` : null, rewardLabel ? `${rewardLabel} bounty` : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
+
+                <span className="inline-flex items-center rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                  {scoutCount} scout{scoutCount === 1 ? "" : "s"} · {referralCount} referral{referralCount === 1 ? "" : "s"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {canPublish && (
                 <Button
                   size="sm"
@@ -235,6 +321,13 @@ export default function MandateDetailPage() {
                 </Button>
               )}
 
+              <ShareMandateButton
+                variant="outline"
+                label="Share"
+                shareContext="company"
+                mandate={mandate}
+              />
+
               {canEdit && (
                 <Button
                   variant="outline"
@@ -244,6 +337,19 @@ export default function MandateDetailPage() {
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   Edit
+                </Button>
+              )}
+
+              {canPause && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowPauseModal(true)}
+                  disabled={actionLoading || isPublishing}
+                  className="gap-1.5 border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 hover:text-amber-950 dark:hover:text-amber-200"
+                >
+                  <PauseCircle className="h-3.5 w-3.5" />
+                  Pause
                 </Button>
               )}
 
@@ -271,13 +377,6 @@ export default function MandateDetailPage() {
                 {canEdit ? "Duplicate" : "Repost"}
               </Button>
 
-              <ShareMandateButton
-                variant="outline"
-                label="Share"
-                shareContext="company"
-                mandate={mandate}
-              />
-
               {/* Referral Inbox shortcut button */}
               <Button
                 variant="outline"
@@ -287,9 +386,9 @@ export default function MandateDetailPage() {
               >
                 <Inbox className="h-4 w-4" />
                 Referral Inbox
-                {((mandate as any).stats?.totalReferrals ?? mandate._count?.referrals ?? 0) > 0 && (
-                  <span className="ml-1 bg-emerald-700 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">
-                    {(mandate as any).stats?.totalReferrals ?? mandate._count?.referrals}
+                {referralCount > 0 && (
+                  <span className="ml-0.5 bg-emerald-700 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5 tabular-nums">
+                    {referralCount}
                   </span>
                 )}
               </Button>
@@ -299,9 +398,9 @@ export default function MandateDetailPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => router.push(`/mandates/${id}/ranking`)}
-                className="gap-2 border-yellow-200 dark:border-yellow-900/60 text-yellow-700 dark:text-yellow-400 hover:bg-yellow-50"
+                className="gap-1.5 border-purple-200 dark:border-purple-900/60 bg-purple-50/70 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 hover:bg-purple-100/70 dark:hover:bg-purple-900/50"
               >
-                <Trophy className="h-4 w-4" />
+                <Sparkles className="h-3.5 w-3.5" />
                 AI Rank Resumes
               </Button>
 
@@ -311,7 +410,7 @@ export default function MandateDetailPage() {
                   <Button
                     size="sm"
                     onClick={() => setShowFillModal(true)}
-                    className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                    className="gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
                   >
                     <Check className="h-4 w-4" />
                     Mark as Filled
@@ -331,45 +430,81 @@ export default function MandateDetailPage() {
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Carried-forward AI rankings banner */}
-        {hasPendingRankings && (
-          <div className="bg-gradient-to-r from-amber-500/10 via-yellow-500/10 to-emerald-600/10 border-b border-amber-200 dark:border-amber-900/60 px-6 py-3">
-            <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
-                <Trophy className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>Candidates evaluated from your Resume Ranker session are ready for this mandate!</span>
+      {/* Carried-forward AI rankings banner */}
+      {hasPendingRankings && (
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-4">
+          <div className="rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
+              <Trophy className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Candidates evaluated from your Resume Ranker session are ready for this mandate!</span>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => router.push(`/mandates/${id}/ranking`)}
+              className="bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-xs gap-1.5 shrink-0"
+            >
+              View Ranked Candidates <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Expired Deadline Notice Banner */}
+      {isDeadlinePassed && mandate.status === "ACTIVE" && (
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-3">
+          <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs font-medium text-amber-900 dark:text-amber-200">
+            <span className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              The application deadline ({formattedDeadline}) has passed. Candidates can no longer submit direct applications.
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setShowCloseModal(true)}
+              className="h-7 text-xs text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800 hover:bg-amber-100 shrink-0"
+            >
+              Close Mandate
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Pause Confirmation Modal */}
+      {showPauseModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl">
+            <div className="flex items-center gap-3 mb-3 text-amber-700 dark:text-amber-400">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/40">
+                <PauseCircle className="h-6 w-6" />
               </div>
-              <Button
-                size="sm"
-                onClick={() => router.push(`/mandates/${id}/ranking`)}
-                className="bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-xs gap-1.5 shrink-0"
-              >
-                View Ranked Candidates <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Pause Mandate?</h3>
             </div>
-          </div>
-        )}
-
-        {/* Expired Deadline Notice Banner */}
-        {isDeadlinePassed && mandate.status === "ACTIVE" && (
-          <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900/60 px-6 py-2.5">
-            <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4 text-xs font-medium text-amber-800 dark:text-amber-300">
-              <span className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                The application deadline ({new Date(mandate.applicationDeadline!).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}) has passed. Candidates can no longer submit direct applications.
-              </span>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
+              Pausing <strong>{mandate.title}</strong> temporarily hides it from new talent scout referrals and candidate applications. Existing candidates in your pipeline stay active, and you can reactivate anytime.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
               <Button
-                size="sm"
                 variant="outline"
-                onClick={() => setShowCloseModal(true)}
-                className="h-6 text-xs text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800 hover:bg-amber-100 shrink-0"
+                size="sm"
+                onClick={() => setShowPauseModal(false)}
+                disabled={actionLoading}
               >
-                Close Mandate
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handlePause}
+                disabled={actionLoading}
+                className="bg-amber-600 hover:bg-amber-700 text-white"
+              >
+                {actionLoading ? "Pausing..." : "Yes, Pause Mandate"}
               </Button>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
         {/* Fill Confirmation Modal */}
         {showFillModal && (
@@ -476,20 +611,32 @@ export default function MandateDetailPage() {
           </div>
         )}
 
-        <div className="max-w-[1440px] mx-auto px-6 py-6 space-y-5">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5">
           {/* Top bar: Tab switcher + compact summary strip on pipeline view */}
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 w-fit">
+            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 w-fit">
               {(["pipeline", "description"] as const).map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === tab
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                    activeTab === tab
                       ? "bg-emerald-700 text-white shadow-sm"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
-                    }`}
+                  }`}
                 >
-                  {tab === "pipeline" ? "Candidate Pipeline" : "Role Details & JD"}
+                  <span>{tab === "pipeline" ? "Candidate Pipeline" : "Role Details & JD"}</span>
+                  {tab === "pipeline" && referralCount + directCount > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                        activeTab === "pipeline"
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      {referralCount + directCount}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
