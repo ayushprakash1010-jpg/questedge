@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { getClientApiUrl } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import {
   Building2,
   Briefcase,
@@ -30,6 +31,33 @@ interface StatusCheckData {
   isExpired: boolean;
   expiresAt: string;
 }
+
+const RESPONSE_OPTIONS = [
+  {
+    value: "HIRED",
+    label: "Accepted offer / Placed here!",
+    description: "I received and accepted an offer for this role",
+    icon: PartyPopper,
+  },
+  {
+    value: "IN_PROCESS",
+    label: "Still actively interviewing",
+    description: "Interviews or hiring discussions are ongoing",
+    icon: Clock,
+  },
+  {
+    value: "REJECTED",
+    label: "Did not move forward / Rejected",
+    description: "I was not selected for this position",
+    icon: ThumbsDown,
+  },
+  {
+    value: "NOT_INTERESTED",
+    label: "No longer interested / Joined elsewhere",
+    description: "I withdrew or am no longer pursuing this opportunity",
+    icon: Minus,
+  },
+] as const;
 
 // ── Status Check Page ─────────────────────────────────────────────
 
@@ -73,12 +101,13 @@ export default function StatusCheckPage() {
         `${getClientApiUrl()}/api/v1/candidate-status-check/${encodeURIComponent(token)}/respond`,
         {
           method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          response: selectedResponse,
-          responseDetails: details || undefined,
-        }),
-      });
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            response: selectedResponse,
+            responseDetails: details || undefined,
+          }),
+        },
+      );
 
       if (res.ok) {
         const data = await res.json();
@@ -94,32 +123,31 @@ export default function StatusCheckPage() {
     }
   };
 
-  // ── Loading state ──────────────────────────────────────────────
   if (loading) {
     return <BrandLoader message="Loading verification..." />;
   }
 
-  // ── Error state ────────────────────────────────────────────────
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-red-50 p-4">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-2xl shadow-lg p-8 text-center">
-          <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mb-2">Unable to Load</h2>
-          <p className="text-slate-600 dark:text-slate-400">{error}</p>
+      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <AlertTriangle className="mx-auto mb-4 h-12 w-12 text-amber-500" />
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Unable to Load</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{error}</p>
         </div>
       </div>
     );
   }
 
-  // ── Already responded or expired ──────────────────────────────
   if (check?.hasResponded) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-green-50 p-4">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-2xl shadow-lg p-8 text-center">
-          <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mb-2">Already Responded</h2>
-          <p className="text-slate-600 dark:text-slate-400">You&apos;ve already submitted your response for this status check. Thank you!</p>
+      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-emerald-600 dark:text-emerald-400" />
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Already Responded</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            You&apos;ve already submitted your response for this status check. Thank you!
+          </p>
         </div>
       </div>
     );
@@ -127,122 +155,126 @@ export default function StatusCheckPage() {
 
   if (check?.isExpired) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-amber-50 p-4">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-2xl shadow-lg p-8 text-center">
-          <Clock className="h-12 w-12 text-amber-500 mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mb-2">Link Expired</h2>
-          <p className="text-slate-600 dark:text-slate-400">This status check link has expired. If you need to update your status, please contact our support team.</p>
+      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <Clock className="mx-auto mb-4 h-12 w-12 text-amber-500" />
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Link Expired</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            This status check link has expired. If you need to update your status, please contact our support team.
+          </p>
         </div>
       </div>
     );
   }
 
-  // ── Result state ───────────────────────────────────────────────
   if (result) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-emerald-50 p-4">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-2xl shadow-lg p-8 text-center">
+      <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-12 dark:bg-slate-950">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
           {result.success ? (
             <>
-              <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mb-2">Thank You!</h2>
+              <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-emerald-600 dark:text-emerald-400" />
+              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Thank You!</h1>
             </>
           ) : (
             <>
-              <XCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mb-2">Something Went Wrong</h2>
+              <XCircle className="mx-auto mb-4 h-12 w-12 text-red-500" />
+              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Something Went Wrong</h1>
             </>
           )}
-          <p className="text-slate-600 dark:text-slate-400">{result.message}</p>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{result.message}</p>
         </div>
       </div>
     );
   }
 
-  // ── Main response form ─────────────────────────────────────────
-  const responseOptions = [
-    {
-      value: "HIRED",
-      label: "Yes, I was hired!",
-      description: "I received and accepted an offer",
-      icon: PartyPopper,
-      color: "border-green-500 bg-green-50 dark:bg-emerald-950/40 text-green-800 dark:text-emerald-300",
-      selectedColor: "ring-2 ring-green-500 border-green-500 bg-green-100 dark:bg-emerald-900/40",
-    },
-    {
-      value: "IN_PROCESS",
-      label: "Still in process",
-      description: "Interviews or discussions are ongoing",
-      icon: Clock,
-      color: "border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300",
-      selectedColor: "ring-2 ring-teal-600 border-teal-600 bg-teal-100 dark:bg-teal-900/40",
-    },
-    {
-      value: "REJECTED",
-      label: "Not selected",
-      description: "I was not selected for this role",
-      icon: ThumbsDown,
-      color: "border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300",
-      selectedColor: "ring-2 ring-slate-500 border-slate-500 bg-slate-100 dark:bg-slate-800",
-    },
-    {
-      value: "NOT_INTERESTED",
-      label: "No longer interested",
-      description: "I withdrew or am no longer pursuing this",
-      icon: Minus,
-      color: "border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400",
-      selectedColor: "ring-2 ring-slate-400 border-slate-400 bg-slate-100 dark:bg-slate-800",
-    },
-  ];
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50 flex items-center justify-center p-4">
-      <div className="max-w-lg w-full">
-        {/* Header card */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="bg-gradient-to-r from-[#0E3F2B] to-[#047857] px-6 py-5 text-white">
-            <h1 className="text-xl font-bold">Application Status Check</h1>
-            <p className="text-emerald-100 text-sm mt-1">Help us keep your records up to date</p>
-          </div>
-
-          <div className="p-6">
-            {/* Context */}
-            <div className="flex items-start gap-3 mb-6 p-4 bg-slate-50 dark:bg-slate-950 rounded-xl">
-              <Building2 className="h-5 w-5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
-              <div>
-                <p className="text-sm text-slate-600 dark:text-slate-400">
-                  Hi <span className="font-semibold text-slate-900 dark:text-slate-100">{check?.candidateName}</span>,
-                  we&apos;d like to know the status of your application for:
-                </p>
-                <div className="mt-2 flex items-center gap-2">
-                  <Briefcase className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">{check?.mandateTitle}</span>
-                </div>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">at {check?.companyName}</p>
+    <div className="flex flex-1 items-center justify-center bg-[#F6FBF8] px-4 py-10 sm:py-12 dark:bg-slate-950">
+      <div className="w-full max-w-[640px]">
+        <div className="rounded-[18px] border border-slate-200 bg-white p-6 shadow-[0_10px_30px_rgba(15,23,42,0.06)] sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+          <div className="space-y-5">
+            {/* Editorial heading */}
+            <div className="space-y-1.5">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                APPLICATION STATUS CHECK
               </div>
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+                How did things go with {check?.companyName}?
+              </h1>
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                Hi <strong className="font-semibold text-slate-900 dark:text-slate-200">{check?.candidateName}</strong>,
+                share a quick status update for{" "}
+                <strong className="font-semibold text-slate-900 dark:text-slate-200">{check?.mandateTitle}</strong>.
+                It takes 10 seconds and ensures talent scouts are fairly credited.
+              </p>
             </div>
 
-            {/* Response options */}
-            <div className="space-y-3 mb-6">
-              {responseOptions.map((option) => {
+            {/* Compact context bar */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#D5E5DB] bg-[#F6FBF8] px-4 py-3 text-xs text-slate-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#0E3F2B] dark:text-emerald-300">
+                <Building2 className="h-3.5 w-3.5 shrink-0" />
+                {check?.companyName}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Briefcase className="h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                {check?.mandateTitle}
+              </span>
+            </div>
+
+            {/* All 4 live status response options */}
+            <div className="space-y-2.5" role="radiogroup" aria-label="Application outcome">
+              {RESPONSE_OPTIONS.map((option) => {
                 const Icon = option.icon;
                 const isSelected = selectedResponse === option.value;
                 return (
                   <button
                     key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
                     onClick={() => setSelectedResponse(option.value)}
-                    className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 transition-all ${
-                      isSelected ? option.selectedColor : option.color + " hover:shadow-sm"
-                    }`}
-                  >
-                    <Icon className="h-5 w-5 shrink-0" />
-                    <div className="text-left">
-                      <p className="font-medium text-sm">{option.label}</p>
-                      <p className="text-xs opacity-70">{option.description}</p>
-                    </div>
-                    {isSelected && (
-                      <CheckCircle2 className="h-5 w-5 ml-auto text-current shrink-0" />
+                    className={cn(
+                      "flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-all",
+                      isSelected
+                        ? "border-emerald-700 bg-emerald-50 ring-1 ring-emerald-700/20 dark:border-emerald-500 dark:bg-emerald-950/40"
+                        : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-slate-700",
                     )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <Icon
+                        className={cn(
+                          "mt-0.5 h-4 w-4 shrink-0",
+                          isSelected
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-slate-400 dark:text-slate-500",
+                        )}
+                      />
+                      <div>
+                        <p
+                          className={cn(
+                            "text-sm leading-snug",
+                            isSelected
+                              ? "font-bold text-[#0E3F2B] dark:text-emerald-200"
+                              : "font-medium text-slate-900 dark:text-slate-100",
+                          )}
+                        >
+                          {option.label}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          {option.description}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={cn(
+                        "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors",
+                        isSelected
+                          ? "border-emerald-700 bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500"
+                          : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900",
+                      )}
+                    >
+                      {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                    </span>
                   </button>
                 );
               })}
@@ -250,25 +282,30 @@ export default function StatusCheckPage() {
 
             {/* Optional details */}
             {selectedResponse && (
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                  Any additional details? (optional)
+              <div>
+                <label
+                  htmlFor="status-check-details"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Any additional details? <span className="font-normal text-slate-400">(optional)</span>
                 </label>
                 <textarea
+                  id="status-check-details"
                   value={details}
                   onChange={(e) => setDetails(e.target.value)}
                   rows={2}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
-                  placeholder="e.g., joined on a specific date, salary details, etc."
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  placeholder="e.g., joined on a specific date, interview stage, etc."
                 />
               </div>
             )}
 
             {/* Submit */}
             <button
+              type="button"
               onClick={handleSubmit}
               disabled={!selectedResponse || submitting}
-              className="w-full py-3 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300 dark:hover:bg-emerald-600 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
             >
               {submitting ? (
                 <>
@@ -276,12 +313,12 @@ export default function StatusCheckPage() {
                   Submitting...
                 </>
               ) : (
-                "Submit Response"
+                "Confirm status →"
               )}
             </button>
 
-            <p className="text-xs text-slate-400 dark:text-slate-500 text-center mt-4">
-              Your response helps us ensure talent scouts are properly rewarded for connecting you with opportunities.
+            <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+              Your response helps us ensure talent scouts are properly credited for connecting you with opportunities.
             </p>
           </div>
         </div>
