@@ -135,6 +135,7 @@ export default function BgvDetailPage() {
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [regeneratingAi, setRegeneratingAi] = useState(false);
+  const [activeTab, setActiveTab] = useState("checks");
 
   async function regenerateSummary() {
     setRegeneratingAi(true);
@@ -222,22 +223,28 @@ export default function BgvDetailPage() {
     return <BrandLoader fullscreen={false} message="Loading background verification profile..." />;
   }
 
+  const clearedCount = data.checks.filter(
+    (c) => c.finding === "CLEAR" || c.finding === "OVERRIDDEN_CLEAR"
+  ).length;
+  const discrepancyCount = data.checks.filter(
+    (c) => c.finding === "DISCREPANCY" || c.status === "FAILED"
+  ).length;
+  const canRegenerateAi =
+    data.status !== "CANCELLED" &&
+    data.checks.length > 0 &&
+    data.checks.every((c) => c.status !== "QUEUED" && c.status !== "IN_PROGRESS");
+
   return (
-    <div className="mx-auto max-w-5xl">
-      <Link
-        href="/bgv"
-        className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:underline"
-      >
-        ← All BGV profiles
-      </Link>
-      <header className="mb-6 mt-2">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-          {data.candidate.name}
-        </h1>
-        <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-          {data.candidate.email} · vendor {data.vendor}
-        </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+    <div className="mx-auto max-w-6xl pb-8">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs mb-6">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <Link
+            href="/bgv"
+            className="text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-medium transition-colors"
+          >
+            ← All BGV profiles
+          </Link>
+          <span className="text-slate-300 dark:text-slate-700">·</span>
           <Badge variant={bgvStatusVariant[data.status] ?? "outline"}>
             {data.status.replace(/_/g, " ")}
           </Badge>
@@ -246,143 +253,247 @@ export default function BgvDetailPage() {
               {data.riskScore}
             </Badge>
           )}
-          {data.status === "CONSENT_PENDING" && data.consentToken && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                const url = `${window.location.origin}/bgv/consent/${data.consentToken}`;
-                navigator.clipboard?.writeText(url).catch(() => {});
-                toast.success("DPDP consent link copied");
-              }}
-            >
-              Copy Consent Link
-            </Button>
-          )}
-          {data.status !== "CANCELLED" && data.status !== "COMPLETED" && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 hover:bg-rose-50"
-              onClick={() => setCancelOpen(true)}
-              disabled={busy}
-            >
-              Cancel BGV
-            </Button>
+          <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+            {clearedCount} / {data.checks.length} checks clear
+          </span>
+          {discrepancyCount > 0 && (
+            <span className="inline-flex items-center rounded-full border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300 tabular-nums">
+              {discrepancyCount} attention needed
+            </span>
           )}
         </div>
-      </header>
 
-      <Tabs defaultValue="checks">
+        <header className="mt-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              {data.candidate.name}
+            </h1>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+              {data.candidate.email} · vendor {data.vendor}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canRegenerateAi && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={regenerateSummary}
+                disabled={regeneratingAi || busy}
+                className="border-purple-200 dark:border-purple-900/60 bg-purple-50/70 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 hover:bg-purple-100/70 dark:hover:bg-purple-900/50"
+              >
+                {regeneratingAi ? (
+                  <>
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    Regenerating...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="mr-1.5 h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                    Regenerate AI summary
+                  </>
+                )}
+              </Button>
+            )}
+            {data.status === "CONSENT_PENDING" && data.consentToken && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const url = `${window.location.origin}/bgv/consent/${data.consentToken}`;
+                  navigator.clipboard?.writeText(url).catch(() => {});
+                  toast.success("DPDP consent link copied");
+                }}
+              >
+                Copy Consent Link
+              </Button>
+            )}
+            {data.status !== "CANCELLED" && data.status !== "COMPLETED" && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                onClick={() => setCancelOpen(true)}
+                disabled={busy}
+              >
+                Cancel BGV
+              </Button>
+            )}
+          </div>
+        </header>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="checks">Checks</TabsTrigger>
-          <TabsTrigger value="ai">AI summary</TabsTrigger>
-          <TabsTrigger value="audit">Audit</TabsTrigger>
+          <TabsTrigger value="checks">
+            Verification checks ({data.checks.length})
+          </TabsTrigger>
+          <TabsTrigger value="ai">AI risk summary</TabsTrigger>
+          <TabsTrigger value="audit">Audit trail</TabsTrigger>
         </TabsList>
 
         <TabsContent value="checks">
-          <Card>
-            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle>Verification checks</CardTitle>
-              {data.checks.some((c) => c.status === "QUEUED" || c.status === "FAILED") && (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Vendor checks not yet dispatched or failed? Use <strong>Override</strong> to record manual verification results.
-                </p>
-              )}
-            </CardHeader>
-            <CardContent className="px-0 pb-0">
-              <DataTable className="rounded-none border-0 shadow-none">
-                <DataTableHeader>
-                  <tr>
-                    <DataTableHead>Type</DataTableHead>
-                    <DataTableHead>Status</DataTableHead>
-                    <DataTableHead>Finding</DataTableHead>
-                    <DataTableHead>Cost</DataTableHead>
-                    <DataTableHead>Actions</DataTableHead>
-                  </tr>
-                </DataTableHeader>
-                <DataTableBody>
-                  {data.checks.map((c) => (
-                    <DataTableRow key={c.id}>
-                      <DataTableCell className="font-medium text-slate-900 dark:text-slate-100">
-                        {c.type}
-                      </DataTableCell>
-                      <DataTableCell>
-                        <span>{c.status}</span>
-                        {c.failureReason && (
-                          <p className="mt-0.5 max-w-xs text-[11px] text-rose-600">
-                            {c.failureReason}
-                          </p>
-                        )}
-                      </DataTableCell>
-                      <DataTableCell>
-                        <Badge variant={findingVariant[c.finding] ?? "outline"}>
-                          {c.finding.replace(/_/g, " ")}
-                        </Badge>
-                      </DataTableCell>
-                      <DataTableCell>
-                        {c.costInPaise ? `₹${(c.costInPaise / 100).toFixed(2)}` : "—"}
-                      </DataTableCell>
-                      <DataTableCell>
-                        <div className="flex gap-2">
-                          {c.status === "FAILED" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => retry(c.id)}
-                              disabled={busy}
-                            >
-                              <RefreshCw className="h-3.5 w-3.5" /> Retry
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => override(c.id)}
-                            disabled={busy}
-                          >
-                            Override
-                          </Button>
-                          {c.reportUrl && (
-                            <a
-                              className="self-center text-xs text-emerald-700 dark:text-emerald-400 underline"
-                              href={c.reportUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Report
-                            </a>
-                          )}
-                        </div>
-                      </DataTableCell>
-                    </DataTableRow>
-                  ))}
-                </DataTableBody>
-              </DataTable>
-            </CardContent>
-          </Card>
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+            <Card>
+              <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <CardTitle>Verification checks</CardTitle>
+                {data.checks.some((c) => c.status === "QUEUED" || c.status === "FAILED") && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Vendor check pending or failed? Use <strong>HR override</strong> to record manual verification.
+                  </p>
+                )}
+              </CardHeader>
+              <CardContent className="px-0 pb-0">
+                <DataTable className="rounded-none border-0 shadow-none">
+                  <DataTableHeader>
+                    <tr>
+                      <DataTableHead>Check</DataTableHead>
+                      <DataTableHead>Status</DataTableHead>
+                      <DataTableHead>Finding</DataTableHead>
+                      <DataTableHead>Cost</DataTableHead>
+                      <DataTableHead>Actions</DataTableHead>
+                    </tr>
+                  </DataTableHeader>
+                  <DataTableBody>
+                    {data.checks.map((c) => {
+                      const needsAttention =
+                        c.finding === "DISCREPANCY" || c.status === "FAILED";
+                      return (
+                        <DataTableRow
+                          key={c.id}
+                          className={
+                            needsAttention
+                              ? "bg-rose-50/40 dark:bg-rose-950/20"
+                              : undefined
+                          }
+                        >
+                          <DataTableCell className="font-medium text-slate-900 dark:text-slate-100">
+                            {c.type}
+                          </DataTableCell>
+                          <DataTableCell>
+                            <span>{c.status}</span>
+                            {c.failureReason && (
+                              <p className="mt-0.5 max-w-xs text-[11px] text-rose-600 dark:text-rose-400">
+                                {c.failureReason}
+                              </p>
+                            )}
+                          </DataTableCell>
+                          <DataTableCell>
+                            <Badge variant={findingVariant[c.finding] ?? "outline"}>
+                              {c.finding.replace(/_/g, " ")}
+                            </Badge>
+                          </DataTableCell>
+                          <DataTableCell className="tabular-nums">
+                            {c.costInPaise ? `₹${(c.costInPaise / 100).toFixed(2)}` : "—"}
+                          </DataTableCell>
+                          <DataTableCell>
+                            <div className="flex flex-wrap gap-2">
+                              {c.status === "FAILED" && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => retry(c.id)}
+                                  disabled={busy}
+                                >
+                                  <RefreshCw className="h-3.5 w-3.5" /> Retry
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => override(c.id)}
+                                disabled={busy}
+                              >
+                                HR override
+                              </Button>
+                              {c.reportUrl && (
+                                <a
+                                  className="self-center text-xs font-medium text-emerald-700 dark:text-emerald-400 underline"
+                                  href={c.reportUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  Report
+                                </a>
+                              )}
+                            </div>
+                          </DataTableCell>
+                        </DataTableRow>
+                      );
+                    })}
+                  </DataTableBody>
+                </DataTable>
+              </CardContent>
+            </Card>
+
+            {/* Right Advisory Card (Advisory Only) */}
+            <Card className="border-purple-200/80 dark:border-purple-900/60 bg-purple-50/40 dark:bg-purple-950/20">
+              <CardHeader className="pb-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-purple-800 dark:text-purple-300">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    AI Summary
+                    {data.riskScore ? ` · ${data.riskScore.replace(/_/g, " ")}` : ""}
+                  </span>
+                  <span className="rounded-full border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                    Advisory only
+                  </span>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                {data.aiSummary ? (
+                  <>
+                    {data.aiSummary.overall_recommendation && (
+                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {data.aiSummary.overall_recommendation}
+                      </p>
+                    )}
+                    {data.aiSummary.executive_summary && (
+                      <p className="leading-relaxed text-slate-700 dark:text-slate-300">
+                        {data.aiSummary.executive_summary}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("ai")}
+                      className="text-xs font-semibold text-purple-700 dark:text-purple-300 hover:underline"
+                    >
+                      View full AI breakdown →
+                    </button>
+                  </>
+                ) : (
+                  <p className="leading-relaxed text-slate-600 dark:text-slate-400">
+                    AI advisory summary generates automatically once vendor checks finish, or record a manual HR override anytime.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="ai">
           <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-purple-600 to-purple-700">
-                  <Sparkles className="h-3.5 w-3.5 text-white" />
-                </div>
-                AI advisory (review only)
-              </CardTitle>
-              {data.status !== "CANCELLED" &&
-                data.checks.length > 0 &&
-                data.checks.every(
-                  (c) => c.status !== "QUEUED" && c.status !== "IN_PROGRESS"
-                ) && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <CardTitle className="flex items-center gap-2">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-purple-600 to-purple-700">
+                    <Sparkles className="h-3.5 w-3.5 text-white" />
+                  </div>
+                  AI advisory (review only)
+                </CardTitle>
+                <span className="rounded-full border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+                  Advisory only
+                </span>
+              </div>
+              {canRegenerateAi && (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     onClick={regenerateSummary}
                     disabled={regeneratingAi || busy}
+                    className="border-purple-200 dark:border-purple-900/60 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40"
                   >
                     {regeneratingAi ? (
                       <>
