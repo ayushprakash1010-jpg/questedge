@@ -237,14 +237,14 @@ export function DecisionModal({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white dark:bg-slate-900 shadow-2xl">
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               {decisionMade ? "Decision Recorded" : "Make Decision"}
             </h2>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {candidateName} &middot; {roleName}
             </p>
           </div>
@@ -252,7 +252,7 @@ export function DecisionModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="text-slate-400 hover:text-slate-600"
+            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
           >
             <X className="h-5 w-5" />
           </button>
@@ -262,13 +262,13 @@ export function DecisionModal({
           {!decisionMade ? (
             <div className="space-y-5">
               {error && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                <div className="rounded-lg border border-rose-200 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700">
                   {error}
                 </div>
               )}
               {/* Decision Toggle */}
               <div>
-                <label className="text-sm font-medium text-slate-700">Decision *</label>
+                <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Decision *</label>
                 <div className="mt-2 flex gap-3">
                   <button
                     onClick={() => setDecision("SELECTED")}
@@ -276,7 +276,7 @@ export function DecisionModal({
                       "flex flex-1 items-center justify-center gap-2 rounded-lg border-2 py-3 text-sm font-medium transition-all",
                       decision === "SELECTED"
                         ? "border-green-500 bg-green-50 text-green-700"
-                        : "border-slate-200 text-slate-500 hover:border-green-200"
+                        : "border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:border-green-200"
                     )}
                   >
                     <Check className="h-4 w-4" />
@@ -287,8 +287,8 @@ export function DecisionModal({
                     className={cn(
                       "flex flex-1 items-center justify-center gap-2 rounded-lg border-2 py-3 text-sm font-medium transition-all",
                       decision === "REJECTED"
-                        ? "border-red-500 bg-red-50 text-red-700"
-                        : "border-slate-200 text-slate-500 hover:border-red-200"
+                        ? "border-red-500 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400"
+                        : "border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:border-red-200"
                     )}
                   >
                     <Ban className="h-4 w-4" />
@@ -336,7 +336,7 @@ export function DecisionModal({
 
               {/* Decision Notes */}
               <div>
-                <label className="text-sm font-medium text-slate-700">Notes</label>
+                <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Notes</label>
                 <Textarea
                   className="mt-1"
                   placeholder="Decision notes (optional)..."
@@ -356,31 +356,31 @@ export function DecisionModal({
                     "text-sm px-3 py-1",
                     decision === "SELECTED"
                       ? "bg-green-50 text-green-700 border-green-200"
-                      : "bg-red-50 text-red-700 border-red-200"
+                      : "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200"
                   )}
                 >
                   {decision === "SELECTED" ? "Selected" : "Rejected"}
                 </Badge>
-                <span className="text-sm text-slate-500">Decision recorded</span>
+                <span className="text-sm text-slate-500 dark:text-slate-400">Decision recorded</span>
               </div>
 
               {/* Communication Preview */}
               {!commDraft ? (
-                <div className="flex items-center gap-2 text-sm text-slate-500">
+                <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Generating communication draft...
                 </div>
               ) : (
-                <Card className="border-slate-200">
+                <Card className="border-slate-200 dark:border-slate-800">
                   <CardContent className="py-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Mail className="h-4 w-4 text-slate-500" />
-                        <span className="text-sm font-medium text-slate-700">Email Preview</span>
+                        <Mail className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Email Preview</span>
                       </div>
                       <button
                         onClick={() => setEditingComm(!editingComm)}
-                        className="text-xs text-indigo-600 hover:underline flex items-center gap-1"
+                        className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1"
                       >
                         {editingComm ? <><Eye className="h-3 w-3" /> Preview</> : <><Edit3 className="h-3 w-3" /> Edit</>}
                       </button>
@@ -405,10 +405,10 @@ export function DecisionModal({
                         </div>
                       ) : (
                         <div>
-                          <p className="text-xs text-slate-500">Subject</p>
-                          <p className="text-sm font-medium text-slate-900">{commDraft.subject}</p>
-                          <p className="mt-3 text-xs text-slate-500">Body</p>
-                          <div className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+                          <p className="text-xs text-slate-500 dark:text-slate-400">Subject</p>
+                          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{commDraft.subject}</p>
+                          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Body</p>
+                          <div className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-slate-50 dark:bg-slate-950 p-3 text-sm text-slate-700 dark:text-slate-300">
                             {commDraft.body}
                           </div>
                         </div>
@@ -420,30 +420,30 @@ export function DecisionModal({
 
               {/* Formal Offer Creation when SELECTED */}
               {decision === "SELECTED" && (
-                <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-4 space-y-3">
+                <div className="rounded-lg border border-emerald-100 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/30 p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-indigo-950 flex items-center gap-1.5">
-                      <FileCheck className="h-4 w-4 text-indigo-600" />
+                    <span className="text-sm font-medium text-emerald-950 dark:text-emerald-100 flex items-center gap-1.5">
+                      <FileCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                       Formal Offer Letter
                     </span>
-                    <Link href="/offers/templates" className="text-xs text-indigo-600 hover:underline">
+                    <Link href="/offers/templates" className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline">
                       Templates
                     </Link>
                   </div>
                   {createdOfferId ? (
-                    <div className="flex items-center justify-between gap-2 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
+                    <div className="flex items-center justify-between gap-2 text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-md px-3 py-2">
                       <span>Draft offer created and ready for review.</span>
                       <Link
                         href={`/offers/${createdOfferId}`}
-                        className="inline-flex items-center gap-1 font-semibold text-emerald-700 underline"
+                        className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 underline"
                       >
                         Open Offer <ExternalLink className="h-3 w-3" />
                       </Link>
                     </div>
                   ) : templates.length === 0 ? (
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
                       Create an active offer template in{" "}
-                      <Link href="/offers/templates" className="font-medium text-indigo-600 underline">
+                      <Link href="/offers/templates" className="font-medium text-emerald-700 dark:text-emerald-400 underline">
                         Offer Templates
                       </Link>{" "}
                       before issuing a formal offer letter.
@@ -476,7 +476,7 @@ export function DecisionModal({
                         )}
                       </Button>
                       {!offerCtc && (
-                        <p className="text-[11px] text-amber-700">
+                        <p className="text-[11px] text-amber-700 dark:text-amber-400">
                           Offer CTC was not entered above. You can create a formal offer from{" "}
                           <Link href="/offers" className="underline font-medium">
                             Offers
@@ -490,7 +490,7 @@ export function DecisionModal({
               )}
 
               {approvalRequired && (
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 shrink-0 text-amber-600" />
                     <span>
@@ -503,7 +503,7 @@ export function DecisionModal({
                       variant="outline"
                       onClick={handleApproveDecision}
                       disabled={approving}
-                      className="shrink-0 border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+                      className="shrink-0 border-amber-300 bg-white dark:bg-slate-900 text-amber-900 hover:bg-amber-100"
                     >
                       {approving ? "Approving..." : "Approve"}
                     </Button>
@@ -516,7 +516,7 @@ export function DecisionModal({
         </div>
 
         {/* Sticky Footer Actions */}
-        <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50/70 px-6 py-4">
+        <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-6 py-4">
           {!decisionMade ? (
             <>
               <Button variant="outline" onClick={onClose}>

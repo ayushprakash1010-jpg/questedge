@@ -22,21 +22,21 @@ interface ExternalJobCardProps {
 
 function getSourceBadgeConfig(source: string): { bg: string; text: string; border: string; dot: string } {
   const configs: Record<string, { bg: string; text: string; border: string; dot: string }> = {
-    greenhouse: { bg: "bg-emerald-50/70", text: "text-emerald-700", border: "border-emerald-200/60", dot: "bg-emerald-500" },
-    lever: { bg: "bg-blue-50/70", text: "text-blue-700", border: "border-blue-200/60", dot: "bg-blue-500" },
-    ashby: { bg: "bg-purple-50/70", text: "text-purple-700", border: "border-purple-200/60", dot: "bg-purple-500" },
-    jobicy: { bg: "bg-amber-50/70", text: "text-amber-700", border: "border-amber-200/60", dot: "bg-amber-500" },
-    remotive: { bg: "bg-cyan-50/70", text: "text-cyan-700", border: "border-cyan-200/60", dot: "bg-cyan-500" },
+    greenhouse: { bg: "bg-emerald-50/70 dark:bg-emerald-950/40", text: "text-emerald-700 dark:text-emerald-400", border: "border-emerald-200/60 dark:border-emerald-800", dot: "bg-emerald-500" },
+    lever: { bg: "bg-teal-50/70 dark:bg-teal-950/40", text: "text-teal-800 dark:text-teal-300", border: "border-teal-200/60 dark:border-teal-800", dot: "bg-teal-600" },
+    ashby: { bg: "bg-amber-50/70 dark:bg-amber-950/40", text: "text-amber-800 dark:text-amber-300", border: "border-amber-200/60 dark:border-amber-800", dot: "bg-amber-500" },
+    jobicy: { bg: "bg-amber-50/70 dark:bg-amber-950/40", text: "text-amber-700 dark:text-amber-400", border: "border-amber-200/60 dark:border-amber-800", dot: "bg-amber-500" },
+    remotive: { bg: "bg-emerald-50/70 dark:bg-emerald-950/40", text: "text-emerald-800 dark:text-emerald-300", border: "border-emerald-200/60 dark:border-emerald-800", dot: "bg-emerald-600" },
     remoteok: { bg: "bg-orange-50/70", text: "text-orange-700", border: "border-orange-200/60", dot: "bg-orange-500" },
     careerjet: { bg: "bg-rose-50/70", text: "text-rose-700", border: "border-rose-200/60", dot: "bg-rose-500" },
-    jsearch: { bg: "bg-indigo-50/70", text: "text-indigo-700", border: "border-indigo-200/60", dot: "bg-indigo-500" },
+    jsearch: { bg: "bg-forest-50 dark:bg-emerald-950/40", text: "text-forest-900 dark:text-emerald-300", border: "border-forest-200 dark:border-emerald-800", dot: "bg-emerald-700" },
   };
-  return configs[source.toLowerCase()] || { bg: "bg-slate-50", text: "text-slate-700", border: "border-slate-200", dot: "bg-slate-400" };
+  return configs[source.toLowerCase()] || { bg: "bg-slate-50 dark:bg-slate-950", text: "text-slate-700 dark:text-slate-300", border: "border-slate-200 dark:border-slate-800", dot: "bg-slate-400" };
 }
 
 function getMatchScoreColor(score: number): string {
   if (score >= 80) return "from-emerald-500 to-green-500 text-white";
-  if (score >= 65) return "from-blue-500 to-indigo-500 text-white";
+  if (score >= 65) return "from-teal-600 to-emerald-700 text-white";
   return "from-amber-500 to-orange-500 text-white";
 }
 
@@ -131,7 +131,7 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
 
   return (
     <div
-      className="group relative flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs hover:shadow-xl hover:shadow-slate-200/50 hover:border-emerald-300/80 hover:-translate-y-1 transition-all duration-200 cursor-pointer"
+      className="group relative flex flex-col justify-between rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs hover:shadow-xl hover:shadow-slate-200/50 hover:border-emerald-300/80 hover:-translate-y-1 transition-all duration-200 cursor-pointer"
       onClick={() => onClick?.(job)}
     >
       {/* Match Score Badge */}
@@ -154,12 +154,12 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
             />
             <div className="min-w-0 flex-1">
               <h3
-                className="font-semibold text-slate-900 text-[15px] leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors"
+                className="font-semibold text-slate-900 dark:text-slate-100 text-[15px] leading-snug line-clamp-2 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors"
                 title={job.title}
               >
                 {job.title}
               </h3>
-              <p className="text-xs text-slate-500 truncate mt-0.5 font-medium">
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 font-medium">
                 {job.companyName}
               </p>
             </div>
@@ -173,8 +173,8 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
             }}
             className={`h-8 w-8 rounded-full flex items-center justify-center border transition-all shrink-0 ${
               isSaved
-                ? "bg-emerald-50 border-emerald-200 text-emerald-600 shadow-xs"
-                : "bg-slate-50/80 border-slate-200/60 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50/60 hover:border-emerald-200"
+                ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 shadow-xs"
+                : "bg-slate-50/80 dark:bg-slate-800/50 border-slate-200/60 dark:border-slate-800 text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/60 hover:border-emerald-200"
             }`}
             title={isSaved ? "Remove from saved" : "Save job"}
           >
@@ -189,8 +189,8 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
         {/* Metadata Badges: Location, Workplace, Employment */}
         <div className="flex flex-wrap items-center gap-1.5 mb-3">
           {displayLocation && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-sky-50 text-sky-700 border border-sky-200/70">
-              <MapPin className="h-3 w-3 text-sky-500" />
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200/70">
+              <MapPin className="h-3 w-3 text-teal-600 dark:text-teal-400" />
               {displayLocation === "IN" ? "India" : displayLocation === "US" ? "United States" : displayLocation}
             </span>
           )}
@@ -200,7 +200,7 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
                 isWorkplaceRemote
                   ? "bg-lime-50 text-lime-800 border-lime-200/70"
                   : job.workplaceType.toLowerCase() === "hybrid"
-                  ? "bg-amber-50 text-amber-700 border-amber-200/70"
+                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200/70"
                   : "bg-orange-50 text-orange-700 border-orange-200/70"
               }`}
             >
@@ -211,13 +211,13 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
             </span>
           )}
           {job.employmentType && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/70">
-              <Briefcase className="h-3 w-3 text-indigo-500" />
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/70">
+              <Briefcase className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
               {formatEmploymentType(job.employmentType)}
             </span>
           )}
           {job.requiredExperience && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-violet-50 text-violet-700 border border-violet-200/70">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200/70">
               <Clock className="h-3 w-3" />
               {job.requiredExperience} required
             </span>
@@ -226,11 +226,11 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
 
         {/* Salary Pill (if provided) */}
         {salary && (
-          <div className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50/80 border border-emerald-200/80 px-2.5 py-0.5 rounded-lg mb-3">
+          <div className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800 px-2.5 py-0.5 rounded-lg mb-3">
             <Banknote className="h-3 w-3" />
             {salary}
             {job.salaryPeriod && (
-              <span className="ml-0.5 font-medium text-emerald-600">per {job.salaryPeriod.toLowerCase()}</span>
+              <span className="ml-0.5 font-medium text-emerald-600 dark:text-emerald-400">per {job.salaryPeriod.toLowerCase()}</span>
             )}
           </div>
         )}
@@ -245,8 +245,8 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
                   key={skill}
                   className={`px-2.5 py-0.5 text-[11px] rounded-lg font-medium border transition-colors ${
                     isMatch
-                      ? "bg-teal-100 text-teal-800 border-teal-300/80 shadow-2xs"
-                      : "bg-teal-50 text-teal-700 border-teal-200/70"
+                      ? "bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 border-teal-300/80 shadow-2xs"
+                      : "bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-200/70"
                   }`}
                 >
                   {skill}
@@ -254,7 +254,7 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
               );
             })}
             {job.extractedSkills.length > 5 && (
-              <span className="px-2 py-0.5 text-[11px] font-semibold rounded-lg bg-teal-50 text-teal-600 border border-teal-200/70">
+              <span className="px-2 py-0.5 text-[11px] font-semibold rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 border border-teal-200/70">
                 +{job.extractedSkills.length - 5}
               </span>
             )}
@@ -263,14 +263,14 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
 
         {/* Description Snippet */}
         {cleanSnippetText(job.descriptionSnippet) && (
-          <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 mb-4 group-hover:text-slate-600 transition-colors">
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 mb-4 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors">
             {cleanSnippetText(job.descriptionSnippet)}
           </p>
         )}
       </div>
 
       {/* Footer */}
-      <div className="mt-auto flex items-center justify-between pt-3 border-t border-slate-100">
+      <div className="mt-auto flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2">
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-md border ${sourceConfig.bg} ${sourceConfig.text} ${sourceConfig.border}`}
@@ -279,7 +279,7 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
             via {job.sourceName.charAt(0).toUpperCase() + job.sourceName.slice(1)}
           </span>
           {postingFreshness && (
-            <span className="flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+            <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 font-medium">
               <Clock className="h-3 w-3" />
               {postingFreshness}
             </span>
@@ -291,7 +291,7 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
             event.stopPropagation();
             onClick?.(job);
           }}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 transition-colors hover:bg-emerald-100 dark:hover:bg-emerald-900/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           aria-label={`View ${job.title} at ${job.companyName}`}
         >
           View Job

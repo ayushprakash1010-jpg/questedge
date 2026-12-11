@@ -57,28 +57,28 @@ interface AiScore {
 
 const recommendationColors: Record<string, string> = {
   STRONG_YES: "bg-green-100 text-green-700",
-  YES: "bg-emerald-50 text-emerald-700",
-  NEUTRAL: "bg-slate-100 text-slate-700",
+  YES: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400",
+  NEUTRAL: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300",
   NO: "bg-orange-50 text-orange-700",
-  STRONG_NO: "bg-red-100 text-red-700",
+  STRONG_NO: "bg-red-100 text-red-700 dark:text-red-400",
 };
 
 const categoryColors: Record<string, string> = {
-  TECHNICAL: "bg-blue-50 text-blue-700",
-  LEADERSHIP: "bg-purple-50 text-purple-700",
+  TECHNICAL: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300",
+  LEADERSHIP: "bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300",
   BEHAVIOURAL: "bg-green-50 text-green-700",
-  COMMUNICATION: "bg-amber-50 text-amber-700",
-  DOMAIN: "bg-cyan-50 text-cyan-700",
-  technical: "bg-blue-50 text-blue-700",
-  leadership: "bg-purple-50 text-purple-700",
+  COMMUNICATION: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400",
+  DOMAIN: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400",
+  technical: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300",
+  leadership: "bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300",
   behavioural: "bg-green-50 text-green-700",
-  communication: "bg-amber-50 text-amber-700",
+  communication: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400",
 };
 
 function scoreColor(score: number): string {
   if (score >= 80) return "text-green-600";
   if (score >= 60) return "text-amber-600";
-  return "text-red-600";
+  return "text-red-600 dark:text-red-400";
 }
 
 export function FeedbackDisplay({
@@ -189,7 +189,7 @@ export function FeedbackDisplay({
   if (loading) {
     return (
       <div className="flex h-32 items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent" />
       </div>
     );
   }
@@ -202,20 +202,20 @@ export function FeedbackDisplay({
   return (
     <div className="space-y-6">
       {/* Feedback List */}
-      <Card className="border-slate-200">
+      <Card className="border-slate-200 dark:border-slate-800">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <MessageSquare className="h-4 w-4 text-indigo-600" />
+            <MessageSquare className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
             Interview Feedback ({submittedCount} submitted)
           </CardTitle>
         </CardHeader>
         <CardContent>
           {groups.length === 0 ? (
-            <p className="text-sm text-slate-400">No feedback submitted yet</p>
+            <p className="text-sm text-slate-400 dark:text-slate-500">No feedback submitted yet</p>
           ) : (
             <div className="space-y-3">
               {groups.map((group) => (
-                <div key={group.stage.id} className="rounded-lg border border-slate-100">
+                <div key={group.stage.id} className="rounded-lg border border-slate-100 dark:border-slate-800">
                   <button
                     onClick={() =>
                       setExpandedStage(expandedStage === group.stage.id ? null : group.stage.id)
@@ -223,28 +223,28 @@ export function FeedbackDisplay({
                     className="flex w-full items-center justify-between p-3"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-slate-900">{group.stage.name}</span>
+                      <span className="text-sm font-medium text-slate-900 dark:text-slate-100">{group.stage.name}</span>
                       <Badge variant="outline" className="text-xs">
                         {group.feedbacks.filter((f) => f.isSubmitted).length}/{group.feedbacks.length}
                       </Badge>
                     </div>
                     {expandedStage === group.stage.id ? (
-                      <ChevronUp className="h-4 w-4 text-slate-400" />
+                      <ChevronUp className="h-4 w-4 text-slate-400 dark:text-slate-500" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 text-slate-400" />
+                      <ChevronDown className="h-4 w-4 text-slate-400 dark:text-slate-500" />
                     )}
                   </button>
 
                   {expandedStage === group.stage.id && (
-                    <div className="space-y-2 border-t border-slate-100 p-3">
+                    <div className="space-y-2 border-t border-slate-100 dark:border-slate-800 p-3">
                       {group.feedbacks.map((fb) => (
                         <div
                           key={fb.id}
-                          className="rounded-lg border border-slate-50 bg-slate-50 p-3"
+                          className="rounded-lg border border-slate-50 bg-slate-50 dark:bg-slate-950 p-3"
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium text-slate-900">
+                              <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
                                 {fb.interviewer.name}
                               </span>
                               {!fb.isSubmitted && (
@@ -281,7 +281,7 @@ export function FeedbackDisplay({
                             onClick={() =>
                               setExpandedFeedback(expandedFeedback === fb.id ? null : fb.id)
                             }
-                            className="mt-1 text-xs text-indigo-600 hover:underline"
+                            className="mt-1 text-xs text-emerald-700 dark:text-emerald-400 hover:underline"
                           >
                             {expandedFeedback === fb.id ? "Show less" : "Show details"}
                           </button>
@@ -291,42 +291,42 @@ export function FeedbackDisplay({
                               {fb.strengths && (
                                 <div>
                                   <p className="text-xs font-medium text-green-700">Strengths</p>
-                                  <p className="mt-0.5 text-xs text-slate-600">{fb.strengths}</p>
+                                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{fb.strengths}</p>
                                 </div>
                               )}
                               {fb.concerns && (
                                 <div>
-                                  <p className="text-xs font-medium text-red-700">Concerns</p>
-                                  <p className="mt-0.5 text-xs text-slate-600">{fb.concerns}</p>
+                                  <p className="text-xs font-medium text-red-700 dark:text-red-400">Concerns</p>
+                                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{fb.concerns}</p>
                                 </div>
                               )}
                               {fb.qualitativeNotes && (
                                 <div>
-                                  <p className="text-xs font-medium text-slate-700">Notes</p>
-                                  <p className="mt-0.5 text-xs text-slate-600">{fb.qualitativeNotes}</p>
+                                  <p className="text-xs font-medium text-slate-700 dark:text-slate-300">Notes</p>
+                                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{fb.qualitativeNotes}</p>
                                 </div>
                               )}
                               {fb.skillRatings.length > 0 && (
                                 <div>
-                                  <p className="text-xs font-medium text-slate-700">Skill Ratings</p>
+                                  <p className="text-xs font-medium text-slate-700 dark:text-slate-300">Skill Ratings</p>
                                   <div className="mt-1 space-y-1">
                                     {fb.skillRatings.map((sr) => (
                                       <div
                                         key={sr.skill.id}
                                         className="flex items-center justify-between text-xs"
                                       >
-                                        <span className="text-slate-600">{sr.skill.name}</span>
+                                        <span className="text-slate-600 dark:text-slate-400">{sr.skill.name}</span>
                                         <div className="flex items-center gap-1">
                                           {[1, 2, 3, 4, 5].map((n) => (
                                             <div
                                               key={n}
                                               className={cn(
                                                 "h-1.5 w-1.5 rounded-full",
-                                                sr.rating >= n ? "bg-indigo-600" : "bg-slate-200"
+                                                sr.rating >= n ? "bg-emerald-700" : "bg-slate-200 dark:bg-slate-700"
                                               )}
                                             />
                                           ))}
-                                          <span className="ml-1 text-slate-500">{sr.rating}/5</span>
+                                          <span className="ml-1 text-slate-500 dark:text-slate-400">{sr.rating}/5</span>
                                         </div>
                                       </div>
                                     ))}
@@ -334,7 +334,7 @@ export function FeedbackDisplay({
                                 </div>
                               )}
                               {fb.durationMinutes && (
-                                <p className="text-xs text-slate-400">
+                                <p className="text-xs text-slate-400 dark:text-slate-500">
                                   Duration: {fb.durationMinutes} minutes
                                 </p>
                               )}
@@ -352,11 +352,11 @@ export function FeedbackDisplay({
       </Card>
 
       {/* AI Summary */}
-      <Card className="border-slate-200">
+      <Card className="border-slate-200 dark:border-slate-800">
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Brain className="h-4 w-4 text-purple-600" />
+              <Brain className="h-4 w-4 text-purple-600 dark:text-purple-400" />
               AI Summary
             </CardTitle>
             {submittedCount > 0 && (
@@ -374,7 +374,7 @@ export function FeedbackDisplay({
         </CardHeader>
         <CardContent>
           {!summary ? (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-slate-400 dark:text-slate-500">
               {submittedCount === 0
                 ? "Submit feedback first to generate an AI summary"
                 : "Click Generate Summary to create an AI-powered assessment"}
@@ -382,7 +382,7 @@ export function FeedbackDisplay({
           ) : (
             <div className="space-y-4">
               <div>
-                <p className="text-sm text-slate-900">{summary.overallAssessment}</p>
+                <p className="text-sm text-slate-900 dark:text-slate-100">{summary.overallAssessment}</p>
               </div>
 
               <div className="flex gap-2">
@@ -394,8 +394,8 @@ export function FeedbackDisplay({
                       summary.recommendation === "hire"
                         ? "bg-green-50 text-green-700"
                         : summary.recommendation === "conditional_hire"
-                          ? "bg-amber-50 text-amber-700"
-                          : "bg-red-50 text-red-700"
+                          ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400"
+                          : "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400"
                     )}
                   >
                     {summary.recommendation.replace(/_/g, " ").toUpperCase()}
@@ -413,7 +413,7 @@ export function FeedbackDisplay({
                   <p className="text-xs font-medium text-green-700">Key Strengths</p>
                   <ul className="mt-1 space-y-1">
                     {summary.keyStrengths.map((s, i) => (
-                      <li key={i} className="flex gap-1.5 text-xs text-slate-600">
+                      <li key={i} className="flex gap-1.5 text-xs text-slate-600 dark:text-slate-400">
                         <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-green-500" />
                         {s}
                       </li>
@@ -424,10 +424,10 @@ export function FeedbackDisplay({
 
               {(summary.areasOfConcern?.length ?? 0) > 0 && (
                 <div>
-                  <p className="text-xs font-medium text-red-700">Areas of Concern</p>
+                  <p className="text-xs font-medium text-red-700 dark:text-red-400">Areas of Concern</p>
                   <ul className="mt-1 space-y-1">
                     {summary.areasOfConcern.map((c, i) => (
-                      <li key={i} className="flex gap-1.5 text-xs text-slate-600">
+                      <li key={i} className="flex gap-1.5 text-xs text-slate-600 dark:text-slate-400">
                         <XCircle className="mt-0.5 h-3 w-3 shrink-0 text-red-500" />
                         {c}
                       </li>
@@ -438,10 +438,10 @@ export function FeedbackDisplay({
 
               {(summary.riskFactors?.length ?? 0) > 0 && (
                 <div>
-                  <p className="text-xs font-medium text-amber-700">Risk Factors</p>
+                  <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Risk Factors</p>
                   <ul className="mt-1 space-y-1">
                     {summary.riskFactors.map((r, i) => (
-                      <li key={i} className="flex gap-1.5 text-xs text-slate-600">
+                      <li key={i} className="flex gap-1.5 text-xs text-slate-600 dark:text-slate-400">
                         <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-500" />
                         {r}
                       </li>
@@ -455,7 +455,7 @@ export function FeedbackDisplay({
       </Card>
 
       {/* AI Score */}
-      <Card className="border-slate-200">
+      <Card className="border-slate-200 dark:border-slate-800">
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2 text-base">
@@ -477,7 +477,7 @@ export function FeedbackDisplay({
         </CardHeader>
         <CardContent>
           {!score && !totalScore ? (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-slate-400 dark:text-slate-500">
               {submittedCount === 0
                 ? "Submit feedback first to generate a score"
                 : "Click Generate Score to calculate an AI-powered candidate score"}
@@ -489,7 +489,7 @@ export function FeedbackDisplay({
                   {Math.round(score.score)}
                 </span>
                 <div>
-                  <p className="text-sm text-slate-600">out of 100</p>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">out of 100</p>
                   {score.confidence && (
                     <Badge variant="outline" className="text-xs">
                       Confidence: {score.confidence}
@@ -503,16 +503,16 @@ export function FeedbackDisplay({
                   {score.breakdown.map((b, idx) => (
                     <div key={`${b.category}-${idx}`}>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-700 capitalize">{b.category}</span>
-                        <span className="text-slate-500">
+                        <span className="font-medium text-slate-700 dark:text-slate-300 capitalize">{b.category}</span>
+                        <span className="text-slate-500 dark:text-slate-400">
                           {Number(b.score ?? 0).toFixed(1)}/5 ({b.weight ?? 0}%)
                         </span>
                       </div>
-                      <div className="mt-1 h-2 rounded-full bg-slate-100">
+                      <div className="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800">
                         <div
                           className={cn(
                             "h-2 rounded-full",
-                            categoryColors[b.category] ? "bg-indigo-500" : "bg-indigo-500"
+                            "bg-emerald-600"
                           )}
                           style={{
                             width: `${Math.min(100, Math.max(0, (Number(b.score ?? 0) / 5) * 100))}%`,
@@ -525,7 +525,7 @@ export function FeedbackDisplay({
               )}
 
               {(score as any).reasoning && (
-                <p className="text-xs text-slate-600 leading-relaxed">{(score as any).reasoning}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{(score as any).reasoning}</p>
               )}
 
               {(score.keyFactors?.length ?? 0) > 0 && (
@@ -543,7 +543,7 @@ export function FeedbackDisplay({
               <span className={cn("text-3xl font-bold", scoreColor(Number(totalScore)))}>
                 {Math.round(Number(totalScore))}
               </span>
-              <p className="text-sm text-slate-500">out of 100</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">out of 100</p>
             </div>
           )}
         </CardContent>

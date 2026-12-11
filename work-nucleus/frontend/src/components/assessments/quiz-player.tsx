@@ -116,9 +116,9 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
 
   if (!currentQuestion) {
     return (
-      <div className="p-8 text-center bg-white rounded-xl border border-slate-200">
+      <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
         <AlertCircle className="h-8 w-8 text-amber-500 mx-auto mb-2" />
-        <p className="text-slate-600">No questions available in this assessment.</p>
+        <p className="text-slate-600 dark:text-slate-400">No questions available in this assessment.</p>
       </div>
     );
   }
@@ -130,18 +130,18 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
     <div className="max-w-6xl mx-auto px-4 py-6">
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Main Question Panel (3 cols) */}
-        <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 flex flex-col justify-between min-h-[540px]">
+        <div className="lg:col-span-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 sm:p-8 flex flex-col justify-between min-h-[540px]">
           <div>
             {/* Header / Badges */}
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-6">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
+                <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-900/60">
                   Question {currentIndex + 1} of {questions.length}
                 </span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                   {currentQuestion.type.replace("_", " ")}
                 </span>
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   ({currentQuestion.points} {currentQuestion.points === 1 ? "pt" : "pts"})
                 </span>
               </div>
@@ -150,8 +150,8 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
                 onClick={() => toggleFlag(currentQuestion.id)}
                 className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors ${
                   flagged[currentQuestion.id]
-                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                    : "text-slate-500 border-slate-200 hover:bg-slate-50"
+                    ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                    : "text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
                 }`}
               >
                 <Flag className={`h-3.5 w-3.5 ${flagged[currentQuestion.id] ? "fill-amber-500 text-amber-500" : ""}`} />
@@ -161,11 +161,11 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
 
             {/* Question Text */}
             <div className="mb-8">
-              <h3 className="text-base sm:text-lg font-semibold text-slate-800 leading-relaxed">
+              <h3 className="text-base sm:text-lg font-semibold text-slate-800 dark:text-slate-200 leading-relaxed">
                 {currentQuestion.text}
               </h3>
               {currentQuestion.category && (
-                <p className="text-xs text-slate-400 mt-2 font-medium">Topic: {currentQuestion.category}</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-2 font-medium">Topic: {currentQuestion.category}</p>
               )}
             </div>
 
@@ -182,20 +182,20 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
                       onClick={() => handleOptionSelect(opt.id)}
                       className={`flex items-center gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
                         isSelected
-                          ? "border-indigo-600 bg-indigo-50/50 shadow-sm"
-                          : "border-slate-200 hover:border-slate-300 bg-white"
+                          ? "border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/30 shadow-sm"
+                          : "border-slate-200 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-900"
                       }`}
                     >
                       <div
                         className={`h-7 w-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 transition-colors ${
                           isSelected
-                            ? "bg-indigo-600 text-white"
-                            : "bg-slate-100 text-slate-600"
+                            ? "bg-emerald-700 text-white"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                         }`}
                       >
                         {letter}
                       </div>
-                      <span className="text-sm font-medium text-slate-700 leading-normal flex-1">
+                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300 leading-normal flex-1">
                         {opt.text}
                       </span>
                     </div>
@@ -204,7 +204,7 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
               </div>
             ) : (
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-2">
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
                   Type your detailed response below:
                 </label>
                 <textarea
@@ -212,18 +212,18 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
                   value={currentTextAnswer}
                   onChange={(e) => handleTextAnswerChange(e.target.value)}
                   placeholder="Explain your approach, thoughts, and reasoning..."
-                  className="w-full rounded-xl border border-slate-200 p-4 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
             )}
           </div>
 
           {/* Navigation Controls */}
-          <div className="flex items-center justify-between pt-6 border-t border-slate-100 mt-8">
+          <div className="flex items-center justify-between pt-6 border-t border-slate-100 dark:border-slate-800 mt-8">
             <button
               onClick={handlePrev}
               disabled={currentIndex === 0}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
             >
               <ChevronLeft className="h-4 w-4" />
               Previous
@@ -232,7 +232,7 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
             {currentIndex < questions.length - 1 ? (
               <button
                 onClick={handleNext}
-                className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors"
+                className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 shadow-sm transition-colors"
               >
                 Next
                 <ChevronRight className="h-4 w-4" />
@@ -251,8 +251,8 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
 
         {/* Side Palette (1 col) */}
         <div className="lg:col-span-1 space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
               Questions Overview
             </h4>
 
@@ -264,10 +264,10 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
                   (answers[q.id]?.textAnswer?.trim()?.length || 0) > 0;
                 const isFlagged = flagged[q.id];
 
-                let bgClass = "bg-slate-100 text-slate-600 border-slate-200";
+                let bgClass = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800";
                 if (isAnswered) bgClass = "bg-emerald-500 text-white border-emerald-600";
                 if (isFlagged) bgClass = "bg-amber-400 text-white border-amber-500";
-                if (isCurrent) bgClass = "ring-2 ring-indigo-600 ring-offset-2 font-bold " + bgClass;
+                if (isCurrent) bgClass = "ring-2 ring-emerald-700 ring-offset-2 font-bold " + bgClass;
 
                 return (
                   <button
@@ -282,7 +282,7 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
             </div>
 
             {/* Legend */}
-            <div className="space-y-2 pt-3 border-t border-slate-100 text-xs text-slate-500">
+            <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
               <div className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded-full bg-emerald-500 shrink-0" />
                 <span>Answered ({answeredCount})</span>
@@ -292,14 +292,14 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
                 <span>Flagged ({Object.values(flagged).filter(Boolean).length})</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-slate-200 shrink-0" />
+                <span className="h-3 w-3 rounded-full bg-slate-200 dark:bg-slate-700 shrink-0" />
                 <span>Unattempted ({questions.length - answeredCount})</span>
               </div>
             </div>
 
             <button
               onClick={() => setShowConfirmModal(true)}
-              className="w-full mt-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+              className="w-full mt-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm"
             >
               <CheckCircle2 className="h-4 w-4" />
               Submit Assessment
@@ -311,16 +311,16 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
       {/* Confirmation Modal */}
       {showConfirmModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-            <h3 className="font-bold text-slate-900 text-lg mb-2">Ready to submit your assessment?</h3>
-            <p className="text-sm text-slate-600 mb-4">
-              You have answered <span className="font-bold text-indigo-600">{answeredCount}</span> out of{" "}
-              <span className="font-bold text-slate-800">{questions.length}</span> questions.
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg mb-2">Ready to submit your assessment?</h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
+              You have answered <span className="font-bold text-emerald-700 dark:text-emerald-400">{answeredCount}</span> out of{" "}
+              <span className="font-bold text-slate-800 dark:text-slate-200">{questions.length}</span> questions.
               Once submitted, you cannot change your answers.
             </p>
 
             {questions.length - answeredCount > 0 && (
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl mb-5 text-xs text-amber-800 flex items-center gap-2">
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl mb-5 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
                 <span>You still have {questions.length - answeredCount} unanswered questions!</span>
               </div>
@@ -329,14 +329,14 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
             <div className="flex items-center justify-end gap-3">
               <button
                 onClick={() => setShowConfirmModal(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 Keep Reviewing
               </button>
               <button
                 onClick={handleSubmitAttempt}
                 disabled={isSubmitting}
-                className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors disabled:opacity-50"
+                className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-sm transition-colors disabled:opacity-50"
               >
                 {isSubmitting ? "Submitting..." : "Confirm & Submit"}
               </button>

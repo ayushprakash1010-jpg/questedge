@@ -149,7 +149,7 @@ export function AntiCheatWrapper({
   };
 
   return (
-    <div className="relative min-h-screen bg-slate-50 select-none">
+    <div className="relative min-h-screen bg-slate-50 dark:bg-slate-950 select-none">
       {/* Top Warning Banner if any flags */}
       {(tabSwitches > 0 || fullscreenExits > 0) && (
         <div className="bg-amber-500 text-white px-4 py-1.5 text-xs font-medium flex items-center justify-between shadow-sm sticky top-0 z-50">
@@ -172,18 +172,18 @@ export function AntiCheatWrapper({
       {/* Warning Modal Alert */}
       {showWarning && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-amber-200">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-amber-200 dark:border-amber-800">
             <div className="flex items-center gap-3 text-amber-600 mb-3">
-              <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center shrink-0">
                 <AlertTriangle className="h-5 w-5 text-amber-600" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-lg">Anti-Cheat Alert</h3>
-                <p className="text-xs text-slate-500">Activity logged by QuestEdge proctoring</p>
+                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg">Anti-Cheat Alert</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Activity logged by QuestEdge proctoring</p>
               </div>
             </div>
 
-            <p className="text-sm text-slate-700 mb-5 leading-relaxed bg-amber-50 p-3 rounded-lg border border-amber-100">
+            <p className="text-sm text-slate-700 dark:text-slate-300 mb-5 leading-relaxed bg-amber-50 dark:bg-amber-950/40 p-3 rounded-lg border border-amber-100">
               {warningMessage}
             </p>
 
@@ -193,7 +193,7 @@ export function AntiCheatWrapper({
                   setShowWarning(false);
                   requestFullscreen();
                 }}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-xl text-sm transition-colors shadow-sm"
+                className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-2 px-4 rounded-xl text-sm transition-colors shadow-sm"
               >
                 I Understand & Continue Test
               </button>

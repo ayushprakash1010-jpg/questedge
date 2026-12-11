@@ -77,7 +77,7 @@ export default function CandidateCodePage() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-4 text-white">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-500 mb-3" />
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-600 dark:text-emerald-400 mb-3" />
         <p className="text-sm font-medium text-slate-300">Loading Monaco Code Sandbox...</p>
       </div>
     );
