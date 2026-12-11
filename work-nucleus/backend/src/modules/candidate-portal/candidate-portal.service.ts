@@ -286,7 +286,7 @@ export class CandidatePortalService {
             emailVerified,
           );
 
-          return this.prisma.candidateProfile.update({
+          const relinked = await this.prisma.candidateProfile.update({
             where: { id: fallback.id },
             data: {
               auth0Sub,
@@ -296,6 +296,8 @@ export class CandidatePortalService {
               isProfileComplete: this.isProfileComplete(dto),
             },
           });
+          if (auth0Sub) Auth0JwtStrategy.invalidateCache(auth0Sub);
+          return relinked;
         }
       }
       throw err;
@@ -565,7 +567,16 @@ export class CandidatePortalService {
       profile.resumeUrl.startsWith('resumes/') &&
       !profile.resumeUrl.includes('..')
     ) {
-      await this.fileUpload?.deleteFile(profile.resumeUrl).catch(() => undefined);
+      const sharedRecruiterCount = this.prisma.recruiterProfile?.count
+        ? await this.prisma.recruiterProfile
+            .count({ where: { resumeUrl: profile.resumeUrl } })
+            .catch(() => 0)
+        : 0;
+      if (sharedRecruiterCount === 0) {
+        await this.fileUpload
+          ?.deleteFile(profile.resumeUrl)
+          .catch(() => undefined);
+      }
     }
 
     await this.prisma.candidateProfile.update({

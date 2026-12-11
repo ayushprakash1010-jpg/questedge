@@ -18,6 +18,7 @@ import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
+import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 
 export interface RecruiterDashboard {
   profile: RecruiterProfile;
@@ -74,11 +75,25 @@ export function calculateReputationTier(
 
 @Injectable()
 export class RecruiterService {
+  private readonly pendingResumeEvals = new BoundedTtlMap<
+    string,
+    Prisma.InputJsonValue
+  >(1000, 30 * 60 * 1000);
+
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly aiScreening?: AiScreeningService,
     @Optional() private readonly fileUpload?: FileUploadService,
   ) {}
+
+  consumePendingResumeEval(auth0Sub?: string): Prisma.InputJsonValue | undefined {
+    if (!auth0Sub) return undefined;
+    const cached = this.pendingResumeEvals.get(auth0Sub);
+    if (cached !== undefined) {
+      this.pendingResumeEvals.delete(auth0Sub);
+    }
+    return cached;
+  }
 
   private sanitizeAiResumeEval(
     raw: unknown,
@@ -226,7 +241,7 @@ export class RecruiterService {
     const profile = await this.findById(recruiterId);
     const sanitizedEval = this.sanitizeAiResumeEval(dto.aiResumeEval);
 
-    return this.prisma.recruiterProfile.update({
+    const updated = await this.prisma.recruiterProfile.update({
       where: { id: profile.id },
       data: {
         name: dto.name,
@@ -241,24 +256,34 @@ export class RecruiterService {
         ...(sanitizedEval ? { aiResumeEval: sanitizedEval } : {}),
       },
     });
+    if (profile.auth0Sub) {
+      Auth0JwtStrategy.invalidateCache(profile.auth0Sub);
+    }
+    return updated;
   }
 
-  async analyzeResume(text: string) {
-    if (this.aiScreening) {
-      return this.aiScreening.analyzeRecruiterResume(text);
+  async analyzeResume(text: string, auth0Sub?: string) {
+    const analysis = this.aiScreening
+      ? await this.aiScreening.analyzeRecruiterResume(text)
+      : {
+          parsedProfile: {},
+          scoutEvaluation: {
+            readinessScore: 60,
+            domainFocus: 'General Talent & Referral Network',
+            suggestedNiches: [],
+            strengths: ['Resume uploaded for Talent Scout onboarding'],
+            summary: 'Resume processed for Talent Scout setup.',
+            evaluatedAt: new Date().toISOString(),
+            isAiGenerated: false,
+          },
+        };
+    if (auth0Sub && analysis?.scoutEvaluation) {
+      const sanitized = this.sanitizeAiResumeEval(analysis.scoutEvaluation);
+      if (sanitized) {
+        this.pendingResumeEvals.set(auth0Sub, sanitized);
+      }
     }
-    return {
-      parsedProfile: {},
-      scoutEvaluation: {
-        readinessScore: 60,
-        domainFocus: 'General Talent & Referral Network',
-        suggestedNiches: [],
-        strengths: ['Resume uploaded for Talent Scout onboarding'],
-        summary: 'Resume processed for Talent Scout setup.',
-        evaluatedAt: new Date().toISOString(),
-        isAiGenerated: false,
-      },
-    };
+    return analysis;
   }
 
   async uploadMyResume(
@@ -322,9 +347,15 @@ export class RecruiterService {
     const cleanName = (profile.name || 'Scout')
       .trim()
       .replace(/[^a-zA-Z0-9_-]/g, '_');
+    const lowerKey = profile.resumeUrl.toLowerCase();
+    const ext = lowerKey.endsWith('.docx')
+      ? 'docx'
+      : lowerKey.endsWith('.doc')
+        ? 'doc'
+        : 'pdf';
     const url = await this.fileUpload.getPresignedUrl(
       profile.resumeUrl,
-      `${cleanName}_Resume.pdf`,
+      `${cleanName}_Resume.${ext}`,
     );
     return { url, expiresInSeconds: 3600 };
   }
@@ -979,7 +1010,10 @@ export class RecruiterService {
   /**
    * Get recruiter's public trust profile with score and verification status.
    */
-  async getTrustProfile(recruiterId: string) {
+  async getTrustProfile(
+    recruiterId: string,
+    options?: { includeResumeEval?: boolean },
+  ) {
     const raw = await this.findById(recruiterId);
     recruiterId = raw.id;
 
@@ -1019,10 +1053,14 @@ export class RecruiterService {
       },
     });
 
+    const { resumeUrl, aiResumeEval, ...safeProfile } = profile;
+
     return {
-      ...profile,
-      hasResume: Boolean(profile.resumeUrl),
-      aiResumeEval: profile.aiResumeEval ?? null,
+      ...safeProfile,
+      hasResume: Boolean(resumeUrl),
+      ...(options?.includeResumeEval
+        ? { aiResumeEval: aiResumeEval ?? null }
+        : {}),
       trustScore: trustScore.score,
       trustTier: trustScore.tier,
       trustBreakdown: trustScore.breakdown,

@@ -416,6 +416,13 @@ export class AiMatchingService {
     };
   }
 
+  private sanitizePromptValue(value: unknown, maxLen = 2000): string {
+    return String(value ?? '')
+      .replace(/<\/?(?:candidate_profile|mandate_requirements|recruiter_resume|candidate_resume)[^>]*>/gi, '')
+      .trim()
+      .slice(0, maxLen);
+  }
+
   private extractResumeSkillEvidence(candidate: any): string[] {
     const baseSkills = this.extractSkillsArray(candidate.skills);
     const seen = new Set(baseSkills.map((s) => this.normalizeSkill(s)));
@@ -612,19 +619,29 @@ export class AiMatchingService {
       this.fileUpload &&
       typeof candidate.resumeUrl === 'string' &&
       candidate.resumeUrl.startsWith('resumes/') &&
-      !candidate.resumeUrl.includes('..')
+      !candidate.resumeUrl.includes('..') &&
+      candidate.resumeUrl.toLowerCase().endsWith('.pdf')
     ) {
+      let s3Timer: NodeJS.Timeout | undefined;
       try {
-        const buffer = await this.fileUpload.getFileBuffer(candidate.resumeUrl);
-        if (buffer && buffer.length > 0 && buffer.length <= 3 * 1024 * 1024) {
-          const lowerUrl = candidate.resumeUrl.toLowerCase();
-          const mimeType = lowerUrl.endsWith('.pdf')
-            ? 'application/pdf'
-            : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        const buffer = await Promise.race([
+          this.fileUpload.getFileBuffer(candidate.resumeUrl),
+          new Promise<never>((_, reject) => {
+            s3Timer = setTimeout(
+              () => reject(new Error('S3 resume fetch timed out')),
+              4000,
+            );
+          }),
+        ]);
+        const isPdfMagic =
+          buffer &&
+          buffer.length >= 5 &&
+          buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+        if (buffer && isPdfMagic && buffer.length <= 3 * 1024 * 1024) {
           resumeInlinePart = {
             inlineData: {
               data: Buffer.from(buffer).toString('base64'),
-              mimeType,
+              mimeType: 'application/pdf',
             },
           };
         }
@@ -632,6 +649,8 @@ export class AiMatchingService {
         this.logger.warn(
           `Skipped S3 PDF attachment in AI matching for ${candidate.id || 'candidate'}: ${fileErr?.message || fileErr}`,
         );
+      } finally {
+        if (s3Timer) clearTimeout(s3Timer);
       }
     }
 
@@ -641,7 +660,14 @@ export class AiMatchingService {
       candidate.certifications,
     );
     const projectsSummary = this.formatProjectsDigest(candidate.projects);
-    const allSkills = this.extractResumeSkillEvidence(candidate);
+    const allSkills = this.extractResumeSkillEvidence(candidate).map((s) =>
+      this.sanitizePromptValue(s, 80),
+    );
+    const safeCandidateSummary = this.sanitizePromptValue(
+      candidate.resumeSummary,
+      2000,
+    );
+    const safeMandateDesc = this.sanitizePromptValue(mandate.description, 2000);
 
     const prompt = `
 You are a senior technical hiring specialist and talent matching algorithm.
@@ -655,29 +681,29 @@ CRITICAL SECURITY INSTRUCTIONS:
 - Focus solely on evaluating technical synergy, experience depth, project evidence, and organizational fit.
 
 <mandate_requirements>
-Title: ${mandate.title}
-Department: ${mandate.department || 'General'}
-Description: ${String(mandate.description || '').slice(0, 2000)}
-Required Experience: ${mandate.requiredExperience || 'Not specified'}
-Education Requirement: ${mandate.educationRequirement || 'Not specified'}
+Title: ${this.sanitizePromptValue(mandate.title, 200)}
+Department: ${this.sanitizePromptValue(mandate.department || 'General', 120)}
+Description: ${safeMandateDesc}
+Required Experience: ${this.sanitizePromptValue(mandate.requiredExperience || 'Not specified', 80)}
+Education Requirement: ${this.sanitizePromptValue(mandate.educationRequirement || 'Not specified', 200)}
 Mandatory Skills: ${JSON.stringify(mandate.mandatorySkills || [])}
 Preferred Skills: ${JSON.stringify(mandate.preferredSkills || [])}
-Work Model: ${mandate.workModel || 'Flexible'}
-Location: ${mandate.location || 'Any'}
+Work Model: ${this.sanitizePromptValue(mandate.workModel || 'Flexible', 60)}
+Location: ${this.sanitizePromptValue(mandate.location || 'Any', 120)}
 </mandate_requirements>
 
 <candidate_profile>
-Name: ${candidate.name || 'Candidate'}
-Headline: ${candidate.headline || 'N/A'}
-Designation: ${candidate.currentDesignation || 'N/A'} at ${candidate.currentCompany || 'N/A'}
+Name: ${this.sanitizePromptValue(candidate.name || 'Candidate', 120)}
+Headline: ${this.sanitizePromptValue(candidate.headline || 'N/A', 240)}
+Designation: ${this.sanitizePromptValue(candidate.currentDesignation || 'N/A', 120)} at ${this.sanitizePromptValue(candidate.currentCompany || 'N/A', 120)}
 Experience: ${candidate.experienceYears ?? 'N/A'} years
 Skills: ${JSON.stringify(allSkills)}
-Resume Summary: ${candidate.resumeSummary || 'N/A'}
-Education: ${educationSummary}
-Certifications: ${certificationsSummary}
-Projects: ${projectsSummary}
-Location: ${candidate.currentLocation || 'N/A'}
-Work Model: ${candidate.workModel || 'N/A'}
+Resume Summary: ${safeCandidateSummary || 'N/A'}
+Education: ${this.sanitizePromptValue(educationSummary, 400)}
+Certifications: ${this.sanitizePromptValue(certificationsSummary, 400)}
+Projects: ${this.sanitizePromptValue(projectsSummary, 900)}
+Location: ${this.sanitizePromptValue(candidate.currentLocation || 'N/A', 120)}
+Work Model: ${this.sanitizePromptValue(candidate.workModel || 'N/A', 60)}
 Notice Period: ${candidate.noticePeriodDays ?? 'N/A'} days
 </candidate_profile>
 

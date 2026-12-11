@@ -945,6 +945,9 @@ export class AiScreeningService {
           this.logger.warn(
             `Model ${modelName} failed in parseResumeToProfile: ${msg}`,
           );
+          if (msg.toLowerCase().includes('timed out')) {
+            break;
+          }
         }
       }
     }
@@ -1240,7 +1243,11 @@ export class AiScreeningService {
       }
     `;
 
-    const wrappedResume = `<recruiter_resume>\n${cleanText}\n</recruiter_resume>`;
+    const safeText = cleanText.replace(
+      /<\/?(?:recruiter_resume|candidate_resume|candidate_profile)[^>]*>/gi,
+      '',
+    );
+    const wrappedResume = `<recruiter_resume>\n${safeText}\n</recruiter_resume>`;
 
     if (this.hasApiKey && cleanText.length >= 20) {
       for (const modelName of this.getCandidateModels()) {
@@ -1267,9 +1274,13 @@ export class AiScreeningService {
             }
           }
         } catch (err: any) {
+          const errMsg = this.extractErrorMessage(err);
           this.logger.warn(
-            `Model ${modelName} failed in analyzeRecruiterResume: ${this.extractErrorMessage(err)}`,
+            `Model ${modelName} failed in analyzeRecruiterResume: ${errMsg}`,
           );
+          if (errMsg.toLowerCase().includes('timed out')) {
+            break;
+          }
         }
       }
     }

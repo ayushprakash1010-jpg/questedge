@@ -52,6 +52,8 @@ function mapNichesToProfileOptions(suggested: string[]): string[] {
     "ai & data science": "Data Science & Analytics",
     "sales & growth": "Sales & Business Development",
     "executive search": "HR & Talent",
+    "cloud & devops": "Software Engineering",
+    "fintech & web3": "Finance & Accounting",
   };
   const valid = new Map<string, string>(
     SPECIALIZATION_OPTIONS.map((item) => [item.toLowerCase(), item]),
@@ -172,7 +174,8 @@ export default function RecruiterProfilePage() {
         },
       );
     } catch (err: any) {
-      if (err?.status === 404) {
+      const msg = String(err?.message || "").toLowerCase();
+      if (err?.status === 404 && !msg.includes("profile not found")) {
         const fallbackForm = new FormData();
         fallbackForm.append("resume", file);
         return await apiClient<{ resumeUrl: string }>(

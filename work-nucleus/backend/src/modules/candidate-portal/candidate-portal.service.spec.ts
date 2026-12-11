@@ -648,6 +648,26 @@ describe('CandidatePortalService', () => {
       });
     });
 
+    it('keeps shared S3 resume object when a RecruiterProfile still references it', async () => {
+      const mockFileUpload: any = { deleteFile: jest.fn().mockResolvedValue(undefined) };
+      (service as any).fileUpload = mockFileUpload;
+      prisma.recruiterProfile = {
+        count: jest.fn().mockResolvedValue(1),
+      };
+      prisma.candidateProfile.findUnique.mockResolvedValue({
+        id: 'profile-uuid-2',
+        resumeUrl: 'resumes/recruiter-rec-1/shared-cv.pdf',
+      });
+      prisma.candidateProfile.update.mockResolvedValue({ id: 'profile-uuid-2', resumeUrl: null });
+
+      const res = await service.deleteMyResume('profile-uuid-2');
+      expect(res).toEqual({ success: true, resumeUrl: null });
+      expect(prisma.recruiterProfile.count).toHaveBeenCalledWith({
+        where: { resumeUrl: 'resumes/recruiter-rec-1/shared-cv.pdf' },
+      });
+      expect(mockFileUpload.deleteFile).not.toHaveBeenCalled();
+    });
+
     it('scrubs External* records, legacy Candidate rows, and S3 resume in eraseCandidateData', async () => {
       const mockFileUpload: any = { deleteFile: jest.fn().mockResolvedValue(undefined) };
       (service as any).fileUpload = mockFileUpload;

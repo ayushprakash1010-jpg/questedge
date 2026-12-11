@@ -605,6 +605,7 @@ export default function CandidateProfilePage() {
 
       const payload = {
         ...profile,
+        resumeSummary: profile.resumeSummary?.trim() || undefined,
         fallbackEmail: meData?.email,
         experienceYears: profile.experienceYears ? parseFloat(profile.experienceYears) : undefined,
         currentCtc: profile.currentCtc ? parseInt(profile.currentCtc) : undefined,

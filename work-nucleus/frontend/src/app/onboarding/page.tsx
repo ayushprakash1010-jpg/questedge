@@ -8,6 +8,7 @@ import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { useProfile } from "@/hooks/use-profile";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
+import { apiClient } from "@/lib/api";
 import {
   upsertCandidateProfile,
   type ScoutResumeEvaluation,
@@ -77,6 +78,33 @@ function resolveDashboardForProfile(userType?: string): string {
   if (userType === "RECRUITER") return "/recruiter/dashboard";
   if (userType === "CANDIDATE") return "/candidate/dashboard";
   return "/dashboard";
+}
+
+function getSafeReturnTo(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u001F\u007F]/.test(trimmed) ||
+    /%0[0-9a-f]|%1[0-9a-f]|%5c/i.test(trimmed)
+  ) {
+    return null;
+  }
+  try {
+    const originBase =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://questedge.local";
+    const parsed = new URL(trimmed, originBase);
+    if (parsed.origin !== originBase) {
+      return null;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
 }
 
 function mapNichesToRecruiterOptions(suggested: string[]): string[] {
@@ -156,6 +184,7 @@ function OnboardingContent() {
   const [recruiterResumeFile, setRecruiterResumeFile] = useState<File | null>(null);
   const [recruiterResumeParsing, setRecruiterResumeParsing] = useState(false);
   const [recruiterResumeNotice, setRecruiterResumeNotice] = useState("");
+  const [uploadWarning, setUploadWarning] = useState<string | null>(null);
   const [scoutEval, setScoutEval] = useState<ScoutResumeEvaluation | null>(null);
   const [recruiterCandidateSyncMeta, setRecruiterCandidateSyncMeta] = useState<{
     currentDesignation?: string;
@@ -190,10 +219,7 @@ function OnboardingContent() {
   } | null>(null);
 
   const rawReturnTo = searchParams.get("returnTo");
-  const safeReturnTo =
-    rawReturnTo && rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//")
-      ? rawReturnTo
-      : null;
+  const safeReturnTo = getSafeReturnTo(rawReturnTo);
 
   const hasAutoAdvancedRef = useRef(false);
   const hasPrefilledNameRef = useRef(false);
@@ -505,8 +531,8 @@ function OnboardingContent() {
           ...(candidateParsedMeta?.profileLinks
             ? { profileLinks: candidateParsedMeta.profileLinks }
             : {}),
-          ...(candidateParsedMeta?.resumeSummary
-            ? { resumeSummary: candidateParsedMeta.resumeSummary }
+          ...(candidateParsedMeta?.resumeSummary?.trim()
+            ? { resumeSummary: candidateParsedMeta.resumeSummary.trim() }
             : {}),
         };
         targetDashboard = safeReturnTo?.startsWith("/candidate")
@@ -531,48 +557,105 @@ function OnboardingContent() {
       }
 
       // Upload queued PDF ONLY AFTER the primary role profile is provisioned cleanly.
+      // Upload directly to backend API (bypasses Vercel's 4.5 MB serverless body limit).
+      const uploadOnboardingResumeFile = async (
+        file: File,
+        target: "candidate" | "recruiter",
+        accessToken?: string,
+      ) => {
+        const buildForm = () => {
+          const fd = new FormData();
+          fd.append("resume", file);
+          return fd;
+        };
+        if (accessToken) {
+          const primaryEndpoint =
+            target === "recruiter"
+              ? "/api/v1/recruiter/profile/upload-resume"
+              : "/api/v1/candidate/profile/upload-resume";
+          try {
+            await apiClient(primaryEndpoint, {
+              method: "POST",
+              token: accessToken,
+              body: buildForm(),
+            });
+            return;
+          } catch (uploadErr: any) {
+            const msg = String(uploadErr?.message || "").toLowerCase();
+            if (
+              target === "recruiter" &&
+              uploadErr?.status === 404 &&
+              !msg.includes("profile not found")
+            ) {
+              await apiClient("/api/v1/candidate/profile/upload-resume", {
+                method: "POST",
+                token: accessToken,
+                body: buildForm(),
+              });
+              return;
+            }
+            throw uploadErr;
+          }
+        }
+        if (file.size <= 4 * 1024 * 1024) {
+          const proxyRes = await fetch(
+            `/api/onboarding/upload-resume?target=${target}`,
+            { method: "POST", body: buildForm() },
+          );
+          if (!proxyRes.ok) throw new Error("Upload failed");
+          return;
+        }
+        throw new Error("Missing auth token for direct upload");
+      };
+
+      let hasUploadWarning = false;
+      setUploadWarning(null);
       if (selectedRole === "candidate" && candidateResumeFile) {
         try {
-          const uploadForm = new FormData();
-          uploadForm.append("resume", candidateResumeFile);
-          await fetch("/api/onboarding/upload-resume?target=candidate", {
-            method: "POST",
-            body: uploadForm,
-          });
+          const tokenRes = await fetch("/api/auth/token").catch(() => null);
+          const tokenData = tokenRes ? await tokenRes.json().catch(() => ({})) : {};
+          await uploadOnboardingResumeFile(
+            candidateResumeFile,
+            "candidate",
+            tokenData?.accessToken,
+          );
         } catch {
-          // Non-blocking: candidate can always retry upload on /candidate/profile
+          hasUploadWarning = true;
+          setUploadWarning(
+            "Profile created! Your PDF resume could not be uploaded right now — please upload it from your Profile page.",
+          );
         }
       } else if (selectedRole === "recruiter" && recruiterResumeFile) {
         try {
-          if (recruiterCandidateSyncMeta) {
-            const tokenRes = await fetch("/api/auth/token").catch(() => null);
-            const tokenData = tokenRes ? await tokenRes.json().catch(() => ({})) : {};
-            if (tokenData?.accessToken) {
-              await upsertCandidateProfile(tokenData.accessToken, {
-                name: trimmedName,
-                phone: recruiterPhone.trim() || undefined,
-                headline: recruiterHeadline.trim() || undefined,
-                currentDesignation: recruiterCandidateSyncMeta.currentDesignation,
-                currentCompany: recruiterCandidateSyncMeta.currentCompany,
-                currentLocation: recruiterCandidateSyncMeta.currentLocation,
-                experienceYears: recruiterExp ? Number(recruiterExp) : undefined,
-                skills: recruiterCandidateSyncMeta.skills || [],
-                education: recruiterCandidateSyncMeta.education || [],
-                certifications: recruiterCandidateSyncMeta.certifications || [],
-                projects: recruiterCandidateSyncMeta.projects || [],
-                profileLinks: recruiterCandidateSyncMeta.profileLinks || {},
-                resumeSummary: recruiterCandidateSyncMeta.resumeSummary,
-              }).catch(() => undefined);
-            }
+          const tokenRes = await fetch("/api/auth/token").catch(() => null);
+          const tokenData = tokenRes ? await tokenRes.json().catch(() => ({})) : {};
+          if (recruiterCandidateSyncMeta && tokenData?.accessToken) {
+            await upsertCandidateProfile(tokenData.accessToken, {
+              name: trimmedName,
+              phone: recruiterPhone.trim() || undefined,
+              headline: recruiterHeadline.trim() || undefined,
+              currentDesignation: recruiterCandidateSyncMeta.currentDesignation,
+              currentCompany: recruiterCandidateSyncMeta.currentCompany,
+              currentLocation: recruiterCandidateSyncMeta.currentLocation,
+              experienceYears: recruiterExp ? Number(recruiterExp) : undefined,
+              skills: recruiterCandidateSyncMeta.skills || [],
+              education: recruiterCandidateSyncMeta.education || [],
+              certifications: recruiterCandidateSyncMeta.certifications || [],
+              projects: recruiterCandidateSyncMeta.projects || [],
+              profileLinks: recruiterCandidateSyncMeta.profileLinks || {},
+              resumeSummary: recruiterCandidateSyncMeta.resumeSummary,
+            }).catch(() => undefined);
           }
-          const uploadForm = new FormData();
-          uploadForm.append("resume", recruiterResumeFile);
-          await fetch("/api/onboarding/upload-resume?target=recruiter", {
-            method: "POST",
-            body: uploadForm,
-          });
+          await uploadOnboardingResumeFile(
+            recruiterResumeFile,
+            "recruiter",
+            tokenData?.accessToken,
+          );
         } catch {
-          // Non-blocking: scout can always re-upload on /recruiter/profile
+          hasUploadWarning = true;
+          setUploadWarning(
+            "Profile created! Your PDF resume could not be uploaded right now — please upload it from your Profile page.",
+          );
         }
       }
 
@@ -580,7 +663,7 @@ function OnboardingContent() {
       // Seamless claim refresh: Hard reload to the target role dashboard
       setTimeout(() => {
         window.location.href = targetDashboard;
-      }, 700);
+      }, hasUploadWarning ? 2200 : 700);
     } catch (err: any) {
       setError(err.message || "Something went wrong.");
       setLoading(false);
@@ -950,6 +1033,7 @@ function OnboardingContent() {
                           onClick={() => {
                             setRecruiterResumeFile(null);
                             setScoutEval(null);
+                            setRecruiterCandidateSyncMeta(null);
                             setRecruiterResumeNotice("");
                           }}
                           className="text-xs font-medium text-slate-500 hover:text-rose-600 shrink-0"
@@ -1496,6 +1580,11 @@ function OnboardingContent() {
                 <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                   Provisioning your profile and refreshing session claims...
                 </p>
+                {uploadWarning && (
+                  <p className="mx-auto mt-3 max-w-md rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-200">
+                    {uploadWarning}
+                  </p>
+                )}
                 <div className="mt-6 flex justify-center">
                   <div className="h-2 w-32 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                     <div className="h-full bg-gradient-to-r from-emerald-600 via-teal-600 to-forest-900 animate-pulse w-full" />

@@ -79,7 +79,9 @@ export async function POST(req: NextRequest) {
           ...(body.profileLinks && typeof body.profileLinks === "object"
             ? { profileLinks: body.profileLinks }
             : {}),
-          resumeSummary: trimOrUndefined(body.resumeSummary),
+          ...(trimOrUndefined(body.resumeSummary)
+            ? { resumeSummary: trimOrUndefined(body.resumeSummary) }
+            : {}),
           fallbackEmail: session.user.email,
         };
       } else {

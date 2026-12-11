@@ -15,6 +15,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiTags,
   ApiOperation,
@@ -67,10 +68,17 @@ export class RecruiterController {
         ? dto.fallbackEmail || dto.email || user.email
         : user.email;
     const isEmailVerified = hasTokenEmail && user.emailVerified === true;
+    const serverEval = this.recruiterService.consumePendingResumeEval?.(
+      user.auth0Sub,
+    );
+    const safeDto: CreateRecruiterProfileDto = {
+      ...dto,
+      aiResumeEval: serverEval as Record<string, any> | undefined,
+    };
     return this.recruiterService.createProfile(
       user.auth0Sub,
       emailToUse,
-      dto,
+      safeDto,
       isEmailVerified,
     );
   }
@@ -83,12 +91,16 @@ export class RecruiterController {
 
   @Post('analyze-resume')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({
     summary:
       'Recruiter: Parse and AI-evaluate resume text for Talent Scout onboarding/profile',
   })
-  async analyzeResume(@Body() body: AnalyzeRecruiterResumeDto) {
-    return this.recruiterService.analyzeResume(body?.text || '');
+  async analyzeResume(
+    @CurrentUser() user: any,
+    @Body() body: AnalyzeRecruiterResumeDto,
+  ) {
+    return this.recruiterService.analyzeResume(body?.text || '', user?.auth0Sub);
   }
 
   @Post('profile/upload-resume')
@@ -125,7 +137,14 @@ export class RecruiterController {
     @CurrentUser() user: any,
     @Body() dto: UpdateRecruiterProfileDto,
   ) {
-    return this.recruiterService.updateProfile(user.id || user.auth0Sub, dto);
+    const serverEval = this.recruiterService.consumePendingResumeEval?.(
+      user.auth0Sub,
+    );
+    const safeDto: UpdateRecruiterProfileDto = {
+      ...dto,
+      aiResumeEval: serverEval as Record<string, any> | undefined,
+    };
+    return this.recruiterService.updateProfile(user.id || user.auth0Sub, safeDto);
   }
 
   @Get('dashboard')
@@ -172,7 +191,9 @@ export class RecruiterController {
     summary: 'Recruiter: Get own trust profile with score & tier breakdown',
   })
   async getMyTrustProfile(@CurrentUser() user: any) {
-    return this.recruiterService.getTrustProfile(user.id || user.auth0Sub);
+    return this.recruiterService.getTrustProfile(user.id || user.auth0Sub, {
+      includeResumeEval: true,
+    });
   }
 
   @Get('verification/queue')
