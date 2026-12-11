@@ -1005,27 +1005,22 @@ function OnboardingContent() {
                 <form onSubmit={handleProvisionSubmit} className="space-y-5 max-w-lg mx-auto">
                   {/* Optional Resume-First Dropzone for Talent Scouts */}
                   <div className="rounded-2xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300">
                           {recruiterResumeParsing ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
                             <Sparkles className="h-4 w-4" />
                           )}
                         </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                              Upload Resume / CV
-                            </span>
-                            <span className="rounded-full bg-white/90 dark:bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-                              Optional · AI Auto-Fill
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                            AI extracts your background, evaluates domain fit, suggests recruiting niches, and unlocks 1-click self-apply. Or fill details manually below.
-                          </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            Upload Resume
+                          </span>
+                          <span className="rounded-full bg-white/90 dark:bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                            Optional · AI Auto-Fill
+                          </span>
                         </div>
                       </div>
                       {recruiterResumeFile && (
@@ -1067,7 +1062,7 @@ function OnboardingContent() {
                         }}
                         className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-teal-300 dark:border-teal-700 bg-white/90 dark:bg-slate-900/90 px-4 py-3 text-xs hover:border-teal-500 transition-colors"
                       >
-                        <span className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200 truncate">
+                        <span className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200 min-w-0">
                           {recruiterResumeFile ? (
                             <>
                               <FileText className="h-4 w-4 text-teal-700 dark:text-teal-300 shrink-0" />
@@ -1076,7 +1071,7 @@ function OnboardingContent() {
                           ) : (
                             <>
                               <UploadCloud className="h-4 w-4 text-teal-700 dark:text-teal-300 shrink-0" />
-                              <span>Drop PDF or DOCX resume here or click to upload</span>
+                              <span className="truncate">Drop PDF or DOCX here</span>
                             </>
                           )}
                         </span>
@@ -1085,7 +1080,7 @@ function OnboardingContent() {
                             ? "Analyzing..."
                             : recruiterResumeFile
                               ? "Replace File"
-                              : "Choose PDF / DOCX"}
+                              : "Choose File"}
                         </span>
                       </label>
                     </div>
@@ -1285,27 +1280,22 @@ function OnboardingContent() {
                 <form onSubmit={handleProvisionSubmit} className="space-y-5 max-w-lg mx-auto">
                   {/* Optional Resume-First Dropzone for Candidates */}
                   <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
                           {candidateResumeParsing ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
                             <Sparkles className="h-4 w-4" />
                           )}
                         </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                              Upload Your Resume (PDF or DOCX)
-                            </span>
-                            <span className="rounded-full bg-white/90 dark:bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                              Recommended · Optional
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                            AI extracts your skills, projects, and education to auto-fill your profile and power deeper job match scoring — or skip and fill below.
-                          </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            Upload Resume
+                          </span>
+                          <span className="rounded-full bg-white/90 dark:bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            Optional · AI Auto-Fill
+                          </span>
                         </div>
                       </div>
                       {candidateResumeFile && (
@@ -1346,7 +1336,7 @@ function OnboardingContent() {
                         }}
                         className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-emerald-300 dark:border-emerald-700 bg-white/90 dark:bg-slate-900/90 px-4 py-3 text-xs hover:border-emerald-500 transition-colors"
                       >
-                        <span className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200 truncate">
+                        <span className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200 min-w-0">
                           {candidateResumeFile ? (
                             <>
                               <FileText className="h-4 w-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
@@ -1355,7 +1345,7 @@ function OnboardingContent() {
                           ) : (
                             <>
                               <UploadCloud className="h-4 w-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
-                              <span>Drop PDF or DOCX resume here or click to upload</span>
+                              <span className="truncate">Drop PDF or DOCX here</span>
                             </>
                           )}
                         </span>
@@ -1364,7 +1354,7 @@ function OnboardingContent() {
                             ? "Parsing..."
                             : candidateResumeFile
                               ? "Replace File"
-                              : "Choose PDF / DOCX"}
+                              : "Choose File"}
                         </span>
                       </label>
                     </div>
