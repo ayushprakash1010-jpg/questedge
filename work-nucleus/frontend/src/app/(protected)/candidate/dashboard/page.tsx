@@ -554,10 +554,10 @@ export default function CandidateDashboardPage() {
         : { text: "text-rose-700 dark:text-rose-400", bar: "bg-rose-500" };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-12">
+    <div className="mx-auto max-w-7xl space-y-6 pb-10">
       {/* Workspace header + Profile strength (Paper 08) */}
-      <div className="flex flex-col gap-5 md:flex-row md:items-stretch md:justify-between">
-        <div className="flex min-w-0 flex-col justify-between gap-5">
+      <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 flex-col gap-4">
           <div className="space-y-1.5">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald-700 dark:text-emerald-400">
               Candidate portal
@@ -824,10 +824,10 @@ export default function CandidateDashboardPage() {
       </div>
 
       {/* Main workspace grid */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: applications & referrals + saved jobs */}
         <div className="flex flex-col gap-5 lg:col-span-7">
-          <Card className="overflow-hidden">
+          <Card className="flex flex-col overflow-hidden lg:flex-1">
             <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
               <div className="space-y-1">
                 <CardTitle className="font-display text-base font-bold">Applications &amp; referrals</CardTitle>
@@ -842,9 +842,9 @@ export default function CandidateDashboardPage() {
                 View all <ArrowRight className="h-3 w-3" />
               </Link>
             </CardHeader>
-            <CardContent className="px-0 pb-0">
+            <CardContent className="flex flex-1 flex-col px-0 pb-0">
               {pipelineItems.length === 0 ? (
-                <div className="flex flex-col items-center justify-center px-5 pb-6 pt-4 text-center">
+                <div className="flex flex-1 flex-col items-center justify-center px-5 pb-6 pt-4 text-center">
                   <Briefcase className="mb-2 h-6 w-6 text-slate-300 dark:text-slate-600" />
                   <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                     No active applications yet
@@ -862,7 +862,7 @@ export default function CandidateDashboardPage() {
                     <Link
                       key={item.id}
                       href={item.href}
-                      className="flex items-center gap-3.5 px-5 py-3 transition-colors hover:bg-mint-50 dark:hover:bg-slate-800/50"
+                      className="flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-mint-50 dark:hover:bg-slate-800/50"
                     >
                       <div
                         className={cn(
@@ -892,14 +892,16 @@ export default function CandidateDashboardPage() {
                         closed={item.tracker.closed}
                         className="hidden w-28 shrink-0 sm:flex"
                       />
-                      <span
-                        className={cn(
-                          "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
-                          item.statusMeta.color,
-                        )}
-                      >
-                        {item.statusMeta.label}
-                      </span>
+                      <div className="flex shrink-0 justify-end sm:min-w-[108px]">
+                        <span
+                          className={cn(
+                            "rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                            item.statusMeta.color,
+                          )}
+                        >
+                          {item.statusMeta.label}
+                        </span>
+                      </div>
                     </Link>
                   ))}
                 </div>
@@ -920,7 +922,7 @@ export default function CandidateDashboardPage() {
             </CardHeader>
             <CardContent>
               {savedJobs.length === 0 ? (
-                <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-200 px-3 py-3.5 dark:border-slate-700">
+                <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-200 px-4 py-5 dark:border-slate-700">
                   <div className="flex items-center gap-2.5">
                     <Bookmark className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
                     <span className="text-xs text-slate-500 dark:text-slate-400">No saved jobs yet</span>
@@ -947,7 +949,7 @@ export default function CandidateDashboardPage() {
 
         {/* Right: profile snapshot + quick links */}
         <div className="flex flex-col gap-5 lg:col-span-5">
-          <Card>
+          <Card className="flex flex-col lg:flex-1">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="font-display text-base font-bold">Your profile</CardTitle>
               <Link
