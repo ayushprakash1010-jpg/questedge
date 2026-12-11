@@ -227,5 +227,38 @@ describe('AiMatchingService', () => {
 
       expect(recommendations).toHaveLength(15);
     });
+
+    it('uses resume project technologies and resumeSummary during deterministic match evaluation', async () => {
+      const resumeBackedCandidate = {
+        id: 'cand-proj-1',
+        name: 'Rohan Kulkarni',
+        headline: 'Software Engineer',
+        currentDesignation: 'Backend Developer',
+        experienceYears: 5,
+        skills: ['TypeScript'],
+        projects: [
+          {
+            name: 'Distributed Ledger API',
+            description: 'High-throughput Node.js microservice using PostgreSQL and React dashboard',
+            technologies: ['React', 'Node.js', 'PostgreSQL', 'Docker'],
+          },
+        ],
+        resumeSummary: 'Senior Full Stack Engineer with 5 years building TypeScript microservices.',
+        workModel: 'Hybrid',
+        noticePeriodDays: 15,
+        updatedAt: new Date('2026-01-01'),
+      };
+
+      const result = await service.evaluateCandidateAgainstMandate(
+        resumeBackedCandidate,
+        mockMandate,
+      );
+
+      expect(result.matchedSkills).toEqual(
+        expect.arrayContaining(['TypeScript', 'React', 'Node.js', 'PostgreSQL']),
+      );
+      expect(result.matchScore).toBeGreaterThanOrEqual(80);
+      expect(result.strengths.some((s) => s.includes('project'))).toBe(true);
+    });
   });
 });

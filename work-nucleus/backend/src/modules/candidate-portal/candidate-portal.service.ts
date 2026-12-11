@@ -132,6 +132,11 @@ export class CandidatePortalService {
         .filter(Boolean)
       : [];
 
+    const cleanResumeSummary =
+      typeof dto.resumeSummary === 'string'
+        ? dto.resumeSummary.trim().slice(0, 2000)
+        : undefined;
+
     const data = {
       name: dto.name,
       phone: cleanPhone,
@@ -152,6 +157,9 @@ export class CandidatePortalService {
       preferredIndustries: dto.preferredIndustries ?? [],
       workModel: dto.workModel,
       profileLinks: dto.profileLinks ?? {},
+      ...(cleanResumeSummary !== undefined
+        ? { resumeSummary: cleanResumeSummary || null }
+        : {}),
     };
 
     // 2. Resolve target canonical profile and handle merging if needed
@@ -230,7 +238,7 @@ export class CandidatePortalService {
         );
       }
 
-      return this.prisma.candidateProfile.update({
+      const saved = await this.prisma.candidateProfile.update({
         where: { id: canonical.id },
         data: {
           auth0Sub,
@@ -241,11 +249,13 @@ export class CandidatePortalService {
           isProfileComplete: this.isProfileComplete(dto),
         },
       });
+      if (auth0Sub) Auth0JwtStrategy.invalidateCache(auth0Sub);
+      return saved;
     }
 
     // 5. Create new profile with P2002 conflict fallback
     try {
-      return await this.prisma.candidateProfile.create({
+      const created = await this.prisma.candidateProfile.create({
         data: {
           auth0Sub,
           email: cleanEmail,
@@ -255,6 +265,8 @@ export class CandidatePortalService {
           isProfileComplete: this.isProfileComplete(dto),
         },
       });
+      if (auth0Sub) Auth0JwtStrategy.invalidateCache(auth0Sub);
+      return created;
     } catch (err: any) {
       if (err?.code === 'P2002') {
         const fallback = await this.prisma.candidateProfile.findFirst({

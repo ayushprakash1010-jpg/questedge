@@ -8,8 +8,14 @@ import {
   updateRecruiterProfile,
   getCandidateProfile,
   upsertCandidateProfile,
-  parseResumeText,
+  analyzeRecruiterResume,
+  type ScoutResumeEvaluation,
 } from "@/lib/marketplace-api";
+import {
+  extractTextFromPDF,
+  isPdfResumeFile,
+  MAX_RESUME_PDF_BYTES,
+} from "@/lib/pdf-extract";
 import { apiClient } from "@/lib/api";
 import {
   User,
@@ -23,58 +29,10 @@ import {
   Sparkles,
   ExternalLink,
   X,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "@/components/ui/toaster";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
-
-async function extractTextFromPDF(file: File): Promise<string> {
-  const pdfjsLib = await import("pdfjs-dist");
-  pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  let text = "";
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    let lastY: number | null = null;
-    let pageText = "";
-    for (const item of content.items as any[]) {
-      if (!item.str && !item.hasEOL) continue;
-      if (lastY !== null && Math.abs(item.transform[5] - lastY) > 5) {
-        pageText += "\n";
-      } else if (
-        pageText &&
-        !pageText.endsWith(" ") &&
-        !pageText.endsWith("\n") &&
-        item.str
-      ) {
-        pageText += " ";
-      }
-      pageText += item.str;
-      if (item.hasEOL) {
-        pageText += "\n";
-      }
-      lastY = item.transform[5];
-    }
-    text += pageText + "\n\n";
-
-    // Extract hidden hyperlinks from the PDF (e.g., behind text like "LinkedIn", "GitHub", "LeetCode")
-    try {
-      const annotations = await page.getAnnotations();
-      const links = annotations
-        .filter((anno: any) => anno.subtype === "Link" && (anno.url || anno.unsafeUrl))
-        .map((anno: any) => anno.url || anno.unsafeUrl)
-        .filter(Boolean)
-        .join(" ");
-      if (links) {
-        text += "\n[Links / Social Profiles in PDF: " + links + "]\n";
-      }
-    } catch (e) {
-      console.warn("Failed to parse annotations", e);
-    }
-  }
-  return text.trim();
-}
 
 const SPECIALIZATION_OPTIONS = [
   "Software Engineering",
@@ -88,6 +46,27 @@ const SPECIALIZATION_OPTIONS = [
   "HR & Talent",
   "Legal & Compliance",
 ];
+
+function mapNichesToProfileOptions(suggested: string[]): string[] {
+  const aliasMap: Record<string, string> = {
+    "ai & data science": "Data Science & Analytics",
+    "sales & growth": "Sales & Business Development",
+    "executive search": "HR & Talent",
+  };
+  const valid = new Map<string, string>(
+    SPECIALIZATION_OPTIONS.map((item) => [item.toLowerCase(), item]),
+  );
+  const picked: string[] = [];
+  for (const raw of suggested) {
+    if (typeof raw !== "string") continue;
+    const lower = raw.trim().toLowerCase();
+    const mapped = valid.get(lower) || aliasMap[lower];
+    if (mapped && !picked.includes(mapped)) {
+      picked.push(mapped);
+    }
+  }
+  return picked;
+}
 
 export default function RecruiterProfilePage() {
   const router = useRouter();
@@ -106,6 +85,7 @@ export default function RecruiterProfilePage() {
     specializations: [] as string[],
   });
   const [isVerified, setIsVerified] = useState(false);
+  const [scoutEval, setScoutEval] = useState<ScoutResumeEvaluation | null>(null);
 
   // Candidate / Resume Profile state for self-application
   const [resumeUrl, setResumeUrl] = useState<string | null>(null);
@@ -135,6 +115,12 @@ export default function RecruiterProfilePage() {
             specializations: profile.specializations || [],
           });
           setIsVerified(profile.isVerified || false);
+          if (profile.resumeUrl) {
+            setResumeUrl(profile.resumeUrl);
+          }
+          if (profile.aiResumeEval) {
+            setScoutEval(profile.aiResumeEval);
+          }
         } catch {
           setIsNew(true);
         }
@@ -143,7 +129,9 @@ export default function RecruiterProfilePage() {
         try {
           const cand = await getCandidateProfile(accessToken);
           if (cand) {
-            setResumeUrl(cand.resumeUrl || null);
+            if (cand.resumeUrl) {
+              setResumeUrl((prev) => prev || cand.resumeUrl);
+            }
             setCandidateSkills(
               Array.isArray(cand.skills)
                 ? (cand.skills as any[]).map((s) => (typeof s === "string" ? s : s.name || ""))
@@ -171,11 +159,42 @@ export default function RecruiterProfilePage() {
     }));
   };
 
+  const uploadScoutResumeFile = async (accessToken: string, file: File) => {
+    const formData = new FormData();
+    formData.append("resume", file);
+    try {
+      return await apiClient<{ resumeUrl: string }>(
+        "/api/v1/recruiter/profile/upload-resume",
+        {
+          method: "POST",
+          token: accessToken,
+          body: formData,
+        },
+      );
+    } catch (err: any) {
+      if (err?.status === 404) {
+        const fallbackForm = new FormData();
+        fallbackForm.append("resume", file);
+        return await apiClient<{ resumeUrl: string }>(
+          "/api/v1/candidate/profile/upload-resume",
+          {
+            method: "POST",
+            token: accessToken,
+            body: fallbackForm,
+          },
+        );
+      }
+      throw err;
+    }
+  };
+
   const processResumeFile = async (file: File) => {
-    const isPdf =
-      file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    if (!isPdf) {
+    if (!isPdfResumeFile(file)) {
       toast.error("Please upload a PDF resume (.pdf).");
+      return;
+    }
+    if (file.size > MAX_RESUME_PDF_BYTES) {
+      toast.error("PDF exceeds 10 MB limit.");
       return;
     }
 
@@ -183,36 +202,33 @@ export default function RecruiterProfilePage() {
       setIsUploadingResume(true);
       toast.info(
         isNew
-          ? "Parsing resume to pre-fill your profile..."
-          : "Extracting resume text and uploading...",
+          ? "Analyzing resume to pre-fill your profile..."
+          : "Extracting resume & running AI profile assessment...",
       );
       const tokenRes = await fetch("/api/auth/token");
       const { accessToken } = await tokenRes.json();
 
-      // Defer candidate profile resume upload when isNew=true so creating the RecruiterProfile
+      // Defer candidate/recruiter S3 upload when isNew=true so creating the RecruiterProfile
       // first is not blocked by an early CandidateProfile conflict.
       if (!isNew) {
-        const formData = new FormData();
-        formData.append("resume", file);
-        const uploadData = await apiClient<{ resumeUrl: string }>(
-          "/api/v1/candidate/profile/upload-resume",
-          {
-            method: "POST",
-            token: accessToken,
-            body: formData,
-          },
-        );
+        const uploadData = await uploadScoutResumeFile(accessToken, file);
         setResumeUrl(uploadData.resumeUrl);
         setPendingResumeFile(null);
       } else {
         setPendingResumeFile(file);
       }
 
-      // 2. Extract text client side and parse with QuestEdge AI
+      // 2. Extract text client side and analyze with QuestEdge AI
       const text = await extractTextFromPDF(file);
-      const parsedData = await parseResumeText(accessToken, text);
+      const analysis = await analyzeRecruiterResume(accessToken, text);
+      const parsedData = analysis?.parsedProfile || {};
+      const nextScoutEval = analysis?.scoutEvaluation || null;
 
-      if (parsedData) {
+      if (nextScoutEval) {
+        setScoutEval(nextScoutEval);
+      }
+
+      if (parsedData && Object.keys(parsedData).length > 0) {
         const skills: string[] = parsedData.skills || [];
         setCandidateSkills(skills);
         if (parsedData.currentDesignation) {
@@ -226,16 +242,25 @@ export default function RecruiterProfilePage() {
             phone: parsedData.phone || form.phone || undefined,
             currentDesignation: parsedData.currentDesignation || undefined,
             currentCompany: parsedData.currentCompany || undefined,
+            currentLocation: parsedData.currentLocation || undefined,
             experienceYears:
               parsedData.experienceYears !== undefined && parsedData.experienceYears !== null
                 ? Number(parsedData.experienceYears)
                 : form.experienceYears ? Number(form.experienceYears) : undefined,
             skills: skills.map((s) => (typeof s === "string" ? s : (s as any)?.name || "")).filter(Boolean),
+            education: Array.isArray(parsedData.education) ? parsedData.education : [],
+            certifications: Array.isArray(parsedData.certifications) ? parsedData.certifications : [],
+            projects: Array.isArray(parsedData.projects) ? parsedData.projects : [],
+            resumeSummary: parsedData.summary || undefined,
             headline: parsedData.headline || form.headline || undefined,
           }).catch((err) => {
             console.warn("Failed to sync candidate profile from recruiter:", err);
           });
         }
+
+        const suggestedSpecs = nextScoutEval?.suggestedNiches
+          ? mapNichesToProfileOptions(nextScoutEval.suggestedNiches)
+          : [];
 
         // Auto-fill recruiter form fields from the parsed resume (preferring extracted resume data)
         setForm((prev) => ({
@@ -254,17 +279,21 @@ export default function RecruiterProfilePage() {
               : prev.experienceYears,
           linkedinUrl: parsedData.linkedin || prev.linkedinUrl,
           portfolioUrl: parsedData.portfolio || parsedData.github || prev.portfolioUrl,
+          specializations:
+            suggestedSpecs.length > 0
+              ? Array.from(new Set([...prev.specializations, ...suggestedSpecs]))
+              : prev.specializations,
         }));
 
         toast.success(
           isNew
-            ? `Resume parsed (${skills.length} skills found)! Click "Create Profile" below to save your account and attach the resume.`
-            : `Resume uploaded and parsed! Auto-filled profile and found ${skills.length} skills.`,
+            ? `Resume analyzed (${skills.length} skills found)! Click "Create Profile & Continue" below to save your account.`
+            : `Resume uploaded & AI-evaluated! Auto-filled profile and found ${skills.length} skills.`,
         );
       } else {
         toast.success(
           isNew
-            ? 'Resume ready! Click "Create Profile" below to save your account and upload it.'
+            ? 'Resume ready! Click "Create Profile & Continue" below to save your account.'
             : "Resume uploaded successfully!",
         );
       }
@@ -321,6 +350,7 @@ export default function RecruiterProfilePage() {
         experienceYears: form.experienceYears
           ? parseInt(form.experienceYears, 10)
           : undefined,
+        ...(scoutEval ? { aiResumeEval: scoutEval } : {}),
       };
 
       if (wasNew) {
@@ -330,22 +360,7 @@ export default function RecruiterProfilePage() {
         await updateRecruiterProfile(accessToken, payload);
       }
 
-      if (queuedResumeFile) {
-        const resumeFormData = new FormData();
-        resumeFormData.append("resume", queuedResumeFile);
-        const uploadData = await apiClient<{ resumeUrl: string }>(
-          "/api/v1/candidate/profile/upload-resume",
-          {
-            method: "POST",
-            token: accessToken,
-            body: resumeFormData,
-          },
-        );
-        setResumeUrl(uploadData.resumeUrl);
-        setPendingResumeFile(null);
-      }
-
-      // Also sync candidate profile skills & details once RecruiterProfile exists
+      // Sync candidate profile skills & details once RecruiterProfile exists
       if (candidateSkills.length > 0 || currentDesignation || queuedResumeFile) {
         await upsertCandidateProfile(accessToken, {
           name: form.name.trim(),
@@ -357,6 +372,12 @@ export default function RecruiterProfilePage() {
             ? Number(form.experienceYears)
             : undefined,
         }).catch(() => {});
+      }
+
+      if (queuedResumeFile) {
+        const uploadData = await uploadScoutResumeFile(accessToken, queuedResumeFile);
+        setResumeUrl(uploadData.resumeUrl);
+        setPendingResumeFile(null);
       }
 
       toast.success(
@@ -485,6 +506,36 @@ export default function RecruiterProfilePage() {
               )}
             </label>
           </div>
+
+          {/* AI Scout Resume Assessment */}
+          {scoutEval && (
+            <div className="rounded-xl border border-teal-200/80 dark:border-teal-800 bg-white dark:bg-slate-900 p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+                  <ShieldCheck className="h-4 w-4 text-teal-700 dark:text-teal-300" />
+                  AI Resume Assessment
+                </span>
+                <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                  {scoutEval.readinessScore}/100 · {scoutEval.domainFocus}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                {scoutEval.summary}
+              </p>
+              {scoutEval.strengths?.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {scoutEval.strengths.map((s) => (
+                    <span
+                      key={s}
+                      className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-300"
+                    >
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Parsed Technical Skills Chips */}
           {candidateSkills.length > 0 && (

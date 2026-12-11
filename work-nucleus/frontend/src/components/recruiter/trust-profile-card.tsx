@@ -352,6 +352,11 @@ export function TrustProfileCard({
                   Identity pending
                 </span>
               )}
+              {profile.aiResumeEval && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
+                  AI CV {profile.aiResumeEval.readinessScore}/100
+                </span>
+              )}
               <span className="text-xs text-slate-500 dark:text-slate-400">Profile {profilePct}%</span>
             </div>
             <div className="flex items-center gap-3">

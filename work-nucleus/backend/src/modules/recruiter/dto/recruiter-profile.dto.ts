@@ -1,9 +1,10 @@
 import {
   IsArray,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
-  IsUrl,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -61,6 +62,24 @@ export class UpdateRecruiterProfileDto {
   @IsOptional()
   @IsString()
   linkedinUrl?: string;
+
+  @ApiPropertyOptional({
+    description: 'AI-derived resume evaluation summary for Talent Scout',
+  })
+  @IsOptional()
+  @IsObject()
+  aiResumeEval?: Record<string, any>;
+}
+
+export class AnalyzeRecruiterResumeDto {
+  @ApiPropertyOptional({
+    description: 'Raw resume text extracted from PDF for Talent Scout analysis',
+    maxLength: 200000,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200000)
+  text?: string;
 }
 
 export class CreateRecruiterProfileDto extends UpdateRecruiterProfileDto {

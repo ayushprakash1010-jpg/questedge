@@ -310,6 +310,85 @@ describe('RecruiterService', () => {
       expect(prisma.recruiterProfile.update).not.toHaveBeenCalled();
       expect(prisma.recruiterProfile.create).not.toHaveBeenCalled();
     });
+
+    it('sanitizes and persists aiResumeEval when creating a recruiter profile', async () => {
+      prisma.recruiterProfile.findUnique.mockResolvedValue(null);
+      prisma.recruiterProfile.findFirst.mockResolvedValue(null);
+      prisma.recruiterProfile.create.mockResolvedValue({
+        id: 'rec-eval',
+        auth0Sub: 'auth0|rec-eval',
+        email: 'scout@example.com',
+        name: 'Meera Iyer',
+      });
+
+      await service.createProfile(
+        'auth0|rec-eval',
+        'scout@example.com',
+        {
+          name: 'Meera Iyer',
+          aiResumeEval: {
+            readinessScore: 140,
+            domainFocus: 'Technical Recruiting',
+            suggestedNiches: ['Software Engineering', 'Cloud & DevOps'],
+            strengths: ['6 years sourcing backend engineers'],
+            summary: 'Strong technical hiring track record.',
+            isAiGenerated: true,
+          },
+        },
+        true,
+      );
+
+      expect(prisma.recruiterProfile.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          name: 'Meera Iyer',
+          aiResumeEval: expect.objectContaining({
+            readinessScore: 100,
+            domainFocus: 'Technical Recruiting',
+            suggestedNiches: ['Software Engineering', 'Cloud & DevOps'],
+          }),
+        }),
+      });
+    });
+  });
+
+  describe('uploadMyResume', () => {
+    it('uploads recruiter resume to S3 and saves resumeUrl on RecruiterProfile', async () => {
+      const mockFileUpload = {
+        uploadResume: jest.fn().mockResolvedValue('resumes/recruiter-rec-1/cv.pdf'),
+      };
+      const serviceWithUpload = new RecruiterService(
+        prisma,
+        undefined,
+        mockFileUpload as any,
+      );
+      prisma.recruiterProfile.findFirst.mockResolvedValue({
+        id: 'rec-1',
+        auth0Sub: 'auth0|rec-1',
+        name: 'Meera Iyer',
+      });
+      prisma.recruiterProfile.update.mockResolvedValue({
+        id: 'rec-1',
+        resumeUrl: 'resumes/recruiter-rec-1/cv.pdf',
+      });
+      prisma.candidateProfile.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+
+      const result = await serviceWithUpload.uploadMyResume('auth0|rec-1', {
+        originalname: 'meera.pdf',
+        mimetype: 'application/pdf',
+        size: 1200,
+        buffer: Buffer.from('%PDF-1.4'),
+      } as any);
+
+      expect(result.resumeUrl).toBe('resumes/recruiter-rec-1/cv.pdf');
+      expect(mockFileUpload.uploadResume).toHaveBeenCalledWith(
+        expect.anything(),
+        'recruiter-rec-1',
+      );
+      expect(prisma.recruiterProfile.update).toHaveBeenCalledWith({
+        where: { id: 'rec-1' },
+        data: { resumeUrl: 'resumes/recruiter-rec-1/cv.pdf' },
+      });
+    });
   });
 });
 

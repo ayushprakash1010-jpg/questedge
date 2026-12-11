@@ -10,16 +10,22 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
   ApiParam,
+  ApiConsumes,
 } from '@nestjs/swagger';
 import { RecruiterService } from './recruiter.service';
 import {
+  AnalyzeRecruiterResumeDto,
   CreateRecruiterProfileDto,
   UpdateRecruiterProfileDto,
 } from './dto/recruiter-profile.dto';
@@ -73,6 +79,43 @@ export class RecruiterController {
   @ApiOperation({ summary: 'Recruiter: Get own profile with stats' })
   async getMyProfile(@CurrentUser() user: any) {
     return this.recruiterService.getMyProfile(user.id || user.auth0Sub);
+  }
+
+  @Post('analyze-resume')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Recruiter: Parse and AI-evaluate resume text for Talent Scout onboarding/profile',
+  })
+  async analyzeResume(@Body() body: AnalyzeRecruiterResumeDto) {
+    return this.recruiterService.analyzeResume(body?.text || '');
+  }
+
+  @Post('profile/upload-resume')
+  @ApiOperation({
+    summary:
+      'Recruiter: Upload PDF/DOCX resume directly — stores to S3 and saves key on RecruiterProfile',
+  })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('resume', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
+  )
+  async uploadResumeDirect(
+    @CurrentUser() user: any,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('No file uploaded');
+    return this.recruiterService.uploadMyResume(user.id || user.auth0Sub, file);
+  }
+
+  @Get('profile/resume')
+  @ApiOperation({
+    summary: 'Recruiter: Get short-lived presigned URL for own uploaded resume',
+  })
+  async getMyResumeUrl(@CurrentUser() user: any) {
+    return this.recruiterService.getMyResumeUrl(user.id || user.auth0Sub);
   }
 
   @Patch('profile')
