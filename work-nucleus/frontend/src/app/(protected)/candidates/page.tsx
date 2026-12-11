@@ -18,6 +18,8 @@ import {
   Clock,
   ArrowRight,
   Loader2,
+  Download,
+  Eye,
 } from "lucide-react";
 import { Badge, CandidateStatusBadge, type CandidateStatus } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toaster";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchQuerySync } from "@/components/sidebar";
+import { CandidateSheet } from "@/components/hiring-plans/candidate-sheet";
 import {
   DataTable,
   DataTableBody,
@@ -98,13 +101,23 @@ interface Meta {
 
 const PAGE_SIZE = 20;
 
+function getCandidateInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase() || "?";
+}
+
 const sourceColors: Record<string, string> = {
-  JOB_BOARD: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60",
-  REFERRAL: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60",
+  JOB_BOARD: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700",
+  REFERRAL: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60",
   AGENCY: "bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300 border-forest-200 dark:border-emerald-900/60",
-  DIRECT: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60",
+  DIRECT: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700",
   LINKEDIN: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-900/60",
-  RECRUITER_DIRECT: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60",
+  RECRUITER_DIRECT: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800/60",
 };
 
 const VALID_CANDIDATE_STATUSES: CandidateStatus[] = [
@@ -225,6 +238,12 @@ export default function CandidatesPage() {
   const [hiringPlans, setHiringPlans] = useState<HiringPlanLite[]>([]);
   const [triggeringScoring, setTriggeringScoring] = useState(false);
   const [expandedCandidate, setExpandedCandidate] = useState<string | null>(null);
+  const [reviewApp, setReviewApp] = useState<{
+    applicationId: string;
+    planId: string;
+    mandateId?: string;
+    mandateTitle?: string;
+  } | null>(null);
   const lastUrlQueryRef = useRef<string | null>(null);
 
   const handleUrlSearchSync = useCallback((qs: string) => {
@@ -480,16 +499,93 @@ export default function CandidatesPage() {
     setPage(1);
   };
 
+  const pendingReviewCount = candidates.filter((c) =>
+    c.applications.some((a) => a.status === "PENDING_REVIEW")
+  ).length;
+
+  const hasActiveFilters = Boolean(
+    search.trim() || hiringPlanId || sourceFilter || statusFilter || topN
+  );
+
+  const resetAllFilters = () => {
+    setSearch("");
+    setHiringPlanId("");
+    setSourceFilter("");
+    setStatusFilter("");
+    setTopN(null);
+    setPage(1);
+  };
+
+  const handleExportCsv = () => {
+    if (candidates.length === 0) return;
+    const escapeCell = (raw: string | number | null | undefined): string => {
+      const str = String(raw ?? "");
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const headers = [
+      "Candidate",
+      "Email",
+      "Current Role",
+      "Current Company",
+      "Source",
+      "Experience (yrs)",
+      "Best AI Score (%)",
+      "Primary Position",
+      "Primary Status",
+      "Applications",
+      "Applied Date",
+    ];
+    const rows = candidates.map((c) => {
+      const bestScore = getBestScore(c.applications);
+      const mainApp = c.applications[0];
+      return [
+        c.name,
+        c.email,
+        c.currentRole ?? "",
+        c.currentCompany ?? "",
+        c.source,
+        c.experienceYears ?? "",
+        bestScore !== null ? bestScore : "",
+        mainApp?.mandate?.title || mainApp?.hiringPlan?.title || "",
+        mainApp?.status ?? "",
+        c.applications.length,
+        mainApp ? formatDate(mainApp.appliedAt) : formatDate(c.createdAt),
+      ];
+    });
+    const csv = [
+      headers.map(escapeCell).join(","),
+      ...rows.map((r) => r.map(escapeCell).join(",")),
+    ].join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `questedge-candidates-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${candidates.length} candidate${candidates.length === 1 ? "" : "s"} to CSV`);
+  };
+
   return (
-    <div>
+    <div className="space-y-6 pb-8">
       <Suspense fallback={null}>
         <SearchQuerySync onChange={handleUrlSearchSync} />
       </Suspense>
       <PageHeader
+        eyebrow={
+          pendingReviewCount > 0
+            ? `${pendingReviewCount} Awaiting Review`
+            : meta
+            ? `${meta.total} Candidates in Workspace`
+            : "Candidate Pipeline"
+        }
         title="Candidates"
         subtitle="Track candidates, pipeline stages, and AI resume match scores."
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {/* View Mode Toggle */}
             <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-800 p-0.5">
               <button
@@ -523,8 +619,19 @@ export default function CandidatesPage() {
             <Button
               variant="outline"
               size="sm"
+              onClick={handleExportCsv}
+              disabled={loading || candidates.length === 0}
+            >
+              <Download className="h-4 w-4" />
+              Export CSV
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleTriggerScoring}
               disabled={triggeringScoring}
+              className="border-purple-200 dark:border-purple-900/60 bg-purple-50/70 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 hover:bg-purple-100/70 dark:hover:bg-purple-900/50"
             >
               <Zap className="h-4 w-4" />
               {triggeringScoring ? "Queuing..." : "Run AI Scoring"}
@@ -535,7 +642,70 @@ export default function CandidatesPage() {
 
       {/* Filters */}
       <Card className="mb-6">
-        <CardContent className="py-4">
+        <CardContent className="py-4 space-y-3">
+          {/* Quick Origin & Review Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { label: meta ? `All ${meta.total}` : "All", value: "" },
+                  { label: "Referrals", value: "REFERRAL" },
+                  { label: "Direct", value: "DIRECT" },
+                  { label: "Scout Self-Applied", value: "RECRUITER_DIRECT" },
+                ] as const
+              ).map((pill) => {
+                const active = sourceFilter === pill.value;
+                return (
+                  <button
+                    key={pill.label}
+                    type="button"
+                    onClick={() => {
+                      setSourceFilter(pill.value);
+                      setPage(1);
+                    }}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs font-semibold transition-all tabular-nums",
+                      active
+                        ? "bg-emerald-700 text-white border-emerald-700 shadow-xs"
+                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300 hover:text-emerald-700 dark:hover:text-emerald-300"
+                    )}
+                  >
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter(statusFilter === "PENDING_REVIEW" ? "" : "PENDING_REVIEW");
+                  setPage(1);
+                }}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-semibold transition-all tabular-nums",
+                  statusFilter === "PENDING_REVIEW"
+                    ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                    : "bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                )}
+              >
+                Needs review{pendingReviewCount > 0 ? ` (${pendingReviewCount})` : ""}
+              </button>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                >
+                  <X className="h-3 w-3" />
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-[200px] flex-1">
               <Input
@@ -782,6 +952,22 @@ export default function CandidatesPage() {
 
                             {mainApp?.id ? (
                               <div className="flex items-center gap-2">
+                                {mainApp.isApplicationRecord && mainApp.hiringPlanId && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setReviewApp({
+                                        applicationId: mainApp.id,
+                                        planId: mainApp.hiringPlanId,
+                                        mandateId: mainApp.mandateId ?? undefined,
+                                        mandateTitle: mainApp.mandate?.title ?? mainApp.hiringPlan?.title,
+                                      })
+                                    }
+                                    className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                                  >
+                                    Review
+                                  </button>
+                                )}
                                 {!mainApp.isReferral && mainApp.status === "SELECTED" && (
                                   <Link
                                     href={`/candidates/${mainApp.id}/joining`}
@@ -823,23 +1009,28 @@ export default function CandidatesPage() {
           <DataTableHeader>
             <tr>
               <DataTableHead>Candidate</DataTableHead>
-              <DataTableHead>Source</DataTableHead>
+              <DataTableHead>Origin</DataTableHead>
               <DataTableHead>Experience</DataTableHead>
               <DataTableHead>
                 <span className="flex items-center gap-1">
-                  <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                  AI Score
+                  <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                  AI Fit
                 </span>
               </DataTableHead>
-              <DataTableHead>Applications</DataTableHead>
+              <DataTableHead>Stage &amp; Apps</DataTableHead>
               <DataTableHead>Resume</DataTableHead>
               <DataTableHead>Applied</DataTableHead>
+              <DataTableHead className="text-right">Review</DataTableHead>
             </tr>
           </DataTableHeader>
           <DataTableBody>
             {candidates.map((c) => {
               const bestScore = getBestScore(c.applications);
               const isExpanded = expandedCandidate === c.id;
+              const mainApp = c.applications[0];
+              const canOpenSheet = Boolean(
+                mainApp?.isApplicationRecord && mainApp?.id && mainApp?.hiringPlanId
+              );
 
               return (
                 <React.Fragment key={c.id}>
@@ -850,40 +1041,57 @@ export default function CandidatesPage() {
                     }
                   >
                     <DataTableCell>
-                      <div className="flex flex-col gap-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <p className="font-medium text-slate-900 dark:text-slate-100">{c.name}</p>
-                          {duplicateNameSet.has(c.name.trim().toLowerCase().replace(/\s+/g, " ")) && (
-                            <span className="inline-flex items-center rounded-full border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                              Duplicate
-                            </span>
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={cn(
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold mt-0.5",
+                            c.source === "REFERRAL"
+                              ? "bg-forest-900 text-white dark:bg-emerald-800"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+                          )}
+                        >
+                          {getCandidateInitials(c.name)}
+                        </div>
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="font-semibold text-slate-900 dark:text-slate-100">{c.name}</p>
+                            {duplicateNameSet.has(c.name.trim().toLowerCase().replace(/\s+/g, " ")) && (
+                              <span className="inline-flex items-center rounded-full border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                                Duplicate
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{c.email}</p>
+                          {(c.currentRole || mainApp?.mandate?.title || mainApp?.hiringPlan?.title) && (
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {c.currentRole
+                                ? `${c.currentRole}${c.currentCompany ? ` at ${c.currentCompany}` : ""}`
+                                : mainApp?.mandate?.title || mainApp?.hiringPlan?.title}
+                            </p>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{c.email}</p>
-                        {c.currentRole && (
-                          <p className="text-xs text-slate-400 dark:text-slate-500">
-                            {c.currentRole}
-                            {c.currentCompany && ` at ${c.currentCompany}`}
-                          </p>
-                        )}
                       </div>
                     </DataTableCell>
                     <DataTableCell>
                       <Badge
                         variant="outline"
-                        className={cn("text-xs font-semibold", sourceColors[c.source] ?? "")}
+                        className={cn("text-xs font-semibold whitespace-nowrap", sourceColors[c.source] ?? "")}
                       >
                         {c.source === "RECRUITER_DIRECT"
                           ? "Talent Scout (Self)"
+                          : c.source === "REFERRAL"
+                          ? "Referral"
+                          : c.source === "DIRECT"
+                          ? "Direct"
                           : c.source.replace("_", " ")}
                       </Badge>
                     </DataTableCell>
-                    <DataTableCell>
+                    <DataTableCell className="tabular-nums whitespace-nowrap">
                       {c.experienceYears
                         ? `${Number(c.experienceYears)} yrs`
                         : "—"}
                     </DataTableCell>
-                    <DataTableCell>
+                    <DataTableCell className="tabular-nums whitespace-nowrap">
                       {bestScore !== null ? (
                         <Badge
                           variant="outline"
@@ -901,12 +1109,32 @@ export default function CandidatesPage() {
                         </span>
                       )}
                     </DataTableCell>
-                    <DataTableCell>{c.applications.length}</DataTableCell>
+                    <DataTableCell className="whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        {mainApp && VALID_STATUS_SET.has(mainApp.status) ? (
+                          <CandidateStatusBadge status={mainApp.status as CandidateStatus} />
+                        ) : mainApp?.status ? (
+                          <Badge variant="outline" className="text-[11px]">
+                            {mainApp.status.replace("_", " ")}
+                          </Badge>
+                        ) : null}
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                          {c.applications.length > 1
+                            ? `+${c.applications.length - 1} more`
+                            : c.applications.length === 0
+                            ? "0"
+                            : ""}
+                        </span>
+                      </div>
+                    </DataTableCell>
                     <DataTableCell>
                       {c.resumeUrl ? (
                         <button
                           type="button"
-                          onClick={() => handleViewResume(c.candidateProfileId || c.id, c.name)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleViewResume(c.candidateProfileId || c.id, c.name);
+                          }}
                           disabled={openingResumeId === (c.candidateProfileId || c.id)}
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-900/60 transition-colors shadow-2xs"
                           title="Open candidate resume in new tab"
@@ -922,17 +1150,57 @@ export default function CandidatesPage() {
                         <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
                       )}
                     </DataTableCell>
-                    <DataTableCell className="text-slate-500 dark:text-slate-400 text-xs">
-                      {c.applications[0]
-                        ? formatDate(c.applications[0].appliedAt)
+                    <DataTableCell className="text-slate-500 dark:text-slate-400 text-xs tabular-nums whitespace-nowrap">
+                      {mainApp
+                        ? formatDate(mainApp.appliedAt)
                         : formatDate(c.createdAt)}
+                    </DataTableCell>
+                    <DataTableCell className="text-right whitespace-nowrap">
+                      {canOpenSheet && mainApp ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setReviewApp({
+                              applicationId: mainApp.id,
+                              planId: mainApp.hiringPlanId,
+                              mandateId: mainApp.mandateId ?? undefined,
+                              mandateTitle: mainApp.mandate?.title ?? mainApp.hiringPlan?.title,
+                            });
+                          }}
+                          className="h-7 px-2.5 text-xs gap-1 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Review
+                        </Button>
+                      ) : mainApp ? (
+                        (() => {
+                          const appHref = getApplicationHref(mainApp);
+                          return appHref ? (
+                            <Link
+                              href={appHref}
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                            >
+                              Open
+                              <ArrowRight className="h-3 w-3" />
+                            </Link>
+                          ) : (
+                            <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                          );
+                        })()
+                      ) : (
+                        <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                      )}
                     </DataTableCell>
                   </DataTableRow>
 
                   {/* Expanded: show all applications with scores */}
                   {isExpanded && c.applications.length > 0 && (
                     <tr>
-                      <td colSpan={7} className="bg-slate-50/40 dark:bg-slate-800/50 px-8 py-4">
+                      <td colSpan={8} className="bg-slate-50/40 dark:bg-slate-800/50 px-8 py-4">
                         <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                           Applications ({c.applications.length})
                         </p>
@@ -964,6 +1232,23 @@ export default function CandidatesPage() {
                                     </span>
                                   );
                                 })()}
+                                {app.isApplicationRecord && app.hiringPlanId && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setReviewApp({
+                                        applicationId: app.id,
+                                        planId: app.hiringPlanId,
+                                        mandateId: app.mandateId ?? undefined,
+                                        mandateTitle: app.mandate?.title ?? app.hiringPlan?.title,
+                                      });
+                                    }}
+                                    className="rounded-md border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+                                  >
+                                    Quick Review
+                                  </button>
+                                )}
                                 {!app.isReferral && app.status === "SELECTED" && (
                                   <Link
                                     href={app.offer?.id ? `/offers/${app.offer.id}` : `/candidates/${app.id}/joining`}
@@ -1025,7 +1310,7 @@ export default function CandidatesPage() {
           {meta && !topN && meta.total > PAGE_SIZE && (
             <tfoot>
               <tr>
-                <td colSpan={7} className="p-0">
+                <td colSpan={8} className="p-0">
                   <DataTablePagination
                     page={meta.page}
                     pageSize={PAGE_SIZE}
@@ -1037,6 +1322,17 @@ export default function CandidatesPage() {
             </tfoot>
           )}
         </DataTable>
+      )}
+
+      {reviewApp && (
+        <CandidateSheet
+          applicationId={reviewApp.applicationId}
+          planId={reviewApp.planId}
+          mandateId={reviewApp.mandateId}
+          mandateTitle={reviewApp.mandateTitle}
+          onClose={() => setReviewApp(null)}
+          onUpdated={fetchCandidates}
+        />
       )}
     </div>
   );
