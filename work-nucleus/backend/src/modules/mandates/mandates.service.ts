@@ -30,6 +30,10 @@ import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { SubmitApplicationDto } from '../public-apply/dto/submit-application.dto';
+import {
+  buildCandidateBackgroundPatch,
+  formatEducationSummary,
+} from '../../common/candidate-profile.util';
 
 /**
  * Public marketplace projection. Hiring-manager contact details, team notes,
@@ -948,6 +952,8 @@ export class MandatesService {
       }
     }
 
+    const submittedBackground = buildCandidateBackgroundPatch({}, dto);
+
     if (!legacyCandidate) {
       legacyCandidate = await this.prisma.candidate.create({
         data: {
@@ -956,6 +962,7 @@ export class MandatesService {
           email,
           phone: dto.phone?.trim() || null,
           source: CandidateSource.JOB_BOARD,
+          ...submittedBackground,
         },
       });
     }
@@ -964,14 +971,16 @@ export class MandatesService {
       file,
       legacyCandidate.id,
     );
+    const candidateUpdateData = {
+      resumeUrl: resumeKey,
+      ...(dto.phone?.trim() && !legacyCandidate.phone
+        ? { phone: dto.phone.trim() }
+        : {}),
+      ...buildCandidateBackgroundPatch(legacyCandidate, dto),
+    };
     await this.prisma.candidate.update({
       where: { id: legacyCandidate.id },
-      data: {
-        resumeUrl: resumeKey,
-        ...(dto.phone?.trim() && !legacyCandidate.phone
-          ? { phone: dto.phone.trim() }
-          : {}),
-      },
+      data: candidateUpdateData,
     });
 
     const firstStage = stages[0] || null;
@@ -1561,10 +1570,25 @@ export class MandatesService {
         continue;
       }
 
-      const cp = ref.candidateProfile;
+      const cp: any = ref.candidateProfile;
       let legacyCandidate = await this.prisma.candidate.findFirst({
         where: { orgId, email: { equals: cp.email, mode: 'insensitive' } },
       });
+
+      const referralProfileInput = {
+        currentRole: cp.currentDesignation ?? undefined,
+        currentCompany: cp.currentCompany ?? undefined,
+        experienceYears:
+          cp.experienceYears !== null && cp.experienceYears !== undefined
+            ? Number(cp.experienceYears)
+            : undefined,
+        expectedCtc:
+          cp.expectedCtc !== null && cp.expectedCtc !== undefined
+            ? Number(cp.expectedCtc)
+            : undefined,
+        noticePeriodDays: cp.noticePeriodDays ?? undefined,
+        education: formatEducationSummary(cp.education) ?? undefined,
+      };
 
       if (!legacyCandidate) {
         legacyCandidate = await this.prisma.candidate.create({
@@ -1575,17 +1599,23 @@ export class MandatesService {
             phone: cp.phone ?? undefined,
             resumeUrl: cp.resumeUrl ?? undefined,
             source: 'REFERRAL',
-            currentRole: cp.currentDesignation ?? undefined,
-            currentCompany: cp.currentCompany ?? undefined,
-            experienceYears: cp.experienceYears ?? undefined,
-            expectedCtc: cp.expectedCtc ?? undefined,
+            ...buildCandidateBackgroundPatch({}, referralProfileInput),
           },
         });
-      } else if (cp.resumeUrl && !legacyCandidate.resumeUrl) {
-        legacyCandidate = await this.prisma.candidate.update({
-          where: { id: legacyCandidate.id },
-          data: { resumeUrl: cp.resumeUrl },
-        });
+      } else {
+        const backfillPatch = buildCandidateBackgroundPatch(
+          legacyCandidate,
+          referralProfileInput,
+        );
+        if (cp.resumeUrl && !legacyCandidate.resumeUrl) {
+          backfillPatch.resumeUrl = cp.resumeUrl;
+        }
+        if (Object.keys(backfillPatch).length > 0) {
+          legacyCandidate = await this.prisma.candidate.update({
+            where: { id: legacyCandidate.id },
+            data: backfillPatch,
+          });
+        }
       }
 
       const stageForRef =

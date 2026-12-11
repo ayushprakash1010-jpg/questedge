@@ -46,6 +46,12 @@ export function PublicJobView({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [currentRole, setCurrentRole] = useState("");
+  const [currentCompany, setCurrentCompany] = useState("");
+  const [experienceYears, setExperienceYears] = useState("");
+  const [education, setEducation] = useState("");
+  const [noticePeriodDays, setNoticePeriodDays] = useState("");
+  const [expectedCtc, setExpectedCtc] = useState("");
   const [coverLetter, setCoverLetter] = useState("");
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [submitState, setSubmitState] = useState<SubmitState>("idle");
@@ -137,6 +143,12 @@ export function PublicJobView({
     formData.append("name", name.trim());
     formData.append("email", email.trim());
     if (phone.trim()) formData.append("phone", phone.trim());
+    if (currentRole.trim()) formData.append("currentRole", currentRole.trim());
+    if (currentCompany.trim()) formData.append("currentCompany", currentCompany.trim());
+    if (experienceYears.trim()) formData.append("experienceYears", experienceYears.trim());
+    if (education.trim()) formData.append("education", education.trim());
+    if (noticePeriodDays.trim()) formData.append("noticePeriodDays", noticePeriodDays.trim());
+    if (expectedCtc.trim()) formData.append("expectedCtc", expectedCtc.trim());
     if (coverLetter.trim()) formData.append("coverLetter", coverLetter.trim());
     formData.append("resume", resumeFile);
 
@@ -664,15 +676,97 @@ export function PublicJobView({
                       </div>
                     </div>
 
-                    <div>
-                      <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                        Phone
-                      </label>
-                      <Input
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+91 98765 43210"
-                      />
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                          Phone
+                        </label>
+                        <Input
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="+91 98765 43210"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                          Current Role <span className="font-normal text-slate-400">(Optional)</span>
+                        </label>
+                        <Input
+                          value={currentRole}
+                          onChange={(e) => setCurrentRole(e.target.value)}
+                          maxLength={160}
+                          placeholder="e.g. Assistant HR Manager"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                          Current Company <span className="font-normal text-slate-400">(Optional)</span>
+                        </label>
+                        <Input
+                          value={currentCompany}
+                          onChange={(e) => setCurrentCompany(e.target.value)}
+                          maxLength={160}
+                          placeholder="e.g. Acme Technologies"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                          Experience (Years) <span className="font-normal text-slate-400">(Optional)</span>
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="60"
+                          step="0.5"
+                          value={experienceYears}
+                          onChange={(e) => setExperienceYears(e.target.value)}
+                          placeholder="e.g. 4"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid gap-5 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                          Education <span className="font-normal text-slate-400">(Optional)</span>
+                        </label>
+                        <Input
+                          value={education}
+                          onChange={(e) => setEducation(e.target.value)}
+                          maxLength={300}
+                          placeholder="e.g. MBA, B.Tech"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                          Notice Period (Days) <span className="font-normal text-slate-400">(Optional)</span>
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="365"
+                          step="1"
+                          value={noticePeriodDays}
+                          onChange={(e) => setNoticePeriodDays(e.target.value)}
+                          placeholder="e.g. 30"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                          Expected CTC (Annual) <span className="font-normal text-slate-400">(Optional)</span>
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="10000"
+                          value={expectedCtc}
+                          onChange={(e) => setExpectedCtc(e.target.value)}
+                          placeholder="e.g. 1200000"
+                        />
+                      </div>
                     </div>
 
                     <div>

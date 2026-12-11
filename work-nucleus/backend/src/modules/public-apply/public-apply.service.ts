@@ -14,6 +14,7 @@ import {
   PUBLIC_ORG_SELECT,
   serializePublicOrganization,
 } from '../../common/organization-profile';
+import { buildCandidateBackgroundPatch } from '../../common/candidate-profile.util';
 
 @Injectable()
 export class PublicApplyService {
@@ -94,6 +95,8 @@ export class PublicApplyService {
 
     const { orgId, hiringPlanId } = publishing;
 
+    const submittedBackground = buildCandidateBackgroundPatch({}, dto);
+
     // Find or create candidate (unique per org + email)
     let candidate = await this.prisma.candidate.findUnique({
       where: { orgId_email: { orgId, email: dto.email } },
@@ -122,6 +125,7 @@ export class PublicApplyService {
           email: dto.email,
           phone: dto.phone || null,
           source: CandidateSource.JOB_BOARD,
+          ...submittedBackground,
         },
       });
     }
@@ -130,7 +134,13 @@ export class PublicApplyService {
     const resumeKey = await this.fileUpload.uploadResume(file, candidate.id);
     await this.prisma.candidate.update({
       where: { id: candidate.id },
-      data: { resumeUrl: resumeKey },
+      data: {
+        resumeUrl: resumeKey,
+        ...(dto.phone?.trim() && !candidate.phone
+          ? { phone: dto.phone.trim() }
+          : {}),
+        ...buildCandidateBackgroundPatch(candidate, dto),
+      },
     });
 
     // Get first pipeline stage

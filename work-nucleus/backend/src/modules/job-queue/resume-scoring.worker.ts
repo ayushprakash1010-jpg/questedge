@@ -5,6 +5,8 @@ import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from './job-queue.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 
+import { buildCandidateBackgroundPatch } from '../../common/candidate-profile.util';
+
 /**
  * Worker that processes AI resume scoring.
  *
@@ -128,14 +130,38 @@ export class ResumeScoringWorker implements OnModuleInit {
     // Double-check it hasn't been scored since enqueue
     const existing = await this.prisma.candidateApplication.findUnique({
       where: { id: applicationId },
-      select: { aiMatchScore: true },
+      select: {
+        aiMatchScore: true,
+        candidateId: true,
+        candidate: {
+          select: {
+            id: true,
+            currentRole: true,
+            currentCompany: true,
+            experienceYears: true,
+            education: true,
+          },
+        },
+        mandate: {
+          select: {
+            id: true,
+            title: true,
+            department: true,
+            description: true,
+            requiredExperience: true,
+            educationRequirement: true,
+            mandatorySkills: true,
+            preferredSkills: true,
+          },
+        },
+      },
     });
-    if (existing?.aiMatchScore !== null) {
+    if (!existing || existing.aiMatchScore !== null) {
       this.logger.log(`Application ${applicationId} already scored, skipping`);
       return;
     }
 
-    // Get JD + skills for this hiring plan
+    // Get JD + skills for this hiring plan (mandate applications may have no HiringPlan JD row)
     const plan = await this.prisma.hiringPlan.findUnique({
       where: { id: hiringPlanId },
       include: {
@@ -147,16 +173,16 @@ export class ResumeScoringWorker implements OnModuleInit {
       },
     });
 
-    if (!plan || !plan.jobDescriptions[0]) {
-      this.logger.warn(`No JD found for plan ${hiringPlanId}, skipping`);
+    const jd = plan?.jobDescriptions?.[0];
+    const mandate = existing.mandate;
+    if (!plan || (!jd && !mandate?.title && !mandate?.description)) {
+      this.logger.warn(`No JD or mandate description found for plan ${hiringPlanId}, skipping`);
       return;
     }
 
-    const jd = plan.jobDescriptions[0];
-
     // Step 1: Get resume file buffer
     const fileBuffer = await this.fileUpload.getFileBuffer(resumeKey);
-    const contentType = resumeKey.endsWith('.pdf')
+    const contentType = resumeKey.toLowerCase().endsWith('.pdf')
       ? 'application/pdf'
       : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -178,11 +204,30 @@ export class ResumeScoringWorker implements OnModuleInit {
       const ai = new GoogleGenAI({ apiKey: trimmedKey });
 
       const b64 = Buffer.from(fileBuffer).toString('base64');
-      const jdText =
-        typeof jd.content === 'string'
-          ? jd.content
-          : JSON.stringify(jd.content ?? {});
-      const prompt = `Score this candidate's resume against the Job Description. Return exactly JSON with "matchScore" (number 0-100) and "summary" (string). JD: ${jdText}, Skills: ${JSON.stringify(plan.skills)}`;
+      const jdText = this.buildScoringContext(jd, mandate);
+      const skillsPayload =
+        Array.isArray(plan.skills) && plan.skills.length > 0
+          ? plan.skills
+          : [
+              ...(Array.isArray(mandate?.mandatorySkills) ? mandate.mandatorySkills : []),
+              ...(Array.isArray(mandate?.preferredSkills) ? mandate.preferredSkills : []),
+            ];
+      const prompt = [
+        'Score this candidate resume against the Job Description and extract structured background details from the resume.',
+        'Return ONLY valid JSON with this exact shape:',
+        '{',
+        '  "matchScore": <number 0-100>,',
+        '  "summary": "<concise 2-3 sentence evaluation citing matching experience and gaps>",',
+        '  "candidateProfile": {',
+        '    "currentRole": "<most recent job title or empty string>",',
+        '    "currentCompany": "<most recent employer/company or empty string>",',
+        '    "experienceYears": <number of total professional years or null>,',
+        '    "education": "<highest/primary degree and institution or empty string>"',
+        '  }',
+        '}',
+        `Job Details: ${jdText}`,
+        `Skills: ${JSON.stringify(skillsPayload)}`,
+      ].join('\n');
 
       const response = await Promise.race([
         ai.models.generateContent({
@@ -227,7 +272,7 @@ export class ResumeScoringWorker implements OnModuleInit {
       const summary =
         typeof parsed.summary === 'string' ? parsed.summary.trim() : '';
 
-      // Step 4: Update application with score
+      // Step 4: Update application with score and backfill missing candidate background
       await this.prisma.candidateApplication.update({
         where: { id: applicationId },
         data: {
@@ -235,6 +280,38 @@ export class ResumeScoringWorker implements OnModuleInit {
           aiMatchSummary: summary,
         },
       });
+
+      const targetCandidateId =
+        existing.candidate?.id || existing.candidateId || data.candidateId;
+      if (
+        targetCandidateId &&
+        parsed.candidateProfile &&
+        typeof parsed.candidateProfile === 'object' &&
+        this.prisma.candidate?.update
+      ) {
+        const backgroundPatch = buildCandidateBackgroundPatch(
+          existing.candidate ?? {},
+          {
+            currentRole: parsed.candidateProfile.currentRole,
+            currentCompany: parsed.candidateProfile.currentCompany,
+            experienceYears: parsed.candidateProfile.experienceYears,
+            education: parsed.candidateProfile.education,
+          },
+        );
+        if (Object.keys(backgroundPatch).length > 0) {
+          await this.prisma.candidate
+            .update({
+              where: { id: targetCandidateId },
+              data: backgroundPatch,
+              select: { id: true },
+            })
+            .catch((profileErr: any) => {
+              this.logger.warn(
+                `Failed to backfill background for candidate ${targetCandidateId}: ${profileErr?.message || profileErr}`,
+              );
+            });
+        }
+      }
 
       this.logger.log(`Scored application ${applicationId}: ${matchScore}`);
     } catch (err) {
@@ -249,6 +326,29 @@ export class ResumeScoringWorker implements OnModuleInit {
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+
+  private buildScoringContext(jd: any, mandate: any): string {
+    if (jd) {
+      return typeof jd.content === 'string'
+        ? jd.content
+        : JSON.stringify(jd.content ?? {});
+    }
+    const cleanDescription = String(mandate?.description || '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 6000);
+
+    return JSON.stringify({
+      title: mandate?.title,
+      department: mandate?.department,
+      requiredExperience: mandate?.requiredExperience,
+      educationRequirement: mandate?.educationRequirement,
+      mandatorySkills: mandate?.mandatorySkills ?? [],
+      preferredSkills: mandate?.preferredSkills ?? [],
+      description: cleanDescription,
+    });
   }
 }
 

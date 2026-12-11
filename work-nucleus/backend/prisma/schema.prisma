@@ -772,6 +772,7 @@ model Candidate {
   currentCompany   String?         @map("current_company")
   currentRole      String?         @map("current_role")
   experienceYears  Decimal?        @map("experience_years") @db.Decimal(4, 1)
+  education        String?
   expectedCtc      Decimal?        @map("expected_ctc") @db.Decimal(12, 2)
   noticePeriodDays Int?            @map("notice_period_days")
   notes            String?
