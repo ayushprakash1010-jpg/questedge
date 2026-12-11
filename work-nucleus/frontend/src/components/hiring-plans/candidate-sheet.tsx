@@ -34,6 +34,7 @@ import {
   Video,
   ClipboardCheck,
   ShieldCheck,
+  ChevronDown,
 } from "lucide-react";
 import { FeedbackDisplay } from "./feedback-display";
 import { FeedbackForm } from "./feedback-form";
@@ -123,7 +124,7 @@ const statusPillClass: Record<string, string> = {
   ACTIVE: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60",
   SELECTED: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60",
   REJECTED: "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60",
-  ON_HOLD: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60",
+  ON_HOLD: "bg-amber-100 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-900/60",
   WITHDRAWN: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800",
 };
 
@@ -672,7 +673,7 @@ export function CandidateSheet({
                 {/* Reject inline dialog */}
                 {showRejectDialog && (
                   <div className="mt-4 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 p-4">
-                    <p className="text-sm font-medium text-red-900">
+                    <p className="text-sm font-medium text-red-900 dark:text-red-200">
                       Reject Candidate
                     </p>
                     <Textarea
@@ -720,6 +721,43 @@ export function CandidateSheet({
                   </TabsList>
 
                   <TabsContent value="overview" className="space-y-4">
+                    {/* Quick Snapshot Strip */}
+                    <div className="grid grid-cols-3 divide-x divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-3 shadow-xs">
+                      <div className="px-4">
+                        <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          Experience
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                          {app.candidate.experienceYears !== null &&
+                          app.candidate.experienceYears !== undefined &&
+                          String(app.candidate.experienceYears).trim() !== ""
+                            ? `${app.candidate.experienceYears} yrs`
+                            : "—"}
+                        </p>
+                      </div>
+                      <div className="px-4">
+                        <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          Notice period
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                          {app.candidate.noticePeriodDays !== null &&
+                          app.candidate.noticePeriodDays !== undefined
+                            ? app.candidate.noticePeriodDays === 0
+                              ? "Immediate"
+                              : `${app.candidate.noticePeriodDays} days`
+                            : "—"}
+                        </p>
+                      </div>
+                      <div className="px-4">
+                        <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          Expected CTC
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                          {formatINR(app.candidate.expectedCtc) || "—"}
+                        </p>
+                      </div>
+                    </div>
+
                     {/* Profile + Scorecard side-by-side on lg */}
                     <div className="grid gap-4 lg:grid-cols-2">
                       <ProfileCard app={app} />
@@ -801,6 +839,94 @@ export function CandidateSheet({
                   saving={savingNote}
                 />
               </aside>
+            </div>
+
+            {/* Sticky Bottom Quick-Decision Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 py-3 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                {app.status === "ACTIVE" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowRejectDialog(true)}
+                    disabled={acting}
+                    className="text-red-600 dark:text-red-400 border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Reject
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowVideoModal(true)}
+                  disabled={acting}
+                >
+                  <Video className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
+                  Schedule Video
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleOpenAssessmentPicker}
+                  disabled={acting}
+                >
+                  <ClipboardCheck className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                  Send Assessment
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {app.status === "ACTIVE" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowDecisionModal(true)}
+                    disabled={acting}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Make Decision
+                  </Button>
+                )}
+                {app.status === "ACTIVE" && nextStage ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleMoveToNext}
+                    disabled={acting}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                  >
+                    {nextStage.name}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                ) : app.status === "ON_HOLD" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => handleStatus("ACTIVE")}
+                    disabled={acting}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                  >
+                    Resume Active
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                ) : app.status === "SELECTED" && !app.offer ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowCreateOffer(true)}
+                    disabled={acting}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    Create Offer
+                  </Button>
+                ) : null}
+              </div>
             </div>
           </>
         )}
@@ -955,11 +1081,18 @@ function HeroCard({
 }) {
   const isActive = app.status === "ACTIVE";
   const [stageMenuOpen, setStageMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const aiMatchPct =
+    app.aiMatchScore && Number(app.aiMatchScore) > 0
+      ? Math.round(Number(app.aiMatchScore))
+      : app.totalScore && Number(app.totalScore) > 0
+      ? Math.round(Number(app.totalScore))
+      : null;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+    <div className="overflow-visible rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
       {/* Banner with subtle dot pattern */}
-      <div className="relative h-20 bg-gradient-to-br from-emerald-50 dark:from-emerald-950/40 to-teal-50 dark:to-teal-950/40">
+      <div className="relative h-14 overflow-hidden rounded-t-2xl bg-gradient-to-br from-emerald-50 dark:from-emerald-950/40 to-teal-50 dark:to-teal-950/40">
         <div
           className="absolute inset-0 opacity-[0.04]"
           style={{
@@ -972,20 +1105,20 @@ function HeroCard({
 
       <div className="relative px-6 pb-5">
         {/* Avatar overlap + status pills */}
-        <div className="flex items-end justify-between">
-          <div className="relative -mt-8 inline-block">
+        <div className="flex items-end justify-between gap-2">
+          <div className="relative -mt-7 inline-block">
             <Avatar
               size="xl"
-              className="h-16 w-16 border-[3px] border-white text-xl font-bold shadow-md"
+              className="h-14 w-14 border-[3px] border-white dark:border-slate-900 text-lg font-bold shadow-md"
             >
               <AvatarFallback>{getInitials(app.candidate.name)}</AvatarFallback>
             </Avatar>
             {isActive && (
-              <span className="absolute bottom-1 right-1 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
+              <span className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-slate-900 bg-emerald-500" />
             )}
           </div>
 
-          <div className="flex items-center gap-2 pt-2.5">
+          <div className="flex items-center flex-wrap gap-2 pt-2.5">
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
@@ -1010,14 +1143,17 @@ function HeroCard({
               <button
                 type="button"
                 aria-label="Move to stage"
-                onClick={() => setStageMenuOpen((v) => !v)}
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  setStageMenuOpen((v) => !v);
+                }}
                 className="rounded-md border border-slate-200 dark:border-slate-800 p-1.5 text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300"
                 title="Jump to stage"
               >
                 <MoreHorizontal className="h-3.5 w-3.5" />
               </button>
               {stageMenuOpen && isActive && stages.length > 0 && (
-                <div className="absolute right-0 mt-1 w-48 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1 shadow-lg z-20">
+                <div className="absolute right-0 mt-1 w-48 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1 shadow-lg z-30">
                   <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                     Jump to Stage
                   </p>
@@ -1043,19 +1179,25 @@ function HeroCard({
           </div>
         </div>
 
-        {/* Name + role */}
-        <div className="mt-2.5">
+        {/* Name + role + AI match badge */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
           <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
             {app.candidate.name}
           </h2>
-          {(app.candidate.currentRole || app.candidate.currentCompany) && (
-            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-              {[app.candidate.currentRole, app.candidate.currentCompany]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
+          {aiMatchPct !== null && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+              <Sparkles className="h-3 w-3 text-purple-600 dark:text-purple-400" />
+              {aiMatchPct}% AI Match
+            </span>
           )}
         </div>
+        {(app.candidate.currentRole || app.candidate.currentCompany) && (
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+            {[app.candidate.currentRole, app.candidate.currentCompany]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
 
         {/* Meta row */}
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
@@ -1076,35 +1218,24 @@ function HeroCard({
           </MetaItem>
         </div>
 
-        {/* Action row */}
+        {/* Focused Primary Bar + Overflow Actions Menu */}
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 dark:border-slate-800 pt-4">
           {isActive && hasNextStage && (
-            <Button size="sm" onClick={onMoveToNext} disabled={acting}>
+            <Button size="sm" onClick={onMoveToNext} disabled={acting} className="bg-emerald-700 hover:bg-emerald-800 text-white">
               <ArrowRight className="h-3.5 w-3.5" />
               Move to Next
             </Button>
           )}
           {isActive && (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={onMakeDecision}
-                disabled={acting}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Make Decision
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={onPutOnHold}
-                disabled={acting}
-              >
-                <Pause className="h-3.5 w-3.5" />
-                Hold
-              </Button>
-            </>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onMakeDecision}
+              disabled={acting}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Make Decision
+            </Button>
           )}
           {app.status === "ON_HOLD" && (
             <Button size="sm" variant="outline" onClick={onResumeFromHold} disabled={acting}>
@@ -1113,7 +1244,7 @@ function HeroCard({
             </Button>
           )}
           {app.status === "SELECTED" && !app.offer && (
-            <Button size="sm" onClick={onCreateOffer} disabled={acting}>
+            <Button size="sm" onClick={onCreateOffer} disabled={acting} className="bg-emerald-700 hover:bg-emerald-800 text-white">
               <FileText className="h-3.5 w-3.5" />
               Create Offer
             </Button>
@@ -1126,31 +1257,6 @@ function HeroCard({
               </Button>
             </Link>
           )}
-          {app.status === "SELECTED" && (
-            <>
-              <Link href={`/candidates/${app.id}/joining`}>
-                <Button size="sm" variant="outline">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Joining Checklist
-                </Button>
-              </Link>
-              <Link href="/bgv">
-                <Button size="sm" variant="outline">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  BGV Check
-                </Button>
-              </Link>
-            </>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onSendAssessment}
-            className="gap-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            <ClipboardCheck className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-            Send Assessment
-          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -1164,21 +1270,107 @@ function HeroCard({
             variant="outline"
             size="sm"
             onClick={onOpenAiQuestions}
-            className="ml-auto gap-1.5 border-purple-200 dark:border-purple-900/60 bg-purple-50/50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100/50 dark:hover:bg-purple-900/50"
+            className="gap-1.5 border-purple-200 dark:border-purple-900/60 bg-purple-50/50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100/50 dark:hover:bg-purple-900/50"
           >
             <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-purple-300" />
             AI Questions
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onExportScorecard}
-            className="gap-1.5 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-            title="Download client-ready scorecard PDF"
-          >
-            <Download className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-            Export Scorecard
-          </Button>
+
+          {/* Overflow menu containing remaining lifecycle & utility actions */}
+          <div className="relative ml-auto">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-expanded={moreMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => {
+                setStageMenuOpen(false);
+                setMoreMenuOpen((v) => !v);
+              }}
+              className="gap-1.5 text-slate-700 dark:text-slate-300"
+            >
+              More actions
+              <ChevronDown className="h-3.5 w-3.5" />
+            </Button>
+            {moreMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-20"
+                  aria-hidden="true"
+                  onClick={() => setMoreMenuOpen(false)}
+                />
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-1.5 w-56 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 shadow-lg z-30"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onSendAssessment();
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <ClipboardCheck className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                    Send Assessment
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onExportScorecard();
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <Download className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                    Export Scorecard PDF
+                  </button>
+                  {isActive && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={acting}
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        onPutOnHold();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 disabled:opacity-50"
+                    >
+                      <Pause className="h-3.5 w-3.5" />
+                      Put on Hold
+                    </button>
+                  )}
+                  {app.status === "SELECTED" && (
+                    <>
+                      <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                      <Link
+                        href={`/candidates/${app.id}/joining`}
+                        role="menuitem"
+                        onClick={() => setMoreMenuOpen(false)}
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                        Joining Checklist
+                      </Link>
+                      <Link
+                        href="/bgv"
+                        role="menuitem"
+                        onClick={() => setMoreMenuOpen(false)}
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                        BGV Check
+                      </Link>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
           {isActive && (
             <Button
               variant="destructive"
@@ -1222,7 +1414,7 @@ function ProfileCard({ app }: { app: ApplicationDetail }) {
 
   return (
     <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
-      <div className="flex items-center justify-between border-b border-slate-50 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-5 py-3.5">
         <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">Profile</span>
       </div>
       <div className="px-5 py-4">
@@ -1277,7 +1469,7 @@ function ScorecardCard({
 
   return (
     <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
-      <div className="flex items-center justify-between border-b border-slate-50 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-5 py-3.5">
         <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">Scorecard</span>
         <div className="flex items-center gap-2">
           {overall !== null && (
@@ -1359,7 +1551,7 @@ function ScoreRing({ value }: { value: number }) {
           cy="36"
           r={radius}
           fill="none"
-          stroke="#f1f5f9"
+          className="stroke-slate-100 dark:stroke-slate-800"
           strokeWidth="7"
         />
         <circle
@@ -1605,7 +1797,7 @@ function DocumentsSection({ app }: { app: ApplicationDetail }) {
             type="button"
             onClick={handleOpenResume}
             disabled={opening}
-            className="flex w-full items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-left hover:border-emerald-200 hover:bg-white disabled:opacity-60 transition-colors"
+            className="flex w-full items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-left hover:border-emerald-200 dark:hover:border-emerald-800 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-60 transition-colors"
           >
             <FileText className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
             <span className="flex-1 truncate text-xs font-medium text-slate-700 dark:text-slate-300">
