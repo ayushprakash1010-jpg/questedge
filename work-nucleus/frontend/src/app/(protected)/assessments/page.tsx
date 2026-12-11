@@ -160,7 +160,7 @@ export default function AssessmentsPage() {
               <Code2 className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{assessments.length}</div>
+          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2 tabular-nums">{assessments.length}</div>
           <div className="text-xs text-slate-400 dark:text-slate-500 mt-1">
             {codingEnabled ? "Quizzes, Coding & Interviews" : "Quizzes & Video Interviews"}
           </div>
@@ -175,7 +175,7 @@ export default function AssessmentsPage() {
               <Users className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{totalAttempts}</div>
+          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2 tabular-nums">{totalAttempts}</div>
           <div className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">Tracked in-platform</div>
         </div>
 
@@ -188,7 +188,7 @@ export default function AssessmentsPage() {
               <Video className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">{interviews.length}</div>
+          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2 tabular-nums">{interviews.length}</div>
           <div className="text-xs text-slate-400 dark:text-slate-500 mt-1">Embedded HD Video Interview rooms</div>
         </div>
 
@@ -201,7 +201,7 @@ export default function AssessmentsPage() {
               <Award className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">
+          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2 tabular-nums">
             {codingEnabled ? codingCount + quizCount : quizCount}
           </div>
           <div className="text-xs text-forest-900 dark:text-emerald-300 mt-1">
@@ -331,7 +331,7 @@ export default function AssessmentsPage() {
                           a.type === "CODING"
                             ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
                             : a.type === "QUIZ"
-                            ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
+                            ? "bg-amber-100/80 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800/70"
                             : "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
                         }`}
                       >
@@ -344,17 +344,17 @@ export default function AssessmentsPage() {
                     <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
                       {a.mandate?.title || <span className="text-slate-400 dark:text-slate-500 italic">General / Standalone</span>}
                     </td>
-                    <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
+                    <td className="py-4 px-4 text-slate-700 dark:text-slate-300 tabular-nums">
                       <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
                         <Clock className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
                         {a.durationMinutes} mins
                       </span>
                     </td>
-                    <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
+                    <td className="py-4 px-4 text-slate-700 dark:text-slate-300 tabular-nums">
                       <span className="font-semibold">{a.passingPercentage}%</span>
                       <span className="text-slate-400 dark:text-slate-500 text-[10px] ml-1">({a.totalPoints} pts)</span>
                     </td>
-                    <td className="py-4 px-4">
+                    <td className="py-4 px-4 tabular-nums">
                       <span className="inline-flex items-center gap-1 font-bold text-slate-800 dark:text-slate-200">
                         <Users className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
                         {a._count?.attempts || 0}
@@ -450,9 +450,9 @@ export default function AssessmentsPage() {
                           iv.status === "COMPLETED"
                             ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
                             : iv.status === "IN_PROGRESS"
-                            ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
+                            ? "bg-amber-100/80 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800/70"
                             : iv.status === "CANCELLED"
-                            ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 border border-rose-200"
+                            ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
                             : "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
                         }`}
                       >
