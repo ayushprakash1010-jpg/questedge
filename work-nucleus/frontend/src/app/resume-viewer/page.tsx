@@ -107,7 +107,7 @@ function ResumeViewerContent() {
       {/* Top Application Bar */}
       <header className="h-14 bg-slate-950 border-b border-slate-800 px-4 sm:px-6 flex items-center justify-between shrink-0 z-20">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="h-8 w-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-sm shrink-0">
+          <div className="h-8 w-8 rounded-lg bg-emerald-700 flex items-center justify-center font-bold text-white shadow-sm shrink-0">
             Q
           </div>
           <div className="min-w-0">
@@ -119,7 +119,7 @@ function ResumeViewerContent() {
                 PDF
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 truncate">
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
               {cleanName}_Resume.pdf • QuestEdge Verified
             </p>
           </div>
@@ -132,7 +132,7 @@ function ResumeViewerContent() {
                 type="button"
                 onClick={handleDownload}
                 disabled={isDownloading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors shadow-sm disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors shadow-sm disabled:opacity-60"
                 title="Download this resume as a PDF file"
               >
                 {isDownloading ? (
@@ -159,7 +159,7 @@ function ResumeViewerContent() {
           <button
             type="button"
             onClick={() => window.close()}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-white hover:bg-slate-800 transition-colors"
             title="Close viewer"
           >
             <X className="h-4 w-4" />
@@ -186,7 +186,7 @@ function ResumeViewerContent() {
             <h2 className="text-base font-semibold text-white mb-1">
               Resume Unavailable
             </h2>
-            <p className="text-sm text-slate-400 max-w-md mb-4">{error}</p>
+            <p className="text-sm text-slate-400 dark:text-slate-500 max-w-md mb-4">{error}</p>
             <button
               type="button"
               onClick={loadResumeUrl}

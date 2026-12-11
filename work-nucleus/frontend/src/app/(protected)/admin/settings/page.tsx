@@ -131,7 +131,7 @@ export default function OrgSettingsPage() {
 
       <div className="space-y-6">
         {loadError && (
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-800 dark:text-rose-300">
             <span>{loadError}</span>
             <Button variant="outline" size="sm" onClick={loadSettings}>
               Retry
@@ -143,7 +143,7 @@ export default function OrgSettingsPage() {
             <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-4">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-indigo-600" />
+                  <Building2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                   Organization Profile
                 </CardTitle>
                 <CardDescription className="text-xs mt-1">
@@ -215,7 +215,7 @@ export default function OrgSettingsPage() {
                       />
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400"
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400 dark:text-slate-500"
                       >
                         %
                       </span>
@@ -224,7 +224,7 @@ export default function OrgSettingsPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-slate-500">No scoring weights configured.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">No scoring weights configured.</p>
             )}
           </CardContent>
         </Card>
@@ -269,7 +269,7 @@ export default function OrgSettingsPage() {
                     approvalWorkflowEnabled: e.target.checked,
                   })
                 }
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-600/20"
               />
               <div>
                 <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -291,7 +291,7 @@ export default function OrgSettingsPage() {
                     autoTriggerBgvOnOfferAccept: e.target.checked,
                   })
                 }
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-600/20"
               />
               <div>
                 <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">

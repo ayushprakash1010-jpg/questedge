@@ -162,19 +162,19 @@ export function CreateOfferDialog({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
           <div className="flex items-center gap-2">
-            <Receipt className="h-5 w-5 text-indigo-600" />
+            <Receipt className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">Create Draft Offer</h2>
-              <p className="text-xs text-slate-500">Issue an offer package for a selected candidate</p>
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Create Draft Offer</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Issue an offer package for a selected candidate</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
+            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
             aria-label="Close create offer modal"
           >
             <X className="h-5 w-5" />
@@ -183,24 +183,24 @@ export function CreateOfferDialog({
 
         <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
           {loading ? (
-            <div className="flex items-center justify-center py-8 text-sm text-slate-500 gap-2">
-              <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+            <div className="flex items-center justify-center py-8 text-sm text-slate-500 dark:text-slate-400 gap-2">
+              <Loader2 className="h-4 w-4 animate-spin text-emerald-700 dark:text-emerald-400" />
               Loading selected candidates and offer templates...
             </div>
           ) : (
             <>
               {error && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                <div className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-400">
                   {error}
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Selected Candidate *
                 </label>
                 {applications.length === 0 ? (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <p className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
                     No unselected-offer applications in SELECTED state. Mark a candidate SELECTED in{" "}
                     {PORTAL_LAUNCH_FLAGS.company.hiringPlans
                       ? "Hiring Plans"
@@ -225,15 +225,15 @@ export function CreateOfferDialog({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Offer Template *
                   </label>
-                  <Link href="/offers/templates" className="text-[11px] text-indigo-600 hover:underline">
+                  <Link href="/offers/templates" className="text-[11px] text-emerald-700 dark:text-emerald-400 hover:underline">
                     Manage Templates
                   </Link>
                 </div>
                 {templates.length === 0 ? (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-center justify-between gap-2">
+                  <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
                     <span>No active offer templates exist yet.</span>
                     <Link href="/offers/templates" className="font-semibold underline shrink-0">
                       Create Template
@@ -253,7 +253,7 @@ export function CreateOfferDialog({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Fixed Annual CTC *
                   </label>
                   <Input
@@ -266,7 +266,7 @@ export function CreateOfferDialog({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Variable Annual
                   </label>
                   <Input
@@ -277,7 +277,7 @@ export function CreateOfferDialog({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Joining Bonus
                   </label>
                   <Input
@@ -288,7 +288,7 @@ export function CreateOfferDialog({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Currency
                   </label>
                   <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
@@ -301,7 +301,7 @@ export function CreateOfferDialog({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Offer Expiry Date (optional)
                 </label>
                 <Input
@@ -314,7 +314,7 @@ export function CreateOfferDialog({
             </>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>

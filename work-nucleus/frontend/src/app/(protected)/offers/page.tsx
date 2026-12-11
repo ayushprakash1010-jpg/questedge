@@ -148,11 +148,11 @@ export default function OffersListPage() {
                 <DataTableCell>
                   <Link
                     href={`/offers/${o.id}`}
-                    className="text-sm font-medium text-indigo-600 hover:underline"
+                    className="text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
                   >
                     {o.application.candidate.name}
                   </Link>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     {o.application.candidate.email}
                   </div>
                 </DataTableCell>
@@ -167,7 +167,7 @@ export default function OffersListPage() {
                     {o.status.replace("_", " ")}
                   </Badge>
                 </DataTableCell>
-                <DataTableCell className="text-xs text-slate-500">
+                <DataTableCell className="text-xs text-slate-500 dark:text-slate-400">
                   {new Date(o.createdAt).toLocaleDateString()}
                 </DataTableCell>
               </DataTableRow>

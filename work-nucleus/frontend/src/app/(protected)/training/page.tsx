@@ -39,10 +39,10 @@ interface TrainingModuleItem {
 }
 
 const categoryColors: Record<string, string> = {
-  JD_FORMAT: "bg-blue-50 text-blue-700 border-blue-200",
-  INTERVIEWING_SKILLS: "bg-purple-50 text-purple-700 border-purple-200",
-  FEEDBACK_GUIDELINES: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  HIRING_PROCESS: "bg-amber-50 text-amber-700 border-amber-200",
+  JD_FORMAT: "bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300 border-forest-200 dark:border-emerald-800",
+  INTERVIEWING_SKILLS: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800",
+  FEEDBACK_GUIDELINES: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800",
+  HIRING_PROCESS: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800",
 };
 
 const categoryLabels: Record<string, string> = {
@@ -57,7 +57,7 @@ function renderInlineMarkdown(text: string): React.ReactNode {
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-slate-900">
+        <strong key={idx} className="font-semibold text-slate-900 dark:text-slate-100">
           {part.slice(2, -2)}
         </strong>
       );
@@ -66,7 +66,7 @@ function renderInlineMarkdown(text: string): React.ReactNode {
       return (
         <code
           key={idx}
-          className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800"
+          className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-800 dark:text-slate-200"
         >
           {part.slice(1, -1)}
         </code>
@@ -82,34 +82,34 @@ function renderMarkdownLines(md: string) {
     if (!trimmed) return <div key={i} className="h-2" />;
     if (trimmed.startsWith("### ")) {
       return (
-        <h4 key={i} className="text-sm font-semibold text-slate-900 mt-3">
+        <h4 key={i} className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-3">
           {renderInlineMarkdown(trimmed.slice(4))}
         </h4>
       );
     }
     if (trimmed.startsWith("## ")) {
       return (
-        <h3 key={i} className="text-base font-bold text-slate-900 mt-4">
+        <h3 key={i} className="text-base font-bold text-slate-900 dark:text-slate-100 mt-4">
           {renderInlineMarkdown(trimmed.slice(3))}
         </h3>
       );
     }
     if (trimmed.startsWith("# ")) {
       return (
-        <h2 key={i} className="text-lg font-bold text-slate-900 mt-2">
+        <h2 key={i} className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-2">
           {renderInlineMarkdown(trimmed.slice(2))}
         </h2>
       );
     }
     if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
       return (
-        <li key={i} className="ml-5 list-disc text-sm text-slate-700 leading-relaxed">
+        <li key={i} className="ml-5 list-disc text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
           {renderInlineMarkdown(trimmed.slice(2))}
         </li>
       );
     }
     return (
-      <p key={i} className="text-sm text-slate-700 leading-relaxed">
+      <p key={i} className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
         {renderInlineMarkdown(trimmed)}
       </p>
     );
@@ -300,7 +300,7 @@ export default function TrainingPage() {
       />
 
       {loadError && (
-        <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-800 dark:text-rose-300">
           <span>{loadError}</span>
           <Button variant="outline" size="sm" onClick={fetchModules}>
             Retry
@@ -313,12 +313,12 @@ export default function TrainingPage() {
           <CardContent className="py-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-slate-700">Your Progress</p>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Your Progress</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {completedCount} of {totalCount} modules completed
                 </p>
               </div>
-              <span className="text-2xl font-bold text-indigo-600">
+              <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
                 {progressPercent}%
               </span>
             </div>
@@ -344,7 +344,7 @@ export default function TrainingPage() {
               key={mod.id}
               className={cn(
                 "card-hover cursor-pointer",
-                mod.completed && "border-emerald-200 bg-emerald-50/30"
+                mod.completed && "border-emerald-200 dark:border-emerald-800 bg-emerald-50/30"
               )}
               onClick={() => openModuleReader(mod)}
             >
@@ -359,13 +359,13 @@ export default function TrainingPage() {
                         {categoryLabels[mod.category] ?? mod.category}
                       </Badge>
                       {mod.completed && (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                       )}
                     </div>
-                    <h3 className="mt-2 text-sm font-semibold text-slate-900">
+                    <h3 className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {mod.title}
                     </h3>
-                    <div className="mt-2 flex items-center gap-3 text-xs text-slate-500">
+                    <div className="mt-2 flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                       {mod.estimatedMinutes && (
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3" />
@@ -405,8 +405,8 @@ export default function TrainingPage() {
       {/* Reader Modal */}
       {readingModule && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
+          <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
               <div>
                 <Badge
                   variant="outline"
@@ -414,12 +414,12 @@ export default function TrainingPage() {
                 >
                   {categoryLabels[readingModule.category] ?? readingModule.category}
                 </Badge>
-                <h2 className="text-lg font-semibold text-slate-900">{readingModule.title}</h2>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{readingModule.title}</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setReadingModule(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
                 aria-label="Close reader"
               >
                 <X className="h-5 w-5" />
@@ -431,11 +431,11 @@ export default function TrainingPage() {
               ) : readingModule.contentMarkdown ? (
                 renderMarkdownLines(readingModule.contentMarkdown)
               ) : (
-                <p className="text-sm text-slate-500">No content available for this module.</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">No content available for this module.</p>
               )}
             </div>
-            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-3">
-              <span className="text-xs text-slate-500">
+            <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-6 py-3">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 {readingModule.completed ? "Completed" : "Finish reading and mark completed"}
               </span>
               <div className="flex gap-2">
@@ -461,13 +461,13 @@ export default function TrainingPage() {
       {/* Create Module Modal (Admin / HR) */}
       {createOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-              <h2 className="text-lg font-semibold text-slate-900">Create Training Module</h2>
+          <div className="w-full max-w-lg rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Create Training Module</h2>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
                 aria-label="Close modal"
               >
                 <X className="h-5 w-5" />
@@ -475,7 +475,7 @@ export default function TrainingPage() {
             </div>
             <form onSubmit={handleCreateModule} className="space-y-4 px-6 py-5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Title *</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Title *</label>
                 <Input
                   required
                   value={newTitle}
@@ -485,7 +485,7 @@ export default function TrainingPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Category *</label>
                   <Select value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
                     <option value="JD_FORMAT">Job Descriptions</option>
                     <option value="INTERVIEWING_SKILLS">Interviewing</option>
@@ -494,7 +494,7 @@ export default function TrainingPage() {
                   </Select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Est. Minutes</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Est. Minutes</label>
                   <Input
                     type="number"
                     min={1}
@@ -504,7 +504,7 @@ export default function TrainingPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Content (Markdown) *</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Content (Markdown) *</label>
                 <Textarea
                   required
                   rows={7}
@@ -513,7 +513,7 @@ export default function TrainingPage() {
                   placeholder="# Module Heading&#10;&#10;- Key evaluation principles..."
                 />
               </div>
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
                 <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                   Cancel
                 </Button>

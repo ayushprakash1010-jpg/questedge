@@ -196,12 +196,12 @@ export default function BgvDetailPage() {
   if (error) {
     return (
       <div className="mx-auto max-w-2xl py-10">
-        <Card className="border-rose-200 bg-rose-50/40">
+        <Card className="border-rose-200 dark:border-rose-800 bg-rose-50/40">
           <CardHeader>
             <CardTitle className="text-rose-900">Unable to load BGV profile</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-rose-700">{error}</p>
+            <p className="text-sm text-rose-700 dark:text-rose-400">{error}</p>
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" onClick={refresh}>
                 Retry
@@ -226,15 +226,15 @@ export default function BgvDetailPage() {
     <div className="mx-auto max-w-5xl">
       <Link
         href="/bgv"
-        className="text-sm text-slate-500 hover:text-slate-700 hover:underline"
+        className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:underline"
       >
         ← All BGV profiles
       </Link>
       <header className="mb-6 mt-2">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
           {data.candidate.name}
         </h1>
-        <p className="mt-0.5 text-sm text-slate-500">
+        <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
           {data.candidate.email} · vendor {data.vendor}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -263,7 +263,7 @@ export default function BgvDetailPage() {
             <Button
               size="sm"
               variant="outline"
-              className="border-rose-200 text-rose-700 hover:bg-rose-50"
+              className="border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 hover:bg-rose-50"
               onClick={() => setCancelOpen(true)}
               disabled={busy}
             >
@@ -285,7 +285,7 @@ export default function BgvDetailPage() {
             <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle>Verification checks</CardTitle>
               {data.checks.some((c) => c.status === "QUEUED" || c.status === "FAILED") && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Vendor checks not yet dispatched or failed? Use <strong>Override</strong> to record manual verification results.
                 </p>
               )}
@@ -304,7 +304,7 @@ export default function BgvDetailPage() {
                 <DataTableBody>
                   {data.checks.map((c) => (
                     <DataTableRow key={c.id}>
-                      <DataTableCell className="font-medium text-slate-900">
+                      <DataTableCell className="font-medium text-slate-900 dark:text-slate-100">
                         {c.type}
                       </DataTableCell>
                       <DataTableCell>
@@ -345,7 +345,7 @@ export default function BgvDetailPage() {
                           </Button>
                           {c.reportUrl && (
                             <a
-                              className="self-center text-xs text-indigo-600 underline"
+                              className="self-center text-xs text-emerald-700 dark:text-emerald-400 underline"
                               href={c.reportUrl}
                               target="_blank"
                               rel="noreferrer"
@@ -367,7 +367,7 @@ export default function BgvDetailPage() {
           <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-purple-600 to-indigo-600">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-purple-600 to-purple-700">
                   <Sparkles className="h-3.5 w-3.5 text-white" />
                 </div>
                 AI advisory (review only)
@@ -391,7 +391,7 @@ export default function BgvDetailPage() {
                       </>
                     ) : (
                       <>
-                        <Sparkles className="mr-1.5 h-3.5 w-3.5 text-indigo-600" />
+                        <Sparkles className="mr-1.5 h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
                         Regenerate AI Summary
                       </>
                     )}
@@ -400,18 +400,18 @@ export default function BgvDetailPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {!data.aiSummary && (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-slate-500 dark:text-slate-400">
                   AI summary is generated once all checks reach a terminal state.
                 </p>
               )}
               {data.aiSummary && (
                 <>
                   {data.aiSummary.cancelledReason && (
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-                      <p className="font-semibold text-slate-900">Verification Cancelled</p>
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-sm text-slate-700 dark:text-slate-300">
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">Verification Cancelled</p>
                       <p className="mt-1">{data.aiSummary.cancelledReason}</p>
                       {data.aiSummary.cancelledAt && (
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           Cancelled at {new Date(data.aiSummary.cancelledAt).toLocaleString()}
                         </p>
                       )}
@@ -419,23 +419,23 @@ export default function BgvDetailPage() {
                   )}
                   {data.aiSummary.overall_recommendation && (
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                         Recommendation
                       </p>
-                      <p className="mt-1 text-2xl font-bold text-slate-900">
+                      <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
                         {data.aiSummary.overall_recommendation}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         Advisory only — final hiring decision rests with HR.
                       </p>
                     </div>
                   )}
                   {data.aiSummary.executive_summary && (
                     <div>
-                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                         Executive summary
                       </p>
-                      <p className="text-sm text-slate-700">
+                      <p className="text-sm text-slate-700 dark:text-slate-300">
                         {data.aiSummary.executive_summary}
                       </p>
                     </div>
@@ -443,10 +443,10 @@ export default function BgvDetailPage() {
                   {Array.isArray(data.aiSummary.key_findings) &&
                     data.aiSummary.key_findings.length > 0 && (
                       <div>
-                        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                           Key findings
                         </p>
-                        <ul className="list-inside list-disc space-y-1 text-sm text-slate-700">
+                        <ul className="list-inside list-disc space-y-1 text-sm text-slate-700 dark:text-slate-300">
                           {data.aiSummary.key_findings.map((f, i) => (
                             <li key={i}>{f}</li>
                           ))}
@@ -456,18 +456,18 @@ export default function BgvDetailPage() {
                   {Array.isArray(data.aiSummary.discrepancies) &&
                     data.aiSummary.discrepancies.length > 0 && (
                       <div>
-                        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                           Discrepancies
                         </p>
                         <ul className="space-y-2 text-sm">
                           {data.aiSummary.discrepancies.map((d, i) => (
                             <li
                               key={i}
-                              className="rounded-md border border-slate-200/60 p-2"
+                              className="rounded-md border border-slate-200/60 dark:border-slate-800 p-2"
                             >
                               <Badge variant="warning">{d.severity}</Badge>{" "}
-                              <strong className="ml-1 text-slate-900">{d.check}</strong>
-                              <p className="mt-1 text-slate-600">
+                              <strong className="ml-1 text-slate-900 dark:text-slate-100">{d.check}</strong>
+                              <p className="mt-1 text-slate-600 dark:text-slate-400">
                                 {d.recommended_action}
                               </p>
                             </li>
@@ -486,54 +486,54 @@ export default function BgvDetailPage() {
             <CardHeader>
               <CardTitle>Consent &amp; retention</CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-3 text-sm text-slate-700 sm:grid-cols-2">
+            <CardContent className="grid gap-3 text-sm text-slate-700 dark:text-slate-300 sm:grid-cols-2">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                   Consent recorded
                 </p>
-                <p className="mt-0.5 font-medium text-slate-900">
+                <p className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
                   {data.consentedAt
                     ? new Date(data.consentedAt).toLocaleString()
                     : "—"}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                   Started
                 </p>
-                <p className="mt-0.5 font-medium text-slate-900">
+                <p className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
                   {data.startedAt
                     ? new Date(data.startedAt).toLocaleString()
                     : "—"}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                   Completed
                 </p>
-                <p className="mt-0.5 font-medium text-slate-900">
+                <p className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
                   {data.completedAt
                     ? new Date(data.completedAt).toLocaleString()
                     : "—"}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                   Retention policy
                 </p>
-                <p className="mt-0.5 font-medium text-slate-900">
+                <p className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
                   {data.retentionDays} days post-completion
                 </p>
               </div>
               {data.offer && (
                 <div className="sm:col-span-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                     Linked offer
                   </p>
-                  <p className="mt-0.5 font-medium text-slate-900">
+                  <p className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
                     <Link
                       href={`/offers/${data.offer.id}`}
-                      className="text-indigo-600 underline"
+                      className="text-emerald-700 dark:text-emerald-400 underline"
                     >
                       {data.offer.id.slice(0, 8)}…
                     </Link>{" "}
@@ -569,7 +569,7 @@ export default function BgvDetailPage() {
 
                 if (overrideRows.length === 0) {
                   return (
-                    <p className="px-6 pb-6 text-sm text-slate-500">
+                    <p className="px-6 pb-6 text-sm text-slate-500 dark:text-slate-400">
                       No manual overrides recorded — all checks were resolved via automated vendor checks.
                     </p>
                   );
@@ -589,23 +589,23 @@ export default function BgvDetailPage() {
                     <DataTableBody>
                       {overrideRows.map((entry) => (
                         <DataTableRow key={entry.key}>
-                          <DataTableCell className="font-medium text-slate-900">
+                          <DataTableCell className="font-medium text-slate-900 dark:text-slate-100">
                             {entry.checkType}
                           </DataTableCell>
                           <DataTableCell>
-                            <span className="text-xs text-slate-500">{entry.from}</span>
-                            <span className="mx-1.5 text-slate-400">→</span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">{entry.from}</span>
+                            <span className="mx-1.5 text-slate-400 dark:text-slate-500">→</span>
                             <Badge variant={findingVariant[entry.to] ?? "outline"}>
                               {entry.to}
                             </Badge>
                           </DataTableCell>
-                          <DataTableCell className="max-w-xs text-sm text-slate-700">
+                          <DataTableCell className="max-w-xs text-sm text-slate-700 dark:text-slate-300">
                             {entry.justification}
                           </DataTableCell>
-                          <DataTableCell className="text-xs font-medium text-slate-700">
+                          <DataTableCell className="text-xs font-medium text-slate-700 dark:text-slate-300">
                             {entry.actor}
                           </DataTableCell>
-                          <DataTableCell className="text-xs text-slate-500">
+                          <DataTableCell className="text-xs text-slate-500 dark:text-slate-400">
                             {entry.at ? new Date(entry.at).toLocaleString() : "—"}
                           </DataTableCell>
                         </DataTableRow>

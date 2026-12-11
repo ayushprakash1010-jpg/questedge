@@ -99,7 +99,7 @@ export default function CompanyFinancialsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-600 dark:text-emerald-400" />
       </div>
     );
   }
@@ -164,13 +164,13 @@ export default function CompanyFinancialsPage() {
         {/* Balances */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex items-start gap-4">
-            <div className="bg-indigo-50 dark:bg-indigo-950/60 p-4 rounded-full">
-              <ShieldCheck className="h-8 w-8 text-indigo-600 dark:text-indigo-400" />
+            <div className="bg-emerald-50 dark:bg-emerald-950/50 p-4 rounded-full">
+              <ShieldCheck className="h-8 w-8 text-emerald-700 dark:text-emerald-400" />
             </div>
             <div>
               <p className="text-slate-500 dark:text-slate-400 font-medium mb-1">Committed Payouts Queue</p>
               <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100">{formatMoney(totalInEscrow)}</h2>
-              <p className="text-sm text-slate-400 mt-1">
+              <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">
                 {totalApprovedPending > 0
                   ? `${formatMoney(totalApprovedPending)} approved & awaiting transfer`
                   : "Eligible & pending approval bounties"}
@@ -185,7 +185,7 @@ export default function CompanyFinancialsPage() {
             <div>
               <p className="text-slate-500 dark:text-slate-400 font-medium mb-1">Total Payouts Released</p>
               <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100">{formatMoney(totalPaid)}</h2>
-              <p className="text-sm text-slate-400 mt-1">Settled to talent scout accounts</p>
+              <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Settled to talent scout accounts</p>
             </div>
           </div>
         </div>
@@ -213,7 +213,7 @@ export default function CompanyFinancialsPage() {
                     <th className="px-6 py-4 font-semibold">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 dark:divide-slate-800">
                   {rewards.map((reward) => (
                     <tr key={reward.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="px-6 py-4 text-slate-500 dark:text-slate-400">
@@ -238,19 +238,19 @@ export default function CompanyFinancialsPage() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <button
                             onClick={() => setAuditRewardId(reward.id)}
-                            className="text-xs font-medium text-slate-600 hover:text-indigo-600 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-indigo-300 transition-colors flex items-center gap-1"
+                            className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-emerald-300 transition-colors flex items-center gap-1"
                             title="View cryptographic SHA-256 audit trail"
                           >
-                            <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                             Audit
                           </button>
 
                           {reward.status === "DISPUTED" ? (
                             <span
-                              className="text-xs font-semibold bg-amber-50 text-amber-800 px-2.5 py-1.5 rounded-lg border border-amber-200 flex items-center gap-1"
+                              className="text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 flex items-center gap-1"
                               title="Disputes are mediated independently by QuestEdge Support"
                             >
-                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                               Under Support Mediation
                             </span>
                           ) : reward.status !== "CANCELLED" && (
@@ -265,7 +265,7 @@ export default function CompanyFinancialsPage() {
                                   recruiterName: reward.recruiter?.name,
                                 })
                               }
-                              className="text-xs font-medium text-slate-500 hover:text-amber-600 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-amber-300 transition-colors flex items-center gap-1"
+                              className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-amber-300 transition-colors flex items-center gap-1"
                               title="Raise formal dispute (e.g. early exit / duplicate)"
                             >
                               <Scale className="w-3.5 h-3.5" />
@@ -277,13 +277,13 @@ export default function CompanyFinancialsPage() {
                             <button
                               onClick={() => handleApprove(reward.id)}
                               disabled={processingId === reward.id}
-                              className="text-xs font-semibold bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg border border-indigo-200 hover:bg-indigo-100 transition-colors flex items-center gap-1 disabled:opacity-50"
+                              className="text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors flex items-center gap-1 disabled:opacity-50"
                             >
                               {processingId === reward.id && <Loader2 className="h-3 w-3 animate-spin" />}
                               Release Funds
                             </button>
                           ) : reward.status !== "DISPUTED" ? (
-                            <span className="text-xs font-medium text-slate-400 bg-slate-100 px-3 py-1.5 rounded-lg">
+                            <span className="text-xs font-medium text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg">
                               {reward.status}
                             </span>
                           ) : null}

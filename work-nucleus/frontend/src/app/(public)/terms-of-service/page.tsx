@@ -6,18 +6,18 @@ export const metadata: Metadata = {
 
 export default function TermsOfServicePage() {
   return (
-    <section className="bg-white py-20 sm:py-28">
+    <section className="bg-white dark:bg-slate-900 py-20 sm:py-28">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl">
           Terms of Service
         </h1>
-        <p className="mt-4 text-sm text-slate-500">
+        <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
           Last updated: March 26, 2026
         </p>
 
-        <div className="mt-10 space-y-8 text-sm leading-relaxed text-slate-600">
+        <div className="mt-10 space-y-8 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               1. Acceptance of Terms
             </h2>
             <p className="mt-3">
@@ -29,7 +29,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               2. Description of Service
             </h2>
             <p className="mt-3">
@@ -42,7 +42,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               3. Account Registration
             </h2>
             <ul className="mt-3 list-disc space-y-2 pl-5">
@@ -66,7 +66,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               4. Acceptable Use
             </h2>
             <p className="mt-3">You agree not to:</p>
@@ -97,7 +97,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               5. Subscription Plans & Payment
             </h2>
             <ul className="mt-3 list-disc space-y-2 pl-5">
@@ -125,7 +125,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               6. AI-Generated Content
             </h2>
             <p className="mt-3">
@@ -155,7 +155,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               7. Data Ownership
             </h2>
             <p className="mt-3">
@@ -168,7 +168,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               8. Intellectual Property
             </h2>
             <p className="mt-3">
@@ -180,7 +180,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               9. Service Availability
             </h2>
             <p className="mt-3">
@@ -192,7 +192,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               10. Limitation of Liability
             </h2>
             <p className="mt-3">
@@ -205,7 +205,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               11. Termination
             </h2>
             <p className="mt-3">
@@ -217,7 +217,7 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               12. Changes to Terms
             </h2>
             <p className="mt-3">
@@ -229,14 +229,14 @@ export default function TermsOfServicePage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               13. Contact
             </h2>
             <p className="mt-3">
               For questions about these Terms, contact us at{" "}
               <a
                 href="mailto:legal@questedge.com"
-                className="text-indigo-600 hover:underline"
+                className="text-emerald-700 dark:text-emerald-400 hover:underline"
               >
                 legal@questedge.com
               </a>

@@ -706,7 +706,7 @@ function FormColumn({
             <Link
               href={`${candidateUrl}?preview=1`}
               target="_blank"
-              className="block text-center text-[11px] text-indigo-600 hover:underline"
+              className="block text-center text-[11px] text-emerald-700 hover:underline"
             >
               Preview candidate view (read-only) ↗
             </Link>
@@ -795,7 +795,7 @@ function ApprovalChain({
                 isReject && "bg-red-100 text-red-600",
                 isPending &&
                   (showActions
-                    ? "border-2 border-indigo-600 bg-indigo-50 text-indigo-600"
+                    ? "border-2 border-emerald-700 bg-emerald-50 text-emerald-700"
                     : "bg-slate-100 text-slate-400")
               )}
             >
@@ -969,8 +969,8 @@ function LetterPreviewColumn({
       <div className="mx-auto w-full max-w-[640px]">
         <article className="relative rounded-xl bg-white px-12 py-12 shadow-[0_4px_24px_rgba(0,0,0,0.08)]" style={{ fontFamily: "Georgia, serif" }}>
           {/* Stamp */}
-          <div className="absolute right-12 top-12 flex h-16 w-16 items-center justify-center rounded-full border-[3px] border-indigo-100 opacity-60">
-            <ShieldCheck className="h-7 w-7 text-indigo-600" />
+          <div className="absolute right-12 top-12 flex h-16 w-16 items-center justify-center rounded-full border-[3px] border-emerald-100 opacity-60">
+            <ShieldCheck className="h-7 w-7 text-emerald-700" />
           </div>
 
           {/* Header */}
@@ -992,7 +992,7 @@ function LetterPreviewColumn({
           </header>
 
           {/* Gradient divider */}
-          <div className="mb-6 h-px bg-gradient-to-r from-indigo-500 via-cyan-500 to-transparent" />
+          <div className="mb-6 h-px bg-gradient-to-r from-emerald-600 via-teal-500 to-transparent" />
 
           {/* Date */}
           <p
@@ -1030,15 +1030,15 @@ function LetterPreviewColumn({
           {/* Letter Body: AI Drafting / Editing / Finalized Custom Text / Default Boilerplate */}
           {isDraftingAi ? (
             <div
-              className="mb-5 flex items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-4 text-sm text-indigo-800 animate-pulse"
+              className="mb-5 flex items-center gap-2.5 rounded-xl border border-purple-200 bg-purple-50/70 px-4 py-4 text-sm text-purple-800 animate-pulse"
               style={{ fontFamily: "var(--font-sans)" }}
             >
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-purple-600" />
               <span>Drafting tailored offer letter body with AI...</span>
             </div>
           ) : isEditingBody ? (
             <div
-              className="mb-5 space-y-3 rounded-xl border border-indigo-200 bg-slate-50/70 p-4"
+              className="mb-5 space-y-3 rounded-xl border border-emerald-200 bg-slate-50/70 p-4"
               style={{ fontFamily: "var(--font-sans)" }}
             >
               <div className="flex items-center justify-between gap-2">
@@ -1106,7 +1106,7 @@ function LetterPreviewColumn({
                   <button
                     type="button"
                     onClick={onStartEdit}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-indigo-600 hover:bg-indigo-50 transition-colors"
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
                   >
                     <Pencil className="h-3 w-3" />
                     Edit letter text
@@ -1190,10 +1190,10 @@ function LetterPreviewColumn({
                   />
                 )}
                 <tr>
-                  <td className="px-3.5 py-2.5 text-sm font-bold text-indigo-700">
+                  <td className="px-3.5 py-2.5 text-sm font-bold text-emerald-800">
                     {hasOneTimeBonus ? "Total Compensation" : "Total Annual CTC"}
                   </td>
-                  <td className="px-3.5 py-2.5 text-right text-sm font-bold text-indigo-700">
+                  <td className="px-3.5 py-2.5 text-right text-sm font-bold text-emerald-800">
                     {money(String(totalCompensation))}
                   </td>
                 </tr>
@@ -1257,7 +1257,7 @@ function LetterPreviewColumn({
 
 function PlaceholderField({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-[3px] bg-gradient-to-r from-indigo-50 to-indigo-100 px-0.5 font-semibold text-indigo-700">
+    <span className="rounded-[3px] bg-gradient-to-r from-emerald-50 to-emerald-100 px-0.5 font-semibold text-emerald-800">
       {children}
     </span>
   );

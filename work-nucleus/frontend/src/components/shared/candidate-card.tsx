@@ -8,17 +8,17 @@ import { cn } from "@/lib/utils";
 // come from the v2 helpers below; callers don't need to compute them.
 
 const slaBadgeClass = (days: number, slaMaxDays: number): string => {
-  if (slaMaxDays <= 0) return "bg-slate-100 text-slate-600";
+  if (slaMaxDays <= 0) return "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400";
   const pct = days / slaMaxDays;
-  if (pct < 0.5) return "bg-emerald-50 text-emerald-700";
-  if (pct < 1.0) return "bg-amber-50 text-amber-700";
-  return "bg-red-50 text-red-700";
+  if (pct < 0.5) return "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400";
+  if (pct < 1.0) return "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400";
+  return "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400";
 };
 
 const scoreBadgeClass = (score: number): string => {
-  if (score >= 75) return "bg-emerald-50 text-emerald-700";
-  if (score >= 50) return "bg-amber-50 text-amber-700";
-  return "bg-red-50 text-red-700";
+  if (score >= 75) return "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400";
+  if (score >= 50) return "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400";
+  return "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400";
 };
 
 export interface CandidateCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -65,7 +65,7 @@ export const CandidateCard = React.forwardRef<HTMLDivElement, CandidateCardProps
       <div
         ref={ref}
         className={cn(
-          "cursor-grab rounded-lg border border-slate-200/70 bg-white p-3 shadow-[var(--shadow-xs)] transition-all duration-150 hover:-translate-y-px hover:border-indigo-200 hover:shadow-md",
+          "cursor-grab rounded-lg border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-[var(--shadow-xs)] transition-all duration-150 hover:-translate-y-px hover:border-emerald-200 hover:shadow-md",
           isDragging && "cursor-grabbing opacity-50 shadow-xl",
           className
         )}
@@ -78,11 +78,11 @@ export const CandidateCard = React.forwardRef<HTMLDivElement, CandidateCardProps
               <AvatarFallback>{computedInitials}</AvatarFallback>
             </Avatar>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold leading-tight text-slate-900">
+              <p className="truncate text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100">
                 {name}
               </p>
               {role ? (
-                <p className="mt-0.5 truncate text-[11px] text-slate-400">{role}</p>
+                <p className="mt-0.5 truncate text-[11px] text-slate-400 dark:text-slate-500">{role}</p>
               ) : null}
             </div>
           </div>
@@ -110,7 +110,7 @@ export const CandidateCard = React.forwardRef<HTMLDivElement, CandidateCardProps
         </div>
 
         {(yearsExperience !== undefined || typeof feedbackCount === "number") && (
-          <div className="mt-2 flex items-center justify-between border-t border-slate-50 pt-2 text-[10px] text-slate-400">
+          <div className="mt-2 flex items-center justify-between border-t border-slate-50 pt-2 text-[10px] text-slate-400 dark:text-slate-500">
             {yearsExperience !== undefined ? (
               <span>{yearsExperience}y exp</span>
             ) : (

@@ -152,12 +152,12 @@ function PublicOfferContent() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-8">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-8">
         <Card className="max-w-md w-full">
           <CardContent className="p-8 text-center">
             <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
             <p className="text-lg font-medium">{error}</p>
-            <p className="text-sm text-slate-500 mt-2">If you believe this is wrong, contact your hiring manager.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">If you believe this is wrong, contact your hiring manager.</p>
           </CardContent>
         </Card>
       </div>
@@ -174,11 +174,11 @@ function PublicOfferContent() {
   const comp = offer.compensation;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <div className="max-w-4xl mx-auto px-6 py-12">
         {isPreview && (
-          <div className="mb-6 flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
-            <Eye className="h-4 w-4 shrink-0 text-indigo-600" />
+          <div className="mb-6 flex items-center gap-3 rounded-xl border border-forest-200 dark:border-emerald-800 bg-forest-50 dark:bg-emerald-950/40 px-4 py-3 text-sm text-forest-900 dark:text-emerald-300">
+            <Eye className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
             <div>
               <span className="font-semibold">HR Preview Mode (Read Only):</span>{" "}
               View tracking and candidate signature/response actions are disabled. Use{" "}
@@ -187,9 +187,9 @@ function PublicOfferContent() {
           </div>
         )}
         <header className="mb-8">
-          <p className="text-sm uppercase tracking-wider text-slate-500">Offer of employment</p>
-          <h1 className="mt-2 text-3xl font-semibold text-slate-900">{offer.organization.name}</h1>
-          <p className="mt-1 text-slate-600">
+          <p className="text-sm uppercase tracking-wider text-slate-500 dark:text-slate-400">Offer of employment</p>
+          <h1 className="mt-2 text-3xl font-semibold text-slate-900 dark:text-slate-100">{offer.organization.name}</h1>
+          <p className="mt-1 text-slate-600 dark:text-slate-400">
             For {offer.application.candidate.name} — {offer.application.hiringPlan.designation},{" "}
             {offer.application.hiringPlan.department}
           </p>
@@ -232,7 +232,7 @@ function PublicOfferContent() {
                 />
               </div>
             ) : (
-              <p className="text-slate-500">Compensation details will be shared in the formal letter.</p>
+              <p className="text-slate-500 dark:text-slate-400">Compensation details will be shared in the formal letter.</p>
             )}
           </CardContent>
         </Card>
@@ -246,7 +246,7 @@ function PublicOfferContent() {
           </CardHeader>
           <CardContent className="space-y-4">
             {offer.customBody && (
-              <div className="space-y-3 rounded-lg border border-slate-100 bg-slate-50/70 p-4 text-sm leading-relaxed text-slate-700">
+              <div className="space-y-3 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-4 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                 {offer.customBody
                   .split(/\n{2,}/)
                   .map((p) => p.trim())
@@ -260,7 +260,7 @@ function PublicOfferContent() {
             )}
             {docUrl ? (
               <a
-                className="text-blue-600 underline"
+                className="text-emerald-700 dark:text-emerald-400 underline"
                 href={docUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -268,15 +268,15 @@ function PublicOfferContent() {
                 View the full offer letter
               </a>
             ) : (
-              <p className="text-slate-500">The formal letter will be available shortly.</p>
+              <p className="text-slate-500 dark:text-slate-400">The formal letter will be available shortly.</p>
             )}
           </CardContent>
         </Card>
 
         {!closed && isPreview && (
-          <Card className="border-slate-200 bg-slate-100/70">
-            <CardContent className="flex items-center gap-2.5 p-5 text-sm text-slate-600">
-              <Eye className="h-4 w-4 shrink-0 text-slate-500" />
+          <Card className="border-slate-200 dark:border-slate-800 bg-slate-100/70">
+            <CardContent className="flex items-center gap-2.5 p-5 text-sm text-slate-600 dark:text-slate-400">
+              <Eye className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
               <span>
                 Candidate response actions (<strong>Accept &amp; e-sign</strong>,{" "}
                 <strong>Negotiate</strong>, <strong>Decline</strong>) are disabled in HR Preview Mode.
@@ -310,18 +310,18 @@ function PublicOfferContent() {
               {action === "accepting" && (
                 <div className="space-y-4">
                   {offer.signatureRequest ? (
-                    <p className="text-sm text-slate-600">
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
                       To accept, sign the letter electronically via the signature invitation sent to{" "}
                       <strong>{offer.application.candidate.email}</strong> (status:{" "}
                       <span className="font-medium">{offer.signatureRequest.status}</span>). Once signed, this offer is binding.
                     </p>
                   ) : offer.status === "SENT" || offer.status === "VIEWED" ? (
-                    <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/40 p-4">
-                      <p className="text-sm font-medium text-slate-800">
+                    <div className="space-y-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/30 p-4">
+                      <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                         Electronic Signature &amp; Offer Acceptance
                       </p>
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-600">
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                           Type Full Legal Name *
                         </label>
                         <Input
@@ -330,10 +330,10 @@ function PublicOfferContent() {
                           onChange={(e) => setSignerName(e.target.value)}
                         />
                       </div>
-                      <label className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+                      <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                         <input
                           type="checkbox"
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600"
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-emerald-600 dark:text-emerald-400"
                           checked={agreedToTerms}
                           onChange={(e) => setAgreedToTerms(e.target.checked)}
                         />
@@ -361,7 +361,7 @@ function PublicOfferContent() {
                     </div>
                   ) : (
                     <>
-                      <p className="text-sm text-amber-700">
+                      <p className="text-sm text-amber-700 dark:text-amber-400">
                         This offer has not been dispatched to the candidate yet. Please click <strong>Send Offer</strong> on the offer page first.
                       </p>
                       <Button variant="outline" onClick={() => setAction("idle")}>Back</Button>
@@ -412,7 +412,7 @@ function PublicOfferContent() {
 
         {closed && (
           <Card>
-            <CardContent className="p-6 text-center text-slate-700">
+            <CardContent className="p-6 text-center text-slate-700 dark:text-slate-300">
               {accepted && "You've accepted this offer. Welcome aboard! Onboarding details will follow."}
               {declined && "You've declined this offer. We appreciate your time."}
               {offer.status === "EXPIRED" && "This offer has expired."}
@@ -427,9 +427,9 @@ function PublicOfferContent() {
 
 function CompRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between border-b border-slate-100 py-2 text-sm">
-      <span className="text-slate-500">{label}</span>
-      <span className="font-medium text-slate-900">{value}</span>
+    <div className="flex justify-between border-b border-slate-100 dark:border-slate-800 py-2 text-sm">
+      <span className="text-slate-500 dark:text-slate-400">{label}</span>
+      <span className="font-medium text-slate-900 dark:text-slate-100">{value}</span>
     </div>
   );
 }

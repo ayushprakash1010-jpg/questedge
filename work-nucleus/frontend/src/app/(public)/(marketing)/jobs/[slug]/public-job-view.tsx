@@ -392,7 +392,7 @@ export function PublicJobView({
                   }
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
                 >
-                  <Users className="h-4 w-4 text-indigo-600" />
+                  <Users className="h-4 w-4 text-emerald-700" />
                   Refer a Candidate
                 </a>
               )}
@@ -451,7 +451,7 @@ export function PublicJobView({
                           <Badge
                             key={skill}
                             variant="outline"
-                            className="border-indigo-200 bg-indigo-50/70 text-indigo-800"
+                            className="border-emerald-200 bg-emerald-50/70 text-emerald-800"
                           >
                             {skill}
                           </Badge>
