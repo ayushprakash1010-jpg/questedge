@@ -46,7 +46,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
-import { extractTextFromPDF } from "@/lib/pdf-extract";
+import {
+  extractResumeText,
+  isSupportedResumeFile,
+  MAX_RESUME_BYTES,
+  RESUME_FILE_ACCEPT,
+} from "@/lib/pdf-extract";
 
 export default function RecruiterMandateDetail() {
   const { id } = useParams<{ id: string }>();
@@ -168,6 +173,16 @@ export default function RecruiterMandateDetail() {
   const handleResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!isSupportedResumeFile(file)) {
+      toast.error("Please select a PDF or DOCX resume (.pdf, .docx).");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_RESUME_BYTES) {
+      toast.error("Resume exceeds 10 MB limit.");
+      e.target.value = "";
+      return;
+    }
     setIsParsingResume(true);
     setResumeFileName(file.name);
     setReferralResumeFile(file);
@@ -177,10 +192,12 @@ export default function RecruiterMandateDetail() {
       const tokenRes = await fetch("/api/auth/token");
       const { accessToken } = await tokenRes.json();
 
-      // Upload PDF to S3 in parallel with client-side text extraction
+      // Upload resume to S3 in parallel with client-side text extraction
       const [uploadedResult, textResult] = await Promise.allSettled([
         uploadReferralResume(accessToken, file),
-        extractTextFromPDF(file).then((text) => parseResumeText(accessToken, text)),
+        extractResumeText(file).then((text) =>
+          text && text.trim().length >= 20 ? parseResumeText(accessToken, text) : null,
+        ),
       ]);
 
       if (uploadedResult.status === "fulfilled" && uploadedResult.value?.resumeUrl) {
@@ -188,7 +205,7 @@ export default function RecruiterMandateDetail() {
       } else if (uploadedResult.status === "rejected") {
         toast.warning(
           uploadedResult.reason?.message ||
-            "Resume PDF could not be stored yet — will retry on submit.",
+            "Resume could not be stored yet — will retry on submit.",
         );
       }
 
@@ -223,11 +240,11 @@ export default function RecruiterMandateDetail() {
         });
         setPreflightResult(res);
       } else if (uploadedResult.status === "fulfilled") {
-        toast.success("Resume PDF uploaded and attached.");
+        toast.success("Resume uploaded and attached.");
       }
     } catch (err: any) {
       console.error(err);
-      toast.error("Failed to parse resume PDF. You can still enter details manually.");
+      toast.error("Failed to parse resume. You can still enter details manually.");
     } finally {
       setIsParsingResume(false);
     }
@@ -340,6 +357,16 @@ export default function RecruiterMandateDetail() {
   const handleSelfResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!isSupportedResumeFile(file)) {
+      toast.error("Please select a PDF or DOCX resume (.pdf, .docx).");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_RESUME_BYTES) {
+      toast.error("Resume exceeds 10 MB limit.");
+      e.target.value = "";
+      return;
+    }
     setIsParsingSelfResume(true);
     try {
       const tokenRes = await fetch("/api/auth/token");
@@ -356,8 +383,9 @@ export default function RecruiterMandateDetail() {
         },
       );
 
-      const text = await extractTextFromPDF(file);
-      const parsedData = await parseResumeText(accessToken, text);
+      const text = await extractResumeText(file);
+      const parsedData =
+        text && text.trim().length >= 20 ? await parseResumeText(accessToken, text) : null;
 
       if (parsedData) {
         const skills = parsedData.skills || [];
@@ -817,7 +845,7 @@ export default function RecruiterMandateDetail() {
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                         <Upload className="h-3.5 w-3.5 text-teal-700 dark:text-teal-300" />
-                        Attach Candidate Resume (PDF)
+                        Attach Candidate Resume (PDF or DOCX)
                       </label>
                       {resumeFileName && (
                         <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
@@ -827,7 +855,7 @@ export default function RecruiterMandateDetail() {
                     </div>
                     <input
                       type="file"
-                      accept=".pdf"
+                      accept={RESUME_FILE_ACCEPT}
                       onChange={handleResumeUpload}
                       disabled={isParsingResume}
                       className="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-teal-50 dark:file:bg-teal-950/40 file:text-teal-800 dark:file:text-teal-300 hover:file:bg-teal-100 dark:hover:file:bg-teal-900/50 cursor-pointer disabled:opacity-50"
@@ -1037,7 +1065,7 @@ export default function RecruiterMandateDetail() {
                       <input
                         type="file"
                         id="self-apply-resume-upload"
-                        accept=".pdf"
+                        accept={RESUME_FILE_ACCEPT}
                         onChange={handleSelfResumeUpload}
                         disabled={isParsingSelfResume}
                         className="hidden"
@@ -1056,8 +1084,8 @@ export default function RecruiterMandateDetail() {
                             <Upload className="h-4 w-4 text-teal-600 dark:text-teal-400" />
                             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                               {myProfileCandidate?.resumeUrl
-                                ? "Click to upload a different resume PDF"
-                                : "Upload your resume PDF for this application"}
+                                ? "Click to upload a different resume (PDF or DOCX)"
+                                : "Upload your resume (PDF or DOCX) for this application"}
                             </span>
                           </>
                         )}

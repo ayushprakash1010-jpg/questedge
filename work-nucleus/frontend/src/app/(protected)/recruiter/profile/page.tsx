@@ -12,9 +12,10 @@ import {
   type ScoutResumeEvaluation,
 } from "@/lib/marketplace-api";
 import {
-  extractTextFromPDF,
-  isPdfResumeFile,
-  MAX_RESUME_PDF_BYTES,
+  extractResumeText,
+  isSupportedResumeFile,
+  MAX_RESUME_BYTES,
+  RESUME_FILE_ACCEPT,
 } from "@/lib/pdf-extract";
 import { apiClient } from "@/lib/api";
 import {
@@ -192,12 +193,12 @@ export default function RecruiterProfilePage() {
   };
 
   const processResumeFile = async (file: File) => {
-    if (!isPdfResumeFile(file)) {
-      toast.error("Please upload a PDF resume (.pdf).");
+    if (!isSupportedResumeFile(file)) {
+      toast.error("Please upload a PDF or DOCX resume (.pdf, .docx).");
       return;
     }
-    if (file.size > MAX_RESUME_PDF_BYTES) {
-      toast.error("PDF exceeds 10 MB limit.");
+    if (file.size > MAX_RESUME_BYTES) {
+      toast.error("Resume exceeds 10 MB limit.");
       return;
     }
 
@@ -222,7 +223,7 @@ export default function RecruiterProfilePage() {
       }
 
       // 2. Extract text client side and analyze with QuestEdge AI
-      const text = await extractTextFromPDF(file);
+      const text = await extractResumeText(file);
       const analysis = await analyzeRecruiterResume(accessToken, text);
       const parsedData = analysis?.parsedProfile || {};
       const nextScoutEval = analysis?.scoutEvaluation || null;
@@ -474,7 +475,7 @@ export default function RecruiterProfilePage() {
             <input
               type="file"
               id="recruiter-resume-upload"
-              accept=".pdf"
+              accept={RESUME_FILE_ACCEPT}
               className="hidden"
               onChange={handleResumeUpload}
               disabled={isUploadingResume}
@@ -498,8 +499,8 @@ export default function RecruiterProfilePage() {
                   <div>
                     <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                       {resumeUrl
-                        ? "Click or drag & drop a new PDF resume to update your parsed profile"
-                        : "Click or drag & drop to upload your resume (PDF)"}
+                        ? "Click or drag & drop a new PDF or DOCX resume to update your parsed profile"
+                        : "Click or drag & drop to upload your resume (PDF or DOCX)"}
                     </p>
                     <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
                       AI will automatically extract your technical skills, experience, and designation.

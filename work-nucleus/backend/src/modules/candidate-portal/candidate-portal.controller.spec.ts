@@ -122,6 +122,22 @@ describe('CandidatePortalController', () => {
       expect(result.url).toBe('https://s3.signed/Ravi_Kumar_Resume.pdf');
     });
 
+    it('preserves docx extension in presigned resume download filename', async () => {
+      candidatePortalService.getMyProfile.mockResolvedValue({
+        id: 'profile-uuid-2',
+        name: 'Ananya Sen',
+        resumeUrl: 'resumes/ananya/789-cv.docx',
+      });
+      fileUploadService.getPresignedUrl.mockResolvedValue('https://s3.signed/Ananya_Sen_Resume.docx');
+
+      const result = await controller.getMyResumeUrl(mockUser);
+      expect(fileUploadService.getPresignedUrl).toHaveBeenCalledWith(
+        'resumes/ananya/789-cv.docx',
+        'Ananya_Sen_Resume.docx',
+      );
+      expect(result.url).toBe('https://s3.signed/Ananya_Sen_Resume.docx');
+    });
+
     it('upsertProfile never promotes unverified token email to verified', async () => {
       candidatePortalService.upsertProfile.mockResolvedValue({ id: 'p-1' });
       await controller.upsertProfile(

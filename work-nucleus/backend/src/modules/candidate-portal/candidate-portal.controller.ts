@@ -39,6 +39,7 @@ import {
 } from './dto/candidate-portal.dto';
 import { FilterMandateDto } from '../mandates/dto/filter-mandate.dto';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { buildResumeDownloadFilename } from '../../common/candidate-profile.util';
 import { Public } from '../../auth/decorators/public.decorator';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
@@ -127,12 +128,9 @@ export class CandidatePortalController {
       ) {
         throw new BadRequestException('Invalid resume storage key.');
       }
-      const cleanName = (profile.name || 'My')
-        .trim()
-        .replace(/[^a-zA-Z0-9_-]/g, '_');
       downloadUrl = await this.fileUploadService.getPresignedUrl(
         profile.resumeUrl,
-        `${cleanName}_Resume.pdf`,
+        buildResumeDownloadFilename(profile.name, profile.resumeUrl, 'My'),
       );
     }
     return { url: downloadUrl, expiresInSeconds: 3600 };
@@ -164,12 +162,9 @@ export class CandidatePortalController {
       ) {
         throw new BadRequestException('Invalid resume storage key.');
       }
-      const cleanName = (candidateName || 'Candidate')
-        .trim()
-        .replace(/[^a-zA-Z0-9_-]/g, '_');
       downloadUrl = await this.fileUploadService.getPresignedUrl(
         resumeKey,
-        `${cleanName}_Resume.pdf`,
+        buildResumeDownloadFilename(candidateName, resumeKey, 'Candidate'),
       );
     }
     return { url: downloadUrl, expiresInSeconds: 3600 };

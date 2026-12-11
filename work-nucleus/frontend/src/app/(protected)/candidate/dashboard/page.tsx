@@ -1083,7 +1083,7 @@ function calculateCompletion(profile: any): number {
 
 function getMissingFields(profile: any): string[] {
   const missing: string[] = [];
-  if (!profile.resumeUrl) missing.push("PDF resume");
+  if (!profile.resumeUrl) missing.push("PDF or DOCX resume");
   if (!profile.headline) missing.push("professional headline");
   if (!profile.currentDesignation) missing.push("current designation");
   if (!profile.skills?.length) missing.push("skills");

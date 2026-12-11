@@ -1,3 +1,5 @@
+import * as zlib from 'zlib';
+
 export interface CandidateBackgroundFields {
   currentRole?: string | null;
   currentCompany?: string | null;
@@ -143,4 +145,143 @@ export function buildCandidateBackgroundPatch(
   }
 
   return patch;
+}
+
+/**
+ * Builds a sanitized resume download filename preserving .pdf, .docx, or .doc extension.
+ */
+export function buildResumeDownloadFilename(
+  ownerName: string | null | undefined,
+  resumeKey: string,
+  fallbackPrefix = 'Candidate',
+): string {
+  const cleanName =
+    (ownerName || fallbackPrefix).trim().replace(/[^a-zA-Z0-9_-]/g, '_') ||
+    fallbackPrefix;
+  const lowerKey = (resumeKey || '').toLowerCase();
+  const ext = lowerKey.endsWith('.docx')
+    ? 'docx'
+    : lowerKey.endsWith('.doc')
+      ? 'doc'
+      : 'pdf';
+  return `${cleanName}_Resume.${ext}`;
+}
+
+function decodeXmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+/**
+ * Extracts readable text from a .docx buffer using Node's built-in zlib without extra packages.
+ * Reads ZIP central directory entries for word/document.xml (+ headers/footers) with size guards.
+ */
+export function extractDocxTextFromBuffer(buffer: Buffer): string {
+  if (
+    !buffer ||
+    buffer.length < 22 ||
+    buffer[0] !== 0x50 ||
+    buffer[1] !== 0x4b ||
+    buffer[2] !== 0x03 ||
+    buffer[3] !== 0x04
+  ) {
+    return '';
+  }
+
+  // Locate ZIP End of Central Directory (PK\x05\x06)
+  const minPos = Math.max(0, buffer.length - 65558);
+  let eocdOffset = -1;
+  for (let i = buffer.length - 22; i >= minPos; i--) {
+    if (
+      buffer[i] === 0x50 &&
+      buffer[i + 1] === 0x4b &&
+      buffer[i + 2] === 0x05 &&
+      buffer[i + 3] === 0x06
+    ) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) return '';
+
+  const totalEntries = Math.min(256, buffer.readUInt16LE(eocdOffset + 10));
+  let offset = buffer.readUInt32LE(eocdOffset + 16);
+  const xmlSegments: Array<{ name: string; text: string }> = [];
+  const MAX_XML_BYTES = 2 * 1024 * 1024;
+
+  for (let i = 0; i < totalEntries && offset + 46 <= eocdOffset; i++) {
+    if (buffer.readUInt32LE(offset) !== 0x02014b50) break;
+
+    const method = buffer.readUInt16LE(offset + 10);
+    const compressedSize = buffer.readUInt32LE(offset + 20);
+    const uncompressedSize = buffer.readUInt32LE(offset + 24);
+    const nameLen = buffer.readUInt16LE(offset + 28);
+    const extraLen = buffer.readUInt16LE(offset + 30);
+    const commentLen = buffer.readUInt16LE(offset + 32);
+    const localHeaderOffset = buffer.readUInt32LE(offset + 42);
+    const nextOffset = offset + 46 + nameLen + extraLen + commentLen;
+
+    if (offset + 46 + nameLen > eocdOffset) break;
+    const entryName = buffer
+      .subarray(offset + 46, offset + 46 + nameLen)
+      .toString('utf8');
+
+    if (
+      /^word\/(?:document|header\d*|footer\d*)\.xml$/i.test(entryName) &&
+      uncompressedSize > 0 &&
+      uncompressedSize <= MAX_XML_BYTES &&
+      localHeaderOffset + 30 <= buffer.length &&
+      buffer.readUInt32LE(localHeaderOffset) === 0x04034b50
+    ) {
+      const localNameLen = buffer.readUInt16LE(localHeaderOffset + 26);
+      const localExtraLen = buffer.readUInt16LE(localHeaderOffset + 28);
+      const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+      const dataEnd = dataStart + compressedSize;
+      if (dataEnd <= buffer.length) {
+        try {
+          const rawSlice = buffer.subarray(dataStart, dataEnd);
+          const xmlBuffer =
+            method === 0
+              ? rawSlice
+              : method === 8
+                ? zlib.inflateRawSync(rawSlice, { maxOutputLength: MAX_XML_BYTES })
+                : null;
+          if (xmlBuffer) {
+            const plain = decodeXmlEntities(
+              xmlBuffer
+                .toString('utf8')
+                .replace(/<\/(?:w:p|w:tr)>/gi, '\n')
+                .replace(/<w:(?:br|tab)[^>]*\/>/gi, ' ')
+                .replace(/<[^>]+>/g, ''),
+            )
+              .replace(/[ \t]+/g, ' ')
+              .replace(/\n{3,}/g, '\n\n')
+              .trim();
+            if (plain) {
+              xmlSegments.push({ name: entryName.toLowerCase(), text: plain });
+            }
+          }
+        } catch {
+          // Ignore malformed XML part safely
+        }
+      }
+    }
+
+    offset = nextOffset;
+  }
+
+  xmlSegments.sort((a, b) =>
+    a.name === 'word/document.xml' ? -1 : b.name === 'word/document.xml' ? 1 : 0,
+  );
+  return xmlSegments
+    .map((s) => s.text)
+    .join('\n')
+    .trim()
+    .slice(0, 50_000);
 }

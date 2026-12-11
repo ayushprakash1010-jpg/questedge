@@ -14,9 +14,10 @@ import {
   type ScoutResumeEvaluation,
 } from "@/lib/marketplace-api";
 import {
-  extractTextFromPDF,
-  isPdfResumeFile,
-  MAX_RESUME_PDF_BYTES,
+  extractResumeText,
+  isSupportedResumeFile,
+  MAX_RESUME_BYTES,
+  RESUME_FILE_ACCEPT,
 } from "@/lib/pdf-extract";
 import {
   Building2,
@@ -281,12 +282,12 @@ function OnboardingContent() {
 
   async function handleCandidateResumeSelected(file: File | undefined) {
     if (!file) return;
-    if (!isPdfResumeFile(file)) {
-      setCandidateResumeNotice("Please select a PDF resume (.pdf). You can also continue manually below.");
+    if (!isSupportedResumeFile(file)) {
+      setCandidateResumeNotice("Please select a PDF or DOCX resume (.pdf, .docx). You can also continue manually below.");
       return;
     }
-    if (file.size > MAX_RESUME_PDF_BYTES) {
-      setCandidateResumeNotice("PDF exceeds 10 MB limit. Please upload a smaller file or fill details manually.");
+    if (file.size > MAX_RESUME_BYTES) {
+      setCandidateResumeNotice("File exceeds 10 MB limit. Please upload a smaller PDF or DOCX file or fill details manually.");
       return;
     }
 
@@ -296,9 +297,9 @@ function OnboardingContent() {
     setError("");
 
     try {
-      const text = await extractTextFromPDF(file);
+      const text = await extractResumeText(file);
       if (!text || text.trim().length < 20) {
-        setCandidateResumeNotice("PDF saved for upload, but text looked scanned/empty — please confirm your details below.");
+        setCandidateResumeNotice("Resume saved for upload, but text looked scanned/empty — please confirm your details below.");
         return;
       }
 
@@ -355,12 +356,12 @@ function OnboardingContent() {
 
   async function handleRecruiterResumeSelected(file: File | undefined) {
     if (!file) return;
-    if (!isPdfResumeFile(file)) {
-      setRecruiterResumeNotice("Please select a PDF resume (.pdf). You can also fill your details manually below.");
+    if (!isSupportedResumeFile(file)) {
+      setRecruiterResumeNotice("Please select a PDF or DOCX resume (.pdf, .docx). You can also fill your details manually below.");
       return;
     }
-    if (file.size > MAX_RESUME_PDF_BYTES) {
-      setRecruiterResumeNotice("PDF exceeds 10 MB limit. Please upload a smaller file or fill details manually.");
+    if (file.size > MAX_RESUME_BYTES) {
+      setRecruiterResumeNotice("File exceeds 10 MB limit. Please upload a smaller PDF or DOCX file or fill details manually.");
       return;
     }
 
@@ -370,7 +371,7 @@ function OnboardingContent() {
     setError("");
 
     try {
-      const text = await extractTextFromPDF(file);
+      const text = await extractResumeText(file);
       if (!text || text.trim().length < 20) {
         setRecruiterResumeNotice("Resume attached for upload, but text looked scanned/empty — please confirm your details below.");
         return;
@@ -622,7 +623,7 @@ function OnboardingContent() {
         } catch {
           hasUploadWarning = true;
           setUploadWarning(
-            "Profile created! Your PDF resume could not be uploaded right now — please upload it from your Profile page.",
+            "Profile created! Your resume could not be uploaded right now — please upload it from your Profile page.",
           );
         }
       } else if (selectedRole === "recruiter" && recruiterResumeFile) {
@@ -654,7 +655,7 @@ function OnboardingContent() {
         } catch {
           hasUploadWarning = true;
           setUploadWarning(
-            "Profile created! Your PDF resume could not be uploaded right now — please upload it from your Profile page.",
+            "Profile created! Your resume could not be uploaded right now — please upload it from your Profile page.",
           );
         }
       }
@@ -1047,7 +1048,7 @@ function OnboardingContent() {
                       <input
                         id="onboarding-recruiter-resume"
                         type="file"
-                        accept=".pdf,application/pdf"
+                        accept={RESUME_FILE_ACCEPT}
                         disabled={recruiterResumeParsing}
                         onChange={(e) => {
                           const file = e.target.files?.[0];
@@ -1075,7 +1076,7 @@ function OnboardingContent() {
                           ) : (
                             <>
                               <UploadCloud className="h-4 w-4 text-teal-700 dark:text-teal-300 shrink-0" />
-                              <span>Drop PDF resume here or click to upload</span>
+                              <span>Drop PDF or DOCX resume here or click to upload</span>
                             </>
                           )}
                         </span>
@@ -1083,8 +1084,8 @@ function OnboardingContent() {
                           {recruiterResumeParsing
                             ? "Analyzing..."
                             : recruiterResumeFile
-                              ? "Replace PDF"
-                              : "Choose PDF"}
+                              ? "Replace File"
+                              : "Choose PDF / DOCX"}
                         </span>
                       </label>
                     </div>
@@ -1296,7 +1297,7 @@ function OnboardingContent() {
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                              Upload Your Resume PDF
+                              Upload Your Resume (PDF or DOCX)
                             </span>
                             <span className="rounded-full bg-white/90 dark:bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                               Recommended · Optional
@@ -1326,7 +1327,7 @@ function OnboardingContent() {
                       <input
                         id="onboarding-candidate-resume"
                         type="file"
-                        accept=".pdf,application/pdf"
+                        accept={RESUME_FILE_ACCEPT}
                         disabled={candidateResumeParsing}
                         onChange={(e) => {
                           const file = e.target.files?.[0];
@@ -1354,7 +1355,7 @@ function OnboardingContent() {
                           ) : (
                             <>
                               <UploadCloud className="h-4 w-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
-                              <span>Drop PDF resume here or click to upload</span>
+                              <span>Drop PDF or DOCX resume here or click to upload</span>
                             </>
                           )}
                         </span>
@@ -1362,8 +1363,8 @@ function OnboardingContent() {
                           {candidateResumeParsing
                             ? "Parsing..."
                             : candidateResumeFile
-                              ? "Replace PDF"
-                              : "Choose PDF"}
+                              ? "Replace File"
+                              : "Choose PDF / DOCX"}
                         </span>
                       </label>
                     </div>

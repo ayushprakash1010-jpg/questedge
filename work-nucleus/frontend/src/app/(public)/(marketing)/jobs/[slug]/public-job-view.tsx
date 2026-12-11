@@ -116,7 +116,7 @@ export function PublicJobView({
     ];
     const hasValidExt = /\.(pdf|docx?)$/i.test(file.name);
     if (!validTypes.includes(file.type) && !hasValidExt) {
-      setErrorMessage("Please upload a PDF or DOCX file");
+      setErrorMessage("Please upload a PDF, DOCX, or DOC file");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -820,7 +820,7 @@ export function PublicJobView({
                           className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 px-4 py-8 text-sm text-slate-500 transition hover:border-[var(--qe-brand-primary)] hover:text-[var(--qe-brand-ink)]"
                         >
                           <Upload className="h-5 w-5" />
-                          Click to upload resume (PDF, DOCX — max 10 MB)
+                          Click to upload resume (PDF, DOCX, or DOC — max 10 MB)
                         </button>
                       )}
                     </div>

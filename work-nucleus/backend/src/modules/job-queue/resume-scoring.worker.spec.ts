@@ -7,6 +7,7 @@ jest.mock('@google/genai', () => ({
   })),
 }));
 
+import * as zlib from 'zlib';
 import { ResumeScoringWorker } from './resume-scoring.worker';
 
 describe('ResumeScoringWorker org scoping & no-mock guarantee', () => {
@@ -180,6 +181,100 @@ describe('ResumeScoringWorker org scoping & no-mock guarantee', () => {
         education: 'MBA — Sister Nivedita University',
       },
       select: { id: true },
+    });
+  });
+
+  it('extracts text and scores DOCX resumes without sending binary DOCX to Gemini inlineData', async () => {
+    mockGenerateContent.mockClear();
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        matchScore: 81,
+        summary: 'Strong backend TypeScript and AWS track record extracted from DOCX.',
+        candidateProfile: {
+          currentRole: 'Senior Backend Engineer',
+          currentCompany: 'FinFlow',
+          experienceYears: 5,
+          education: 'B.Tech CSE',
+        },
+      }),
+    });
+
+    const xml = Buffer.from(
+      '<w:document><w:body><w:p><w:r><w:t>Rohan Verma TypeScript AWS PostgreSQL</w:t></w:r></w:p></w:body></w:document>',
+      'utf8',
+    );
+    const compressed = zlib.deflateRawSync(xml);
+    const nameBuf = Buffer.from('word/document.xml', 'utf8');
+    const lfh = Buffer.alloc(30);
+    lfh.writeUInt32LE(0x04034b50, 0);
+    lfh.writeUInt16LE(8, 8);
+    lfh.writeUInt32LE(compressed.length, 18);
+    lfh.writeUInt32LE(xml.length, 22);
+    lfh.writeUInt16LE(nameBuf.length, 26);
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(8, 10);
+    cd.writeUInt32LE(compressed.length, 20);
+    cd.writeUInt32LE(xml.length, 24);
+    cd.writeUInt16LE(nameBuf.length, 28);
+    cd.writeUInt32LE(0, 42);
+    const cdOffset = lfh.length + nameBuf.length + compressed.length;
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(1, 8);
+    eocd.writeUInt16LE(1, 10);
+    eocd.writeUInt32LE(cd.length + nameBuf.length, 12);
+    eocd.writeUInt32LE(cdOffset, 16);
+    const docxBuffer = Buffer.concat([lfh, nameBuf, compressed, cd, nameBuf, eocd]);
+
+    const prisma: any = {
+      candidateApplication: {
+        findUnique: jest.fn().mockResolvedValue({
+          aiMatchScore: null,
+          candidateId: 'cand-docx',
+          candidate: { id: 'cand-docx' },
+          mandate: { id: 'm-1', title: 'Backend Engineer', mandatorySkills: ['TypeScript'] },
+        }),
+        update: jest.fn().mockResolvedValue({ id: 'app-docx' }),
+      },
+      hiringPlan: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'plan-1',
+          orgId: 'org-1',
+          skills: [],
+          jobDescriptions: [],
+        }),
+      },
+      candidate: { update: jest.fn().mockResolvedValue({ id: 'cand-docx' }) },
+    };
+    const fileUpload: any = {
+      getFileBuffer: jest.fn().mockResolvedValue(docxBuffer),
+    };
+    const config: any = {
+      get: jest.fn((key: string, def?: string) =>
+        key === 'GEMINI_API_KEY' ? 'test-gemini-key' : def,
+      ),
+    };
+
+    const worker = new ResumeScoringWorker({} as any, prisma, fileUpload, config);
+    await (worker as any).handleScoreOne({
+      applicationId: 'app-docx',
+      candidateId: 'cand-docx',
+      hiringPlanId: 'plan-1',
+      candidateName: 'Rohan Verma',
+      resumeKey: 'resumes/cand-docx/Rohan_CV.docx',
+    });
+
+    expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+    const reqArgs = mockGenerateContent.mock.calls[0][0];
+    expect(reqArgs.contents[0].parts).toHaveLength(1);
+    expect(reqArgs.contents[0].parts[0].text).toContain('Rohan Verma TypeScript AWS PostgreSQL');
+    expect(prisma.candidateApplication.update).toHaveBeenCalledWith({
+      where: { id: 'app-docx' },
+      data: {
+        aiMatchScore: 81,
+        aiMatchSummary: 'Strong backend TypeScript and AWS track record extracted from DOCX.',
+      },
     });
   });
 });

@@ -1,4 +1,10 @@
-export const MAX_RESUME_PDF_BYTES = 10 * 1024 * 1024;
+export const MAX_RESUME_BYTES = 10 * 1024 * 1024;
+export const MAX_RESUME_PDF_BYTES = MAX_RESUME_BYTES;
+export const RESUME_FILE_ACCEPT =
+  ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+const DOCX_MIME =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 export function isPdfResumeFile(file: File | null | undefined): boolean {
   if (!file) return false;
@@ -8,11 +14,37 @@ export function isPdfResumeFile(file: File | null | undefined): boolean {
   );
 }
 
+export function isDocxResumeFile(file: File | null | undefined): boolean {
+  if (!file) return false;
+  return (
+    file.type === DOCX_MIME ||
+    file.name.toLowerCase().endsWith(".docx")
+  );
+}
+
+export function isSupportedResumeFile(file: File | null | undefined): boolean {
+  return isPdfResumeFile(file) || isDocxResumeFile(file);
+}
+
+/**
+ * Extracts readable text from a .docx file client-side using mammoth.
+ */
+export async function extractTextFromDocx(file: File): Promise<string> {
+  // @ts-ignore mammoth browser bundle ships untyped ESM entrypoint
+  const mammoth = await import("mammoth/mammoth.browser.js");
+  const arrayBuffer = await file.arrayBuffer();
+  const result = await mammoth.extractRawText({ arrayBuffer });
+  return String(result?.value || "").replace(/\u0000/g, "").trim();
+}
+
 /**
  * Extracts readable text and PDF hyperlink annotations client-side using pdfjs-dist
- * so onboarding and profile widgets can auto-fill cleanly before saving.
+ * (or mammoth for .docx resumes) so onboarding and profile widgets can auto-fill cleanly.
  */
 export async function extractTextFromPDF(file: File): Promise<string> {
+  if (isDocxResumeFile(file)) {
+    return extractTextFromDocx(file);
+  }
   const pdfjsLib = await import("pdfjs-dist");
   pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
   const arrayBuffer = await file.arrayBuffer();
@@ -67,5 +99,7 @@ export async function extractTextFromPDF(file: File): Promise<string> {
     }
   }
 
-  return text.trim();
+  return text.replace(/\u0000/g, "").trim();
 }
+
+export const extractResumeText = extractTextFromPDF;

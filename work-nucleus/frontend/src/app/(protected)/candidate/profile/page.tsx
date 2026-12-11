@@ -7,7 +7,12 @@ import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
-import { extractTextFromPDF } from "@/lib/pdf-extract";
+import {
+  extractResumeText,
+  isSupportedResumeFile,
+  MAX_RESUME_BYTES,
+  RESUME_FILE_ACCEPT,
+} from "@/lib/pdf-extract";
 import {
   Loader2, Save, CheckCircle2, User, Briefcase, GraduationCap,
   MapPin, ChevronRight, ChevronLeft, Plus, X, ArrowRight, Sparkles,
@@ -466,6 +471,16 @@ export default function CandidateProfilePage() {
   const handleUnifiedResumeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!isSupportedResumeFile(file)) {
+      toast.error("Please select a PDF or DOCX resume (.pdf, .docx).");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_RESUME_BYTES) {
+      toast.error("Resume exceeds 10 MB limit.");
+      e.target.value = "";
+      return;
+    }
 
     try {
       setIsParsing(true);
@@ -495,8 +510,8 @@ export default function CandidateProfilePage() {
       setResumeUploadStatus('success');
 
       // 2. Extract text client-side and parse with AI
-      const text = await extractTextFromPDF(file);
-      const parsedData = await parseResumeText(accessToken, text);
+      const text = await extractResumeText(file);
+      const parsedData = text && text.trim().length >= 20 ? await parseResumeText(accessToken, text) : null;
 
       if (parsedData) {
         setProfile((p) => ({
@@ -532,6 +547,8 @@ export default function CandidateProfilePage() {
           resumeSummary: parsedData.summary || p.resumeSummary || '',
         }));
         toast.success("Resume parsed successfully! Profile auto-filled.");
+      } else {
+        toast.success("Resume saved! You can review or fill details manually below.");
       }
 
       setTimeout(() => setResumeUploadStatus('idle'), 4000);
@@ -759,14 +776,14 @@ export default function CandidateProfilePage() {
                         </button>
                       </div>
                     ) : (
-                      <p>Upload your PDF. We will save it for talent scouts and let AI instantly populate your profile.</p>
+                      <p>Upload your PDF or DOCX resume. We will save it for talent scouts and let AI instantly populate your profile.</p>
                     )}
                   </div>
                 </div>
                 <div className="z-10 w-full sm:w-auto shrink-0 relative">
                   <input
                     type="file"
-                    accept="application/pdf"
+                    accept={RESUME_FILE_ACCEPT}
                     onChange={handleUnifiedResumeUpload}
                     disabled={isParsing || isUploadingResume}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
@@ -781,8 +798,8 @@ export default function CandidateProfilePage() {
                     {isParsing || isUploadingResume
                       ? 'Processing...'
                       : resumeUrl
-                      ? 'Replace PDF'
-                      : 'Upload PDF'}
+                      ? 'Replace Resume'
+                      : 'Upload PDF / DOCX'}
                   </div>
                 </div>
               </div>

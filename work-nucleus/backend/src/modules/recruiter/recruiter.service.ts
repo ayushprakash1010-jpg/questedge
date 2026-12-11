@@ -19,6 +19,7 @@ import { AiScreeningService } from '../ai-screening/ai-screening.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
+import { buildResumeDownloadFilename } from '../../common/candidate-profile.util';
 
 export interface RecruiterDashboard {
   profile: RecruiterProfile;
@@ -350,18 +351,9 @@ export class RecruiterService {
     ) {
       throw new BadRequestException('Invalid resume storage key.');
     }
-    const cleanName = (profile.name || 'Scout')
-      .trim()
-      .replace(/[^a-zA-Z0-9_-]/g, '_');
-    const lowerKey = profile.resumeUrl.toLowerCase();
-    const ext = lowerKey.endsWith('.docx')
-      ? 'docx'
-      : lowerKey.endsWith('.doc')
-        ? 'doc'
-        : 'pdf';
     const url = await this.fileUpload.getPresignedUrl(
       profile.resumeUrl,
-      `${cleanName}_Resume.${ext}`,
+      buildResumeDownloadFilename(profile.name, profile.resumeUrl, 'Scout'),
     );
     return { url, expiresInSeconds: 3600 };
   }
