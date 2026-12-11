@@ -1215,8 +1215,8 @@ export function NativeWebRtcRoom({
               HD P2P Encrypted • Live
             </div>
           ) : connectionStatus === "connecting" ? (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 backdrop-blur-md border border-sky-700/60 text-[11px] text-sky-400 font-semibold shadow-lg">
-              <Loader2 className="h-3 w-3 animate-spin text-sky-400" />
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 backdrop-blur-md border border-teal-700/60 text-[11px] text-teal-400 font-semibold shadow-lg">
+              <Loader2 className="h-3 w-3 animate-spin text-teal-400" />
               Establishing Peer Connection...
             </div>
           ) : (
@@ -1229,7 +1229,7 @@ export function NativeWebRtcRoom({
 
         {remoteParticipantName && (
           <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur-md border border-slate-800 text-xs text-slate-300 font-medium">
-            <Users className="h-3.5 w-3.5 text-indigo-400" />
+            <Users className="h-3.5 w-3.5 text-emerald-400" />
             {remoteParticipantName}
           </div>
         )}
@@ -1252,7 +1252,7 @@ export function NativeWebRtcRoom({
 
       {/* ── Autoplay Blocked Banner ────────────────────────────── */}
       {autoplayBlocked && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-2xl cursor-pointer transition-all animate-bounce">
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-2xl cursor-pointer transition-all animate-bounce">
           <Volume2 className="h-4 w-4" />
           <button
             onClick={() => {
@@ -1283,7 +1283,7 @@ export function NativeWebRtcRoom({
         {/* Connected but waiting for incoming camera track */}
         {connectionStatus === "connected" && !hasRemoteVideo && (
           <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center max-w-sm mx-auto space-y-4 z-10 pointer-events-none">
-            <div className="h-16 w-16 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
+            <div className="h-16 w-16 rounded-full bg-emerald-600/20 text-emerald-400 flex items-center justify-center">
               <Users className="h-8 w-8" />
             </div>
             <div>
@@ -1301,8 +1301,8 @@ export function NativeWebRtcRoom({
           connectionStatus !== "disconnected" && (
           <div className="flex flex-col items-center justify-center p-8 text-center max-w-sm space-y-5 z-10">
             <div className="relative flex items-center justify-center">
-              <div className="absolute h-24 w-24 rounded-full bg-sky-500/10 animate-ping" />
-              <div className="h-20 w-20 rounded-full bg-gradient-to-tr from-sky-600 to-indigo-600 text-white flex items-center justify-center shadow-xl shadow-sky-600/30">
+              <div className="absolute h-24 w-24 rounded-full bg-teal-500/10 animate-ping" />
+              <div className="h-20 w-20 rounded-full bg-gradient-to-tr from-teal-600 to-emerald-700 text-white flex items-center justify-center shadow-xl shadow-teal-700/30">
                 <VideoIcon className="h-9 w-9" />
               </div>
             </div>
@@ -1326,7 +1326,7 @@ export function NativeWebRtcRoom({
               {isAdmin && (
                 <button
                   onClick={copyCandidateLink}
-                  className="flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-400 text-xs font-semibold rounded-xl shadow transition-colors"
+                  className="flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-teal-400 text-xs font-semibold rounded-xl shadow transition-colors"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied ? "Link Copied!" : "Copy Candidate Link"}
@@ -1357,7 +1357,7 @@ export function NativeWebRtcRoom({
             </div>
             <button
               onClick={() => void handleReconnect()}
-              className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow transition-colors"
+              className="flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-xl shadow transition-colors"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Rejoin Call
@@ -1420,7 +1420,7 @@ export function NativeWebRtcRoom({
             {/* Header */}
             <div className="p-3.5 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2 text-white font-bold text-xs">
-                <MessageSquare className="h-4 w-4 text-sky-400" />
+                <MessageSquare className="h-4 w-4 text-teal-400" />
                 In-Call Meeting Chat
               </div>
               <button
@@ -1449,7 +1449,7 @@ export function NativeWebRtcRoom({
                     <div
                       className={`px-3 py-2 rounded-2xl max-w-[85%] break-words leading-relaxed ${
                         msg.isMe
-                          ? "bg-sky-600 text-white rounded-br-none"
+                          ? "bg-teal-700 text-white rounded-br-none"
                           : "bg-slate-800 text-slate-200 rounded-bl-none"
                       }`}
                     >
@@ -1467,12 +1467,12 @@ export function NativeWebRtcRoom({
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder="Type a message..."
-                className="flex-1 px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:ring-1 focus:ring-sky-500"
+                className="flex-1 px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:ring-1 focus:ring-teal-600"
               />
               <button
                 type="submit"
                 disabled={!inputText.trim()}
-                className="p-2 bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white rounded-xl transition-all"
+                className="p-2 bg-teal-700 hover:bg-teal-600 disabled:opacity-40 text-white rounded-xl transition-all"
               >
                 <Send className="h-4 w-4" />
               </button>
@@ -1523,7 +1523,7 @@ export function NativeWebRtcRoom({
             title={isScreenSharing ? "Stop Sharing" : "Share Screen"}
             className={`p-3 rounded-2xl transition-all shadow-md ${
               isScreenSharing
-                ? "bg-sky-600 hover:bg-sky-700 text-white"
+                ? "bg-teal-700 hover:bg-teal-800 text-white"
                 : "bg-slate-800 hover:bg-slate-700 text-slate-200"
             }`}
           >
@@ -1541,7 +1541,7 @@ export function NativeWebRtcRoom({
           >
             <MessageSquare className="h-5 w-5" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1 bg-sky-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1 bg-teal-700 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                 {unreadCount}
               </span>
             )}
@@ -1588,7 +1588,7 @@ export function NativeWebRtcRoom({
               connectionStatus === "connected"
                 ? "bg-emerald-400"
                 : connectionStatus === "connecting"
-                ? "bg-sky-400 animate-pulse"
+                ? "bg-teal-400 animate-pulse"
                 : "bg-amber-400"
             }`}
           />

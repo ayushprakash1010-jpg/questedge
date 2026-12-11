@@ -90,32 +90,32 @@ const VERDICTS: ReadonlyArray<{
     label: "Strong Hire",
     subtitle: "Top candidate",
     Icon: Check,
-    selectedClass: "border-emerald-500 bg-emerald-50",
-    iconBg: "bg-emerald-100",
-    iconColor: "text-emerald-600",
-    labelColor: "text-emerald-800",
-    subColor: "text-emerald-600",
+    selectedClass: "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40",
+    iconBg: "bg-emerald-100 dark:bg-emerald-900/40",
+    iconColor: "text-emerald-600 dark:text-emerald-400",
+    labelColor: "text-emerald-800 dark:text-emerald-300",
+    subColor: "text-emerald-600 dark:text-emerald-400",
   },
   {
     value: "YES",
     label: "Hire",
     subtitle: "Good fit",
     Icon: CheckCircle2,
-    selectedClass: "border-indigo-500 bg-indigo-50",
-    iconBg: "bg-indigo-100",
-    iconColor: "text-indigo-600",
-    labelColor: "text-indigo-800",
-    subColor: "text-indigo-600",
+    selectedClass: "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40",
+    iconBg: "bg-emerald-100 dark:bg-emerald-900/40",
+    iconColor: "text-emerald-700 dark:text-emerald-400",
+    labelColor: "text-emerald-800 dark:text-emerald-300",
+    subColor: "text-emerald-700 dark:text-emerald-400",
   },
   {
     value: "NEUTRAL",
     label: "Hold",
     subtitle: "Need more signal",
     Icon: AlertTriangle,
-    selectedClass: "border-amber-400 bg-amber-50",
-    iconBg: "bg-amber-100",
+    selectedClass: "border-amber-400 bg-amber-50 dark:bg-amber-950/40",
+    iconBg: "bg-amber-100 dark:bg-amber-900/40",
     iconColor: "text-amber-600",
-    labelColor: "text-amber-800",
+    labelColor: "text-amber-800 dark:text-amber-300",
     subColor: "text-amber-600",
   },
   {
@@ -123,11 +123,11 @@ const VERDICTS: ReadonlyArray<{
     label: "No Hire",
     subtitle: "Doesn't meet bar",
     Icon: XCircle,
-    selectedClass: "border-red-400 bg-red-50",
+    selectedClass: "border-red-400 bg-red-50 dark:bg-red-950/40",
     iconBg: "bg-red-100",
-    iconColor: "text-red-600",
+    iconColor: "text-red-600 dark:text-red-400",
     labelColor: "text-red-800",
-    subColor: "text-red-600",
+    subColor: "text-red-600 dark:text-red-400",
   },
 ];
 
@@ -135,11 +135,11 @@ const RATING_LABELS = ["Poor", "Below avg", "Average", "Good", "Exceptional"];
 
 // Mockup spec (CLAUDE.md §4) — skill category palette
 const categoryClass: Record<string, string> = {
-  TECHNICAL: "text-blue-700",
-  LEADERSHIP: "text-purple-700",
-  BEHAVIOURAL: "text-emerald-700",
-  COMMUNICATION: "text-amber-700",
-  DOMAIN: "text-cyan-700",
+  TECHNICAL: "text-teal-800 dark:text-teal-300",
+  LEADERSHIP: "text-forest-900 dark:text-emerald-300",
+  BEHAVIOURAL: "text-emerald-700 dark:text-emerald-400",
+  COMMUNICATION: "text-amber-700 dark:text-amber-400",
+  DOMAIN: "text-emerald-800 dark:text-emerald-300",
 };
 
 function formatINR(value: string | null | undefined): string | null {
@@ -164,11 +164,11 @@ function getInitials(name: string): string {
 // value; tone is red / amber / emerald based on the chosen rating.
 function ratingButtonClass(buttonValue: number, currentRating: number): string {
   if (buttonValue > currentRating) {
-    return "border-slate-200 bg-white text-slate-500 hover:border-indigo-200 hover:bg-indigo-50";
+    return "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:border-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/60";
   }
-  if (currentRating <= 2) return "border-red-300 bg-red-50 text-red-700";
-  if (currentRating === 3) return "border-amber-300 bg-amber-50 text-amber-700";
-  return "border-emerald-400 bg-emerald-50 text-emerald-700";
+  if (currentRating <= 2) return "border-red-300 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400";
+  if (currentRating === 3) return "border-amber-300 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400";
+  return "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400";
 }
 
 export function FeedbackForm({
@@ -363,15 +363,15 @@ export function FeedbackForm({
 
   if (isSubmitted) {
     return (
-      <Card className="border-emerald-200 bg-emerald-50">
+      <Card className="border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40">
         <CardContent className="flex flex-col items-center justify-center py-12">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
-            <Send className="h-6 w-6 text-emerald-600" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/40">
+            <Send className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
           </div>
           <h3 className="mt-4 text-lg font-semibold text-emerald-900">
             Feedback Submitted
           </h3>
-          <p className="mt-1 text-sm text-emerald-700">
+          <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-400">
             Your feedback for {candidateName} has been submitted successfully.
           </p>
           {onClose && (
@@ -391,15 +391,15 @@ export function FeedbackForm({
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-400 dark:text-slate-500">
             {roleName} <span className="mx-1 text-slate-300">›</span>
             {candidateName} <span className="mx-1 text-slate-300">›</span>
-            <span className="font-medium text-slate-600">Submit Feedback</span>
+            <span className="font-medium text-slate-600 dark:text-slate-400">Submit Feedback</span>
           </p>
-          <h2 className="mt-1 text-xl font-bold text-slate-900">
+          <h2 className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">
             Interview Feedback
           </h2>
-          <p className="mt-0.5 text-sm text-slate-400">
+          <p className="mt-0.5 text-sm text-slate-400 dark:text-slate-500">
             {stageName}
             {interviewDate ? ` · ${interviewDate}` : ""}
           </p>
@@ -491,7 +491,7 @@ export function FeedbackForm({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-sm">Competency Ratings</CardTitle>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-slate-400 dark:text-slate-500">
               Rate 1–5 · 5 = Exceptional
             </span>
           </CardHeader>
@@ -504,13 +504,13 @@ export function FeedbackForm({
                 <div key={skill.id} className="flex items-start gap-3">
                   {/* Competency name + category */}
                   <div className="w-40 shrink-0">
-                    <p className="text-xs font-semibold text-slate-800">
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                       {skill.name}
                     </p>
                     <p
                       className={cn(
                         "mt-0.5 text-[10px] font-semibold",
-                        categoryClass[skill.category] ?? "text-slate-500"
+                        categoryClass[skill.category] ?? "text-slate-500 dark:text-slate-400"
                       )}
                     >
                       {skill.category}
@@ -535,7 +535,7 @@ export function FeedbackForm({
                         </button>
                       ))}
                     </div>
-                    <div className="mt-1 flex justify-between px-1 text-[9px] text-slate-400">
+                    <div className="mt-1 flex justify-between px-1 text-[9px] text-slate-400 dark:text-slate-500">
                       {RATING_LABELS.map((l) => (
                         <span key={l}>{l}</span>
                       ))}
@@ -545,7 +545,7 @@ export function FeedbackForm({
                       placeholder="Optional note…"
                       value={notes}
                       onChange={(e) => updateSkillNotes(skill.id, e.target.value)}
-                      className="mt-1.5 min-h-0 resize-none bg-slate-50/60 text-[11px]"
+                      className="mt-1.5 min-h-0 resize-none bg-slate-50/60 dark:bg-slate-800/50 text-[11px]"
                     />
                   </div>
                 </div>
@@ -578,7 +578,7 @@ export function FeedbackForm({
                 {n}
               </button>
             ))}
-            <span className="ml-3 text-xs text-slate-500">
+            <span className="ml-3 text-xs text-slate-500 dark:text-slate-400">
               {overallRating > 0 ? RATING_LABELS[overallRating - 1] : "Select rating"}
             </span>
           </div>
@@ -605,27 +605,27 @@ export function FeedbackForm({
                   className={cn(
                     "rounded-xl border-2 px-2.5 py-3.5 text-center transition-all",
                     selected
-                      ? cn(v.selectedClass, "ring-2 ring-offset-2 ring-indigo-200")
-                      : "border-slate-200 bg-white hover:border-slate-300"
+                      ? cn(v.selectedClass, "ring-2 ring-offset-2 ring-emerald-200")
+                      : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300"
                   )}
                 >
                   <div
                     className={cn(
                       "mx-auto flex h-9 w-9 items-center justify-center rounded-full",
-                      selected ? v.iconBg : "bg-slate-100"
+                      selected ? v.iconBg : "bg-slate-100 dark:bg-slate-800"
                     )}
                   >
                     <Icon
                       className={cn(
                         "h-4 w-4",
-                        selected ? v.iconColor : "text-slate-400"
+                        selected ? v.iconColor : "text-slate-400 dark:text-slate-500"
                       )}
                     />
                   </div>
                   <div
                     className={cn(
                       "mt-2 text-xs font-bold",
-                      selected ? v.labelColor : "text-slate-700"
+                      selected ? v.labelColor : "text-slate-700 dark:text-slate-300"
                     )}
                   >
                     {v.label}
@@ -633,7 +633,7 @@ export function FeedbackForm({
                   <div
                     className={cn(
                       "mt-0.5 text-[10px]",
-                      selected ? v.subColor : "text-slate-400"
+                      selected ? v.subColor : "text-slate-400 dark:text-slate-500"
                     )}
                   >
                     {v.subtitle}
@@ -648,7 +648,7 @@ export function FeedbackForm({
       {/* Footer */}
       <div className="flex items-center justify-end gap-2 pb-2">
         {lastSaved && (
-          <span className="mr-auto inline-flex items-center gap-1.5 text-xs text-slate-400">
+          <span className="mr-auto inline-flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
             <Clock className="h-3 w-3" />
             Saved {lastSaved.toLocaleTimeString()}
           </span>
@@ -713,13 +713,13 @@ function CandidateSnapshotCard({
         >
           <AvatarFallback>{getInitials(candidate.name)}</AvatarFallback>
         </Avatar>
-        <p className="mt-2.5 text-[15px] font-bold text-slate-900">
+        <p className="mt-2.5 text-[15px] font-bold text-slate-900 dark:text-slate-100">
           {candidate.name}
         </p>
         {candidate.role && (
-          <p className="mt-0.5 text-xs text-slate-500">{candidate.role}</p>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{candidate.role}</p>
         )}
-        <div className="mt-3 space-y-1.5 text-xs text-slate-500">
+        <div className="mt-3 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
           {candidate.experienceYears !== undefined &&
             candidate.experienceYears !== null && (
               <SnapshotRow icon={Briefcase}>
@@ -757,7 +757,7 @@ function SnapshotRow({
 }) {
   return (
     <div className="flex items-center gap-1.5">
-      <Icon className="h-3 w-3 shrink-0 text-slate-400" />
+      <Icon className="h-3 w-3 shrink-0 text-slate-400 dark:text-slate-500" />
       <span>{children}</span>
     </div>
   );
@@ -776,7 +776,7 @@ function ProgressTrackerCard({ progress }: { progress: ProgressStep[] }) {
               {idx < progress.length - 1 && (
                 <span
                   aria-hidden
-                  className="absolute left-[10px] top-6 h-full w-px bg-slate-200"
+                  className="absolute left-[10px] top-6 h-full w-px bg-slate-200 dark:bg-slate-700"
                 />
               )}
               <span
@@ -785,9 +785,9 @@ function ProgressTrackerCard({ progress }: { progress: ProgressStep[] }) {
                   step.status === "done" &&
                     "border-emerald-500 bg-emerald-500 text-white",
                   step.status === "active" &&
-                    "border-indigo-600 bg-white text-indigo-600",
+                    "border-emerald-700 bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400",
                   step.status === "pending" &&
-                    "border-slate-200 bg-white text-slate-400"
+                    "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-500"
                 )}
               >
                 {step.status === "done" ? "✓" : idx + 1}
@@ -797,10 +797,10 @@ function ProgressTrackerCard({ progress }: { progress: ProgressStep[] }) {
                   className={cn(
                     "text-xs font-medium",
                     step.status === "active"
-                      ? "font-semibold text-indigo-700"
+                      ? "font-semibold text-emerald-800 dark:text-emerald-300"
                       : step.status === "pending"
-                        ? "text-slate-400"
-                        : "text-slate-700"
+                        ? "text-slate-400 dark:text-slate-500"
+                        : "text-slate-700 dark:text-slate-300"
                   )}
                 >
                   {step.name}
@@ -810,8 +810,8 @@ function ProgressTrackerCard({ progress }: { progress: ProgressStep[] }) {
                     className={cn(
                       "mt-0.5 text-[11px]",
                       step.status === "active"
-                        ? "text-indigo-500"
-                        : "text-slate-400"
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-slate-400 dark:text-slate-500"
                     )}
                   >
                     {step.meta}
@@ -828,14 +828,14 @@ function ProgressTrackerCard({ progress }: { progress: ProgressStep[] }) {
 
 function AiNudgeCard({ text }: { text: string }) {
   return (
-    <div className="rounded-xl border border-indigo-100 bg-gradient-to-br from-purple-50 to-cyan-50 px-4 py-3.5">
+    <div className="rounded-xl border border-purple-200 dark:border-purple-800 bg-gradient-to-br from-purple-50 dark:from-purple-950/30 to-white dark:to-slate-900 px-4 py-3.5">
       <div className="mb-2 flex items-center gap-2">
-        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-purple-600 to-indigo-600">
+        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-purple-600 to-purple-700">
           <Sparkles className="h-2.5 w-2.5 text-white" />
         </span>
-        <span className="text-xs font-bold text-slate-800">AI Suggestion</span>
+        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">AI Suggestion</span>
       </div>
-      <p className="text-xs leading-relaxed text-slate-600">{text}</p>
+      <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">{text}</p>
     </div>
   );
 }

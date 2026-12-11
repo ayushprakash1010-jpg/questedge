@@ -194,7 +194,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
                 idx === selectedChallengeIdx
-                  ? "bg-indigo-600 text-white"
+                  ? "bg-emerald-700 text-white"
                   : "bg-slate-700 text-slate-300 hover:bg-slate-600"
               }`}
             >
@@ -294,7 +294,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
               <select
                 value={selectedLangKey}
                 onChange={(e) => setSelectedLangKey(e.target.value)}
-                className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-600"
               >
                 {Object.keys(SUPPORTED_LANGUAGES).map((key) => (
                   <option key={key} value={key}>
@@ -307,7 +307,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
                 onClick={() => setEditorTheme((prev) => (prev === "vs-dark" ? "light" : "vs-dark"))}
                 className="text-[11px] text-slate-400 hover:text-white px-2 py-1 rounded bg-slate-800 border border-slate-700 transition-colors"
               >
-                {editorTheme === "vs-dark" ? "🌙 Dark" : "☀️ Light"}
+                {editorTheme === "vs-dark" ? "Dark" : "Light"}
               </button>
 
               <button
@@ -336,7 +336,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
               <button
                 onClick={handleSubmitCode}
                 disabled={isRunning || isSubmitting}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors disabled:opacity-50"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition-colors disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -375,7 +375,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
                 onClick={() => setActiveTab("testcases")}
                 className={`py-2 px-1 border-b-2 transition-colors ${
                   activeTab === "testcases"
-                    ? "border-indigo-500 text-white"
+                    ? "border-emerald-600 text-white"
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
@@ -385,7 +385,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
                 onClick={() => setActiveTab("output")}
                 className={`py-2 px-1 border-b-2 transition-colors flex items-center gap-1.5 ${
                   activeTab === "output"
-                    ? "border-indigo-500 text-white"
+                    ? "border-emerald-600 text-white"
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
@@ -414,14 +414,14 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
               {activeTab === "output" && (
                 <div>
                   {isRunning && (
-                    <div className="flex items-center gap-2 text-indigo-400 py-4">
+                    <div className="flex items-center gap-2 text-emerald-400 py-4">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       <span>Executing against sample test cases via Judge0 sandbox...</span>
                     </div>
                   )}
 
                   {isSubmitting && (
-                    <div className="flex items-center gap-2 text-indigo-400 py-4">
+                    <div className="flex items-center gap-2 text-emerald-400 py-4">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       <span>Grading final submission against hidden evaluation test cases...</span>
                     </div>

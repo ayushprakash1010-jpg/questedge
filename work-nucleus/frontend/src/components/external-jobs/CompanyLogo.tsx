@@ -74,12 +74,12 @@ export function getCompanyDomain(name: string): string {
 function getMonogramGradient(name: string): string {
   const gradients = [
     "from-emerald-500 to-teal-600",
-    "from-blue-500 to-indigo-600",
-    "from-purple-500 to-violet-600",
+    "from-emerald-700 to-teal-700",
+    "from-[#0E3F2B] to-emerald-700",
     "from-amber-500 to-orange-600",
     "from-rose-500 to-pink-600",
-    "from-cyan-500 to-blue-600",
-    "from-indigo-500 to-purple-600",
+    "from-slate-700 to-slate-900",
+    "from-teal-700 to-emerald-600",
   ];
   let hash = 0;
   for (let i = 0; i < name.length; i++) {

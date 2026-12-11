@@ -42,22 +42,22 @@ interface CachedTabResult {
 const PORTAL_THEMES = {
   recruiter: {
     basePath: "/recruiter/external-jobs",
-    glowPrimary: "from-sky-500/20 via-slate-900 to-slate-900",
-    glowLeft: "bg-sky-500/10",
-    glowRight: "bg-cyan-500/10",
-    tabActive: "bg-sky-500/20 text-sky-400 ring-1 ring-sky-500/30 font-semibold",
+    glowPrimary: "from-teal-500/20 via-slate-900 to-slate-900",
+    glowLeft: "bg-teal-500/10",
+    glowRight: "bg-emerald-500/10",
+    tabActive: "bg-teal-500/20 text-teal-300 ring-1 ring-teal-500/30 font-semibold",
     recActive:
-      "bg-gradient-to-r from-sky-500/20 to-indigo-500/20 text-sky-300 ring-1 ring-indigo-400/40 font-semibold",
-    recSparkle: "text-sky-400",
-    recTitleGradient: "from-sky-400 to-indigo-400",
-    altTitleGradient: "from-sky-400 to-cyan-400",
-    accentIcon: "text-sky-400",
+      "bg-gradient-to-r from-purple-500/25 to-emerald-500/20 text-purple-200 ring-1 ring-purple-400/40 font-semibold",
+    recSparkle: "text-purple-300",
+    recTitleGradient: "from-purple-300 to-emerald-400",
+    altTitleGradient: "from-emerald-400 to-teal-300",
+    accentIcon: "text-teal-300",
     syncBtn:
-      "bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 ring-sky-500/40",
+      "bg-teal-500/20 text-teal-300 hover:bg-teal-500/30 ring-teal-500/40",
     ctaBtn:
-      "from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 shadow-sky-200",
-    emptyIconFrame: "bg-sky-100",
-    emptyCardBg: "from-sky-50 to-cyan-50 border-sky-100",
+      "from-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600 shadow-emerald-200",
+    emptyIconFrame: "bg-teal-100 dark:bg-teal-900/40",
+    emptyCardBg: "from-teal-50 to-emerald-50 border-teal-100 dark:from-teal-950/30 dark:to-emerald-950/30 dark:border-teal-900/60",
     recommendedSubtitle:
       "AI-ranked opportunities based on your skills, experience, and profile.",
     savedSubtitle: "Roles you have bookmarked across top company ATS boards.",
@@ -77,17 +77,17 @@ const PORTAL_THEMES = {
     tabActive:
       "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30 font-semibold",
     recActive:
-      "bg-gradient-to-r from-emerald-500/20 to-indigo-500/20 text-emerald-300 ring-1 ring-indigo-400/40 font-semibold",
+      "bg-gradient-to-r from-purple-500/25 to-emerald-500/20 text-purple-200 ring-1 ring-purple-400/40 font-semibold",
     recSparkle: "text-emerald-400",
-    recTitleGradient: "from-emerald-400 to-indigo-400",
+    recTitleGradient: "from-purple-300 to-emerald-400",
     altTitleGradient: "from-emerald-400 to-teal-300",
     accentIcon: "text-emerald-400",
     syncBtn:
       "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 ring-emerald-500/40",
     ctaBtn:
       "from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-200",
-    emptyIconFrame: "bg-emerald-100",
-    emptyCardBg: "from-emerald-50 to-teal-50 border-emerald-100",
+    emptyIconFrame: "bg-emerald-100 dark:bg-emerald-900/40",
+    emptyCardBg: "from-emerald-50 to-teal-50 border-emerald-100 dark:border-emerald-900/60",
     recommendedSubtitle:
       "AI-ranked roles based on your skills, experience, and preferences.",
     savedSubtitle: "Jobs you've bookmarked across the market.",
@@ -443,7 +443,7 @@ export function ExternalJobsWorkspace({
     Object.values(filters).some((v) => v !== "");
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       {/* Hero Banner */}
       <div className="relative overflow-hidden bg-slate-900 px-6 py-10 md:py-14">
         <div
@@ -466,7 +466,7 @@ export function ExternalJobsWorkspace({
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     viewMode === "browse"
                       ? theme.tabActive
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
                   }`}
                 >
                   <Globe className="h-4 w-4" />
@@ -478,12 +478,12 @@ export function ExternalJobsWorkspace({
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     viewMode === "recommended"
                       ? theme.recActive
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
                   }`}
                 >
                   <Sparkles className={`h-4 w-4 ${theme.recSparkle}`} />
                   For You
-                  <span className="bg-indigo-500/40 text-indigo-200 text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+                  <span className="bg-teal-500/30 text-teal-200 text-[10px] px-1.5 py-0.5 rounded-full font-bold">
                     AI
                   </span>
                 </button>
@@ -493,7 +493,7 @@ export function ExternalJobsWorkspace({
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     viewMode === "saved"
                       ? theme.tabActive
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
                   }`}
                 >
                   <Bookmark className="h-4 w-4" />
@@ -505,7 +505,7 @@ export function ExternalJobsWorkspace({
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                     viewMode === "history"
                       ? theme.tabActive
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
+                      : "text-slate-400 dark:text-slate-500 hover:text-slate-200 hover:bg-white/5"
                   }`}
                 >
                   <History className="h-4 w-4" />
@@ -557,7 +557,7 @@ export function ExternalJobsWorkspace({
                   </>
                 )}
               </h1>
-              <p className="text-slate-400 text-sm md:text-base max-w-xl">
+              <p className="text-slate-400 dark:text-slate-500 text-sm md:text-base max-w-xl">
                 {viewMode === "recommended"
                   ? theme.recommendedSubtitle
                   : viewMode === "saved"
@@ -571,7 +571,7 @@ export function ExternalJobsWorkspace({
             {viewMode === "browse" && (
               <div className="flex items-center gap-3">
                 {!loading && (
-                  <div className="flex items-center gap-1 text-sm text-slate-400">
+                  <div className="flex items-center gap-1 text-sm text-slate-400 dark:text-slate-500">
                     <TrendingUp className={`h-4 w-4 ${theme.accentIcon}`} />
                     <span className="font-semibold text-white">{total}</span>{" "}
                     jobs found
@@ -635,7 +635,7 @@ export function ExternalJobsWorkspace({
                 className={`relative w-24 h-24 bg-gradient-to-br rounded-3xl flex items-center justify-center border shadow-inner ${theme.emptyCardBg}`}
               >
                 {viewMode === "recommended" ? (
-                  <Sparkles className="h-10 w-10 text-indigo-400" />
+                  <Sparkles className="h-10 w-10 text-purple-500 dark:text-purple-400" />
                 ) : viewMode === "saved" ? (
                   <Bookmark className={`h-10 w-10 ${theme.accentIcon}`} />
                 ) : (
@@ -643,14 +643,14 @@ export function ExternalJobsWorkspace({
                 )}
               </div>
             </div>
-            <h3 className="text-xl font-bold text-slate-800 mb-2">
+            <h3 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">
               {viewMode === "recommended"
                 ? "No matches computed yet"
                 : viewMode === "saved"
                 ? "No saved jobs"
                 : "No jobs found"}
             </h3>
-            <p className="text-sm text-slate-500 max-w-sm mb-6">
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mb-6">
               {viewMode === "recommended"
                 ? "Add your resume on your profile to unlock personalized AI matches across the market."
                 : viewMode === "saved"
@@ -714,11 +714,11 @@ export function ExternalJobsWorkspace({
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40 hover:bg-slate-50 transition-colors shadow-sm"
+                  className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-sm"
                 >
                   <ChevronLeft className="h-4 w-4" /> Previous
                 </button>
-                <span className="text-sm text-slate-600">
+                <span className="text-sm text-slate-600 dark:text-slate-400">
                   Page <strong>{page}</strong> of <strong>{totalPages}</strong>
                 </span>
                 <button
@@ -726,7 +726,7 @@ export function ExternalJobsWorkspace({
                     setPage((p) => Math.min(totalPages, p + 1))
                   }
                   disabled={page === totalPages}
-                  className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40 hover:bg-slate-50 transition-colors shadow-sm"
+                  className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-sm"
                 >
                   Next <ChevronRight className="h-4 w-4" />
                 </button>

@@ -94,10 +94,10 @@ export default function PublicAssessmentRegistrationPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/30 flex items-center justify-center p-4">
         <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin text-indigo-600 mx-auto mb-3" />
-          <p className="text-sm text-slate-500 font-medium">Loading assessment...</p>
+          <Loader2 className="h-8 w-8 animate-spin text-emerald-700 dark:text-emerald-400 mx-auto mb-3" />
+          <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">Loading assessment...</p>
         </div>
       </div>
     );
@@ -105,11 +105,11 @@ export default function PublicAssessmentRegistrationPage() {
 
   if (error || !info || (info.type === "CODING" && !codingEnabled)) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl border border-rose-200 p-8 max-w-md w-full text-center shadow-lg">
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/30 flex items-center justify-center p-4">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-rose-200 p-8 max-w-md w-full text-center shadow-lg">
           <AlertTriangle className="h-10 w-10 text-rose-500 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-slate-900 mb-2">Assessment Unavailable</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-2">Assessment Unavailable</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             {info?.type === "CODING" && !codingEnabled
               ? "Live coding evaluations are temporarily unavailable while compiler infrastructure is offline."
               : error || "This assessment link is no longer active."}
@@ -122,97 +122,97 @@ export default function PublicAssessmentRegistrationPage() {
   const isVideoType = info.type === "VIDEO" || info.type === "VIDEO_INTERVIEW";
   const typeIcon = info.type === "CODING" ? <Code2 className="h-5 w-5" /> : isVideoType ? <Video className="h-5 w-5" /> : <FileQuestion className="h-5 w-5" />;
   const typeLabel = info.type === "CODING" ? "Coding Challenge" : isVideoType ? "Video Interview" : "MCQ / Quiz";
-  const typeColor = info.type === "CODING" ? "text-blue-600 bg-blue-50 border-blue-200" : isVideoType ? "text-purple-600 bg-purple-50 border-purple-200" : "text-amber-600 bg-amber-50 border-amber-200";
+  const typeColor = info.type === "CODING" ? "text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800" : isVideoType ? "text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800" : "text-amber-600 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800";
 
   const itemCount = info.type === "CODING" ? info._count.codingChallenges : info._count.questions;
   const itemLabel = info.type === "CODING" ? "Coding Problems" : "Questions";
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/30 flex items-center justify-center p-4">
       <div className="max-w-lg w-full space-y-5">
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center h-12 w-12 rounded-2xl bg-indigo-100 text-indigo-600 mx-auto">
+          <div className="inline-flex items-center justify-center h-12 w-12 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 mx-auto">
             <ShieldCheck className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">QuestEdge Assessment</h1>
-          <p className="text-sm text-slate-400">In-Platform Evaluation Portal</p>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">QuestEdge Assessment</h1>
+          <p className="text-sm text-slate-400 dark:text-slate-500">In-Platform Evaluation Portal</p>
         </div>
 
         {/* Assessment Info Card */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
           <div className="flex items-start gap-3">
             <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border ${typeColor}`}>
               {typeIcon}
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">{info.title}</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{info.title}</h2>
               {info.description && (
-                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{info.description}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">{info.description}</p>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100">
-            <div className="text-center p-2.5 bg-slate-50 rounded-xl">
-              <Clock className="h-4 w-4 text-slate-400 mx-auto mb-1" />
-              <span className="text-sm font-bold text-slate-800 block">{info.durationMinutes}m</span>
-              <span className="text-[10px] text-slate-400 font-semibold">Duration</span>
+          <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="text-center p-2.5 bg-slate-50 dark:bg-slate-950 rounded-xl">
+              <Clock className="h-4 w-4 text-slate-400 dark:text-slate-500 mx-auto mb-1" />
+              <span className="text-sm font-bold text-slate-800 dark:text-slate-200 block">{info.durationMinutes}m</span>
+              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">Duration</span>
             </div>
-            <div className="text-center p-2.5 bg-slate-50 rounded-xl">
-              <Award className="h-4 w-4 text-slate-400 mx-auto mb-1" />
-              <span className="text-sm font-bold text-slate-800 block">{info.totalPoints} pts</span>
-              <span className="text-[10px] text-slate-400 font-semibold">Total Score</span>
+            <div className="text-center p-2.5 bg-slate-50 dark:bg-slate-950 rounded-xl">
+              <Award className="h-4 w-4 text-slate-400 dark:text-slate-500 mx-auto mb-1" />
+              <span className="text-sm font-bold text-slate-800 dark:text-slate-200 block">{info.totalPoints} pts</span>
+              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">Total Score</span>
             </div>
-            <div className="text-center p-2.5 bg-slate-50 rounded-xl">
-              <FileQuestion className="h-4 w-4 text-slate-400 mx-auto mb-1" />
-              <span className="text-sm font-bold text-slate-800 block">{itemCount}</span>
-              <span className="text-[10px] text-slate-400 font-semibold">{itemLabel}</span>
+            <div className="text-center p-2.5 bg-slate-50 dark:bg-slate-950 rounded-xl">
+              <FileQuestion className="h-4 w-4 text-slate-400 dark:text-slate-500 mx-auto mb-1" />
+              <span className="text-sm font-bold text-slate-800 dark:text-slate-200 block">{itemCount}</span>
+              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">{itemLabel}</span>
             </div>
           </div>
 
           {info.instructions && (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 leading-relaxed">
-              <span className="font-bold">📋 Instructions:</span> {info.instructions}
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+              <span className="font-bold">Instructions:</span> {info.instructions}
             </div>
           )}
         </div>
 
         {/* Registration Form */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-800 mb-4">Enter Your Details to Begin</h3>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-4">Enter Your Details to Begin</h3>
           <form onSubmit={handleRegister} className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name *</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Full Name *</label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Rahul Sharma"
-                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
                   required
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Email Address *</label>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Email Address *</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500" />
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="e.g. rahul@gmail.com"
-                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
                   required
                 />
               </div>
             </div>
 
             {regError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
                 {regError}
               </div>
             )}
@@ -220,7 +220,7 @@ export default function PublicAssessmentRegistrationPage() {
             <button
               type="submit"
               disabled={isRegistering}
-              className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isRegistering ? (
                 <>
@@ -236,7 +236,7 @@ export default function PublicAssessmentRegistrationPage() {
             </button>
           </form>
 
-          <p className="text-[10px] text-slate-400 text-center mt-3 leading-relaxed">
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3 leading-relaxed">
             By proceeding, you agree to be evaluated under proctored conditions. Tab switching and fullscreen exits are monitored.
           </p>
         </div>

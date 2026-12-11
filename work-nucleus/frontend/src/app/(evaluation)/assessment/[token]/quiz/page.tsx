@@ -77,9 +77,9 @@ export default function CandidateQuizPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-600 mb-3" />
-        <p className="text-sm font-medium text-slate-500">Preparing questions...</p>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-4">
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-700 dark:text-emerald-400 mb-3" />
+        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Preparing questions...</p>
       </div>
     );
   }

@@ -34,7 +34,7 @@ export default function CandidateInterviewJoinPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 text-white">
-        <Loader2 className="h-8 w-8 animate-spin text-sky-500 mb-3" />
+        <Loader2 className="h-8 w-8 animate-spin text-teal-600 mb-3" />
         <p className="text-sm font-medium text-slate-300">Checking interview session credentials...</p>
       </div>
     );
@@ -53,7 +53,7 @@ export default function CandidateInterviewJoinPage() {
           </p>
           <Link
             href="/"
-            className="inline-block text-xs font-semibold text-sky-400 hover:underline pt-2"
+            className="inline-block text-xs font-semibold text-teal-400 hover:underline pt-2"
           >
             Return to QuestEdge Home
           </Link>
@@ -79,7 +79,7 @@ export default function CandidateInterviewJoinPage() {
           </p>
           <Link
             href="/"
-            className="inline-block text-xs font-semibold text-sky-400 hover:underline pt-2"
+            className="inline-block text-xs font-semibold text-teal-400 hover:underline pt-2"
           >
             Return to QuestEdge Home
           </Link>
@@ -95,7 +95,7 @@ export default function CandidateInterviewJoinPage() {
       {/* Top Bar */}
       <header className="h-14 shrink-0 bg-slate-900 border-b border-slate-800 px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="h-8 w-8 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center font-bold text-sm">
+          <div className="h-8 w-8 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center font-bold text-sm">
             QE
           </div>
           <div>
@@ -114,7 +114,7 @@ export default function CandidateInterviewJoinPage() {
       <main className="flex-1 p-3 sm:p-4 flex flex-col overflow-hidden min-h-0">
         {!joined ? (
           <div className="max-w-md w-full mx-auto my-auto bg-slate-900 rounded-3xl border border-slate-800 p-8 shadow-2xl text-center space-y-6">
-            <div className="h-14 w-14 rounded-2xl bg-sky-500/20 text-sky-400 flex items-center justify-center mx-auto">
+            <div className="h-14 w-14 rounded-2xl bg-teal-500/20 text-teal-400 flex items-center justify-center mx-auto">
               <Video className="h-7 w-7" />
             </div>
 
@@ -134,7 +134,7 @@ export default function CandidateInterviewJoinPage() {
 
             <button
               onClick={() => setJoined(true)}
-              className="w-full py-3 px-6 rounded-2xl font-bold text-sm text-white bg-sky-600 hover:bg-sky-500 shadow-lg shadow-sky-600/30 transition-all flex items-center justify-center gap-2"
+              className="w-full py-3 px-6 rounded-2xl font-bold text-sm text-white bg-emerald-700 hover:bg-emerald-600 shadow-lg shadow-emerald-700/30 transition-all flex items-center justify-center gap-2"
             >
               <Video className="h-4 w-4" />
               Join Interview Room
