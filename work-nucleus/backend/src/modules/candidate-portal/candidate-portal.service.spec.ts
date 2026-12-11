@@ -510,9 +510,23 @@ describe('CandidatePortalService', () => {
           candidateProfile: { name: 'Jane Doe' },
         },
       });
-      prisma.candidateConsent.update.mockResolvedValue({ id: 'con-1', status: ConsentStatus.ACCEPTED });
+      prisma.candidateConsent.update.mockResolvedValue({
+        id: 'con-1',
+        status: ConsentStatus.ACCEPTED,
+        ipAddress: '127.0.0.1',
+        candidateProfileId: 'cand-1',
+        consentToken: 'tok-accept',
+      });
 
-      await service.respondToConsent('tok-accept', true, '127.0.0.1');
+      const acceptResult = await service.respondToConsent('tok-accept', true, '127.0.0.1');
+
+      expect(acceptResult).toEqual(
+        expect.objectContaining({
+          accepted: true,
+          status: ConsentStatus.ACCEPTED,
+        }),
+      );
+      expect((acceptResult as any).consent).toBeUndefined();
 
       expect(aiScreening.evaluateReferralFit).toHaveBeenCalledTimes(1);
       expect(emailService.sendReferralStatusUpdate).toHaveBeenCalledWith(

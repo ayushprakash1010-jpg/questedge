@@ -37,7 +37,8 @@ import {
 
 /**
  * Public marketplace projection. Hiring-manager contact details, team notes,
- * and referral/participation counts must never be added here.
+ * recruiter ownership/gating terms (`ownershipPeriodDays`, `participationType`),
+ * and referral/participation counts must never be exposed here.
  */
 export const PUBLIC_MANDATE_SELECT = {
   id: true,
@@ -59,10 +60,8 @@ export const PUBLIC_MANDATE_SELECT = {
   currency: true,
   acceptsDirectApply: true,
   acceptsReferrals: true,
-  participationType: true,
   referralRewardAmount: true,
   referralRewardType: true,
-  ownershipPeriodDays: true,
   applicationDeadline: true,
   status: true,
   publishedAt: true,
@@ -770,7 +769,10 @@ export class MandatesService {
    * Excludes DRAFT, INVITE_ONLY, and demo-org mandates, while returning closed/paused/filled
    * roles so shared links render a clear status banner rather than a generic 404.
    */
-  async findPublicMandate(idOrSlug: string): Promise<PublicMandate> {
+  private async queryPublicMandate<T extends Prisma.MandateSelect>(
+    idOrSlug: string,
+    select: T,
+  ): Promise<Prisma.MandateGetPayload<{ select: T }>> {
     await this.autoCloseExpiredMandates();
     const key = (idOrSlug || '').trim();
     if (!key) {
@@ -791,14 +793,18 @@ export class MandatesService {
           users: { none: { isDemoAccount: true } },
         },
       },
-      select: PUBLIC_MANDATE_SELECT,
+      select,
     });
 
     if (!mandate) {
       throw new NotFoundException('Job posting not found');
     }
 
-    return mandate;
+    return mandate as Prisma.MandateGetPayload<{ select: T }>;
+  }
+
+  async findPublicMandate(idOrSlug: string): Promise<PublicMandate> {
+    return this.queryPublicMandate(idOrSlug, PUBLIC_MANDATE_SELECT);
   }
 
   /**
@@ -829,7 +835,10 @@ export class MandatesService {
       throw new BadRequestException('Resume upload service is unavailable');
     }
 
-    const mandate = await this.findPublicMandate(idOrSlug);
+    const mandate = await this.queryPublicMandate(idOrSlug, {
+      ...PUBLIC_MANDATE_SELECT,
+      ownershipPeriodDays: true,
+    });
 
     if (mandate.status !== 'ACTIVE') {
       throw new BadRequestException(
