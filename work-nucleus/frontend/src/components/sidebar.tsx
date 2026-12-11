@@ -906,7 +906,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       // Time-boxed consent requests: solid amber (white text clears AA on amber-700).
       return {
         count,
-        pillClass: "bg-amber-700 text-white dark:bg-amber-600",
+        pillClass: "bg-amber-700 text-white dark:bg-amber-700",
         dotClass: "bg-amber-600",
       };
     }

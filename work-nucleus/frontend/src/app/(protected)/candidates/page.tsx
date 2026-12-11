@@ -557,7 +557,7 @@ export default function CandidatesPage() {
       headers.map(escapeCell).join(","),
       ...rows.map((r) => r.map(escapeCell).join(",")),
     ].join("\r\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -686,7 +686,7 @@ export default function CandidatesPage() {
                 className={cn(
                   "rounded-full border px-3 py-1 text-xs font-semibold transition-all tabular-nums",
                   statusFilter === "PENDING_REVIEW"
-                    ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                    ? "bg-amber-700 text-white border-amber-700 shadow-xs"
                     : "bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100 dark:hover:bg-amber-900/50"
                 )}
               >
@@ -1104,7 +1104,7 @@ export default function CandidatesPage() {
                           {bestScore}%
                         </Badge>
                       ) : (
-                        <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                        <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400">
                           Unscored
                         </span>
                       )}
@@ -1289,7 +1289,7 @@ export default function CandidatesPage() {
                                     )}
                                   </div>
                                 ) : (
-                                  <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                                  <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400">
                                     Unscored
                                   </span>
                                 )}

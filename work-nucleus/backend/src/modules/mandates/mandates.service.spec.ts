@@ -409,6 +409,8 @@ describe('MandatesService', () => {
       'hiringManagerPhone',
       'teamDescription',
       'interviewProcess',
+      'ownershipPeriodDays',
+      'participationType',
       '_count',
       'referrals',
       'participations',

@@ -443,7 +443,7 @@ export default function MandateDetailPage() {
             <Button
               size="sm"
               onClick={() => router.push(`/mandates/${id}/ranking`)}
-              className="bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-xs gap-1.5 shrink-0"
+              className="bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs shadow-xs gap-1.5 shrink-0"
             >
               View Ranked Candidates <ArrowRight className="h-3.5 w-3.5" />
             </Button>
@@ -497,7 +497,7 @@ export default function MandateDetailPage() {
                 size="sm"
                 onClick={handlePause}
                 disabled={actionLoading}
-                className="bg-amber-600 hover:bg-amber-700 text-white"
+                className="bg-amber-700 hover:bg-amber-800 text-white"
               >
                 {actionLoading ? "Pausing..." : "Yes, Pause Mandate"}
               </Button>

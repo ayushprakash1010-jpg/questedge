@@ -1555,10 +1555,10 @@ export class CandidatePortalService {
 
     return {
       accepted,
+      status: updatedConsent.status,
       message: accepted
         ? 'You have accepted the referral. The company has been notified and your profile is now active in their pipeline.'
         : 'You have declined the referral. No further action is needed.',
-      consent: updatedConsent,
     };
   }
 
