@@ -181,7 +181,7 @@ function decodeXmlEntities(text: string): string {
       if (dec !== undefined) {
         const code = Number(dec);
         return Number.isInteger(code) &&
-          code >= 0 &&
+          code > 0 &&
           code <= 0x10ffff &&
           (code < 0xd800 || code > 0xdfff)
           ? String.fromCodePoint(code)
@@ -190,7 +190,7 @@ function decodeXmlEntities(text: string): string {
       if (hex !== undefined) {
         const code = parseInt(hex, 16);
         return Number.isInteger(code) &&
-          code >= 0 &&
+          code > 0 &&
           code <= 0x10ffff &&
           (code < 0xd800 || code > 0xdfff)
           ? String.fromCodePoint(code)
@@ -237,18 +237,22 @@ export function extractDocxTextFromBuffer(buffer: Buffer): string {
   let offset = buffer.readUInt32LE(eocdOffset + 16);
   const xmlSegments: Array<{ name: string; text: string }> = [];
   const seenEntries = new Set<string>();
+  const seenOffsets = new Set<number>();
   const MAX_PART_XML_BYTES = 2 * 1024 * 1024;
   const MAX_TOTAL_INFLATED_BYTES = 4 * 1024 * 1024;
+  const MAX_XML_PARTS = 12;
   const MAX_TEXT_CHARS = 50_000;
   let remainingInflateBudget = MAX_TOTAL_INFLATED_BYTES;
   let totalChars = 0;
+  let xmlPartsAttempted = 0;
 
   for (
     let i = 0;
     i < totalEntries &&
     offset + 46 <= eocdOffset &&
     remainingInflateBudget > 0 &&
-    totalChars < MAX_TEXT_CHARS;
+    totalChars < MAX_TEXT_CHARS &&
+    xmlPartsAttempted < MAX_XML_PARTS;
     i++
   ) {
     if (buffer.readUInt32LE(offset) !== 0x02014b50) break;
@@ -271,12 +275,15 @@ export function extractDocxTextFromBuffer(buffer: Buffer): string {
     if (
       /^word\/(?:document|header\d*|footer\d*)\.xml$/i.test(entryName) &&
       !seenEntries.has(normalizedName) &&
+      !seenOffsets.has(localHeaderOffset) &&
       uncompressedSize > 0 &&
       uncompressedSize <= MAX_PART_XML_BYTES &&
       localHeaderOffset + 30 <= buffer.length &&
       buffer.readUInt32LE(localHeaderOffset) === 0x04034b50
     ) {
       seenEntries.add(normalizedName);
+      seenOffsets.add(localHeaderOffset);
+      xmlPartsAttempted++;
       const localNameLen = buffer.readUInt16LE(localHeaderOffset + 26);
       const localExtraLen = buffer.readUInt16LE(localHeaderOffset + 28);
       const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
@@ -314,7 +321,8 @@ export function extractDocxTextFromBuffer(buffer: Buffer): string {
             }
           }
         } catch {
-          // Ignore malformed XML part or inflated-size limit breach safely
+          // Charge part limit on inflate errors so overflowing bombs exhaust budget immediately
+          remainingInflateBudget -= partLimit;
         }
       }
     }

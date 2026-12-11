@@ -177,5 +177,65 @@ describe('candidate-profile.util', () => {
     expect(out.length).toBe(50_000);
     expect(out.startsWith('&lt;safe&gt; 😀')).toBe(true);
     expect(out.includes('<safe>')).toBe(false);
+    expect(out.includes('\u0000')).toBe(false);
+  });
+
+  it('bounds CPU and strips NUL entities when overflowing XML headers repeat 4096 times', () => {
+    const nulXml = Buffer.from('<w:document><w:body><w:p><w:r><w:t>Hello &#0;World</w:t></w:r></w:p></w:body></w:document>', 'utf8');
+    const nulComp = zlib.deflateRawSync(nulXml);
+    const nulName = Buffer.from('word/document.xml', 'utf8');
+    const nLfh = Buffer.alloc(30);
+    nLfh.writeUInt32LE(0x04034b50, 0);
+    nLfh.writeUInt16LE(8, 8);
+    nLfh.writeUInt32LE(nulComp.length, 18);
+    nLfh.writeUInt32LE(nulXml.length, 22);
+    nLfh.writeUInt16LE(nulName.length, 26);
+    const nCd = Buffer.alloc(46);
+    nCd.writeUInt32LE(0x02014b50, 0);
+    nCd.writeUInt16LE(8, 10);
+    nCd.writeUInt32LE(nulComp.length, 20);
+    nCd.writeUInt32LE(nulXml.length, 24);
+    nCd.writeUInt16LE(nulName.length, 28);
+    const nEocd = Buffer.alloc(22);
+    nEocd.writeUInt32LE(0x06054b50, 0);
+    nEocd.writeUInt16LE(1, 8);
+    nEocd.writeUInt16LE(1, 10);
+    nEocd.writeUInt32LE(nCd.length + nulName.length, 12);
+    nEocd.writeUInt32LE(nLfh.length + nulName.length + nulComp.length, 16);
+    const nulDocx = Buffer.concat([nLfh, nulName, nulComp, nCd, nulName, nEocd]);
+    expect(extractDocxTextFromBuffer(nulDocx)).toBe('Hello World');
+
+    // Case C: 4096 distinct overflowing headerN.xml parts pointing at >2MB stream
+    const overRaw = Buffer.from('<w:hdr>' + 'A'.repeat(2 * 1024 * 1024 + 4096) + '</w:hdr>', 'utf8');
+    const overComp = zlib.deflateRawSync(overRaw);
+    const overName = Buffer.from('word/header0.xml', 'utf8');
+    const oLfh = Buffer.alloc(30);
+    oLfh.writeUInt32LE(0x04034b50, 0);
+    oLfh.writeUInt16LE(8, 8);
+    oLfh.writeUInt32LE(overComp.length, 18);
+    oLfh.writeUInt32LE(1000, 22);
+    oLfh.writeUInt16LE(overName.length, 26);
+    const cds: Buffer[] = [];
+    for (let i = 0; i < 4096; i++) {
+      const nm = Buffer.from(`word/header${i}.xml`, 'utf8');
+      const c = Buffer.alloc(46);
+      c.writeUInt32LE(0x02014b50, 0);
+      c.writeUInt16LE(8, 10);
+      c.writeUInt32LE(overComp.length, 20);
+      c.writeUInt32LE(1000, 24);
+      c.writeUInt16LE(nm.length, 28);
+      c.writeUInt32LE(0, 42);
+      cds.push(Buffer.concat([c, nm]));
+    }
+    const cd = Buffer.concat(cds);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(4096, 8);
+    eocd.writeUInt16LE(4096, 10);
+    eocd.writeUInt32LE(cd.length, 12);
+    eocd.writeUInt32LE(oLfh.length + overName.length + overComp.length, 16);
+    const t0 = Date.now();
+    expect(extractDocxTextFromBuffer(Buffer.concat([oLfh, overName, overComp, cd, eocd]))).toBe('');
+    expect(Date.now() - t0).toBeLessThan(200);
   });
 });
