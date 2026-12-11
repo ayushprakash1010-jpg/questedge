@@ -32,8 +32,6 @@ export interface MandateMatchItem {
     numberOfOpenings?: number | null;
     mandatorySkills: string[];
     preferredSkills: string[];
-    referralRewardAmount: number | null;
-    referralRewardType?: string | null;
     compensationMin?: number | null;
     compensationMax?: number | null;
     currency: string;

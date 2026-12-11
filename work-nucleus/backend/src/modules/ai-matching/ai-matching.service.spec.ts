@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { AiMatchingService } from './ai-matching.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
 
 describe('AiMatchingService', () => {
   let service: AiMatchingService;
@@ -182,6 +183,8 @@ describe('AiMatchingService', () => {
           publishedAt: new Date('2026-12-03T10:00:00.000Z'),
           acceptsDirectApply: false,
           applicationDeadline: new Date('2027-01-15T23:59:59.999Z'),
+          referralRewardAmount: 120000,
+          referralRewardType: 'FIXED',
         },
         {
           ...mockMandate,
@@ -214,6 +217,13 @@ describe('AiMatchingService', () => {
       expect(recommendations[0].mandate.applicationDeadline).toEqual(
         new Date('2027-01-15T23:59:59.999Z'),
       );
+      expect(prisma.mandate.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: CANDIDATE_MANDATE_SELECT,
+        }),
+      );
+      expect((recommendations[0].mandate as any).referralRewardAmount).toBeUndefined();
+      expect((recommendations[0].mandate as any).referralRewardType).toBeUndefined();
       expect(recommendations[0].match.matchScore).toBeGreaterThan(
         recommendations[1].match.matchScore,
       );

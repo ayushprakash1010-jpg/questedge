@@ -35,6 +35,7 @@ import { FilterMandateDto } from '../mandates/dto/filter-mandate.dto';
 import { PaginatedResult } from '../mandates/mandates.service';
 import { calculateReferralReward } from '../rewards/rewards.service';
 import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
+import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 
 @Injectable()
@@ -720,8 +721,8 @@ export class CandidatePortalService {
     if (filter.location)
       where.location = { contains: filter.location, mode: 'insensitive' };
     if (filter.workModel) where.workModel = filter.workModel;
-    if (filter.minReward)
-      where.referralRewardAmount = { gte: filter.minReward };
+    // Candidate job discovery intentionally ignores minReward/reward filters so
+    // candidates cannot infer undisclosed referral bounty tiers via search params.
 
     const [mandates, total, savedJobIds] = await Promise.all([
       this.prisma.mandate.findMany({
@@ -729,10 +730,7 @@ export class CandidatePortalService {
         skip,
         take: limit,
         orderBy: { publishedAt: 'desc' },
-        include: {
-          organization: { select: PUBLIC_ORG_SELECT },
-          _count: { select: { participations: true } },
-        },
+        select: CANDIDATE_MANDATE_SELECT,
       }),
       this.prisma.mandate.count({ where }),
       this.prisma.savedJob.findMany({
@@ -794,7 +792,7 @@ export class CandidatePortalService {
       orderBy: { savedAt: 'desc' },
       include: {
         mandate: {
-          include: { organization: { select: PUBLIC_ORG_SELECT } },
+          select: CANDIDATE_MANDATE_SELECT,
         },
       },
     });
@@ -1336,19 +1334,7 @@ export class CandidatePortalService {
         referral: {
           include: {
             mandate: {
-              select: {
-                id: true,
-                title: true,
-                department: true,
-                location: true,
-                workModel: true,
-                compensationMin: true,
-                compensationMax: true,
-                referralRewardAmount: true,
-                referralRewardType: true,
-                currency: true,
-                organization: { select: PUBLIC_ORG_SELECT },
-              },
+              select: CANDIDATE_MANDATE_SELECT,
             },
             recruiter: {
               select: {
@@ -1372,18 +1358,7 @@ export class CandidatePortalService {
         referral: {
           include: {
             mandate: {
-              select: {
-                title: true,
-                department: true,
-                location: true,
-                workModel: true,
-                compensationMin: true,
-                compensationMax: true,
-                referralRewardAmount: true,
-                referralRewardType: true,
-                currency: true,
-                organization: { select: PUBLIC_ORG_SELECT },
-              },
+              select: CANDIDATE_MANDATE_SELECT,
             },
             recruiter: {
               select: { name: true, headline: true, isVerified: true },

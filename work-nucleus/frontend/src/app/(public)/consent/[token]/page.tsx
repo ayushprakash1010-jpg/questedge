@@ -38,8 +38,6 @@ interface ConsentData {
       department?: string;
       location?: string;
       workModel?: string;
-      referralRewardAmount?: number;
-      referralRewardType?: string;
       currency?: string;
       organization: PublicOrganizationProfile & { name: string };
     };
