@@ -21,7 +21,16 @@ export type RankingVerdict =
   | 'STRONG_FIT'
   | 'GOOD_FIT'
   | 'PARTIAL_FIT'
-  | 'WEAK_FIT';
+  | 'WEAK_FIT'
+  | 'DISQUALIFIED';
+
+export type KnockoutStatus = 'PASS' | 'FAIL' | 'NEEDS_VERIFICATION';
+
+export interface KnockoutCheck {
+  rule: string;
+  status: KnockoutStatus;
+  reason: string;
+}
 
 export interface RankedCandidate {
   rank: number;
@@ -29,6 +38,11 @@ export interface RankedCandidate {
   candidateName: string;
   totalScore: number;
   verdict: RankingVerdict;
+  isDisqualified?: boolean;
+  disqualificationReason?: string | null;
+  knockoutStatus?: KnockoutStatus;
+  verificationFlags?: string[];
+  knockoutChecks?: KnockoutCheck[];
   scoreBreakdown: ScoreBreakdown;
   strengths: string[];
   gaps: string[];

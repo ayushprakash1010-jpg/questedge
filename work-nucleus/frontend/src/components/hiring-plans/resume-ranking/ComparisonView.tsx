@@ -129,10 +129,17 @@ export default function ComparisonView({
       const candidates: ComparisonCandidate[] = selected.map((r: any, idx: number) => {
         const score = Number(r.totalScore) || 0;
         let verdict = r.verdict || "GOOD_FIT";
-        if (score >= 85) verdict = "EXCELLENT_FIT";
-        else if (score >= 70) verdict = "STRONG_FIT";
-        else if (score >= 55) verdict = "MODERATE_FIT";
-        else verdict = "WEAK_FIT";
+        if (r.isDisqualified || r.verdict === "DISQUALIFIED") {
+          verdict = "DISQUALIFIED";
+        } else if (score >= 85) {
+          verdict = "EXCELLENT_FIT";
+        } else if (score >= 70) {
+          verdict = "STRONG_FIT";
+        } else if (score >= 55) {
+          verdict = "MODERATE_FIT";
+        } else {
+          verdict = "WEAK_FIT";
+        }
 
         return {
           candidateId: String(r.candidateId || r.id || `cand-${r.rank || idx}`),
@@ -140,12 +147,15 @@ export default function ComparisonView({
           rank: r.rank,
           totalScore: score,
           verdict,
-          scores: dims.map((dim) => ({
-            dimension: dim,
-            score: Number(r.scoreBreakdown?.[dim]?.score) || 0,
-            maxScore: Number(r.scoreBreakdown?.[dim]?.maxScore) || 10,
-            comment: r.scoreBreakdown?.[dim]?.comment || "",
-          })),
+          scores: dims.map((dim) => {
+            const rawMax = r.scoreBreakdown?.[dim]?.maxScore;
+            return {
+              dimension: dim,
+              score: Number(r.scoreBreakdown?.[dim]?.score) || 0,
+              maxScore: rawMax !== undefined && rawMax !== null ? Number(rawMax) : 10,
+              comment: r.scoreBreakdown?.[dim]?.comment || "",
+            };
+          }),
           strengths: Array.isArray(r.strengths) ? r.strengths : [],
           gaps: Array.isArray(r.gaps) ? r.gaps : [],
           recommendation: r.recommendation || "",

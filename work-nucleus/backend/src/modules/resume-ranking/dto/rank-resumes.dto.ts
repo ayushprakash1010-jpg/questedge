@@ -140,8 +140,18 @@ export class RankResumesDto {
 export class ReRankDto {
   @ApiProperty({ description: 'Custom scoring weights for re-ranking' })
   @IsObject()
+  @ValidateNested()
   @Type(() => ScoringWeightsDto)
   customWeights: ScoringWeightsDto;
+
+  @ApiPropertyOptional({
+    description: 'Optional knockout rules override during re-ranking',
+  })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ShortlistingRulesDto)
+  shortlistingRules?: ShortlistingRulesDto;
 }
 
 export class QuickRankResumeDto {

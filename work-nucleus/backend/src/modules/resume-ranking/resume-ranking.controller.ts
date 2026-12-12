@@ -49,6 +49,17 @@ export class ResumeRankingController {
     return this.rankingService.rankResumes(orgId, userId, dto);
   }
 
+  @Post('rank/async')
+  @Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER)
+  @ApiOperation({
+    summary: 'Enqueue background AI resume ranking batch for larger candidate pools',
+  })
+  async rankResumesAsync(@CurrentUser() user: any, @Body() dto: RankResumesDto) {
+    const orgId = user.orgId;
+    const userId = user.id || user.sub;
+    return this.rankingService.enqueueAsyncRanking(orgId, userId, dto);
+  }
+
   @Get('sessions/:mandateId')
   @Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER, Role.INTERVIEWER)
   @ApiOperation({
@@ -102,6 +113,7 @@ export class ResumeRankingController {
       userId,
       sessionId,
       dto.customWeights,
+      dto.shortlistingRules,
     );
   }
 

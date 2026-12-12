@@ -41,6 +41,8 @@ interface RankedCandidateData {
   skills?: string[];
   isDisqualified?: boolean;
   disqualificationReason?: string;
+  knockoutStatus?: "PASS" | "FAIL" | "NEEDS_VERIFICATION";
+  verificationFlags?: string[];
 }
 
 
@@ -223,6 +225,11 @@ export default function RankedCandidateCard({
     c.disqualificationReason ||
     (c.scoreBreakdown as any)?.disqualificationReason ||
     "Did not meet required criteria";
+  const verificationFlags: string[] = Array.isArray(c.verificationFlags)
+    ? c.verificationFlags
+    : Array.isArray((c.scoreBreakdown as any)?.verificationFlags)
+      ? (c.scoreBreakdown as any).verificationFlags
+      : [];
 
   const subtitle = getSubtitle(c);
   const topSkills = getTopSkills(c);
@@ -302,12 +309,25 @@ export default function RankedCandidateCard({
                   {displayName}
                 </h3>
                 {verdictBadge(c.verdict, c.totalScore, isDisqualified)}
+                {!isDisqualified && verificationFlags.length > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                    <AlertTriangle className="w-3 h-3" />
+                    Verify in Screening ({verificationFlags.length})
+                  </span>
+                )}
               </div>
 
               {isDisqualified && (
                 <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-300">
                   <span className="font-semibold text-rose-700 dark:text-rose-400">Failed Required:</span>
                   <span className="truncate">{disqualificationReason}</span>
+                </div>
+              )}
+
+              {!isDisqualified && verificationFlags.length > 0 && (
+                <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 max-w-full">
+                  <span className="font-semibold shrink-0">Verify:</span>
+                  <span className="truncate">{verificationFlags.join(" · ")}</span>
                 </div>
               )}
 

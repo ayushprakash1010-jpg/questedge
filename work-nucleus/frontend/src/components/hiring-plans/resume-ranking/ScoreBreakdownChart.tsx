@@ -73,6 +73,7 @@ export default function ScoreBreakdownChart({
 
         const rawComment = (dim.comment || "").trim();
         const commentLower = rawComment.toLowerCase();
+        const isExcludedWeight = Number(dim.maxScore) === 0;
 
         const isExplicitConflict =
           commentLower.includes("conflict") ||
@@ -84,6 +85,7 @@ export default function ScoreBreakdownChart({
 
         // Omitted / not mentioned signals (e.g. logistics omitted in resume)
         const isUnspecified =
+          !isExcludedWeight &&
           dim.score === 0 &&
           !isExplicitConflict &&
           (commentLower.includes("neutral") ||
@@ -91,18 +93,21 @@ export default function ScoreBreakdownChart({
             commentLower.includes("not mentioned") ||
             commentLower.includes("unspecified") ||
             commentLower.includes("no info") ||
+            commentLower.includes("omitted") ||
             commentLower.includes("n/a") ||
             commentLower === "neutral." ||
             commentLower === "" ||
             key === "logisticsAvailability");
 
-        const displayComment =
-          isUnspecified && (commentLower === "neutral." || commentLower === "neutral" || !rawComment)
+        const displayComment = isExcludedWeight
+          ? rawComment || "Excluded (0% default weight)"
+          : isUnspecified && (commentLower === "neutral." || commentLower === "neutral" || !rawComment)
             ? "Not specified in resume"
             : rawComment;
 
+        const isNeutralDisplay = isExcludedWeight || isUnspecified;
         const ratio = dim.maxScore > 0 ? dim.score / dim.maxScore : 0;
-        const pct = isUnspecified ? 0 : Math.round(ratio * 100);
+        const pct = isNeutralDisplay ? 0 : Math.round(ratio * 100);
 
         return (
           <div key={key}>
@@ -122,7 +127,7 @@ export default function ScoreBreakdownChart({
               >
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${
-                    isUnspecified ? "bg-slate-200 dark:bg-slate-700" : barColor(ratio)
+                    isNeutralDisplay ? "bg-slate-200 dark:bg-slate-700" : barColor(ratio)
                   }`}
                   style={{
                     width: `${pct}%`,
@@ -135,19 +140,25 @@ export default function ScoreBreakdownChart({
                 className={`${
                   compact ? "text-[10px]" : "text-xs"
                 } ${
-                  isUnspecified
+                  isNeutralDisplay
                     ? "font-medium text-slate-400 dark:text-slate-500"
                     : "font-mono text-slate-700 dark:text-slate-300"
-                } w-10 text-right shrink-0`}
-                title={isUnspecified ? "Not specified in resume (neutral)" : undefined}
+                } w-12 text-right shrink-0`}
+                title={
+                  isExcludedWeight
+                    ? "Excluded (0% weight)"
+                    : isUnspecified
+                      ? "Not specified in resume (neutral)"
+                      : undefined
+                }
               >
-                {isUnspecified ? "N/A" : `${dim.score}/${dim.maxScore}`}
+                {isExcludedWeight ? "0% wt" : isUnspecified ? "N/A" : `${dim.score}/${dim.maxScore}`}
               </span>
             </div>
             {showEvidence && displayComment && (
               <p
                 className={`text-[11px] ${
-                  isUnspecified ? "text-slate-400 dark:text-slate-500 italic" : "text-slate-500 dark:text-slate-400"
+                  isNeutralDisplay ? "text-slate-400 dark:text-slate-500 italic" : "text-slate-500 dark:text-slate-400"
                 } ml-8 mt-0.5`}
               >
                 {displayComment}

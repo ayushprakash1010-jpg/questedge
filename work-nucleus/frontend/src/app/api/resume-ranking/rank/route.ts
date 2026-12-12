@@ -3,6 +3,7 @@ import { auth0 } from "@/lib/auth0";
 import { forwardUpstreamResponse, getApiUrl, getProxyHeaders } from "@/lib/api-url";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {

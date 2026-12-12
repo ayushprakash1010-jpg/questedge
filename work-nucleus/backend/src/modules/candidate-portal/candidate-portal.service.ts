@@ -133,6 +133,11 @@ export class CandidatePortalService {
         .filter(Boolean)
       : [];
 
+    const cleanHeadline =
+      typeof dto.headline === 'string'
+        ? dto.headline.trim().slice(0, 1000)
+        : dto.headline;
+
     const cleanResumeSummary =
       typeof dto.resumeSummary === 'string'
         ? dto.resumeSummary.trim().slice(0, 2000)
@@ -141,7 +146,7 @@ export class CandidatePortalService {
     const data = {
       name: dto.name,
       phone: cleanPhone,
-      headline: dto.headline,
+      headline: cleanHeadline,
       currentCompany: dto.currentCompany,
       currentDesignation: dto.currentDesignation,
       experienceYears: dto.experienceYears ?? undefined,
@@ -563,29 +568,248 @@ export class CandidatePortalService {
       throw new NotFoundException('Candidate profile not found');
     }
 
-    if (
-      profile.resumeUrl &&
-      profile.resumeUrl.startsWith('resumes/') &&
-      !profile.resumeUrl.includes('..')
-    ) {
-      const sharedRecruiterCount = this.prisma.recruiterProfile?.count
-        ? await this.prisma.recruiterProfile
-            .count({ where: { resumeUrl: profile.resumeUrl } })
-            .catch(() => 1)
-        : 0;
-      if (sharedRecruiterCount === 0) {
-        await this.fileUpload
-          ?.deleteFile(profile.resumeUrl)
-          .catch(() => undefined);
-      }
+    const duplicateProfiles = await this.findDuplicateProfiles(profile, false);
+    const allProfileIds = [candidateId, ...duplicateProfiles.map((d) => d.id)];
+    const resumeKeysToDelete = Array.from(
+      new Set(
+        [profile.resumeUrl, ...duplicateProfiles.map((d) => d.resumeUrl)].filter(
+          (k): k is string => Boolean(k),
+        ),
+      ),
+    );
+    for (const resumeKey of resumeKeysToDelete) {
+      await this.deleteOwnedResumeFileIfUnused(resumeKey);
     }
 
     await this.prisma.candidateProfile.update({
       where: { id: candidateId },
       data: { resumeUrl: null, resumeSummary: null },
     });
+    if (
+      duplicateProfiles.length > 0 &&
+      (this.prisma.candidateProfile as any).updateMany
+    ) {
+      await this.prisma.candidateProfile
+        .updateMany({
+          where: { id: { in: duplicateProfiles.map((d) => d.id) } },
+          data: { resumeUrl: null, resumeSummary: null },
+        })
+        .catch((err: any) =>
+          this.logger.warn(
+            `Failed to clear duplicate profile resume fields for ${candidateId}: ${err?.message || err}`,
+          ),
+        );
+    }
+
+    const linkedIds = await this.collectLinkedRankingIds(
+      allProfileIds,
+      profile.email,
+      false,
+    );
+    await this.scrubCachedResumeFromRankings(linkedIds);
 
     return { success: true, resumeUrl: null };
+  }
+
+  private async deleteOwnedResumeFileIfUnused(
+    resumeKey?: string | null,
+  ): Promise<void> {
+    if (
+      !resumeKey ||
+      !resumeKey.startsWith('resumes/') ||
+      resumeKey.includes('..')
+    ) {
+      return;
+    }
+    const sharedRecruiterCount = this.prisma.recruiterProfile?.count
+      ? await this.prisma.recruiterProfile
+          .count({ where: { resumeUrl: resumeKey } })
+          .catch(() => 1)
+      : 0;
+    if (sharedRecruiterCount === 0) {
+      await this.fileUpload
+        ?.deleteFile(resumeKey)
+        .catch((err: any) =>
+          this.logger.warn(
+            `Failed to delete resume object ${resumeKey}: ${err?.message || err}`,
+          ),
+        );
+    }
+  }
+
+  private async findDuplicateProfiles(
+    profile: {
+      id: string;
+      auth0Sub?: string | null;
+      emailHash?: string | null;
+      email?: string | null;
+    },
+    strict = false,
+  ): Promise<CandidateProfile[]> {
+    const duplicateFilters: any[] = [];
+    if (profile.auth0Sub) duplicateFilters.push({ auth0Sub: profile.auth0Sub });
+    if (profile.emailHash) duplicateFilters.push({ emailHash: profile.emailHash });
+    if (profile.email && !profile.email.endsWith('@deleted.questedge.local')) {
+      duplicateFilters.push({
+        email: { equals: profile.email, mode: 'insensitive' },
+      });
+    }
+    if (
+      duplicateFilters.length === 0 ||
+      !(this.prisma.candidateProfile as any).findMany
+    ) {
+      return [];
+    }
+    try {
+      const dups = await this.prisma.candidateProfile.findMany({
+        where: { id: { not: profile.id }, OR: duplicateFilters },
+      });
+      return Array.isArray(dups) ? dups : [];
+    } catch (err: any) {
+      this.logger.warn(
+        `Duplicate profile lookup failed for ${profile.id}: ${err?.message || err}`,
+      );
+      if (strict) throw err;
+      return [];
+    }
+  }
+
+  /**
+   * Collects CandidateProfile, Referral, and legacy Candidate IDs associated with a candidate
+   * so resume-ranking cache scrubbing hits every possible reference row.
+   */
+  private async collectLinkedRankingIds(
+    profileIds: string[],
+    email?: string | null,
+    strict = false,
+  ): Promise<string[]> {
+    const linkedIds = new Set<string>(profileIds);
+    if ((this.prisma as any).referral?.findMany) {
+      try {
+        const linkedReferrals = await this.prisma.referral.findMany({
+          where: { candidateProfileId: { in: profileIds } },
+          select: { id: true },
+        });
+        for (const r of linkedReferrals || []) {
+          if (r?.id) linkedIds.add(r.id);
+        }
+      } catch (err: any) {
+        this.logger.warn(
+          `Referral ID lookup failed during cleanup for ${profileIds.join(',')}: ${err?.message || err}`,
+        );
+        if (strict) throw err;
+      }
+    }
+    if (
+      email &&
+      !email.endsWith('@deleted.questedge.local') &&
+      (this.prisma as any).candidate?.findMany
+    ) {
+      try {
+        const legacyCandidates = await this.prisma.candidate.findMany({
+          where: { email: { equals: email, mode: 'insensitive' } },
+          select: { id: true },
+        });
+        for (const lc of legacyCandidates || []) {
+          if (lc?.id) linkedIds.add(lc.id);
+        }
+      } catch (err: any) {
+        this.logger.warn(
+          `Legacy candidate ID lookup failed during cleanup: ${err?.message || err}`,
+        );
+        if (strict) throw err;
+      }
+    }
+    return Array.from(linkedIds);
+  }
+
+  /**
+   * Removes cached raw CV text (`_cachedResumeText`, `_cachedResumeSource`) from
+   * `resumeRankingResult.scoreBreakdown` rows on resume deletion or GDPR/DPDP erasure.
+   */
+  private async scrubCachedResumeFromRankings(
+    candidateIds: string[],
+    anonymizeCandidateName = false,
+  ): Promise<void> {
+    const rankingRepo = (this.prisma as any).resumeRankingResult;
+    if (!rankingRepo?.findMany || !rankingRepo?.update || candidateIds.length === 0) {
+      return;
+    }
+    try {
+      const matchingRows = await rankingRepo.findMany({
+        where: {
+          OR: [
+            { candidateId: { in: candidateIds } },
+            { referralId: { in: candidateIds } },
+          ],
+        },
+        select: { id: true, scoreBreakdown: true },
+      });
+      if (!Array.isArray(matchingRows) || matchingRows.length === 0) return;
+
+      for (const row of matchingRows) {
+        const bd =
+          row?.scoreBreakdown && typeof row.scoreBreakdown === 'object'
+            ? { ...(row.scoreBreakdown as Record<string, any>) }
+            : {};
+        delete bd._cachedResumeText;
+        delete bd._cachedResumeSource;
+        if (anonymizeCandidateName) {
+          for (const key of Object.keys(bd)) {
+            const val = bd[key];
+            if (
+              val &&
+              typeof val === 'object' &&
+              !Array.isArray(val) &&
+              ('evidence' in val || 'comment' in val)
+            ) {
+              bd[key] = {
+                ...val,
+                ...('evidence' in val ? { evidence: [] } : {}),
+                ...('comment' in val ? { comment: '' } : {}),
+              };
+            }
+          }
+          if (Array.isArray(bd.knockoutChecks)) {
+            bd.knockoutChecks = bd.knockoutChecks.map((c: any) =>
+              c && typeof c === 'object' ? { ...c, reason: '' } : c,
+            );
+          }
+          if ('disqualificationReason' in bd) {
+            bd.disqualificationReason = null;
+          }
+          if ('verificationFlags' in bd) {
+            bd.verificationFlags = [];
+          }
+        }
+        try {
+          await rankingRepo.update({
+            where: { id: row.id },
+            data: {
+              scoreBreakdown: bd as any,
+              ...(anonymizeCandidateName
+                ? {
+                    candidateName: 'Deleted Candidate',
+                    strengths: [],
+                    gaps: [],
+                    standoutFactors: [],
+                    comparisonNote: null,
+                    recommendation: null,
+                  }
+                : {}),
+            },
+          });
+        } catch (err: any) {
+          this.logger.warn(
+            `Failed to scrub ranking result row ${row.id}: ${err?.message || err}`,
+          );
+        }
+      }
+    } catch (err: any) {
+      this.logger.warn(
+        `Failed to scrub cached resume texts from rankings: ${err?.message || err}`,
+      );
+    }
   }
 
   /**
@@ -1704,28 +1928,25 @@ export class CandidatePortalService {
     }
 
     const originalEmail = profile.email;
-    const duplicateFilters: any[] = [];
-    if (profile.auth0Sub) duplicateFilters.push({ auth0Sub: profile.auth0Sub });
-    if (profile.emailHash) duplicateFilters.push({ emailHash: profile.emailHash });
-    if (originalEmail && !originalEmail.endsWith('@deleted.questedge.local')) {
-      duplicateFilters.push({ email: { equals: originalEmail, mode: 'insensitive' } });
-    }
-    const duplicateProfiles: CandidateProfile[] =
-      duplicateFilters.length > 0 && (this.prisma.candidateProfile as any).findMany
-        ? await this.prisma.candidateProfile.findMany({
-            where: { id: { not: profileId }, OR: duplicateFilters },
-          })
-        : [];
+    const duplicateProfiles = await this.findDuplicateProfiles(profile, true);
     const allProfileIds = [profileId, ...duplicateProfiles.map((d) => d.id)];
 
-    for (const target of [profile, ...duplicateProfiles]) {
-      if (
-        target.resumeUrl &&
-        target.resumeUrl.startsWith('resumes/') &&
-        !target.resumeUrl.includes('..')
-      ) {
-        await this.fileUpload?.deleteFile(target.resumeUrl).catch(() => undefined);
-      }
+    const erasureResumeKeys = Array.from(
+      new Set(
+        [profile.resumeUrl, ...duplicateProfiles.map((d) => d.resumeUrl)].filter(
+          (k): k is string =>
+            Boolean(k && k.startsWith('resumes/') && !k.includes('..')),
+        ),
+      ),
+    );
+    for (const key of erasureResumeKeys) {
+      await this.fileUpload
+        ?.deleteFile(key)
+        .catch((err: any) =>
+          this.logger.warn(
+            `Failed to delete resume object ${key} during erasure: ${err?.message || err}`,
+          ),
+        );
     }
 
     const anonymizedEmail = `erased-${profile.id.slice(0, 8)}@deleted.questedge.local`;
@@ -1819,6 +2040,7 @@ export class CandidatePortalService {
       currentDesignation: null,
       currentLocation: null,
       resumeUrl: null,
+      resumeSummary: null,
       skills: [],
       education: [],
       certifications: [],
@@ -1858,7 +2080,14 @@ export class CandidatePortalService {
       );
     }
 
+    const linkedIds = await this.collectLinkedRankingIds(
+      allProfileIds,
+      originalEmail,
+      true,
+    );
+
     await this.prisma.$transaction(txOps);
+    await this.scrubCachedResumeFromRankings(linkedIds, true);
     if (profile.auth0Sub) {
       Auth0JwtStrategy.invalidateCache(profile.auth0Sub);
     }

@@ -314,5 +314,44 @@ describe('AiMatchingService', () => {
 
       expect(mockFileUpload.getFileBuffer).not.toHaveBeenCalled();
     });
+
+    it('enforces total AI budget and aborts early on consecutive Gemini failures across 15 mandates', async () => {
+      const svc = new AiMatchingService(
+        prisma,
+        {
+          get: jest.fn((key: string) =>
+            key === 'GEMINI_API_KEY' ? 'test-key' : undefined,
+          ),
+        } as any,
+      );
+      prisma.candidateProfile.findUnique.mockResolvedValue(mockCandidate);
+      prisma.mandate.findMany.mockResolvedValue(
+        Array.from({ length: 15 }, (_, idx) => ({
+          ...mockMandate,
+          id: `mandate-budget-${idx}`,
+          title: `Engineer ${idx}`,
+        })),
+      );
+
+      let evalCalls = 0;
+      jest
+        .spyOn(svc as any, 'evaluateWithGemini')
+        .mockImplementation(async () => {
+          evalCalls += 1;
+          throw new Error('429 RESOURCE_EXHAUSTED');
+        });
+
+      const started = Date.now();
+      const recommendations = await svc.getRecommendationsForCandidate(
+        'candidate-uuid-1',
+        15,
+      );
+
+      expect(recommendations).toHaveLength(15);
+      // Should stop after the first failing chunk (2 calls) and fall back cleanly instead of retrying all 15
+      expect(evalCalls).toBe(2);
+      expect(Date.now() - started).toBeLessThan(2000);
+      expect(recommendations.every((r) => !r.match.isAiGenerated)).toBe(true);
+    });
   });
 });

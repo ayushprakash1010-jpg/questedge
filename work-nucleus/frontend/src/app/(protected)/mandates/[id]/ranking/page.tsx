@@ -15,10 +15,15 @@ import {
   GitCompare,
   ChevronsDownUp,
   ChevronsUpDown,
+  Sliders,
 } from "lucide-react";
 import RankingTrigger, { type CandidateOption } from "@/components/hiring-plans/resume-ranking/RankingTrigger";
 import RankedCandidateCard from "@/components/hiring-plans/resume-ranking/RankedCandidateCard";
 import ComparisonView from "@/components/hiring-plans/resume-ranking/ComparisonView";
+import WeightCustomizer, {
+  DEFAULT_WEIGHTS,
+  type ScoringWeights,
+} from "@/components/hiring-plans/resume-ranking/WeightCustomizer";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
 
@@ -53,6 +58,63 @@ export default function RankingPage() {
   const [loading, setLoading] = useState(true);
   const [showCompare, setShowCompare] = useState(false);
   const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
+  const [showReRankPanel, setShowReRankPanel] = useState(false);
+  const [reRankWeights, setReRankWeights] = useState<ScoringWeights>({ ...DEFAULT_WEIGHTS });
+  const [reRanking, setReRanking] = useState(false);
+
+  useEffect(() => {
+    if (results?.session?.customWeights && typeof results.session.customWeights === "object") {
+      setReRankWeights({
+        ...DEFAULT_WEIGHTS,
+        ...results.session.customWeights,
+      });
+    } else {
+      setReRankWeights({ ...DEFAULT_WEIGHTS });
+    }
+  }, [results?.session?.id, results?.session?.customWeights]);
+
+  const handleReRank = async () => {
+    const sessionId = results?.session?.id;
+    if (!sessionId) return;
+    const total = Object.values(reRankWeights).reduce((s, v) => s + v, 0);
+    if (total !== 100) {
+      toast.error(`Scoring weights must sum to 100% (currently ${total}%).`);
+      return;
+    }
+    setReRanking(true);
+    try {
+      const res = await fetch(`/api/resume-ranking/session/${encodeURIComponent(sessionId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customWeights: reRankWeights }),
+      });
+      if (!res.ok) {
+        throw new Error(await readResponseError(res, "Failed to re-rank candidates"));
+      }
+      const updated = await res.json();
+      const prevWeights = results?.session?.customWeights || DEFAULT_WEIGHTS;
+      const usedFreshAi =
+        (Number(prevWeights.culturalSoftSignals || 0) === 0 &&
+          reRankWeights.culturalSoftSignals > 0) ||
+        (Number(prevWeights.logisticsAvailability || 0) === 0 &&
+          reRankWeights.logisticsAvailability > 0);
+      setResults(updated);
+      setShowReRankPanel(false);
+      toast.success(
+        usedFreshAi
+          ? "Re-ranked candidates with fresh AI evaluation!"
+          : "Re-ranked candidates instantly using updated weights!",
+      );
+      fetch(`/api/resume-ranking/sessions/${mandateId}`)
+        .then((r) => r.json())
+        .then((d) => setSessions(d.data || []))
+        .catch(() => {});
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to re-rank candidates");
+    } finally {
+      setReRanking(false);
+    }
+  };
 
   useEffect(() => {
     if (results?.rankings && Array.isArray(results.rankings)) {
@@ -277,7 +339,11 @@ export default function RankingPage() {
                 },
                 {
                   label: "Skill Coverage",
-                  value: `${Math.round((results.jdCoverage.avgMustHaveCoverage || 0) * 100)}%`,
+                  value: `${Math.round(
+                    ((Number(results.jdCoverage.avgMustHaveCoverage || 0) > 1
+                      ? Number(results.jdCoverage.avgMustHaveCoverage) / 100
+                      : Number(results.jdCoverage.avgMustHaveCoverage || 0)) || 0) * 100,
+                  )}%`,
                   color: "bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800",
                 },
               ].map((stat) => (
@@ -323,6 +389,17 @@ export default function RankingPage() {
               {results.session?.id && (
                 <>
                   <button
+                    type="button"
+                    onClick={() => setShowReRankPanel((v) => !v)}
+                    className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      showReRankPanel
+                        ? "border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-purple-950/30 text-purple-800 dark:text-purple-200"
+                        : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    <Sliders className="w-3.5 h-3.5" /> Adjust Weights &amp; Re-Rank
+                  </button>
+                  <button
                     onClick={() => setShowCompare(true)}
                     className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                   >
@@ -343,6 +420,53 @@ export default function RankingPage() {
               )}
             </div>
           </div>
+
+          {showReRankPanel && results.session?.id && (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-purple-200 dark:border-purple-900/60 p-4 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Adjust Scoring Weights &amp; Re-Rank
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {(() => {
+                      const prevWeights = results?.session?.customWeights || DEFAULT_WEIGHTS;
+                      const needsFreshAi =
+                        (Number(prevWeights.culturalSoftSignals || 0) === 0 &&
+                          reRankWeights.culturalSoftSignals > 0) ||
+                        (Number(prevWeights.logisticsAvailability || 0) === 0 &&
+                          reRankWeights.logisticsAvailability > 0);
+                      return needsFreshAi
+                        ? "Raising previously 0%-weighted Cultural or Logistics criteria runs a fresh AI evaluation with your updated weights."
+                        : "Re-calculates candidate rankings instantly from captured dimension scores without re-running Gemini.";
+                    })()}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleReRank}
+                  disabled={
+                    reRanking ||
+                    Object.values(reRankWeights).reduce((s, v) => s + v, 0) !== 100
+                  }
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-gradient-to-r from-purple-600 to-purple-700 hover:brightness-110 text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {reRanking ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Re-Ranking...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Apply &amp; Re-Rank
+                    </>
+                  )}
+                </button>
+              </div>
+              <WeightCustomizer weights={reRankWeights} onChange={setReRankWeights} />
+            </div>
+          )}
 
           {/* Ranked Cards */}
           <div className="space-y-3">

@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
+import { withGeminiRateLimit } from '../../common/ai/gemini-rate-limiter';
 import { formatEducationSummary } from '../../common/candidate-profile.util';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
@@ -47,16 +48,28 @@ export class AiMatchingService {
   }
 
   // ── 1. Evaluate Candidate against Mandate (Main Entry) ──────────
-  async evaluateCandidateAgainstMandate(
+  private buildCacheKey(
     candidate: any,
     mandate: any,
-    options?: { includeResumeFile?: boolean },
-  ): Promise<MatchEvaluationResult> {
+    includeResumeFile?: boolean,
+  ): string {
     const candidateId = candidate.id || 'adhoc-candidate';
     const mandateId = mandate.id || 'adhoc-mandate';
     const resumeTag =
-      options?.includeResumeFile && candidate.resumeUrl ? candidate.resumeUrl : '';
-    const cacheKey = `${candidateId}:${mandateId}:${candidate.updatedAt || ''}:${mandate.updatedAt || ''}:${resumeTag}`;
+      includeResumeFile && candidate.resumeUrl ? candidate.resumeUrl : '';
+    return `${candidateId}:${mandateId}:${candidate.updatedAt || ''}:${mandate.updatedAt || ''}:${resumeTag}`;
+  }
+
+  async evaluateCandidateAgainstMandate(
+    candidate: any,
+    mandate: any,
+    options?: { includeResumeFile?: boolean; maxWaitMs?: number },
+  ): Promise<MatchEvaluationResult> {
+    const cacheKey = this.buildCacheKey(
+      candidate,
+      mandate,
+      options?.includeResumeFile,
+    );
 
     const cached = this.cache.get(cacheKey);
     if (cached) {
@@ -75,6 +88,7 @@ export class AiMatchingService {
 
     // Step 2: If Gemini API key is configured, enhance with deep semantic evaluation
     let finalResult = deterministic;
+    let transientAiFallback = false;
     if (this.hasApiKey) {
       try {
         finalResult = await this.evaluateWithGemini(
@@ -88,11 +102,16 @@ export class AiMatchingService {
           `Gemini AI semantic match failed (${err?.message || err}). Utilizing deterministic fallback.`,
         );
         finalResult = deterministic;
+        transientAiFallback = true;
       }
     }
 
-    // Cache the result
-    this.cache.set(cacheKey, finalResult, this.CACHE_TTL_MS);
+    // Cache AI results for 1 hour; cache transient deterministic fallbacks briefly (2 min) so later loads recover
+    this.cache.set(
+      cacheKey,
+      finalResult,
+      transientAiFallback ? 2 * 60 * 1000 : this.CACHE_TTL_MS,
+    );
 
     return finalResult;
   }
@@ -163,50 +182,93 @@ export class AiMatchingService {
     const boundedLimit = Math.min(Math.max(limit || 20, 1), 50);
     const topMandates = scoredMandates.slice(0, boundedLimit);
 
-    // 2. Evaluate top matches in parallel
-    const matches: MandateMatchItem[] = await Promise.all(
-      topMandates.map(async ({ mandate, deterministic }) => {
-        let match = deterministic;
-        if (this.hasApiKey) {
-          try {
-            match = await this.evaluateCandidateAgainstMandate(candidate, mandate);
-          } catch {
-            match = deterministic;
-          }
+    // 2. Evaluate top matches within an overall wall-clock budget (~7.5s) and bail out cleanly
+    //    to precomputed deterministic scores on quota exhaustion or multi-user saturation.
+    const AI_RECOMMENDATION_BUDGET_MS = 7_500;
+    const aiDeadline = Date.now() + AI_RECOMMENDATION_BUDGET_MS;
+    let consecutiveAiFallbacks = 0;
+
+    const toMandateDto = (mandate: any) => ({
+      id: mandate.id,
+      publicSlug: mandate.publicSlug ?? null,
+      title: mandate.title,
+      department: mandate.department,
+      location: mandate.location,
+      workModel: mandate.workModel,
+      requiredExperience: mandate.requiredExperience ?? null,
+      numberOfOpenings: mandate.numberOfOpenings ?? null,
+      status: mandate.status,
+      acceptsDirectApply: mandate.acceptsDirectApply,
+      publishedAt: mandate.publishedAt ?? mandate.createdAt ?? null,
+      applicationDeadline: mandate.applicationDeadline ?? null,
+      mandatorySkills: Array.isArray(mandate.mandatorySkills)
+        ? (mandate.mandatorySkills as string[])
+        : [],
+      preferredSkills: Array.isArray(mandate.preferredSkills)
+        ? (mandate.preferredSkills as string[])
+        : [],
+      compensationMin: mandate.compensationMin
+        ? Number(mandate.compensationMin)
+        : null,
+      compensationMax: mandate.compensationMax
+        ? Number(mandate.compensationMax)
+        : null,
+      currency: mandate.currency || 'INR',
+      organization: mandate.organization,
+    });
+
+    const matches: MandateMatchItem[] = [];
+    const CHUNK_SIZE = 2;
+    for (let i = 0; i < topMandates.length; i += CHUNK_SIZE) {
+      const slice = topMandates.slice(i, i + CHUNK_SIZE);
+      const remainingBudgetMs = aiDeadline - Date.now();
+      const canCallAi =
+        this.hasApiKey &&
+        remainingBudgetMs >= 800 &&
+        consecutiveAiFallbacks < 2;
+
+      if (!canCallAi) {
+        for (const { mandate, deterministic } of slice) {
+          const cached = this.cache.get(this.buildCacheKey(candidate, mandate));
+          matches.push({
+            mandate: toMandateDto(mandate),
+            match: cached ?? deterministic,
+          });
         }
-        return {
-          mandate: {
-            id: mandate.id,
-            publicSlug: mandate.publicSlug ?? null,
-            title: mandate.title,
-            department: mandate.department,
-            location: mandate.location,
-            workModel: mandate.workModel,
-            requiredExperience: mandate.requiredExperience ?? null,
-            numberOfOpenings: mandate.numberOfOpenings ?? null,
-            status: mandate.status,
-            acceptsDirectApply: mandate.acceptsDirectApply,
-            publishedAt: mandate.publishedAt ?? mandate.createdAt ?? null,
-            applicationDeadline: mandate.applicationDeadline ?? null,
-            mandatorySkills: Array.isArray(mandate.mandatorySkills)
-              ? (mandate.mandatorySkills as string[])
-              : [],
-            preferredSkills: Array.isArray(mandate.preferredSkills)
-              ? (mandate.preferredSkills as string[])
-              : [],
-            compensationMin: mandate.compensationMin
-              ? Number(mandate.compensationMin)
-              : null,
-            compensationMax: mandate.compensationMax
-              ? Number(mandate.compensationMax)
-              : null,
-            currency: mandate.currency || 'INR',
-            organization: mandate.organization,
-          },
+        continue;
+      }
+
+      const sliceMatches = await Promise.all(
+        slice.map(async ({ mandate, deterministic }) => {
+          const itemRemainingMs = aiDeadline - Date.now();
+          let match = deterministic;
+          if (itemRemainingMs >= 400) {
+            try {
+              match = await this.evaluateCandidateAgainstMandate(
+                candidate,
+                mandate,
+                { maxWaitMs: itemRemainingMs },
+              );
+            } catch {
+              match = deterministic;
+            }
+          }
+          return { mandate, match };
+        }),
+      );
+
+      for (const { mandate, match } of sliceMatches) {
+        if (match.isAiGenerated) {
+          consecutiveAiFallbacks = 0;
+        } else {
+          consecutiveAiFallbacks += 1;
+        }
+        matches.push({
+          mandate: toMandateDto(mandate),
           match,
-        };
-      }),
-    );
+        });
+      }
+    }
 
     // Sort descending by matchScore
     matches.sort((a, b) => b.match.matchScore - a.match.matchScore);
@@ -416,15 +478,14 @@ export class AiMatchingService {
   }
 
   private sanitizePromptValue(value: unknown, maxLen = 2000): string {
-    let clean = String(value ?? '');
-    let prev: string;
-    do {
-      prev = clean;
-      clean = clean.replace(
-        /<\/?(?:candidate_profile|mandate_requirements|recruiter_resume|candidate_resume)[^>]*>/gi,
-        '',
-      );
-    } while (clean !== prev);
+    let clean = String(value ?? '').slice(0, Math.max(maxLen * 3, maxLen + 2000));
+    const tagRx =
+      /<\/?(?:candidate_profile|mandate_requirements|recruiter_resume|candidate_resume)[^>]{0,120}>/gi;
+    for (let pass = 0; pass < 4; pass++) {
+      const next = clean.replace(tagRx, '');
+      if (next === clean) break;
+      clean = next;
+    }
     return clean.trim().slice(0, maxLen);
   }
 
@@ -610,7 +671,7 @@ export class AiMatchingService {
     candidate: any,
     mandate: any,
     baseline: MatchEvaluationResult,
-    options?: { includeResumeFile?: boolean },
+    options?: { includeResumeFile?: boolean; maxWaitMs?: number },
   ): Promise<MatchEvaluationResult> {
     const rawKey = this.config.get<string>('GEMINI_API_KEY')?.trim();
     if (!rawKey) return baseline;
@@ -733,27 +794,39 @@ Output ONLY valid JSON with this exact schema:
       ? [resumeInlinePart, { text: prompt }]
       : [{ text: prompt }];
 
-    let timer: NodeJS.Timeout;
-    const generatePromise = ai.models.generateContent({
-      model: this.modelName,
-      contents: [{ role: 'user', parts }],
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.2,
-      },
-    });
-
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error('Gemini matching generation timed out')),
-        resumeInlinePart ? 10000 : 5000,
-      );
-    });
-
+    let timer: NodeJS.Timeout | undefined;
     const orgId = mandate?.orgId || mandate?.organization?.id;
     const startedAtMs = Date.now();
+    const baseCallTimeoutMs = resumeInlinePart ? 10_000 : 5_000;
+    const boundedQueueWaitMs = Math.min(
+      12_000,
+      Math.max(400, options?.maxWaitMs ?? 12_000),
+    );
+    const boundedCallTimeoutMs = Math.min(
+      baseCallTimeoutMs,
+      Math.max(400, options?.maxWaitMs ?? baseCallTimeoutMs),
+    );
     try {
-      const response: any = await Promise.race([generatePromise, timeoutPromise]);
+      const response: any = await withGeminiRateLimit(
+        async () => {
+          const generatePromise = ai.models.generateContent({
+            model: this.modelName,
+            contents: [{ role: 'user', parts }],
+            config: {
+              responseMimeType: 'application/json',
+              temperature: 0.2,
+            },
+          });
+          const timeoutPromise = new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error('Gemini matching generation timed out')),
+              boundedCallTimeoutMs,
+            );
+          });
+          return Promise.race([generatePromise, timeoutPromise]);
+        },
+        { tag: 'ai-matching.evaluate', priority: 'normal', maxQueueWaitMs: boundedQueueWaitMs },
+      );
       await this.aiCost?.logGeminiCall({
         orgId,
         agentName: 'ai_matching.evaluate',

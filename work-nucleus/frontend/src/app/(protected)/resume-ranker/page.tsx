@@ -52,6 +52,7 @@ import ShortlistingRulesComponent, {
   type ShortlistingRules,
 } from "@/components/hiring-plans/resume-ranking/ShortlistingRules";
 import { PageHeader } from "@/components/shared/page-header";
+import { apiClient } from "@/lib/api";
 
 interface ResumeFile {
   id: string;
@@ -844,8 +845,9 @@ export default function ResumeRankerPage() {
 
     const escapeCsv = (val: any) => {
       if (val === null || val === undefined) return '""';
-      const str = String(val).replace(/"/g, '""');
-      return `"${str}"`;
+      const raw = String(val);
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
     };
 
     const headers = [
@@ -853,14 +855,16 @@ export default function ResumeRankerPage() {
       "Candidate Name",
       "Total Score (/100)",
       "Fit Verdict",
-      "Skills Match (/25)",
-      "Experience (/20)",
-      "Projects (/15)",
-      "Education (/10)",
-      "Domain Fit (/10)",
-      "Role Fit (/10)",
-      "Culture (/5)",
-      "Logistics (/5)",
+      "Knockout Status",
+      "Verification / Disqualification Notes",
+      "Skills Match",
+      "Experience Relevance",
+      "Projects & Impact",
+      "Education & Certs",
+      "Domain Fit",
+      "Seniority Fit",
+      "Cultural Signals",
+      "Logistics",
       "Email",
       "Phone",
       "LinkedIn",
@@ -880,12 +884,22 @@ export default function ResumeRankerPage() {
       const b = c.scoreBreakdown || {};
       const strengths = Array.isArray(c.strengths) ? c.strengths.join(" | ") : "";
       const gaps = Array.isArray(c.gaps) ? c.gaps.join(" | ") : "";
+      const verificationFlags = Array.isArray(c.verificationFlags)
+        ? c.verificationFlags
+        : Array.isArray(b.verificationFlags)
+          ? b.verificationFlags
+          : [];
+      const statusNote = c.isDisqualified
+        ? c.disqualificationReason || b.disqualificationReason || "Failed required criteria"
+        : verificationFlags.join("; ");
 
       return [
         c.rank || idx + 1,
         escapeCsv(c.candidateName),
         Number(c.totalScore) || 0,
         escapeCsv(c.verdict || "N/A"),
+        escapeCsv(c.knockoutStatus || b.knockoutStatus || (c.isDisqualified ? "FAIL" : "PASS")),
+        escapeCsv(statusNote),
         b.skillsMatch?.score ?? "",
         b.experienceRelevance?.score ?? "",
         b.projectRelevance?.score ?? "",
@@ -906,7 +920,7 @@ export default function ResumeRankerPage() {
     });
 
     const csvContent = [headers.join(","), ...rows].join("\r\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     const roleSlug = (jobTitle || results?.jobTitle || "candidates")
@@ -959,8 +973,6 @@ export default function ResumeRankerPage() {
     setLoading(true);
     setError(null);
     try {
-      const isCustom =
-        JSON.stringify(weights) !== JSON.stringify(DEFAULT_WEIGHTS);
       const body: any = {
         jdText: jdText.trim(),
         jobTitle: jobTitle.trim() || undefined,
@@ -971,7 +983,9 @@ export default function ResumeRankerPage() {
         educationRequirement: educationRequirement.trim() || undefined,
         mandatorySkills: mandatorySkills.length > 0 ? mandatorySkills : undefined,
         preferredSkills: preferredSkills.length > 0 ? preferredSkills : undefined,
+        customWeights: weights,
         resumes: resumes.map((r) => ({
+          candidateId: r.id,
           resumeText: r.text,
           candidateName: r.name || undefined,
           currentRole: r.currentRole || undefined,
@@ -984,7 +998,6 @@ export default function ResumeRankerPage() {
           skills: r.skills && r.skills.length > 0 ? r.skills : undefined,
         })),
       };
-      if (isCustom) body.customWeights = weights;
       const hasRequiredRules = Object.values(shortlistingRules).some(
         (v) => v === "REQUIRED"
       );
@@ -992,34 +1005,55 @@ export default function ResumeRankerPage() {
         body.shortlistingRules = shortlistingRules;
       }
 
-      const res = await fetch("/api/resume-ranking/quick-rank", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
+      let data: any = null;
 
-      if (!res.ok) {
-        let errorMsg = "Ranking failed. Please try again.";
-        try {
-          const err = await res.json();
-          if (Array.isArray(err.message)) {
-            errorMsg = err.message.join("; ");
-          } else if (typeof err.message === "string" && err.message) {
-            errorMsg = err.message;
-          } else if (typeof err.error === "string" && err.error) {
-            errorMsg = err.error;
-          } else if (err.error?.message && typeof err.error.message === "string") {
-            errorMsg = err.error.message;
-          } else if (err.message && typeof err.message === "object" && err.message.message) {
-            errorMsg = String(err.message.message);
-          } else if (err.statusText) {
-            errorMsg = err.statusText;
+      // Call Render directly with Auth0 token so 10-resume LLM evaluation never hits Vercel proxy timeouts
+      if (!isMock) {
+        const tokenRes = await fetch("/api/auth/token").catch(() => null);
+        if (tokenRes && tokenRes.ok) {
+          const { accessToken } = await tokenRes.json().catch(() => ({}));
+          if (accessToken) {
+            data = await apiClient("/api/v1/resume-ranking/quick-rank", {
+              method: "POST",
+              token: accessToken,
+              body: JSON.stringify(body),
+            });
           }
-        } catch (_) { }
-        throw new Error(errorMsg);
+        }
       }
 
-      const data = await res.json();
+      if (!data) {
+        const res = await fetch("/api/resume-ranking/quick-rank", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+
+        if (!res.ok) {
+          let errorMsg = "Ranking failed. Please try again.";
+          try {
+            const err = await res.json();
+            if (Array.isArray(err.message)) {
+              errorMsg = err.message.join("; ");
+            } else if (typeof err.message === "string" && err.message) {
+              errorMsg = err.message;
+            } else if (typeof err.error === "string" && err.error) {
+              errorMsg = err.error;
+            } else if (err.error?.message && typeof err.error.message === "string") {
+              errorMsg = err.error.message;
+            } else if (err.message && typeof err.message === "object" && err.message.message) {
+              errorMsg = String(err.message.message);
+            } else if (err.statusText) {
+              errorMsg = err.statusText;
+            }
+          } catch (_) { }
+          throw new Error(errorMsg);
+        }
+
+        data = await res.json();
+      }
+
       setResults(data);
     } catch (err: any) {
       const msg =
@@ -2207,6 +2241,15 @@ export default function ResumeRankerPage() {
                                   candidate.disqualificationReason ||
                                   candidate.scoreBreakdown?.disqualificationReason ||
                                   undefined,
+                                knockoutStatus:
+                                  candidate.knockoutStatus ||
+                                  candidate.scoreBreakdown?.knockoutStatus ||
+                                  undefined,
+                                verificationFlags: Array.isArray(candidate.verificationFlags)
+                                  ? candidate.verificationFlags
+                                  : Array.isArray(candidate.scoreBreakdown?.verificationFlags)
+                                    ? candidate.scoreBreakdown.verificationFlags
+                                    : undefined,
                                 email: candidate.email || matched?.email,
                                 phone: candidate.phone || matched?.phone,
                                 linkedin: candidate.linkedin || matched?.linkedin,

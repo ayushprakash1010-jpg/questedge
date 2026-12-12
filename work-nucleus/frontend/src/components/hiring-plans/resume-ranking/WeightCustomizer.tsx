@@ -39,14 +39,14 @@ const DIMENSION_COLORS: Record<
 };
 
 const DEFAULT_WEIGHTS: ScoringWeights = {
-  skillsMatch: 25,
-  experienceRelevance: 20,
-  projectRelevance: 15,
-  educationCertifications: 10,
-  domainIndustryFit: 10,
-  roleSeniorityFit: 8,
-  culturalSoftSignals: 7,
-  logisticsAvailability: 5,
+  skillsMatch: 35,
+  experienceRelevance: 25,
+  projectRelevance: 20,
+  educationCertifications: 5,
+  domainIndustryFit: 5,
+  roleSeniorityFit: 10,
+  culturalSoftSignals: 0,
+  logisticsAvailability: 0,
 };
 
 function polarToCartesian(cx: number, cy: number, r: number, angleInDegrees: number) {
@@ -234,7 +234,7 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
           </div>
 
           <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center mt-2.5">
-            Adjust sliders to reallocate criteria weights
+            Adjust sliders to reallocate criteria weights (0% excludes from score)
           </p>
         </div>
 

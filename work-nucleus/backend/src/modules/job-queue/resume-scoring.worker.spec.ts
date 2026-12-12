@@ -277,4 +277,78 @@ describe('ResumeScoringWorker org scoping & no-mock guarantee', () => {
       },
     });
   });
+
+  it('fails over cleanly to fallback Gemini models on transient 503 outage using calibrated rubric', async () => {
+    mockGenerateContent.mockReset();
+    mockGenerateContent
+      .mockRejectedValueOnce(new Error('503 Service Unavailable'))
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          matchScore: 79,
+          summary: 'Solid TypeScript backend fit.',
+          candidateProfile: {
+            currentRole: 'Backend Engineer',
+            currentCompany: 'Acme',
+            experienceYears: 4,
+            education: 'B.Tech',
+          },
+        }),
+      });
+
+    const prisma: any = {
+      candidateApplication: {
+        findUnique: jest.fn().mockResolvedValue({
+          aiMatchScore: null,
+          candidateId: 'cand-pdf-failover',
+          candidate: { id: 'cand-pdf-failover' },
+          mandate: {
+            id: 'm-1',
+            title: 'Backend Engineer',
+            mandatorySkills: ['TypeScript'],
+            preferredSkills: ['Redis'],
+          },
+        }),
+        update: jest.fn().mockResolvedValue({ id: 'app-pdf-failover' }),
+      },
+      hiringPlan: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'plan-1',
+          orgId: 'org-1',
+          skills: [],
+          jobDescriptions: [],
+        }),
+      },
+      candidate: { update: jest.fn().mockResolvedValue({ id: 'cand-pdf-failover' }) },
+    };
+    const fileUpload: any = {
+      getFileBuffer: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4\n...mock...')),
+    };
+    const config: any = {
+      get: jest.fn((key: string, def?: string) =>
+        key === 'GEMINI_API_KEY' ? 'test-gemini-key' : def,
+      ),
+    };
+
+    const worker = new ResumeScoringWorker({} as any, prisma, fileUpload, config);
+    await (worker as any).handleScoreOne({
+      applicationId: 'app-pdf-failover',
+      candidateId: 'cand-pdf-failover',
+      hiringPlanId: 'plan-1',
+      candidateName: 'Maya Singh',
+      resumeKey: 'resumes/cand-pdf-failover/Maya_CV.pdf',
+    });
+
+    expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+    expect(mockGenerateContent.mock.calls[1][0].model).toBe('gemini-flash-lite-latest');
+    expect(mockGenerateContent.mock.calls[1][0].contents[0].parts[1].text).toContain(
+      'Skills Match (35%)',
+    );
+    expect(prisma.candidateApplication.update).toHaveBeenCalledWith({
+      where: { id: 'app-pdf-failover' },
+      data: {
+        aiMatchScore: 79,
+        aiMatchSummary: 'Solid TypeScript backend fit.',
+      },
+    });
+  });
 });

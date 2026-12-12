@@ -383,7 +383,14 @@ const emptyProfile = {
   currentLocation: "", preferredLocations: [] as string[],
   currentCtc: "", expectedCtc: "", noticePeriodDays: "",
   preferredRoles: [] as string[], preferredIndustries: [] as string[],
-  workModel: "", profileLinks: { linkedin: "", github: "", portfolio: "" },
+  workModel: "",
+  profileLinks: {
+    linkedin: "",
+    github: "",
+    portfolio: "",
+    workAuthorization: "",
+    relocationWillingness: "",
+  },
   resumeSummary: "",
 };
 
@@ -545,6 +552,8 @@ export default function CandidateProfilePage() {
             linkedin: parsedData.linkedin || p.profileLinks?.linkedin || '',
             github: parsedData.github || p.profileLinks?.github || '',
             portfolio: parsedData.portfolio || p.profileLinks?.portfolio || '',
+            workAuthorization: p.profileLinks?.workAuthorization || '',
+            relocationWillingness: p.profileLinks?.relocationWillingness || '',
           },
           resumeSummary: parsedData.summary || p.resumeSummary || '',
         }));
@@ -602,6 +611,8 @@ export default function CandidateProfilePage() {
               linkedin: data.profileLinks?.linkedin || "",
               github: data.profileLinks?.github || "",
               portfolio: data.profileLinks?.portfolio || "",
+              workAuthorization: data.profileLinks?.workAuthorization || "",
+              relocationWillingness: data.profileLinks?.relocationWillingness || "",
             },
             resumeSummary: data.resumeSummary || "",
           });
@@ -934,6 +945,40 @@ export default function CandidateProfilePage() {
                 </Field>
                 <Field label="Expected CTC (₹ per annum)">
                   <Input type="number" value={profile.expectedCtc} onChange={(e) => set("expectedCtc", e.target.value)} placeholder="2200000" />
+                </Field>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Field label="Work Authorization" hint="Helps avoid false screening flags on visa-restricted roles">
+                  <Select
+                    value={profile.profileLinks?.workAuthorization || ""}
+                    onChange={(e) =>
+                      set("profileLinks", {
+                        ...profile.profileLinks,
+                        workAuthorization: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Not specified</option>
+                    <option value="Authorized to work (Citizen / PR)">Authorized to work (Citizen / PR)</option>
+                    <option value="Work Visa / Permit Holder">Work Visa / Permit Holder</option>
+                    <option value="Requires Visa Sponsorship">Requires Visa Sponsorship</option>
+                  </Select>
+                </Field>
+                <Field label="Relocation Preference">
+                  <Select
+                    value={profile.profileLinks?.relocationWillingness || ""}
+                    onChange={(e) =>
+                      set("profileLinks", {
+                        ...profile.profileLinks,
+                        relocationWillingness: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Not specified</option>
+                    <option value="Open to Relocate">Open to Relocate</option>
+                    <option value="Local Only (Not Willing to Relocate)">Local Only (Not Willing to Relocate)</option>
+                    <option value="Remote Only">Remote Only</option>
+                  </Select>
                 </Field>
               </div>
             </div>

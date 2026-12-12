@@ -186,8 +186,7 @@ export default function ShortlistingRulesComponent({
           <span>
             <strong>Gatekeeper Active:</strong> {requiredCount}{" "}
             {requiredCount === 1 ? "rule is" : "rules are"} set to <strong>Required</strong>.
-            Candidates failing {requiredCount === 1 ? "this requirement" : "any of these requirements"} will be tagged as{" "}
-            <em>Knocked Out</em> and partitioned from the main interview shortlist.
+            Confirmed mismatches are tagged as <em>Knocked Out</em>; details missing from a static CV (like visa/location) are flagged <em>Verify in Screening</em> instead of auto-rejected.
           </span>
         </div>
       )}

@@ -32,6 +32,7 @@ export class UpsertCandidateProfileDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   headline?: string;
 
   @ApiPropertyOptional({ example: 'Google' })

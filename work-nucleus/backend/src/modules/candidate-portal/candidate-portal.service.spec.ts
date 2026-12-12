@@ -1002,5 +1002,112 @@ describe('CandidatePortalService', () => {
       expect(previewMandateSelect.referralRewardType).toBeUndefined();
       expect(previewMandateSelect.currency).toBe(true);
     });
+
+    it('scrubs _cachedResumeText and _cachedResumeSource from resumeRankingResult on resume deletion and GDPR erasure', async () => {
+      const updatedRows: any[] = [];
+      prisma.candidateProfile.findUnique.mockResolvedValue({
+        ...mockProfile,
+        id: 'profile-uuid-1',
+      });
+      prisma.candidateProfile.update = jest.fn().mockResolvedValue({ ...mockProfile });
+      prisma.recruiterProfile = { count: jest.fn().mockResolvedValue(0) };
+      prisma.resumeRankingResult = {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'rank-row-1',
+            scoreBreakdown: {
+              skillsMatch: {
+                score: 30,
+                maxScore: 35,
+                comment: 'Jane built JaneCorp dashboard',
+                evidence: ['Built JaneCorp React portal'],
+              },
+              knockoutChecks: [
+                { rule: 'workAuthorization', status: 'PASS', reason: 'Authorized US Citizen in Austin' },
+              ],
+              disqualificationReason: 'Manual note for Jane Doe',
+              verificationFlags: ['Confirm Jane Doe notice period'],
+              _cachedResumeText: 'Confidential full resume text of Jane Doe',
+              _cachedResumeSource: 'resumes/jane.pdf',
+            },
+          },
+        ]),
+        update: jest.fn().mockImplementation(async (args: any) => {
+          updatedRows.push(args);
+          return args;
+        }),
+      };
+
+      const mockDeleteFile = jest.fn().mockResolvedValue(undefined);
+      (service as any).fileUpload = { deleteFile: mockDeleteFile };
+      prisma.candidateProfile.findMany = jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'dup-profile-2', resumeUrl: 'resumes/dup-profile-2/old-cv.pdf' },
+        ]);
+      prisma.candidateProfile.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+
+      await service.deleteMyResume('profile-uuid-1');
+      expect(mockDeleteFile).toHaveBeenCalledWith('resumes/dup-profile-2/old-cv.pdf');
+      expect(prisma.candidateProfile.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['dup-profile-2'] } },
+        data: { resumeUrl: null, resumeSummary: null },
+      });
+      expect(updatedRows).toHaveLength(1);
+      expect(updatedRows[0].data.scoreBreakdown._cachedResumeText).toBeUndefined();
+      expect(updatedRows[0].data.scoreBreakdown._cachedResumeSource).toBeUndefined();
+      expect(updatedRows[0].data.scoreBreakdown.skillsMatch.evidence).toEqual([
+        'Built JaneCorp React portal',
+      ]);
+
+      // Now test GDPR/DPDP erasure anonymizing candidateName + clearing narrative PII & cached CV text
+      updatedRows.length = 0;
+      prisma.candidateProfile.findUnique.mockResolvedValue({ ...mockProfile, id: 'profile-uuid-1' });
+      prisma.candidateProfile.findMany = jest.fn().mockResolvedValue([]);
+      prisma.referral.findMany = jest.fn().mockResolvedValue([{ id: 'ref-1' }]);
+      prisma.savedJob = { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) };
+      prisma.candidateConsent.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+      prisma.$transaction = jest.fn().mockResolvedValue([]);
+
+      await service.eraseCandidateData('profile-uuid-1');
+      expect(updatedRows).toHaveLength(1);
+      expect(updatedRows[0].data.candidateName).toBe('Deleted Candidate');
+      expect(updatedRows[0].data.strengths).toEqual([]);
+      expect(updatedRows[0].data.gaps).toEqual([]);
+      expect(updatedRows[0].data.standoutFactors).toEqual([]);
+      expect(updatedRows[0].data.comparisonNote).toBeNull();
+      expect(updatedRows[0].data.recommendation).toBeNull();
+      expect(updatedRows[0].data.scoreBreakdown._cachedResumeText).toBeUndefined();
+      expect(updatedRows[0].data.scoreBreakdown._cachedResumeSource).toBeUndefined();
+      expect(updatedRows[0].data.scoreBreakdown.skillsMatch.evidence).toEqual([]);
+      expect(updatedRows[0].data.scoreBreakdown.skillsMatch.comment).toBe('');
+      expect(updatedRows[0].data.scoreBreakdown.disqualificationReason).toBeNull();
+      expect(updatedRows[0].data.scoreBreakdown.verificationFlags).toEqual([]);
+      expect(updatedRows[0].data.scoreBreakdown.knockoutChecks[0].reason).toBe('');
+      const txUpdateArgs = prisma.candidateProfile.update.mock.calls.find(
+        (c: any) => c[0]?.data?.resumeSummary === null,
+      );
+      expect(txUpdateArgs).toBeDefined();
+
+      // Strict erasure mode must log and reject if duplicate-profile lookup fails
+      const warnSpy = jest.spyOn((service as any).logger, 'warn');
+      prisma.candidateProfile.findUnique.mockResolvedValueOnce({ ...mockProfile, id: 'profile-uuid-1' });
+      prisma.candidateProfile.findMany.mockRejectedValueOnce(new Error('DB lookup timeout'));
+      await expect(service.eraseCandidateData('profile-uuid-1')).rejects.toThrow(
+        'DB lookup timeout',
+      );
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Duplicate profile lookup failed'),
+      );
+
+      // Scrub errors should log warnings instead of throwing or staying silent
+      prisma.resumeRankingResult.findMany.mockRejectedValueOnce(new Error('DB busy'));
+      await expect(
+        (service as any).scrubCachedResumeFromRankings(['profile-uuid-1'], true),
+      ).resolves.toBeUndefined();
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Failed to scrub cached resume texts from rankings'),
+      );
+    });
   });
 });
