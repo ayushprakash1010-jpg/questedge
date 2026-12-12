@@ -1593,20 +1593,23 @@ export default function ResumeRankerPage() {
                         {/* Extracted Badges: Experience, Education, Skills */}
                         <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
                           {r.experienceYears !== undefined && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900/60">
-                              <Clock className="w-3 h-3" />
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900/60 shrink-0">
+                              <Clock className="w-3 h-3 shrink-0" />
                               {r.experienceYears} {Number(r.experienceYears) === 1 ? "yr" : "yrs"} experience
                             </span>
                           )}
 
                           {r.education && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-800 truncate max-w-[280px]">
-                              <GraduationCap className="w-3 h-3" />
-                              {r.education}
+                            <span
+                              title={r.education}
+                              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-800 max-w-full min-w-0"
+                            >
+                              <GraduationCap className="w-3 h-3 shrink-0 text-slate-500 dark:text-slate-400" />
+                              <span className="truncate">{r.education}</span>
                             </span>
                           )}
 
-                          <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-auto">
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-auto shrink-0 whitespace-nowrap">
                             {r.text.length.toLocaleString()} chars
                           </span>
                         </div>
