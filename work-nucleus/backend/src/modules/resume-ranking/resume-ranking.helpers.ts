@@ -198,6 +198,39 @@ function isOmissionOnlyText(text: string | null | undefined): boolean {
   );
 }
 
+const MACHINE_VERIFICATION_FLAG_MAP: Record<string, string> = {
+  LOGISTICS_FAIL: 'Confirm location, work model & relocation alignment during screening',
+  WORK_AUTH_FAIL: 'Confirm work authorization / visa sponsorship eligibility during screening',
+  VISA_REQUIRED: 'Confirm work authorization / visa sponsorship eligibility during screening',
+  LOCATION_MISMATCH: 'Confirm location & hybrid/on-site commute feasibility during screening',
+  EXPERIENCE_MISMATCH: 'Verify relevant years of experience against JD threshold during screening',
+  EDUCATION_UNVERIFIED: 'Confirm degree/qualification alignment during screening',
+  SECURITY_ALERT: 'Suspicious prompt-injection text in resume was ignored during evaluation',
+  PROMPT_INJECTION: 'Suspicious prompt-injection text in resume was ignored during evaluation',
+};
+
+function humanizeVerificationFlag(
+  flag: string,
+  hasSpecificChecks: boolean,
+): string | null {
+  const trimmed = flag.trim().slice(0, 300);
+  if (!trimmed) return null;
+  const upper = trimmed.toUpperCase();
+  if (upper === 'NEEDS_VERIFICATION' || upper === 'UNVERIFIED' || upper === 'VERIFY') {
+    return hasSpecificChecks
+      ? null
+      : 'Confirm unlisted eligibility & logistics details during screening';
+  }
+  if (MACHINE_VERIFICATION_FLAG_MAP[upper]) {
+    return MACHINE_VERIFICATION_FLAG_MAP[upper];
+  }
+  if (/^[A-Z][A-Z0-9_]{2,}$/.test(trimmed)) {
+    const words = trimmed.toLowerCase().replace(/_/g, ' ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+  return trimmed;
+}
+
 /**
  * Normalizes three-outcome knockout state (`PASS` / `FAIL` / `NEEDS_VERIFICATION`)
  * so missing static CV fields (e.g. unlisted visa/work authorization) trigger a screening
@@ -258,7 +291,8 @@ export function normalizeKnockoutResult(
   const rawVerificationFlags = Array.isArray(raw?.verificationFlags)
     ? raw.verificationFlags
         .filter((f: any) => typeof f === 'string' && f.trim().length > 0)
-        .map((f: string) => f.trim().slice(0, 300))
+        .map((f: string) => humanizeVerificationFlag(f, unverifiedChecks.length > 0))
+        .filter((f: string | null): f is string => Boolean(f))
     : [];
 
   const verificationFlags = Array.from(

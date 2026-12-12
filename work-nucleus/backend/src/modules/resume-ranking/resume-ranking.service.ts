@@ -2519,6 +2519,7 @@ STRICT SCORING RUBRIC:
 - Logistics & Availability (max ${weights.logisticsAvailability}): If max > 0 and location/notice/work model is NOT mentioned on the CV, set score: 0 with comment "Not specified in resume (neutral)" — do NOT invent logistics facts.
 
 Assign verdict: EXCELLENT_FIT (85+), STRONG_FIT (70-84), PARTIAL_FIT (55-69), WEAK_FIT (<55).
+Keep "verificationFlags" concise and human-readable (e.g., "Verify Bengaluru hybrid relocation & work authorization in screening") — NEVER emit raw code tokens like NEEDS_VERIFICATION, LOGISTICS_FAIL, or SECURITY_ALERT.
 
 Output ONLY valid JSON with this exact schema:
 {

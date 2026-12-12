@@ -1354,6 +1354,23 @@ Skills: React, Node.js, PostgreSQL, TypeScript, AWS, Docker.`,
       );
       expect(koNullRules.isDisqualified).toBe(false);
 
+      // Machine enum codes in verificationFlags must be humanized & redundant NEEDS_VERIFICATION dropped when specific check exists
+      const koHumanized = normalizeKnockoutResult(
+        {
+          knockoutStatus: 'NEEDS_VERIFICATION',
+          verificationFlags: ['NEEDS_VERIFICATION', 'LOGISTICS_FAIL', 'SECURITY_ALERT'],
+          knockoutChecks: [
+            { rule: 'workAuthorization', status: 'NEEDS_VERIFICATION', reason: 'Work auth not mentioned' },
+          ],
+        },
+        { workAuthorization: 'REQUIRED' },
+      );
+      expect(koHumanized.verificationFlags).not.toContain('NEEDS_VERIFICATION');
+      expect(koHumanized.verificationFlags).not.toContain('LOGISTICS_FAIL');
+      expect(koHumanized.verificationFlags).not.toContain('SECURITY_ALERT');
+      expect(koHumanized.verificationFlags.some((f) => f.includes('relocation'))).toBe(true);
+      expect(koHumanized.verificationFlags.some((f) => f.includes('prompt-injection'))).toBe(true);
+
       // Verify strict aliases & education boundaries in deterministic fallback
       const boundaryResult = scoreCandidatesDeterministically({
         jobDescription: {

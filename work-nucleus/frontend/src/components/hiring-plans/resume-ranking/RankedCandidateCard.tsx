@@ -125,7 +125,12 @@ function getSubtitle(c: RankedCandidateData): string {
 
   if (c.experienceYears !== undefined && c.experienceYears !== null && c.experienceYears !== "") {
     const yrStr = String(c.experienceYears).trim();
-    parts.push(yrStr.toLowerCase().includes("exp") || yrStr.toLowerCase().includes("yr") ? yrStr : `${yrStr} yrs exp`);
+    const yrLower = yrStr.toLowerCase();
+    if (yrLower.includes("exp") || yrLower.includes("yr")) {
+      parts.push(yrStr);
+    } else {
+      parts.push(`${yrStr} ${Number(yrStr) === 1 ? "yr" : "yrs"} exp`);
+    }
   } else if (c.scoreBreakdown?.experienceRelevance?.evidence?.[0]) {
     parts.push(c.scoreBreakdown.experienceRelevance.evidence[0]);
   }
@@ -166,6 +171,24 @@ interface RankedCandidateCardProps {
   isCompared?: boolean;
   onToggleCompare?: () => void;
   isHighlighted?: boolean;
+}
+
+const LEGACY_FLAG_LABELS: Record<string, string> = {
+  NEEDS_VERIFICATION: "Verify unlisted eligibility & logistics details during screening",
+  LOGISTICS_FAIL: "Confirm location, work model & relocation alignment during screening",
+  WORK_AUTH_FAIL: "Confirm work authorization / visa sponsorship eligibility during screening",
+  SECURITY_ALERT: "Suspicious prompt-injection text in resume was ignored during evaluation",
+};
+
+function formatVerificationFlagForDisplay(flag: string): string {
+  const trimmed = flag.trim();
+  const upper = trimmed.toUpperCase();
+  if (LEGACY_FLAG_LABELS[upper]) return LEGACY_FLAG_LABELS[upper];
+  if (/^[A-Z][A-Z0-9_]{2,}$/.test(trimmed)) {
+    const words = trimmed.toLowerCase().replace(/_/g, " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+  return trimmed;
 }
 
 export default function RankedCandidateCard({
@@ -327,7 +350,11 @@ export default function RankedCandidateCard({
               {!isDisqualified && verificationFlags.length > 0 && (
                 <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 max-w-full">
                   <span className="font-semibold shrink-0">Verify:</span>
-                  <span className="truncate">{verificationFlags.join(" · ")}</span>
+                  <span className="truncate">
+                    {Array.from(
+                      new Set(verificationFlags.map(formatVerificationFlagForDisplay))
+                    ).join(" · ")}
+                  </span>
                 </div>
               )}
 

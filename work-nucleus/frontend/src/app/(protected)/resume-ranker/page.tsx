@@ -647,9 +647,15 @@ export default function ResumeRankerPage() {
             aiParsed?.currentDesignation || aiParsed?.headline || heuristic.currentRole;
           const currentCompany =
             aiParsed?.currentCompany || heuristic.currentCompany;
+          const aiExp =
+            aiParsed?.experienceYears != null ? Number(aiParsed.experienceYears) : undefined;
           const experienceYears =
-            aiParsed?.experienceYears != null
-              ? Number(aiParsed.experienceYears)
+            aiExp != null
+              ? heuristic.experienceYears != null &&
+                !Number.isInteger(heuristic.experienceYears) &&
+                Math.abs(aiExp - heuristic.experienceYears) <= 0.6
+                ? heuristic.experienceYears
+                : aiExp
               : heuristic.experienceYears;
           const education =
             Array.isArray(aiParsed?.education) && aiParsed.education.length > 0
@@ -1589,7 +1595,7 @@ export default function ResumeRankerPage() {
                           {r.experienceYears !== undefined && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900/60">
                               <Clock className="w-3 h-3" />
-                              {r.experienceYears} yrs experience
+                              {r.experienceYears} {Number(r.experienceYears) === 1 ? "yr" : "yrs"} experience
                             </span>
                           )}
 
