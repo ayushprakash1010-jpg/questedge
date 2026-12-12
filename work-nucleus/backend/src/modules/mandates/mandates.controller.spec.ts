@@ -14,6 +14,7 @@ describe('MandatesController', () => {
     findByOrg: jest.Mock;
     findOne: jest.Mock;
     remove: jest.Mock;
+    exportPipelinePdf: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -22,6 +23,7 @@ describe('MandatesController', () => {
       findByOrg: jest.fn(),
       findOne: jest.fn(),
       remove: jest.fn(),
+      exportPipelinePdf: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -78,5 +80,46 @@ describe('MandatesController', () => {
       'org-1',
       '00000000-0000-4000-8000-000000000001',
     );
+  });
+
+  it('allows company users to download pipeline PDF report with secure headers', async () => {
+    const allowedUserTypes = Reflect.getMetadata(
+      USER_TYPES_KEY,
+      MandatesController.prototype.exportPipelinePdf,
+    );
+    expect(allowedUserTypes).toEqual(
+      expect.arrayContaining([UserType.COMPANY_ADMIN, UserType.COMPANY_USER]),
+    );
+
+    const pdfBuf = Buffer.from('%PDF-1.4\n%%EOF');
+    mandatesService.exportPipelinePdf.mockResolvedValue({
+      buffer: pdfBuf,
+      filename: 'frontend-pipeline-2026-12-12.pdf',
+      count: 2,
+    });
+    const resMock: any = {
+      setHeader: jest.fn(),
+      send: jest.fn(),
+    };
+
+    await controller.exportPipelinePdf(
+      { orgId: 'org-1', id: 'user-1' },
+      '00000000-0000-4000-8000-000000000001',
+      { outcome: 'MADE_IT' },
+      resMock,
+    );
+
+    expect(mandatesService.exportPipelinePdf).toHaveBeenCalledWith(
+      'org-1',
+      '00000000-0000-4000-8000-000000000001',
+      { outcome: 'MADE_IT' },
+    );
+    expect(resMock.setHeader).toHaveBeenCalledWith('Content-Type', 'application/pdf');
+    expect(resMock.setHeader).toHaveBeenCalledWith(
+      'Content-Disposition',
+      'attachment; filename="frontend-pipeline-2026-12-12.pdf"',
+    );
+    expect(resMock.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+    expect(resMock.send).toHaveBeenCalledWith(pdfBuf);
   });
 });

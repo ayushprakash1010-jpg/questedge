@@ -15,7 +15,9 @@ import {
   UploadedFile,
   BadRequestException,
   Optional,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
@@ -30,6 +32,7 @@ import { SubmitApplicationDto } from '../public-apply/dto/submit-application.dto
 import { CreateMandateDto } from './dto/create-mandate.dto';
 import { UpdateMandateDto } from './dto/update-mandate.dto';
 import { FilterMandateDto } from './dto/filter-mandate.dto';
+import { ExportPipelineDto } from './dto/export-pipeline.dto';
 import { GenerateMandateDto } from './dto/generate-mandate.dto';
 import { UpdateReferralStatusDto } from './dto/update-referral-status.dto';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
@@ -417,6 +420,30 @@ export class MandatesController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.mandatesService.getPipeline(user.orgId, id);
+  }
+
+  @Get(':id/pipeline/export/pdf')
+  @UserTypes(UserType.COMPANY_ADMIN, UserType.COMPANY_USER)
+  @ApiOperation({
+    summary:
+      'Company: Download branded PDF summary report of mandate pipeline candidates',
+  })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  async exportPipelinePdf(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ExportPipelineDto,
+    @Res() res: Response,
+  ) {
+    const { buffer, filename } = await this.mandatesService.exportPipelinePdf(
+      user.orgId,
+      id,
+      query,
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(buffer);
   }
 
   // Company: Referral Inbox

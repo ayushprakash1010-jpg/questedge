@@ -1,5 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { MandatesService, PUBLIC_MANDATE_SELECT } from './mandates.service';
+import {
+  classifyPipelineOutcome,
+  filterAndSortPipelineApps,
+  renderMandatePipelinePdfBuffer,
+} from './pipeline-report.util';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../comms/email.service';
@@ -641,5 +646,163 @@ describe('MandatesService', () => {
         } as any,
       ),
     ).rejects.toThrow('You have already applied to this position.');
+  });
+
+  it('classifies pipeline outcomes, filters correctly, and renders a valid PDF report', async () => {
+    const apps: any[] = [
+      {
+        id: 'app-hired',
+        status: 'SELECTED',
+        offer: { id: 'o-1', status: 'ACCEPTED' },
+        aiMatchScore: 95,
+        currentStage: { id: 'st-5', name: 'Offer / Hired', stageOrder: 5 },
+        candidateProfile: {
+          name: 'Kavita Patel',
+          email: 'kavita@example.com',
+          headline: 'Frontend Engineer | React',
+          experienceYears: 5,
+        },
+        referral: { recruiter: { name: 'Chandra Pradhan' }, status: 'SELECTED' },
+        selectionNotes: 'Strong architecture round and ₹28L offer accepted',
+        isReferral: true,
+      },
+      {
+        id: 'app-declined-offer',
+        status: 'SELECTED',
+        offer: { id: 'o-2', status: 'DECLINED' },
+        aiMatchScore: 84,
+        currentStage: { id: 'st-5', name: 'Offer / Hired', stageOrder: 5 },
+        candidateProfile: {
+          name: 'Arjun Mehta',
+          email: 'arjun@example.com',
+          headline: 'Full Stack Developer',
+          experienceYears: 6,
+        },
+      },
+      {
+        id: 'app-rejected',
+        status: 'REJECTED',
+        aiMatchScore: 62,
+        currentStage: { id: 'st-3', name: 'Shortlisted', stageOrder: 3 },
+        candidateProfile: {
+          name: 'Chandra Pradhan',
+          email: 'chandra@example.com',
+          headline: 'Principal Frontend Developer',
+          experienceYears: 20,
+        },
+        rejectionReason: 'Compensation expectations mismatch',
+      },
+      {
+        id: 'app-active',
+        status: 'ACTIVE',
+        aiMatchScore: 78,
+        currentStage: { id: 'st-2', name: 'Screening', stageOrder: 2 },
+        candidateProfile: {
+          name: 'Sneha Reddy',
+          email: 'sneha@example.com',
+          headline: 'MERN Developer',
+          experienceYears: 2,
+        },
+      },
+    ];
+
+    expect(classifyPipelineOutcome(apps[0])).toEqual({
+      bucket: 'MADE_IT',
+      label: 'Hired / Offer Accepted',
+    });
+    expect(classifyPipelineOutcome(apps[1])).toEqual({
+      bucket: 'REJECTED',
+      label: 'Offer Declined',
+    });
+    expect(classifyPipelineOutcome(apps[2])).toEqual({
+      bucket: 'REJECTED',
+      label: 'Rejected',
+    });
+    expect(classifyPipelineOutcome(apps[3])).toEqual({
+      bucket: 'IN_PROGRESS',
+      label: 'In Progress',
+    });
+
+    const madeItOnly = filterAndSortPipelineApps(apps, { outcome: 'MADE_IT' });
+    expect(madeItOnly.map((a) => a.id)).toEqual(['app-hired']);
+
+    const rejectedSortedByExp = filterAndSortPipelineApps(apps, {
+      outcome: 'REJECTED',
+      sortBy: 'experience',
+    });
+    expect(rejectedSortedByExp.map((a) => a.id)).toEqual([
+      'app-rejected',
+      'app-declined-offer',
+    ]);
+
+    const pdf = await renderMandatePipelinePdfBuffer({
+      orgName: 'Neon Tech',
+      mandate: {
+        title: 'Senior Frontend Engineer',
+        department: 'Engineering',
+        location: 'Bengaluru',
+        workModel: 'On-site',
+        status: 'ACTIVE',
+        numberOfOpenings: 2,
+      },
+      applications: apps,
+      totalPipelineCount: apps.length,
+    });
+
+    expect(Buffer.isBuffer(pdf)).toBe(true);
+    expect(pdf.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(pdf.toString('latin1')).toContain('%%EOF');
+    const pageMatches = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || [];
+    expect(pageMatches).toHaveLength(1);
+  });
+
+  it('exportPipelinePdf enforces org access and applies requested filters', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.findFirst = jest.fn().mockResolvedValue({
+      id: 'm-1',
+      orgId: 'org-1',
+      title: 'Senior Frontend Engineer',
+      department: 'Engineering',
+      location: 'Bengaluru',
+      workModel: 'On-site',
+      status: 'ACTIVE',
+      numberOfOpenings: 2,
+      organization: { id: 'org-1', name: 'Neon Tech' },
+    });
+    jest.spyOn(service, 'getStages').mockResolvedValue([
+      { id: 'st-1', name: 'Sourced', stageOrder: 1 } as any,
+    ]);
+    jest.spyOn(service, 'getPipeline').mockResolvedValue([
+      {
+        id: 'app-1',
+        status: 'SELECTED',
+        currentStage: { id: 'st-1', name: 'Sourced', stageOrder: 1 },
+        candidateProfile: {
+          name: 'Kavita Patel',
+          email: 'kavita@example.com',
+          headline: 'Frontend Engineer',
+          experienceYears: 5,
+        },
+      },
+      {
+        id: 'app-2',
+        status: 'REJECTED',
+        currentStage: { id: 'st-1', name: 'Sourced', stageOrder: 1 },
+        candidateProfile: {
+          name: 'Chandra Pradhan',
+          email: 'chandra@example.com',
+          headline: 'Developer',
+          experienceYears: 10,
+        },
+      },
+    ]);
+
+    const res = await service.exportPipelinePdf('org-1', 'm-1', {
+      outcome: 'MADE_IT',
+    });
+
+    expect(res.count).toBe(1);
+    expect(res.filename).toMatch(/^senior-frontend-engineer-made-it-pipeline-\d{4}-\d{2}-\d{2}\.pdf$/);
+    expect(res.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
   });
 });

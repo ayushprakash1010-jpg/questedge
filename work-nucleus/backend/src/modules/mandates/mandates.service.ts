@@ -24,6 +24,12 @@ import {
   FilterMandateDto,
   MANDATE_SORT_FIELDS,
 } from './dto/filter-mandate.dto';
+import { ExportPipelineDto } from './dto/export-pipeline.dto';
+import {
+  buildPipelineReportFilename,
+  filterAndSortPipelineApps,
+  renderMandatePipelinePdfBuffer,
+} from './pipeline-report.util';
 import { UPDATABLE_REFERRAL_STATUSES } from './dto/update-referral-status.dto';
 import { calculateReferralReward } from '../rewards/rewards.service';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
@@ -1759,6 +1765,46 @@ export class MandatesService {
         currentStage: app.currentStage || sourcedStage,
       };
     });
+  }
+
+  async exportPipelinePdf(
+    orgId: string,
+    mandateId: string,
+    filters?: ExportPipelineDto,
+  ): Promise<{ buffer: Buffer; filename: string; count: number }> {
+    const mandate = await this.findOwnMandate(orgId, mandateId);
+    const stages = await this.getStages(orgId, mandateId);
+    const sourcedStage = stages[0];
+    const allApps = await this.getPipeline(orgId, mandateId);
+    const filteredApps = filterAndSortPipelineApps(
+      allApps,
+      filters,
+      sourcedStage?.id,
+    );
+
+    const buffer = await renderMandatePipelinePdfBuffer({
+      orgName: (mandate as any).organization?.name || 'Organization',
+      mandate: {
+        title: mandate.title,
+        department: mandate.department,
+        location: mandate.location,
+        workModel: mandate.workModel,
+        status: mandate.status,
+        numberOfOpenings: mandate.numberOfOpenings,
+      },
+      applications: filteredApps,
+      totalPipelineCount: allApps.length,
+      sourcedStageName: sourcedStage?.name,
+      sourcedStageId: sourcedStage?.id,
+      filters,
+    });
+
+    const filename = buildPipelineReportFilename(
+      mandate.title,
+      filters?.outcome,
+      'pdf',
+    );
+    return { buffer, filename, count: filteredApps.length };
   }
 
   // ── Company: Referral Inbox ─────────────────────────────────────

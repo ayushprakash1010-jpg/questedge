@@ -22,9 +22,20 @@ import {
   LayoutGrid,
   List,
   ArrowUpDown,
+  Download,
+  ChevronDown,
+  FileSpreadsheet,
+  Filter,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { apiClient, readResponseError } from "@/lib/api";
+import { apiClient, apiFetchBlob, readResponseError } from "@/lib/api";
+import {
+  buildPipelineExportFilename,
+  classifyPipelineOutcome,
+  downloadPipelineCsv,
+  triggerBlobDownload,
+  type PipelineOutcomeFilter,
+} from "@/lib/pipeline-export";
 import { toast } from "@/components/ui/toaster";
 import { CandidateSheet } from "@/components/hiring-plans/candidate-sheet";
 import { InviteModal } from "@/components/assessments/invite-modal";
@@ -46,6 +57,10 @@ interface CandidateApplication {
   isReferral?: boolean;
   referralId?: string;
   status?: string;
+  appliedAt?: string | null;
+  completedAt?: string | null;
+  rejectionReason?: string | null;
+  selectionNotes?: string | null;
   resumeUrl?: string;
   aiMatchScore?: number;
   offer?: { id: string; status: string } | null;
@@ -56,6 +71,7 @@ interface CandidateApplication {
     name: string;
     email: string;
     headline: string;
+    currentCompany?: string | null;
     experienceYears: string | number;
     resumeUrl?: string;
   };
@@ -97,9 +113,12 @@ export function PipelineKanban({
   // Toolbar controls for triaging 50+ candidates cleanly
   const [searchQuery, setSearchQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<"ALL" | "REFERRAL" | "DIRECT">("ALL");
+  const [outcomeFilter, setOutcomeFilter] = useState<PipelineOutcomeFilter>("ALL");
   const [sortBy, setSortBy] = useState<"newest" | "aiMatch" | "experience">("newest");
   const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
   const [stageFilter, setStageFilter] = useState<string>("ALL");
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   // Selected candidate drawer (CandidateSheet)
   const [selectedApp, setSelectedApp] = useState<{
@@ -181,20 +200,23 @@ export function PipelineKanban({
   }, [fetchPipeline]);
 
   useEffect(() => {
-    if (!openMenu) return;
-    const closeMenu = () => setOpenMenu(null);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeMenu();
+    if (!openMenu && !exportMenuOpen) return;
+    const closeMenus = () => {
+      setOpenMenu(null);
+      setExportMenuOpen(false);
     };
-    window.addEventListener("click", closeMenu);
-    window.addEventListener("resize", closeMenu);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeMenus();
+    };
+    window.addEventListener("click", closeMenus);
+    window.addEventListener("resize", closeMenus);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("click", closeMenu);
-      window.removeEventListener("resize", closeMenu);
+      window.removeEventListener("click", closeMenus);
+      window.removeEventListener("resize", closeMenus);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [openMenu]);
+  }, [openMenu, exportMenuOpen]);
 
   const handleToggleMenu = (
     e: React.MouseEvent<HTMLButtonElement>,
@@ -235,7 +257,19 @@ export function PipelineKanban({
     [applications],
   );
   const directCount = applications.length - referralCount;
-  const hasActiveFilter = searchQuery.trim().length > 0 || sourceFilter !== "ALL";
+
+  const outcomeCounts = useMemo(() => {
+    const counts = { MADE_IT: 0, IN_PROGRESS: 0, ON_HOLD: 0, REJECTED: 0 };
+    for (const app of applications) {
+      counts[classifyPipelineOutcome(app).bucket] += 1;
+    }
+    return counts;
+  }, [applications]);
+
+  const hasActiveFilter =
+    searchQuery.trim().length > 0 ||
+    sourceFilter !== "ALL" ||
+    outcomeFilter !== "ALL";
 
   const filteredApplications = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -244,11 +278,19 @@ export function PipelineKanban({
       if (sourceFilter === "REFERRAL" && !isRef) return false;
       if (sourceFilter === "DIRECT" && isRef) return false;
 
+      if (
+        outcomeFilter !== "ALL" &&
+        classifyPipelineOutcome(app).bucket !== outcomeFilter
+      ) {
+        return false;
+      }
+
       if (!q) return true;
       const haystack = [
         app.candidateProfile?.name,
         app.candidateProfile?.email,
         app.candidateProfile?.headline,
+        app.candidateProfile?.currentCompany,
         app.referral?.recruiter?.name,
       ]
         .filter(Boolean)
@@ -267,7 +309,7 @@ export function PipelineKanban({
         (Number(a.candidateProfile?.experienceYears) || 0)
       );
     });
-  }, [applications, searchQuery, sourceFilter, sortBy]);
+  }, [applications, searchQuery, sourceFilter, outcomeFilter, sortBy]);
 
   const listViewApplications = useMemo(() => {
     if (stageFilter === "ALL") return filteredApplications;
@@ -275,6 +317,89 @@ export function PipelineKanban({
       (app) => resolveStageForApp(app)?.id === stageFilter,
     );
   }, [filteredApplications, stageFilter, resolveStageForApp]);
+
+  const activeViewApplications =
+    viewMode === "list" ? listViewApplications : filteredApplications;
+  const hasExportScopeFilter =
+    hasActiveFilter || (viewMode === "list" && stageFilter !== "ALL");
+
+  const handleExportCsv = (scope: "all" | "filtered") => {
+    setExportMenuOpen(false);
+    const listToExport =
+      scope === "filtered" ? activeViewApplications : applications;
+    if (listToExport.length === 0) {
+      toast.info("No candidates in this view to export.");
+      return;
+    }
+    downloadPipelineCsv(listToExport, {
+      mandateTitle,
+      outcome: scope === "filtered" ? outcomeFilter : "ALL",
+      resolveStageName: (app) =>
+        resolveStageForApp(app as CandidateApplication)?.name || "Sourced",
+    });
+    toast.success(
+      `Downloaded CSV for ${listToExport.length} candidate${listToExport.length === 1 ? "" : "s"}`,
+    );
+  };
+
+  const handleExportPdf = async (scope: "all" | "filtered") => {
+    setExportMenuOpen(false);
+    if (exportingPdf) return;
+    const listToExport =
+      scope === "filtered" ? activeViewApplications : applications;
+    if (listToExport.length === 0) {
+      toast.info("No candidates in this view to export.");
+      return;
+    }
+
+    setExportingPdf(true);
+    try {
+      const tokenRes = await fetch("/api/auth/token");
+      if (!tokenRes.ok) {
+        throw new Error("Please sign in again to download this report");
+      }
+      const { accessToken } = await tokenRes.json();
+
+      const params = new URLSearchParams();
+      if (scope === "filtered") {
+        if (outcomeFilter !== "ALL") params.set("outcome", outcomeFilter);
+        if (sourceFilter !== "ALL") params.set("source", sourceFilter);
+        if (viewMode === "list" && stageFilter !== "ALL") {
+          params.set("stageId", stageFilter);
+        }
+        if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      }
+      if (sortBy !== "newest") params.set("sortBy", sortBy);
+
+      const qs = params.toString();
+      const pdfBlob = await apiFetchBlob(
+        `/api/v1/mandates/${mandateId}/pipeline/export/pdf${qs ? `?${qs}` : ""}`,
+        { token: accessToken },
+      );
+
+      const filename = buildPipelineExportFilename(
+        mandateTitle,
+        scope === "filtered" ? outcomeFilter : "ALL",
+        "pdf",
+      );
+      triggerBlobDownload(pdfBlob, filename);
+      toast.success(
+        `Downloaded PDF report (${listToExport.length} candidate${listToExport.length === 1 ? "" : "s"})`,
+      );
+    } catch (err: any) {
+      console.error("Failed to export pipeline PDF", err);
+      const rawMsg = err instanceof Error ? err.message : "";
+      const isRouteUpdating =
+        err?.status === 404 && rawMsg.toLowerCase().includes("cannot get");
+      toast.error(
+        isRouteUpdating
+          ? "PDF report generator is still deploying — please use Download CSV now or retry shortly."
+          : rawMsg || "Failed to generate pipeline PDF",
+      );
+    } finally {
+      setExportingPdf(false);
+    }
+  };
 
   const moveCandidateToStage = async (
     item: CandidateApplication,
@@ -358,8 +483,12 @@ export function PipelineKanban({
     await moveCandidateToStage(draggedItem, targetStageId);
   };
 
-  const renderWorkflowBadges = (app: CandidateApplication) => {
+  const renderWorkflowBadges = (
+    app: CandidateApplication,
+    showDefaultInProgress = false,
+  ) => {
     const feedbackCount = app._count?.feedbacks ?? 0;
+    const outcome = classifyPipelineOutcome(app);
     return (
       <>
         {app.status === "SELECTED" && (
@@ -375,6 +504,11 @@ export function PipelineKanban({
         {app.status === "ON_HOLD" && (
           <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60">
             <Pause className="h-3 w-3" /> On Hold
+          </span>
+        )}
+        {showDefaultInProgress && outcome.bucket === "IN_PROGRESS" && (
+          <span className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            In Progress
           </span>
         )}
         {app.offer && (
@@ -463,7 +597,23 @@ export function PipelineKanban({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 h-8 text-xs text-slate-600 dark:text-slate-400">
+              <Filter className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+              <select
+                aria-label="Filter pipeline by outcome"
+                value={outcomeFilter}
+                onChange={(e) => setOutcomeFilter(e.target.value as PipelineOutcomeFilter)}
+                className="bg-transparent font-medium text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">All Outcomes ({applications.length})</option>
+                <option value="MADE_IT">Made It / Selected ({outcomeCounts.MADE_IT})</option>
+                <option value="IN_PROGRESS">In Progress ({outcomeCounts.IN_PROGRESS})</option>
+                <option value="ON_HOLD">On Hold ({outcomeCounts.ON_HOLD})</option>
+                <option value="REJECTED">Not Selected ({outcomeCounts.REJECTED})</option>
+              </select>
+            </div>
+
             <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 h-8 text-xs text-slate-600 dark:text-slate-400">
               <ArrowUpDown className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
               <select
@@ -476,6 +626,111 @@ export function PipelineKanban({
                 <option value="aiMatch">Highest AI Match</option>
                 <option value="experience">Most Experience</option>
               </select>
+            </div>
+
+            <div className="relative">
+              <button
+                type="button"
+                disabled={exportingPdf}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpenMenu(null);
+                  setExportMenuOpen((prev) => !prev);
+                }}
+                aria-expanded={exportMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Download pipeline report"
+                className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800 transition-colors disabled:opacity-60"
+              >
+                {exportingPdf ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700 dark:text-emerald-400" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                )}
+                <span>{exportingPdf ? "Generating..." : "Download"}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+              </button>
+
+              {exportMenuOpen && (
+                <div
+                  role="menu"
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-0 mt-1.5 z-40 w-72 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-xl"
+                >
+                  <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Excel / Sheets (.csv)
+                  </p>
+                  {hasExportScopeFilter && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleExportCsv("filtered")}
+                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="truncate">Current Filtered View</span>
+                      </span>
+                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+                        {activeViewApplications.length}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportCsv("all")}
+                    className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="truncate">Full Pipeline CSV</span>
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                      {applications.length}
+                    </span>
+                  </button>
+
+                  <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+                  <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Executive Summary (.pdf)
+                  </p>
+                  {hasExportScopeFilter && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleExportPdf("filtered")}
+                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <FileText className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                        <span className="truncate">Current Filtered PDF</span>
+                      </span>
+                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+                        {activeViewApplications.length}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportPdf("all")}
+                    className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <FileText className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                      <span className="truncate">Full Summary Report PDF</span>
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                      {applications.length}
+                    </span>
+                  </button>
+
+                  <p className="mt-1.5 border-t border-slate-100 dark:border-slate-800 px-2.5 pt-1.5 pb-0.5 text-[10px] leading-snug text-slate-400 dark:text-slate-500">
+                    Grouped by Made It, In Progress &amp; Not Selected. Pending referrals stay in Referral Inbox.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 text-xs">
@@ -786,7 +1041,7 @@ export function PipelineKanban({
                         </td>
                         <td className="px-3 py-3">
                           <div className="flex flex-wrap gap-1">
-                            {renderWorkflowBadges(app)}
+                            {renderWorkflowBadges(app, true)}
                           </div>
                         </td>
                         <td

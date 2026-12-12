@@ -120,3 +120,29 @@ export async function apiClient<T = unknown>(
   }
   return JSON.parse(text) as T;
 }
+
+export async function apiFetchBlob(
+  path: string,
+  options: FetchOptions = {},
+): Promise<Blob> {
+  const { token, headers, ...rest } = options;
+  const demoRole = getDemoRole();
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(demoRole ? { "X-Demo-Role": demoRole } : {}),
+      ...headers,
+    },
+    ...rest,
+  });
+
+  if (!res.ok) {
+    const msg = await readResponseError(res, `Download failed (${res.status})`);
+    const err = new Error(msg);
+    (err as any).status = res.status;
+    throw err;
+  }
+
+  return res.blob();
+}
