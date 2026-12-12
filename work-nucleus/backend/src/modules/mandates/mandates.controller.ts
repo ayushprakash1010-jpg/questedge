@@ -323,11 +323,11 @@ export class MandatesController {
   // ── Company: Delete ──────────────────────────────────────────
 
   @Delete(':id')
-  @UserTypes(UserType.COMPANY_ADMIN)
-  @Roles(Role.ADMIN)
+  @UserTypes(UserType.COMPANY_ADMIN, UserType.COMPANY_USER)
+  @Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
-    summary: 'Company Admin: Delete a DRAFT mandate (cannot delete published)',
+    summary: 'Company: Delete a DRAFT mandate (cannot delete published)',
   })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async remove(

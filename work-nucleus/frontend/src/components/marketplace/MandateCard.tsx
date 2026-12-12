@@ -26,6 +26,7 @@ import {
   ExternalLink,
   ChevronRight,
   Trophy,
+  Trash2,
 } from "lucide-react";
 
 export type MandateStatus = "DRAFT" | "ACTIVE" | "PAUSED" | "FILLED" | "CLOSED";
@@ -72,6 +73,7 @@ interface MandateCardProps {
   onJoin?: (id: string) => void;
   onSave?: (id: string) => void;
   onApply?: (id: string) => void;
+  onDeleteDraft?: (id: string) => void;
   onClick?: (id: string) => void;
 }
 
@@ -221,6 +223,7 @@ export function MandateCard({
   onJoin,
   onSave,
   onApply,
+  onDeleteDraft,
   onClick,
 }: MandateCardProps) {
   const safeSkills = mandatorySkills || [];
@@ -316,6 +319,20 @@ export function MandateCard({
               )}
             >
               <Bookmark className={cn("h-3.5 w-3.5", isSaved && "fill-current")} />
+            </button>
+          )}
+          {viewAs === "company" && status === "DRAFT" && onDeleteDraft && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteDraft(id);
+              }}
+              aria-label="Delete draft"
+              title="Delete draft"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 hover:border-red-300 transition-colors dark:border-red-900/60 dark:bg-slate-900 dark:text-red-400 dark:hover:bg-red-950/60"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
             </button>
           )}
           <MandateStatusBadge status={status} isDeadlinePassed={isDeadlinePassed} />

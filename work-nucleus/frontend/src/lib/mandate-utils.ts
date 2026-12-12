@@ -171,3 +171,15 @@ export function formatCompensationRange(
   if (maxVal > 0) return `Up to ${formatCompactMoney(maxVal, currency)}`;
   return null;
 }
+
+/** Returns whether a company user role can manage or delete unpublished DRAFT mandates. */
+export function canManageCompanyMandates(
+  profile?: { userType?: string | null; role?: string | null } | null,
+): boolean {
+  if (!profile) return true;
+  const isCompanyType =
+    profile.userType === "COMPANY_ADMIN" || profile.userType === "COMPANY_USER";
+  const isAllowedRole =
+    !profile.role || ["ADMIN", "HR", "HIRING_MANAGER"].includes(profile.role);
+  return isCompanyType && isAllowedRole;
+}

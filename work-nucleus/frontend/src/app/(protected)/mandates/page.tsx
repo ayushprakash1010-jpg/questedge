@@ -3,12 +3,14 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getOrgMandates, formatMandateRewardLabel, Mandate } from "@/lib/marketplace-api";
+import { getOrgMandates, deleteMandate, formatMandateRewardLabel, Mandate } from "@/lib/marketplace-api";
 import {
+  canManageCompanyMandates,
   formatCompensationRange,
   formatRequiredExperience,
   getMandateDeadlineState,
 } from "@/lib/mandate-utils";
+import { useProfile } from "@/hooks/use-profile";
 import { MandateCard } from "@/components/marketplace/MandateCard";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
 import { PageHeader } from "@/components/shared/page-header";
@@ -33,6 +35,7 @@ import {
   LayoutGrid,
   List,
   ArrowRight,
+  Trash2,
 } from "lucide-react";
 import { useUser } from "@auth0/nextjs-auth0/client";
 import { CardGridSkeleton } from "@/components/ui/skeleton-states";
@@ -97,6 +100,7 @@ const SORT_OPTIONS: Record<string, { label: string; sortBy: string; sortOrder: "
 export default function MandatesPage() {
   const router = useRouter();
   const { user } = useUser();
+  const { profile } = useProfile();
   const [mandates, setMandates] = useState<Mandate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -116,6 +120,10 @@ export default function MandatesPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  const [draftToDelete, setDraftToDelete] = useState<Mandate | null>(null);
+  const [deletingDraft, setDeletingDraft] = useState(false);
+
+  const canDeleteDraft = canManageCompanyMandates(profile);
 
   // Debounce text filters to avoid redundant requests while typing
   useEffect(() => {
@@ -216,9 +224,28 @@ export default function MandatesPage() {
 
   // Computed stats
   const activeCount = mandates.filter((m) => m.status === "ACTIVE").length;
+  const draftCount = mandates.filter((m) => m.status === "DRAFT").length;
   const totalReferrals = mandates.reduce((acc, m) => acc + (m._count?.referrals ?? 0), 0);
   const totalApplications = mandates.reduce((acc, m) => acc + (m._count?.applications ?? 0), 0);
   const orgName = mandates[0]?.organization?.name;
+
+  const handleConfirmDeleteDraft = async () => {
+    if (!draftToDelete || deletingDraft) return;
+    setDeletingDraft(true);
+    try {
+      const tokenRes = await fetch("/api/auth/token");
+      const { accessToken } = await tokenRes.json();
+      await deleteMandate(accessToken, draftToDelete.id);
+      setMandates((prev) => prev.filter((m) => m.id !== draftToDelete.id));
+      setTotal((prev) => Math.max(0, prev - 1));
+      toast.success(`Deleted draft "${draftToDelete.title}".`);
+      setDraftToDelete(null);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete draft mandate.");
+    } finally {
+      setDeletingDraft(false);
+    }
+  };
 
   const handleExportCsv = () => {
     if (mandates.length === 0) return;
@@ -640,6 +667,28 @@ export default function MandatesPage() {
           )
         ) : (
           <div className="space-y-8">
+            {statusFilter === "" && draftCount > 0 && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-950 dark:text-amber-200">
+                <p>
+                  Showing <strong>{draftCount}</strong> unpublished{" "}
+                  {draftCount === 1 ? "draft" : "drafts"} (candidates and talent scouts only see{" "}
+                  <strong>Active</strong> mandates). Open a draft to publish it{canDeleteDraft ? " or click the trash icon to remove extras." : "."}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setStatusFilter("ACTIVE");
+                    setPage(1);
+                  }}
+                  className="shrink-0 h-7 text-xs border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/40"
+                >
+                  Show Active Only
+                </Button>
+              </div>
+            )}
+
             {viewMode === "cards" ? (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {mandates.map((mandate) => (
@@ -649,6 +698,12 @@ export default function MandatesPage() {
                     recruiterCount={mandate._count?.participations}
                     referralCount={mandate._count?.referrals}
                     viewAs="company"
+                    showShareButton={mandate.status !== "DRAFT"}
+                    onDeleteDraft={
+                      canDeleteDraft && mandate.status === "DRAFT"
+                        ? () => setDraftToDelete(mandate)
+                        : undefined
+                    }
                     onClick={(id) => router.push(`/mandates/${id}`)}
                   />
                 ))}
@@ -754,6 +809,17 @@ export default function MandatesPage() {
                                   shareContext="company"
                                 />
                               )}
+                              {m.status === "DRAFT" && canDeleteDraft && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDraftToDelete(m)}
+                                  aria-label={`Delete draft ${m.title}`}
+                                  title="Delete draft"
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-200 dark:border-red-900/60 bg-white dark:bg-slate-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                               <Link
                                 href={
                                   m.status === "DRAFT"
@@ -800,6 +866,51 @@ export default function MandatesPage() {
           </div>
         )}
       </div>
+
+      {/* Delete Draft Confirmation Modal */}
+      {draftToDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+          onClick={() => !deletingDraft && setDraftToDelete(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 mb-3 text-red-600 dark:text-red-400">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 dark:bg-red-950/50">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                Delete Draft Mandate?
+              </h3>
+            </div>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mb-5 leading-relaxed">
+              Permanently delete draft <strong>{draftToDelete.title}</strong>? This removes the unpublished draft and cannot be undone.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDraftToDelete(null)}
+                disabled={deletingDraft}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleConfirmDeleteDraft}
+                disabled={deletingDraft}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                {deletingDraft ? "Deleting..." : "Delete Draft"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

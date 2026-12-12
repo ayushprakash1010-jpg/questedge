@@ -8,6 +8,7 @@ import {
   createMandate,
   publishMandate,
   updateMandate,
+  deleteMandate,
   formatMandateRewardLabel,
   Mandate,
 } from "@/lib/marketplace-api";
@@ -16,7 +17,11 @@ import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
-import { formatCompensationRange, formatRequiredExperience } from "@/lib/mandate-utils";
+import {
+  canManageCompanyMandates,
+  formatCompensationRange,
+  formatRequiredExperience,
+} from "@/lib/mandate-utils";
 import { cn } from "@/lib/utils";
 import {
   ChevronRight,
@@ -36,6 +41,7 @@ import {
   RotateCcw,
   ArrowRight,
   Gift,
+  Trash2,
 } from "lucide-react";
 
 // ── Stepper config ────────────────────────────────────────────────
@@ -477,17 +483,21 @@ function CreateMandateContent() {
   const hydratedRef = useRef(false);
   const rankerLoadedRef = useRef(false);
   const locationPrefilledRef = useRef(false);
+  const submitLockRef = useRef(false);
 
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(editId || null);
   const [editingStatus, setEditingStatus] = useState<string | null>(null);
+  const [showDeleteDraftModal, setShowDeleteDraftModal] = useState(false);
+  const [deletingDraft, setDeletingDraft] = useState(false);
   const [loadingMandate, setLoadingMandate] = useState(Boolean(sourceMandateId));
   const [expiredDeadlineCleared, setExpiredDeadlineCleared] = useState(false);
   const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
   const [pendingSavedDraft, setPendingSavedDraft] = useState<{
     form: MandateFormState;
     step: number;
+    savedId?: string | null;
     updatedAt?: number;
   } | null>(null);
   const [hasGeneratedOnce, setHasGeneratedOnce] = useState(false);
@@ -672,6 +682,7 @@ function CreateMandateContent() {
                 Number.isInteger(restoredStep) && restoredStep >= 1 && restoredStep <= STEPS.length
                   ? restoredStep
                   : 1,
+              savedId: typeof parsed.savedId === "string" ? parsed.savedId : null,
               updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : undefined,
             });
           } else if (isExpired) {
@@ -718,7 +729,7 @@ function CreateMandateContent() {
           setPendingSavedDraft(null);
           localStorage.setItem(
             DRAFT_AUTOSAVE_KEY,
-            JSON.stringify({ form, step, updatedAt: Date.now() })
+            JSON.stringify({ form, step, savedId, updatedAt: Date.now() })
           );
         } else if (!pendingSavedDraft) {
           localStorage.removeItem(DRAFT_AUTOSAVE_KEY);
@@ -728,7 +739,7 @@ function CreateMandateContent() {
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [form, step, sourceMandateId, loadingMandate, pendingSavedDraft]);
+  }, [form, step, savedId, sourceMandateId, loadingMandate, pendingSavedDraft]);
 
   const clearAutosavedDraft = () => {
     try {
@@ -744,6 +755,9 @@ function CreateMandateContent() {
     if (!pendingSavedDraft) return;
     setForm(pendingSavedDraft.form);
     setStep(pendingSavedDraft.step);
+    if (pendingSavedDraft.savedId) {
+      setSavedId(pendingSavedDraft.savedId);
+    }
     setHasRestoredDraft(true);
     setPendingSavedDraft(null);
     toast.success("Restored your previous unsaved mandate draft.");
@@ -1171,7 +1185,21 @@ function CreateMandateContent() {
     } catch (e) { }
   };
 
+  const persistDraftInDb = async (token: string, payload: any): Promise<Mandate> => {
+    if (savedId) {
+      try {
+        return await updateMandate(token, savedId, payload);
+      } catch (err: any) {
+        if (err?.status !== 404) throw err;
+      }
+    }
+    const created = await createMandate(token, payload);
+    setSavedId(created.id);
+    return created;
+  };
+
   const handleSaveDraftOrChanges = async () => {
+    if (submitLockRef.current) return;
     for (const s of [1, 2]) {
       const err = validateStep(s);
       if (err) {
@@ -1180,14 +1208,12 @@ function CreateMandateContent() {
         return;
       }
     }
+    submitLockRef.current = true;
     setSaving(true);
     try {
       const token = await getToken();
       const payload = buildMandatePayload();
-      const mandate = savedId
-        ? await updateMandate(token, savedId, payload)
-        : await createMandate(token, payload);
-      setSavedId(mandate.id);
+      const mandate = await persistDraftInDb(token, payload);
       persistPendingRanking(mandate.id, mandate.title);
       clearAutosavedDraft();
       if (isEditMode) {
@@ -1198,11 +1224,13 @@ function CreateMandateContent() {
       toast.error(err?.message || "Failed to save mandate. Please check required fields.");
       console.error(err);
     } finally {
+      submitLockRef.current = false;
       setSaving(false);
     }
   };
 
   const handlePublish = async () => {
+    if (submitLockRef.current) return;
     for (const s of [1, 2]) {
       const stepError = validateStep(s);
       if (stepError) {
@@ -1211,18 +1239,13 @@ function CreateMandateContent() {
         return;
       }
     }
+    submitLockRef.current = true;
     setSaving(true);
     try {
       const token = await getToken();
       const payload = buildMandatePayload();
-      let id = savedId;
-      if (!id) {
-        const mandate = await createMandate(token, payload);
-        id = mandate.id;
-        setSavedId(id);
-      } else {
-        await updateMandate(token, id, payload);
-      }
+      const mandate = await persistDraftInDb(token, payload);
+      const id = mandate.id;
       persistPendingRanking(id, payload.title);
       if (editingStatus !== "ACTIVE") {
         await publishMandate(token, id);
@@ -1233,7 +1256,27 @@ function CreateMandateContent() {
       toast.error(err?.message || "Failed to publish mandate. Please check all fields.");
       console.error(err);
     } finally {
+      submitLockRef.current = false;
       setSaving(false);
+    }
+  };
+
+  const handleDeleteCurrentDraft = async () => {
+    const targetId = savedId || editId;
+    if (!targetId || deletingDraft) return;
+    setDeletingDraft(true);
+    try {
+      const token = await getToken();
+      await deleteMandate(token, targetId);
+      clearAutosavedDraft();
+      setShowDeleteDraftModal(false);
+      toast.success("Draft mandate deleted.");
+      router.push("/mandates");
+    } catch (err: any) {
+      setShowDeleteDraftModal(false);
+      toast.error(err?.message || "Failed to delete draft mandate.");
+    } finally {
+      setDeletingDraft(false);
     }
   };
 
@@ -1383,6 +1426,21 @@ function CreateMandateContent() {
                 </button>
               </div>
             )}
+            {isEditMode &&
+              editingStatus === "DRAFT" &&
+              canManageCompanyMandates(profile) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowDeleteDraftModal(true)}
+                  disabled={saving || isAiBusy || deletingDraft}
+                  className="gap-1.5 text-red-600 dark:text-red-400 border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/60 hover:text-red-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete Draft
+                </Button>
+              )}
             <Button
               type="button"
               variant="outline"
@@ -2615,6 +2673,50 @@ function CreateMandateContent() {
           )}
         </div>
       </div>
+
+      {showDeleteDraftModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+          onClick={() => !deletingDraft && setShowDeleteDraftModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 mb-3 text-red-600 dark:text-red-400">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 dark:bg-red-950/50">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                Delete Draft Mandate?
+              </h3>
+            </div>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mb-5 leading-relaxed">
+              Permanently delete draft <strong>{form.title.trim() || "this draft"}</strong>? This cannot be undone.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowDeleteDraftModal(false)}
+                disabled={deletingDraft}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleDeleteCurrentDraft}
+                disabled={deletingDraft}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                {deletingDraft ? "Deleting..." : "Delete Draft"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

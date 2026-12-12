@@ -15,7 +15,11 @@ import {
 } from "@/lib/marketplace-api";
 import { MandateStatusBadge, RewardBadge, SkillChip } from "@/components/marketplace/MandateCard";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
-import { formatCompensationRange, formatRequiredExperience } from "@/lib/mandate-utils";
+import {
+  canManageCompanyMandates,
+  formatCompensationRange,
+  formatRequiredExperience,
+} from "@/lib/mandate-utils";
 import { useProfile } from "@/hooks/use-profile";
 import {
   Loader2,
@@ -196,8 +200,7 @@ export default function MandateDetailPage() {
   const canPublish = mandate.status === "DRAFT" || mandate.status === "PAUSED";
   const canEdit = mandate.status !== "CLOSED" && mandate.status !== "FILLED";
   const canDeleteDraft =
-    mandate.status === "DRAFT" &&
-    (!profile || (profile.userType === "COMPANY_ADMIN" && profile.role === "ADMIN"));
+    mandate.status === "DRAFT" && canManageCompanyMandates(profile);
 
   const referralCount = (mandate as any).stats?.totalReferrals ?? mandate._count?.referrals ?? 0;
   const directCount = (mandate as any).stats?.totalApplications ?? mandate._count?.applications ?? 0;
@@ -321,12 +324,14 @@ export default function MandateDetailPage() {
                 </Button>
               )}
 
-              <ShareMandateButton
-                variant="outline"
-                label="Share"
-                shareContext="company"
-                mandate={mandate}
-              />
+              {mandate.status !== "DRAFT" && (
+                <ShareMandateButton
+                  variant="outline"
+                  label="Share"
+                  shareContext="company"
+                  mandate={mandate}
+                />
+              )}
 
               {canEdit && (
                 <Button
