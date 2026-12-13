@@ -487,6 +487,7 @@ describe('AiMatchingService', () => {
             headline: 'Senior Frontend Engineer',
             experienceYears: 5,
             skills: ['React', 'TypeScript'],
+            expectedCtc: 3400000,
             updatedAt: new Date('2026-04-01'),
           },
           {
@@ -497,9 +498,18 @@ describe('AiMatchingService', () => {
             mandatorySkills: ['Performance Marketing', 'Social Media Marketing'],
             preferredSkills: [],
             workModel: 'Remote',
+            compensationMin: 180000,
+            compensationMax: 300000,
+            currency: 'INR',
             updatedAt: new Date('2026-04-01'),
           },
         );
+
+        const promptSent =
+          generateContentMock.mock.calls[0]?.[0]?.contents?.[0]?.parts?.[0]?.text || '';
+        expect(promptSent).toContain('Compensation Range: INR 180000 - 300000');
+        expect(promptSent).toContain('Expected CTC: INR 3400000');
+        expect(promptSent).toContain('SCORING RUBRIC');
 
         expect(result.isAiGenerated).toBe(true);
         expect(result.scoreBreakdown.skillsFit).toBe(0);
@@ -516,6 +526,54 @@ describe('AiMatchingService', () => {
       } finally {
         genaiSpy.mockRestore();
       }
+    });
+
+    it('scores Remote out-of-city logistics higher than Hybrid out-of-city logistics for a Bengaluru candidate', async () => {
+      const bengaluruCand = {
+        id: 'cand-blr-loc',
+        name: 'Kavita Patel',
+        headline: 'Senior Frontend Engineer',
+        experienceYears: 5,
+        skills: ['React', 'TypeScript'],
+        currentLocation: 'Bengaluru, India',
+        workModel: 'On-site',
+        noticePeriodDays: 30,
+        updatedAt: new Date('2026-05-01'),
+      };
+
+      const mumbaiRemote = {
+        id: 'mandate-mum-remote',
+        title: 'Digital Marketing - Intern',
+        department: 'Marketing',
+        requiredExperience: '0-1 yrs',
+        mandatorySkills: ['Performance Marketing'],
+        preferredSkills: [],
+        workModel: 'Remote',
+        location: 'Mumbai',
+        updatedAt: new Date('2026-05-01'),
+      };
+
+      const mumbaiHybrid = {
+        ...mumbaiRemote,
+        id: 'mandate-mum-hybrid',
+        title: 'Software Developer Intern',
+        workModel: 'Hybrid',
+      };
+
+      const remoteRes = await service.evaluateCandidateAgainstMandate(
+        bengaluruCand,
+        mumbaiRemote,
+      );
+      const hybridRes = await service.evaluateCandidateAgainstMandate(
+        bengaluruCand,
+        mumbaiHybrid,
+      );
+
+      expect(remoteRes.scoreBreakdown.preferencesFit).toBeGreaterThan(
+        hybridRes.scoreBreakdown.preferencesFit,
+      );
+      expect(hybridRes.scoreBreakdown.preferencesFit).toBeLessThanOrEqual(11);
+      expect(hybridRes.breakdownReasons?.preferencesFit).toMatch(/location differs/i);
     });
   });
 });

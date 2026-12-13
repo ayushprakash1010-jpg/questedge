@@ -755,6 +755,14 @@ export class AiMatchingService {
       2000,
     );
     const safeMandateDesc = this.sanitizePromptValue(mandate.description, 2000);
+    const mandateComp =
+      mandate.compensationMin || mandate.compensationMax
+        ? `${mandate.currency || 'INR'} ${mandate.compensationMin ?? '?'} - ${mandate.compensationMax ?? '?'}`
+        : 'Not specified';
+    const candidateExpCtc =
+      candidate.expectedCtc !== null && candidate.expectedCtc !== undefined
+        ? `${candidate.currency || mandate.currency || 'INR'} ${candidate.expectedCtc}`
+        : 'Not specified';
 
     const prompt = `
 You are a senior technical hiring specialist and talent matching algorithm.
@@ -777,6 +785,8 @@ Mandatory Skills: ${JSON.stringify(mandate.mandatorySkills || [])}
 Preferred Skills: ${JSON.stringify(mandate.preferredSkills || [])}
 Work Model: ${this.sanitizePromptValue(mandate.workModel || 'Flexible', 60)}
 Location: ${this.sanitizePromptValue(mandate.location || 'Any', 120)}
+Employment Type: ${this.sanitizePromptValue(mandate.employmentType || 'Not specified', 60)}
+Compensation Range: ${this.sanitizePromptValue(mandateComp, 80)}
 </mandate_requirements>
 
 <candidate_profile>
@@ -792,9 +802,19 @@ Projects: ${this.sanitizePromptValue(projectsSummary, 900)}
 Location: ${this.sanitizePromptValue(candidate.currentLocation || 'N/A', 120)}
 Work Model: ${this.sanitizePromptValue(candidate.workModel || 'N/A', 60)}
 Notice Period: ${candidate.noticePeriodDays ?? 'N/A'} days
+Expected CTC: ${this.sanitizePromptValue(candidateExpCtc, 60)}
 </candidate_profile>
 
 ${resumeInlinePart ? 'The candidate’s full resume PDF is attached — prioritize verified evidence from the resume alongside the profile data.' : 'Evaluate thoroughly from the extracted resume projects, education, certifications, summary, and skills above.'}
+
+SCORING RUBRIC (anchor every score strictly to its evidence band — avoid middling defaults on clear mismatches):
+- skillsFitScore (0-40): 0 when 0 mandatory or preferred skills match; 1-14 for weak overlap; 15-26 for moderate overlap missing key mandatory skills; 27-34 for strong core match; 35-40 when nearly all or all required skills match.
+- experienceFitScore (0-25): 0-6 if severely underqualified or unrelated domain; 6-12 if heavily overqualified (e.g. 5+ yrs for a 0-1 yr intern) or notable years gap; 18-25 if years and domain depth align cleanly.
+- roleFitScore (0-20): 0-3 if functional track/domain is unrelated (e.g. Software Engineer for Digital Marketing — NEVER give 10/20 when domains do not align); 6-13 if same domain family with major seniority mismatch (e.g. Senior Engineer for Intern); 15-20 if role title, level, and domain align directly.
+- preferencesFitScore (0-15): Start at 15 and deduct:
+  * Location & Work Model: Do NOT penalize a city difference when Work Model is Remote. Deduct 4-7 pts if Mandate is On-site or Hybrid in a different city than the candidate, or if preferred work model conflicts (e.g. On-site vs Remote/Hybrid).
+  * Notice Period: Deduct 2-4 pts if notice exceeds 60 days.
+  * Compensation: Deduct 3-5 pts if candidate Expected CTC clearly exceeds Mandate Compensation Range (or senior CTC expectations vs intern/junior role).
 
 Output ONLY valid JSON with this exact schema:
 {
@@ -1259,22 +1279,56 @@ Output ONLY valid JSON with this exact schema:
     let score = 0;
     const reasonParts: string[] = [];
 
-    // Work model fit (max 5 pts)
+    // Work model & location fit (max 5 pts)
     const cModel = (candidate.workModel || '').toLowerCase();
     const mModel = (mandate.workModel || '').toLowerCase();
-    if (!cModel || !mModel || cModel === mModel || mModel === 'remote' || cModel === 'flexible') {
-      score += 5;
-      reasonParts.push(
-        cModel && mModel
-          ? `work model (${mandate.workModel}) aligns`
-          : 'work model flexible',
-      );
+    const cCity = (candidate.currentLocation || '')
+      .toLowerCase()
+      .split(',')[0]
+      .trim();
+    const mCity = (mandate.location || '')
+      .toLowerCase()
+      .split('(')[0]
+      .split(',')[0]
+      .trim();
+    const cityMismatchOnPhysicalRole =
+      mModel !== 'remote' &&
+      cCity.length >= 2 &&
+      mCity.length >= 2 &&
+      mCity !== 'any' &&
+      mCity !== 'remote' &&
+      !cCity.includes(mCity) &&
+      !mCity.includes(cCity);
+
+    let modelLocScore = 5;
+    if (
+      !cModel ||
+      !mModel ||
+      cModel === mModel ||
+      mModel === 'remote' ||
+      cModel === 'flexible'
+    ) {
+      if (cityMismatchOnPhysicalRole) {
+        modelLocScore = 2;
+        reasonParts.push(
+          `work model (${mandate.workModel}) aligns, but location differs (${candidate.currentLocation} vs ${mandate.location})`,
+        );
+      } else {
+        reasonParts.push(
+          cModel && mModel
+            ? `work model (${mandate.workModel}) aligns`
+            : 'work model flexible',
+        );
+      }
     } else {
-      score += 2;
+      modelLocScore = cityMismatchOnPhysicalRole ? 1 : 2;
       reasonParts.push(
-        `work model differs (${candidate.workModel} vs ${mandate.workModel})`,
+        cityMismatchOnPhysicalRole
+          ? `work model differs (${candidate.workModel} vs ${mandate.workModel}) and location differs (${candidate.currentLocation} vs ${mandate.location})`
+          : `work model differs (${candidate.workModel} vs ${mandate.workModel})`,
       );
     }
+    score += modelLocScore;
 
     // Notice period fit (max 5 pts)
     const hasNotice =
