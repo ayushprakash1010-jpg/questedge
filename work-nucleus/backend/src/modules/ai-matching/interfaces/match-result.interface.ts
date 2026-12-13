@@ -14,9 +14,12 @@ export interface MatchScoreBreakdownReasons {
 
 export type MatchVerdict = 'STRONG_MATCH' | 'GOOD_MATCH' | 'POTENTIAL_MATCH' | 'LOW_FIT';
 
+export type MatchRelevance = 'RELATED' | 'UNRELATED';
+
 export interface MatchEvaluationResult {
   matchScore: number; // 0 - 100
   verdict: MatchVerdict;
+  relevance?: MatchRelevance;
   scoreBreakdown: MatchScoreBreakdown;
   breakdownReasons?: MatchScoreBreakdownReasons;
   matchedSkills: string[];

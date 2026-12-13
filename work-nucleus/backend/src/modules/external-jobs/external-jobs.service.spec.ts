@@ -583,4 +583,52 @@ describe('ExternalJobsService', () => {
       expect(prisma.externalJobClick.findMany).not.toHaveBeenCalled();
     });
   });
+
+  describe('Phase 2 scoring parity & single-flight recompute', () => {
+    it('searchJobs preserves explicit 0 matchScore instead of coercing to null', async () => {
+      prisma.externalJobMatch.findMany.mockResolvedValueOnce([
+        {
+          externalJobId: 'job-1',
+          totalScore: 0,
+          matchedSkills: [],
+        },
+      ]);
+
+      const res = await service.searchJobs({}, 'cand-1');
+      expect(res.jobs[0].matchScore).toBe(0);
+      expect(res.jobs[0].matchedSkills).toEqual([]);
+    });
+
+    it('deduplicates concurrent stale recomputations for the same candidate', async () => {
+      prisma.externalJobMatch.findMany.mockResolvedValue([
+        {
+          externalJobId: 'old-1',
+          totalScore: 80,
+          computedAt: new Date('2026-11-28T00:00:00Z'),
+          externalJob: mockJob,
+        },
+      ]);
+      prisma.candidateProfile.findUnique.mockResolvedValue({
+        id: 'cand-flight',
+        updatedAt: new Date('2026-12-13T00:00:00Z'),
+      });
+
+      let resolveCompute!: (v: number) => void;
+      matchPrecompute.computeMatchesForCandidate.mockImplementationOnce(
+        () =>
+          new Promise<number>((resolve) => {
+            resolveCompute = resolve;
+          }),
+      );
+
+      const p1 = service.getRecommendedJobs('cand-flight', 10);
+      const p2 = service.getRecommendedJobs('cand-flight', 10);
+      // Let both promises await in-flight promise
+      await new Promise((r) => setTimeout(r, 15));
+      resolveCompute(1);
+      await Promise.all([p1, p2]);
+
+      expect(matchPrecompute.computeMatchesForCandidate).toHaveBeenCalledTimes(1);
+    });
+  });
 });

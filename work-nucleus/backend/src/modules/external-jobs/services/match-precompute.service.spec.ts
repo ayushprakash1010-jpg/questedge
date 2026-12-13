@@ -428,6 +428,126 @@ describe('MatchPrecomputeService', () => {
       expect(rows[0].totalScore).toBeLessThanOrEqual(28);
       expect(rows[0].roleFitScore).toBe(0);
     });
+
+    it('Phase 2: drops 0-skill cross-domain mismatches to <= 3% and never invents SWE skills for non-tech profiles', async () => {
+      mockPrisma.externalJobMatch.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrisma.externalJobMatch.createMany.mockResolvedValue({ count: 1 });
+
+      const frontendCand = makeCandidate({
+        headline: 'Senior Frontend Engineer',
+        skills: ['React', 'TypeScript'],
+        preferredRoles: ['Frontend Engineer'],
+        workModel: 'Remote',
+      });
+      const marketingIntern = makeJob({
+        id: 'dm-intern',
+        title: 'Digital Marketing - Intern',
+        department: 'Marketing',
+        experienceLevel: 'Intern',
+        requiredExperience: '0-1 yrs',
+        workplaceType: 'Remote',
+        extractedSkills: ['Performance Marketing', 'SEO'],
+      });
+
+      await service.computeMatchesForCandidate(frontendCand, [marketingIntern]);
+      let rows = mockPrisma.externalJobMatch.createMany.mock.calls[0][0].data;
+      expect(rows[0].skillsScore).toBe(0);
+      expect(rows[0].roleFitScore).toBe(0);
+      expect(rows[0].preferencesScore).toBe(0);
+      expect(rows[0].experienceScore).toBeLessThanOrEqual(3);
+      expect(rows[0].totalScore).toBeLessThanOrEqual(3);
+
+      // Symmetric non-tech candidate with empty skills array must NOT receive seeded JS/React skills
+      const nonTechCand = makeCandidate({
+        id: 'cand-nontech',
+        headline: 'Digital Marketing Manager',
+        currentDesignation: 'Growth Marketing Lead',
+        preferredRoles: ['Digital Marketing'],
+        skills: [],
+        experienceYears: 4,
+        workModel: 'Remote',
+      });
+      const backendJob = makeJob({
+        id: 'be-1',
+        title: 'Senior Backend Engineer',
+        department: 'Engineering',
+        experienceLevel: 'Senior',
+        workplaceType: 'Remote',
+        extractedSkills: ['React', 'Node.js', 'Python'],
+      });
+
+      await service.computeMatchesForCandidate(nonTechCand, [backendJob]);
+      rows = mockPrisma.externalJobMatch.createMany.mock.calls[1][0].data;
+      expect(rows[0].skillsScore).toBe(0);
+      expect(rows[0].roleFitScore).toBe(0);
+      expect(rows[0].preferencesScore).toBe(0);
+      expect(rows[0].totalScore).toBeLessThanOrEqual(3);
+    });
+
+    it('Phase 2: supports certification tech skills, compound skills, city aliases, ON_SITE/LPA/currency parity, and career switchers', async () => {
+      mockPrisma.externalJobMatch.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrisma.externalJobMatch.createMany.mockResolvedValue({ count: 2 });
+
+      const cand = makeCandidate({
+        headline: 'Senior Frontend Engineer',
+        experienceYears: 5,
+        skills: ['React/Redux', 'Golang'],
+        certifications: ['AWS Certified Developer'],
+        currentLocation: 'Bengaluru, India',
+        preferredLocations: ['Gurugram'],
+        preferredRoles: ['Digital Marketing'],
+        workModel: 'ON_SITE',
+        expectedCtc: 34, // Entered in INR LPA
+        noticePeriodDays: 30,
+      });
+
+      const engJob = makeJob({
+        id: 'eng-compound',
+        title: 'Backend Developer Intern',
+        department: 'Engineering',
+        employmentType: 'Internship',
+        experienceLevel: null,
+        requiredExperience: '0.5-1 years',
+        location: 'Bangalore',
+        city: 'Bangalore',
+        workplaceType: 'OnSite',
+        salaryMax: 300000, // 3 LPA INR
+        salaryCurrency: 'INR',
+        extractedSkills: ['Redux', 'Go', 'AWS'],
+      });
+
+      const usRemoteMarketingJob = makeJob({
+        id: 'dm-us',
+        title: 'Digital Marketing - Intern',
+        department: 'Marketing',
+        experienceLevel: 'Intern',
+        requiredExperience: '0-1 yrs',
+        workplaceType: 'Remote',
+        salaryMax: 80000,
+        salaryCurrency: 'USD',
+        extractedSkills: ['SEO'],
+      });
+
+      await service.computeMatchesForCandidate(cand, [
+        engJob,
+        usRemoteMarketingJob,
+      ]);
+      const rows = mockPrisma.externalJobMatch.createMany.mock.calls[0][0].data;
+      const engRow = rows.find((r: any) => r.externalJobId === 'eng-compound');
+      const dmRow = rows.find((r: any) => r.externalJobId === 'dm-us');
+
+      expect(engRow.skillsScore).toBe(40);
+      expect(engRow.matchedSkills).toEqual(
+        expect.arrayContaining(['Redux', 'Go', 'AWS']),
+      );
+      expect(engRow.experienceScore).toBe(10); // 5 yrs > 0.5-1 yrs intern overqualified
+      expect(engRow.roleFitScore).toBeLessThanOrEqual(12); // Senior -> Intern cap
+      expect(engRow.preferencesScore).toBe(12); // OnSite(5) + Bangalore/Bengaluru(5) + 34LPA>3LPA(0) + 30d(2)
+
+      // Career switcher via preferredRoles is NOT zeroed as UNRELATED
+      expect(dmRow.roleFitScore).toBeGreaterThan(0);
+      expect(dmRow.preferencesScore).toBeGreaterThan(0);
+    });
   });
 
   // ── computeAllMatches() ───────────────────────────────────────────

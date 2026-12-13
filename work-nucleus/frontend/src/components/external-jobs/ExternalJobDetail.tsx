@@ -33,19 +33,33 @@ interface ExternalJobDetailProps {
   isSaved?: boolean;
 }
 
-function getScoreColor(score: number): string {
+function isDifferentFieldMatch(match: ExternalJobMatchData): boolean {
+  return (
+    match.skillsScore === 0 &&
+    match.roleFitScore === 0 &&
+    match.preferencesScore === 0 &&
+    match.totalScore <= 5
+  );
+}
+
+function getScoreColor(score: number, isDifferentField = false): string {
+  if (isDifferentField) return "text-slate-600 dark:text-slate-300";
   if (score >= 80) return "text-emerald-600 dark:text-emerald-400";
   if (score >= 65) return "text-teal-700 dark:text-teal-300";
   return "text-amber-600";
 }
 
-function getScoreBg(score: number): string {
+function getScoreBg(score: number, isDifferentField = false): string {
+  if (isDifferentField) {
+    return "bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700";
+  }
   if (score >= 80) return "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800";
   if (score >= 65) return "bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800";
   return "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800";
 }
 
-function getScoreLabel(score: number): string {
+function getScoreLabel(score: number, isDifferentField = false): string {
+  if (isDifferentField) return "Different Field";
   if (score >= 80) return "Strong Match";
   if (score >= 65) return "Good Match";
   if (score >= 40) return "Fair Match";
@@ -91,6 +105,7 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
 
   const salary = formatSalary(job);
   const match = job.matchData;
+  const isDifferentField = match ? isDifferentFieldMatch(match) : false;
 
   const rawLocation = job.city || job.location;
   const isLocationRemote = rawLocation?.toLowerCase().includes("remote");
@@ -134,45 +149,55 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
         <div className="px-6 py-5 space-y-6">
           {/* Match Score Card */}
           {match && (
-            <div className={`rounded-xl border p-4 ${getScoreBg(match.totalScore)}`}>
+            <div className={`rounded-xl border p-4 ${getScoreBg(match.totalScore, isDifferentField)}`}>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles className={`h-5 w-5 ${getScoreColor(match.totalScore)}`} />
-                  <span className={`text-lg font-bold ${getScoreColor(match.totalScore)}`}>
-                    {match.totalScore}% {getScoreLabel(match.totalScore)}
+                  <Sparkles className={`h-5 w-5 ${getScoreColor(match.totalScore, isDifferentField)}`} />
+                  <span className={`text-lg font-bold ${getScoreColor(match.totalScore, isDifferentField)}`}>
+                    {match.totalScore}% {getScoreLabel(match.totalScore, isDifferentField)}
                   </span>
                 </div>
               </div>
+              {isDifferentField && (
+                <p className="mb-3 text-xs text-slate-600 dark:text-slate-400">
+                  Core skills and role track are in a different field, so logistics alignment is not counted.
+                </p>
+              )}
 
               {/* Score Breakdown */}
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { label: "Skills Fit", score: match.skillsScore, max: 40 },
-                  { label: "Experience", score: match.experienceScore, max: 25 },
-                  { label: "Role Fit", score: match.roleFitScore, max: 20 },
-                  { label: "Preferences", score: match.preferencesScore, max: 15 },
-                ].map((item) => (
+                  { key: "skills", label: "Skills Fit", score: match.skillsScore, max: 40 },
+                  { key: "experience", label: "Experience", score: match.experienceScore, max: 25 },
+                  { key: "role", label: "Role Fit", score: match.roleFitScore, max: 20 },
+                  { key: "preferences", label: "Preferences", score: match.preferencesScore, max: 15 },
+                ].map((item) => {
+                  const isLogisticsExcluded = item.key === "preferences" && isDifferentField;
+                  return (
                   <div key={item.label} className="bg-white/80 dark:bg-slate-900/80 rounded-lg p-2">
                     <div className="flex justify-between text-xs mb-1">
                       <span className="text-slate-600 dark:text-slate-400">{item.label}</span>
                       <span className="font-bold text-slate-800 dark:text-slate-200">
-                        {item.score}/{item.max}
+                        {isLogisticsExcluded ? "Not counted" : `${item.score}/${item.max}`}
                       </span>
                     </div>
                     <div className="h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${
-                          item.score / item.max >= 0.7
-                            ? "bg-emerald-500"
-                            : item.score / item.max >= 0.5
-                            ? "bg-teal-600"
-                            : "bg-amber-500"
+                          isLogisticsExcluded
+                            ? "bg-slate-300 dark:bg-slate-600"
+                            : item.score / item.max >= 0.7
+                              ? "bg-emerald-500"
+                              : item.score / item.max >= 0.5
+                                ? "bg-teal-600"
+                                : "bg-amber-500"
                         }`}
-                        style={{ width: `${(item.score / item.max) * 100}%` }}
+                        style={{ width: isLogisticsExcluded ? "0%" : `${(item.score / item.max) * 100}%` }}
                       />
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
               {match.skillsScore + match.experienceScore + match.roleFitScore + match.preferencesScore !==
                 match.totalScore && (

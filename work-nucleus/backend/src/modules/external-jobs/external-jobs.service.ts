@@ -83,45 +83,59 @@ export class ExternalJobsService {
     ];
   }
 
-  private async ensureFreshCandidateMatches(
+  private readonly inFlightRecomputes = new Map<string, Promise<boolean>>();
+
+  private ensureFreshCandidateMatches(
     candidateProfileId: string,
     preloadedMatches?: Array<{ computedAt?: Date | string | null }>,
-  ) {
-    const [existingSample, candidate] = await Promise.all([
-      preloadedMatches !== undefined
-        ? Promise.resolve(preloadedMatches)
-        : this.prisma.externalJobMatch.findMany({
-            where: { candidateProfileId },
-            orderBy: { computedAt: 'desc' },
-            take: 1,
-            select: { computedAt: true },
-          }),
-      this.prisma.candidateProfile.findUnique({
-        where: { id: candidateProfileId },
-      }),
-    ]);
-
-    const latestComputedAt = existingSample[0]?.computedAt
-      ? new Date(existingSample[0].computedAt)
-      : null;
-    const isStaleVersion = Boolean(
-      latestComputedAt && latestComputedAt < MATCH_ALGORITHM_VERSION_AT,
-    );
-    const isStaleForProfile = Boolean(
-      latestComputedAt &&
-        candidate?.updatedAt &&
-        latestComputedAt < new Date(candidate.updatedAt),
-    );
-
-    if (
-      candidate &&
-      typeof this.matchPrecompute?.computeMatchesForCandidate === 'function' &&
-      (existingSample.length === 0 || isStaleVersion || isStaleForProfile)
-    ) {
-      await this.matchPrecompute.computeMatchesForCandidate(candidate);
-      return true;
+  ): Promise<boolean> {
+    const existingFlight = this.inFlightRecomputes.get(candidateProfileId);
+    if (existingFlight) {
+      return existingFlight;
     }
-    return false;
+
+    const promise = (async () => {
+      const [existingSample, candidate] = await Promise.all([
+        preloadedMatches !== undefined
+          ? Promise.resolve(preloadedMatches)
+          : this.prisma.externalJobMatch.findMany({
+              where: { candidateProfileId },
+              orderBy: { computedAt: 'desc' },
+              take: 1,
+              select: { computedAt: true },
+            }),
+        this.prisma.candidateProfile.findUnique({
+          where: { id: candidateProfileId },
+        }),
+      ]);
+
+      const latestComputedAt = existingSample[0]?.computedAt
+        ? new Date(existingSample[0].computedAt)
+        : null;
+      const isStaleVersion = Boolean(
+        latestComputedAt && latestComputedAt < MATCH_ALGORITHM_VERSION_AT,
+      );
+      const isStaleForProfile = Boolean(
+        latestComputedAt &&
+          candidate?.updatedAt &&
+          latestComputedAt < new Date(candidate.updatedAt),
+      );
+
+      if (
+        candidate &&
+        typeof this.matchPrecompute?.computeMatchesForCandidate === 'function' &&
+        (existingSample.length === 0 || isStaleVersion || isStaleForProfile)
+      ) {
+        await this.matchPrecompute.computeMatchesForCandidate(candidate);
+        return true;
+      }
+      return false;
+    })().finally(() => {
+      this.inFlightRecomputes.delete(candidateProfileId);
+    });
+
+    this.inFlightRecomputes.set(candidateProfileId, promise);
+    return promise;
   }
 
   private computeSearchRelevanceRank(
@@ -288,8 +302,8 @@ export class ExternalJobsService {
       const matchMap = new Map(matches.map((m) => [m.externalJobId, m]));
       jobsWithScores = jobs.map((job) => ({
         ...job,
-        matchScore: matchMap.get(job.id)?.totalScore || null,
-        matchedSkills: matchMap.get(job.id)?.matchedSkills || null,
+        matchScore: matchMap.get(job.id)?.totalScore ?? null,
+        matchedSkills: matchMap.get(job.id)?.matchedSkills ?? null,
       }));
     }
 

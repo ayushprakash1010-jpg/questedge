@@ -16,6 +16,7 @@ import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
 import {
   MatchEvaluationResult,
+  MatchRelevance,
   MatchScoreBreakdownReasons,
   MatchVerdict,
   MandateMatchItem,
@@ -23,11 +24,21 @@ import {
 } from './interfaces/match-result.interface';
 import { PreflightCheckDto } from './dto/preflight-check.dto';
 import {
+  ENTRY_TITLE_PATTERN,
+  GENERIC_ENGINEERING_TOKENS,
+  NON_TECH_TITLE_PATTERN,
+  SENIOR_TITLE_PATTERN,
+  TECH_TITLE_PATTERN,
+  expandRoleFamilyTokens,
+  tokenizeRoleText,
+} from '../../common/matching/role-matching.util';
+import {
   areCitiesCompatible,
   canonicalizeWorkModel,
   coerceStringArray,
   computePreflightOverrideHash,
   expandNormalizedSkillKeys,
+  extractCertificationTechSkills,
   isStrictFiniteNumber,
   normalizeExpectedCtcForBudget,
   normalizeSkillToken,
@@ -35,6 +46,7 @@ import {
   parseExperienceRange,
   parseNoticePeriodPrefDays,
   parseNumericValue,
+  scanDescriptionForCandidateSkills,
 } from './ai-matching.helpers';
 
 @Injectable()
@@ -265,7 +277,9 @@ export class AiMatchingService {
         slice.map(async ({ mandate, deterministic }) => {
           const itemRemainingMs = aiDeadline - Date.now();
           let match = deterministic;
-          if (itemRemainingMs >= 400) {
+          let attemptedAi = false;
+          if (itemRemainingMs >= 400 && deterministic.relevance !== 'UNRELATED') {
+            attemptedAi = true;
             try {
               match = await this.evaluateCandidateAgainstMandate(
                 candidate,
@@ -276,15 +290,17 @@ export class AiMatchingService {
               match = deterministic;
             }
           }
-          return { mandate, match };
+          return { mandate, match, attemptedAi };
         }),
       );
 
-      for (const { mandate, match } of sliceMatches) {
-        if (match.isAiGenerated) {
-          consecutiveAiFallbacks = 0;
-        } else {
-          consecutiveAiFallbacks += 1;
+      for (const { mandate, match, attemptedAi } of sliceMatches) {
+        if (attemptedAi) {
+          if (match.isAiGenerated) {
+            consecutiveAiFallbacks = 0;
+          } else {
+            consecutiveAiFallbacks += 1;
+          }
         }
         matches.push({
           mandate: toMandateDto(mandate),
@@ -543,6 +559,14 @@ export class AiMatchingService {
         }
       }
     }
+    const certTechs = extractCertificationTechSkills(candidate.certifications);
+    for (const tech of certTechs) {
+      const norm = this.normalizeSkill(tech);
+      if (norm && !seen.has(norm)) {
+        seen.add(norm);
+        combined.push(tech);
+      }
+    }
     return combined;
   }
 
@@ -586,25 +610,11 @@ export class AiMatchingService {
     const mandatorySkills = this.extractSkillsArray(mandate.mandatorySkills);
     const preferredSkills = this.extractSkillsArray(mandate.preferredSkills);
 
-    // 1. Skills Fit (0 - 40 points)
-    const {
-      skillsScore,
-      matchedSkills,
-      missingSkills,
-      skillsReason,
-    } = this.evaluateSkillsFit(candidateSkills, mandatorySkills, preferredSkills);
-
-    // 2. Experience Fit (0 - 25 points)
     const candidateExp = candidate.experienceYears
       ? Number(candidate.experienceYears)
       : 0;
-    const {
-      experienceScore: rawExperienceScore,
-      minExp,
-      experienceReason: rawExperienceReason,
-    } = this.evaluateExperienceFit(candidateExp, mandate.requiredExperience);
 
-    // 3. Role & Domain Fit (0 - 20 points): match strictly on job title / headline; fall back to summary snippet only when both are absent
+    // 3. Role & Domain Fit (0 - 20 points): match on job title / headline + preferredRoles; fall back to summary snippet only when both are absent
     const primaryRoleContext = [
       candidate.headline,
       candidate.currentDesignation,
@@ -615,39 +625,80 @@ export class AiMatchingService {
     const roleContext =
       primaryRoleContext ||
       String(candidate.resumeSummary || '').trim().slice(0, 160);
-    const { roleScore, roleReason } = this.evaluateRoleDomainFit(
+    const preferredRoles = this.extractSkillsArray(candidate.preferredRoles);
+    const {
+      roleScore,
+      roleReason,
+      preferredRoleMatches,
+      isCrossTrackConflict,
+    } = this.evaluateRoleDomainFit(
       roleContext,
+      preferredRoles,
       mandate.title,
       mandate.department || '',
+      mandate.employmentType,
+      candidateExp,
     );
 
-    // Cap domain-irrelevant experience when both required skills and role title/domain show zero overlap
-    const hasExplicitRoleContext = roleContext.trim().length > 0;
-    const isCompletelyUnrelatedDomain =
-      skillsScore === 0 &&
-      roleScore === 0 &&
-      hasExplicitRoleContext &&
-      mandatorySkills.length > 0;
-    const experienceScore = isCompletelyUnrelatedDomain
-      ? Math.min(rawExperienceScore, 10)
-      : rawExperienceScore;
-    const experienceReason = isCompletelyUnrelatedDomain
-      ? `${rawExperienceReason} Capped due to zero skill or domain overlap with the role.`
-      : rawExperienceReason;
+    // 1. Skills Fit (0 - 40 points)
+    const {
+      skillsScore,
+      matchedSkills,
+      missingSkills,
+      skillsReason,
+    } = this.evaluateSkillsFit(
+      candidateSkills,
+      mandatorySkills,
+      preferredSkills,
+      mandate.description,
+      isCrossTrackConflict,
+    );
+
+    // 2. Experience Fit (0 - 25 points)
+    const effectiveReqExp =
+      mandate.requiredExperience ||
+      (ENTRY_TITLE_PATTERN.test(mandate.title || '') ||
+      /\bintern(?:ship)?\b/i.test(mandate.employmentType || '')
+        ? '0-1 yrs'
+        : undefined);
+    const {
+      experienceScore: rawExperienceScore,
+      minExp,
+      experienceReason: rawExperienceReason,
+    } = this.evaluateExperienceFit(candidateExp, effectiveReqExp);
 
     // 4. Preferences & Logistics (0 - 15 points)
-    const { preferencesScore, preferencesReason } =
-      this.evaluatePreferencesFit(candidate, mandate);
+    const {
+      preferencesScore: rawPreferencesScore,
+      preferencesReason: rawPreferencesReason,
+    } = this.evaluatePreferencesFit(candidate, mandate);
 
-    // Aggregate total clamped to 100 (exact sum of the 4 breakdown dimensions)
-    const rawTotal = skillsScore + experienceScore + roleScore + preferencesScore;
-    const matchScore = Math.min(100, Math.max(0, Math.round(rawTotal)));
+    const gated = this.applyFieldRelevanceGate({
+      skillsFit: skillsScore,
+      experienceFit: rawExperienceScore,
+      roleDomainFit: roleScore,
+      preferencesFit: rawPreferencesScore,
+      reasons: {
+        skillsFit: skillsReason,
+        experienceFit: rawExperienceReason,
+        roleDomainFit: roleReason,
+        preferencesFit: rawPreferencesReason,
+      },
+      mandatorySkillsCount: mandatorySkills.length,
+      isCrossTrackConflict,
+      hasCandidateSignal: Boolean(
+        primaryRoleContext.length > 0 ||
+          roleContext.trim().length > 0 ||
+          candidateSkills.length > 0,
+      ),
+      preferredRoleMatches,
+    });
 
-    // Assign verdict
-    let verdict: MatchVerdict = 'LOW_FIT';
-    if (matchScore >= 80) verdict = 'STRONG_MATCH';
-    else if (matchScore >= 65) verdict = 'GOOD_MATCH';
-    else if (matchScore >= 50) verdict = 'POTENTIAL_MATCH';
+    const experienceScore = gated.experienceFit;
+    const preferencesScore = gated.preferencesFit;
+    const matchScore = gated.matchScore;
+    const verdict = gated.verdict;
+    const relevance = gated.relevance;
 
     // Formulate strengths & gaps
     const strengths: string[] = [];
@@ -701,18 +752,14 @@ export class AiMatchingService {
     return {
       matchScore,
       verdict,
+      relevance,
       scoreBreakdown: {
         skillsFit: skillsScore,
         experienceFit: experienceScore,
         roleDomainFit: roleScore,
         preferencesFit: preferencesScore,
       },
-      breakdownReasons: {
-        skillsFit: skillsReason,
-        experienceFit: experienceReason,
-        roleDomainFit: roleReason,
-        preferencesFit: preferencesReason,
-      },
+      breakdownReasons: gated.reasons,
       matchedSkills,
       missingSkills,
       strengths,
@@ -797,6 +844,9 @@ export class AiMatchingService {
     )
       .slice(0, 10)
       .map((s) => this.sanitizePromptValue(s, 60));
+    const safePreferredRoles = this.extractSkillsArray(candidate.preferredRoles)
+      .slice(0, 8)
+      .map((s) => this.sanitizePromptValue(s, 80));
     const safeCandidateSummary = this.sanitizePromptValue(
       candidate.resumeSummary,
       2000,
@@ -853,6 +903,7 @@ Certifications: ${this.sanitizePromptValue(certificationsSummary, 400)}
 Projects: ${this.sanitizePromptValue(projectsSummary, 900)}
 Location: ${this.sanitizePromptValue(candidate.currentLocation || 'N/A', 120)}
 Preferred Locations: ${JSON.stringify(safePreferredLocations)}
+Preferred Roles: ${JSON.stringify(safePreferredRoles)}
 Work Model: ${this.sanitizePromptValue(candidate.workModel || 'N/A', 60)}
 Notice Period: ${candidate.noticePeriodDays ?? 'N/A'} days
 Expected CTC: ${this.sanitizePromptValue(candidateExpCtc, 60)}
@@ -862,8 +913,8 @@ ${resumeInlinePart ? 'The candidate’s full resume PDF is attached — prioriti
 
 SCORING RUBRIC (anchor every score strictly to its evidence band — avoid middling defaults on clear mismatches):
 - skillsFitScore (0-40): 0 when 0 mandatory or preferred skills match; 1-14 for weak overlap; 15-26 for moderate overlap missing key mandatory skills; 27-34 for strong core match; 35-40 when nearly all or all required skills match.
-- experienceFitScore (0-25): 0-6 if severely underqualified or unrelated domain; 6-12 if heavily overqualified (e.g. 5+ yrs for a 0-1 yr intern) or notable years gap; 18-25 if years and domain depth align cleanly.
-- roleFitScore (0-20): 0-3 if functional track/domain is unrelated (e.g. Software Engineer for Digital Marketing — NEVER give 10/20 when domains do not align); 6-13 if same domain family with major seniority mismatch (e.g. Senior Engineer for Intern); 15-20 if role title, level, and domain align directly.
+- experienceFitScore (0-25): If candidate's career track/field is unrelated to the role, score 0-3 regardless of years (the 6-12 overqualified band applies only within the same or adjacent field); 6-12 if heavily overqualified within the same field (e.g. 5+ yrs for a dev intern); 18-25 if years and domain depth align cleanly.
+- roleFitScore (0-20): 0-3 if functional track/domain is unrelated AND not targeted in Preferred Roles (NEVER give 10/20 when domains do not align); 6-13 if same domain family with major seniority mismatch (e.g. Senior Engineer for Intern); 15-20 if role title, level, and domain align directly.
 - preferencesFitScore (0-15): Start at 15 and deduct:
   * Location & Work Model: Do NOT penalize a city difference when Mandate Work Model is Remote or when Mandate city is in Preferred Locations. Deduct 4-7 pts if Mandate is On-site or Hybrid in a city not matching Current or Preferred Locations, and deduct 2-3 pts if Work Model preference conflicts (e.g. On-site vs Remote/Hybrid).
   * Notice Period: Deduct 2-4 pts if candidate notice exceeds Mandate Notice Period Preference.
@@ -1005,13 +1056,13 @@ Output ONLY valid JSON with this exact schema:
         expandNormalizedSkillKeys(m).some((k) => mandateNormKeys.has(k)),
       );
       if (
-        mandatoryList.length > 0 &&
+        (mandatoryList.length > 0 || baseline.relevance === 'UNRELATED') &&
         baseline.scoreBreakdown.skillsFit === 0 &&
         matchedSkills.length === 0
       ) {
         skillsFit = 0;
       } else if (
-        mandateNormKeys.size > 0 &&
+        (mandateNormKeys.size > 0 || baseline.relevance === 'UNRELATED') &&
         baseline.scoreBreakdown.skillsFit === 0 &&
         !geminiMatchedShareMandate
       ) {
@@ -1023,7 +1074,7 @@ Output ONLY valid JSON with this exact schema:
       );
       if (
         hasRoleTitle &&
-        mandatoryList.length > 0 &&
+        (mandatoryList.length > 0 || baseline.relevance === 'UNRELATED') &&
         baseline.scoreBreakdown.roleDomainFit === 0 &&
         baseline.scoreBreakdown.skillsFit === 0 &&
         !geminiMatchedShareMandate
@@ -1038,17 +1089,6 @@ Output ONLY valid JSON with this exact schema:
         );
       }
 
-      // Always reconcile headline match score to the exact breakdown sum so percentage and meter pts agree
-      const matchScore = Math.min(
-        100,
-        Math.max(0, skillsFit + experienceFit + roleDomainFit + preferencesFit),
-      );
-
-      let verdict: MatchVerdict = 'LOW_FIT';
-      if (matchScore >= 80) verdict = 'STRONG_MATCH';
-      else if (matchScore >= 65) verdict = 'GOOD_MATCH';
-      else if (matchScore >= 50) verdict = 'POTENTIAL_MATCH';
-
       const rawReasons =
         parsed.breakdownReasons && typeof parsed.breakdownReasons === 'object'
           ? parsed.breakdownReasons
@@ -1059,7 +1099,7 @@ Output ONLY valid JSON with this exact schema:
         roleDomainFit: '',
         preferencesFit: '',
       };
-      const breakdownReasons: MatchScoreBreakdownReasons = {
+      const initialReasons: MatchScoreBreakdownReasons = {
         skillsFit:
           this.sanitizeReasonText(rawReasons.skillsFit) || baselineReasons.skillsFit,
         experienceFit:
@@ -1073,16 +1113,44 @@ Output ONLY valid JSON with this exact schema:
           baselineReasons.preferencesFit,
       };
 
+      const candidatePrefRoles = this.extractSkillsArray(candidate.preferredRoles);
+      const { preferredRoleMatches, isCrossTrackConflict } =
+        this.evaluateRoleDomainFit(
+          [candidate.headline, candidate.currentDesignation]
+            .filter(Boolean)
+            .join(' '),
+          candidatePrefRoles,
+          mandate.title,
+          mandate.department || '',
+          mandate.employmentType,
+          candidate.experienceYears,
+        );
+
+      const gated = this.applyFieldRelevanceGate({
+        skillsFit,
+        experienceFit,
+        roleDomainFit,
+        preferencesFit,
+        reasons: initialReasons,
+        mandatorySkillsCount: mandatoryList.length,
+        isCrossTrackConflict,
+        hasCandidateSignal: Boolean(
+          hasRoleTitle || this.extractResumeSkillEvidence(candidate).length > 0,
+        ),
+        preferredRoleMatches,
+      });
+
       return {
-        matchScore,
-        verdict,
+        matchScore: gated.matchScore,
+        verdict: gated.verdict,
+        relevance: gated.relevance,
         scoreBreakdown: {
           skillsFit,
-          experienceFit,
+          experienceFit: gated.experienceFit,
           roleDomainFit,
-          preferencesFit,
+          preferencesFit: gated.preferencesFit,
         },
-        breakdownReasons,
+        breakdownReasons: gated.reasons,
         matchedSkills,
         missingSkills,
         strengths,
@@ -1151,6 +1219,8 @@ Output ONLY valid JSON with this exact schema:
     candidateSkills: string[],
     mandatorySkills: string[],
     preferredSkills: string[],
+    mandateDescription?: string,
+    suppressNeutralBaseline = false,
   ): {
     skillsScore: number;
     matchedSkills: string[];
@@ -1193,9 +1263,37 @@ Output ONLY valid JSON with this exact schema:
     let skillsReason = '';
 
     if (mandatorySkills.length === 0 && preferredSkills.length === 0) {
-      skillsScore = 20;
-      skillsReason =
-        'No mandatory or preferred skills specified on this role (neutral baseline).';
+      const descText = String(mandateDescription || '').trim();
+      if (suppressNeutralBaseline) {
+        return {
+          skillsScore: 0,
+          matchedSkills,
+          missingSkills,
+          skillsReason:
+            'No matching required skills detected for this cross-domain role.',
+        };
+      }
+      if (descText.length >= 20 && candidateSkills.length > 0) {
+        const descMatches = scanDescriptionForCandidateSkills(
+          descText,
+          candidateSkills,
+        );
+        matchedSkills.push(...descMatches);
+        if (descMatches.length > 0) {
+          skillsScore = Math.min(35, 10 + descMatches.length * 7);
+          skillsReason = `Matched ${descMatches.length} skill${descMatches.length === 1 ? '' : 's'} referenced in the job description (${descMatches.slice(0, 3).join(', ')}).`;
+        } else {
+          skillsScore = descText.length >= 80 ? 0 : 20;
+          skillsReason =
+            descText.length >= 80
+              ? 'No candidate skills matched the job description text.'
+              : 'No structured skills listed on this role (neutral baseline).';
+        }
+      } else {
+        skillsScore = 20;
+        skillsReason =
+          'No mandatory or preferred skills specified on this role (neutral baseline).';
+      }
     } else if (mandatorySkills.length > 0 && preferredSkills.length > 0) {
       const mandatoryWeight = (mandatoryMatches / mandatorySkills.length) * 30;
       const preferredWeight = (preferredMatches / preferredSkills.length) * 10;
@@ -1310,64 +1408,182 @@ Output ONLY valid JSON with this exact schema:
 
   private evaluateRoleDomainFit(
     candidateRole: string,
+    preferredRoles: string[],
     mandateTitle: string,
     mandateDept: string,
-  ): { roleScore: number; roleReason: string } {
-    const roleStopwords = new Set([
-      'senior',
-      'junior',
-      'lead',
-      'principal',
-      'staff',
-      'associate',
-      'intern',
-      'trainee',
-      'head',
-      'chief',
-      'and',
-      'for',
-      'the',
-      'with',
-      'from',
-    ]);
-    const tokenize = (text: string) =>
-      Array.from(
-        new Set(
-          text
-            .toLowerCase()
-            .replace(/[^a-z0-9\s]+/g, ' ')
-            .split(/\s+/)
-            .filter((t) => t.length > 2 && !roleStopwords.has(t)),
-        ),
-      );
+    employmentType?: string | null,
+    candidateYears?: unknown,
+  ): {
+    roleScore: number;
+    roleReason: string;
+    preferredRoleMatches: boolean;
+    isCrossTrackConflict: boolean;
+  } {
+    const candBaseTokens = tokenizeRoleText(candidateRole || '');
+    const prefText = preferredRoles.join(' ');
+    const prefBaseTokens = tokenizeRoleText(prefText);
+    const mandateTitleTokens = tokenizeRoleText(mandateTitle || '');
+    const mandateAllTokens = new Set(
+      expandRoleFamilyTokens(tokenizeRoleText(`${mandateTitle} ${mandateDept}`)),
+    );
+    const mandateTitleSet = new Set(expandRoleFamilyTokens(mandateTitleTokens));
 
-    const cTokens = tokenize(candidateRole || '');
-    if (cTokens.length === 0) {
+    if (candBaseTokens.length === 0 && prefBaseTokens.length === 0) {
       return {
         roleScore: 10,
         roleReason:
           'No current role title provided on profile (neutral baseline).',
+        preferredRoleMatches: false,
+        isCrossTrackConflict: false,
       };
     }
 
-    const mTokens = new Set(tokenize(`${mandateTitle} ${mandateDept}`));
-    const matchedTokens = cTokens.filter((token) => mTokens.has(token));
+    // Tech vs non-tech cross-track guard: only override if preferredRoles itself targets the mandate's domain
+    const isCandTech =
+      TECH_TITLE_PATTERN.test(candidateRole) &&
+      !NON_TECH_TITLE_PATTERN.test(candidateRole);
+    const isCandNonTech =
+      NON_TECH_TITLE_PATTERN.test(candidateRole) &&
+      !TECH_TITLE_PATTERN.test(candidateRole);
+    const isMandateNonTech =
+      NON_TECH_TITLE_PATTERN.test(`${mandateTitle} ${mandateDept}`) &&
+      !TECH_TITLE_PATTERN.test(mandateTitle);
+    const isMandateTech =
+      TECH_TITLE_PATTERN.test(mandateTitle) &&
+      !NON_TECH_TITLE_PATTERN.test(mandateTitle);
+    const prefTargetsMandateNonTech =
+      isMandateNonTech && NON_TECH_TITLE_PATTERN.test(prefText);
+    const prefTargetsMandateTech =
+      isMandateTech && TECH_TITLE_PATTERN.test(prefText);
+    const isCrossTrackConflict =
+      (isCandTech && isMandateNonTech && !prefTargetsMandateNonTech) ||
+      (isCandNonTech && isMandateTech && !prefTargetsMandateTech);
 
-    if (matchedTokens.length >= 2) {
+    const prefExpanded = expandRoleFamilyTokens(prefBaseTokens);
+    const preferredRoleMatches =
+      prefExpanded.some((t) => mandateTitleSet.has(t)) && !isCrossTrackConflict;
+
+    if (isCrossTrackConflict) {
       return {
-        roleScore: 20,
-        roleReason: `Strong title and domain alignment (${matchedTokens.slice(0, 3).join(', ')}).`,
+        roleScore: 0,
+        roleReason: `Career track is outside "${mandateTitle}".`,
+        preferredRoleMatches: false,
+        isCrossTrackConflict: true,
       };
     }
-    if (matchedTokens.length === 1) {
-      return {
-        roleScore: 15,
-        roleReason: `Partial title or domain alignment around "${matchedTokens[0]}".`,
-      };
+
+    const candExpanded = Array.from(
+      new Set([...expandRoleFamilyTokens(candBaseTokens), ...prefExpanded]),
+    );
+    const matchedAll = candExpanded.filter((token) =>
+      mandateAllTokens.has(token),
+    );
+    const specMatches = matchedAll.filter(
+      (t) => !GENERIC_ENGINEERING_TOKENS.has(t),
+    );
+    const genericMatches = matchedAll.filter((t) =>
+      GENERIC_ENGINEERING_TOKENS.has(t),
+    );
+
+    let roleScore = 0;
+    let roleReason = `No title or domain overlap with "${mandateTitle}".`;
+
+    if (specMatches.length >= 2) {
+      roleScore = 20;
+      roleReason = `Strong title and domain alignment (${specMatches.slice(0, 3).join(', ')}).`;
+    } else if (specMatches.length === 1) {
+      roleScore = genericMatches.length > 0 ? 20 : 16;
+      roleReason = `Partial title or domain alignment around "${specMatches[0]}".`;
+    } else if (genericMatches.length > 0) {
+      roleScore = 10;
+      roleReason = `General engineering role alignment (${genericMatches[0]}).`;
+    } else if (preferredRoleMatches) {
+      roleScore = 14;
+      roleReason = `Aligns with your target roles for "${mandateTitle}".`;
     }
+
+    // Seniority mismatch guard (e.g. Senior Engineer applying to an Internship unless targeting entry roles)
+    const isMandateEntry =
+      ENTRY_TITLE_PATTERN.test(mandateTitle || '') ||
+      /\bintern(?:ship)?\b/i.test(employmentType || '');
+    const parsedCandYears = parseNumericValue(candidateYears);
+    const isCandSenior =
+      SENIOR_TITLE_PATTERN.test(candidateRole || '') ||
+      (parsedCandYears !== null && parsedCandYears >= 4);
+    const candTargetsEntryRole = ENTRY_TITLE_PATTERN.test(prefText);
+    if (isMandateEntry && isCandSenior && roleScore > 12 && !candTargetsEntryRole) {
+      roleScore = 12;
+      roleReason = `${roleReason} Seniority level exceeds internship/entry scope.`;
+    }
+
     return {
-      roleScore: 0,
-      roleReason: `No title or domain overlap with "${mandateTitle}".`,
+      roleScore,
+      roleReason,
+      preferredRoleMatches,
+      isCrossTrackConflict: false,
+    };
+  }
+
+  /** Caps experience & excludes logistics on both deterministic and Gemini evaluations when field is unrelated. */
+  private applyFieldRelevanceGate(params: {
+    skillsFit: number;
+    experienceFit: number;
+    roleDomainFit: number;
+    preferencesFit: number;
+    reasons: MatchScoreBreakdownReasons;
+    mandatorySkillsCount: number;
+    isCrossTrackConflict?: boolean;
+    hasCandidateSignal: boolean;
+    preferredRoleMatches: boolean;
+  }): {
+    experienceFit: number;
+    preferencesFit: number;
+    matchScore: number;
+    verdict: MatchVerdict;
+    relevance: MatchRelevance;
+    reasons: MatchScoreBreakdownReasons;
+  } {
+    const isUnrelated =
+      params.skillsFit === 0 &&
+      params.roleDomainFit <= 3 &&
+      (params.mandatorySkillsCount > 0 || Boolean(params.isCrossTrackConflict)) &&
+      params.hasCandidateSignal &&
+      !params.preferredRoleMatches;
+
+    let experienceFit = params.experienceFit;
+    let preferencesFit = params.preferencesFit;
+    const reasons: MatchScoreBreakdownReasons = { ...params.reasons };
+
+    if (isUnrelated) {
+      const expCap = Math.min(3, Math.max(0, 5 - params.roleDomainFit));
+      if (experienceFit > expCap) {
+        experienceFit = expCap;
+        reasons.experienceFit =
+          'Experience carries minimal weight because your background is in an unrelated field.';
+      }
+      preferencesFit = 0;
+      reasons.preferencesFit =
+        'Logistics and notice are not counted because core skills and role track belong to a different field.';
+    }
+
+    const matchScore = Math.min(
+      100,
+      Math.max(0, params.skillsFit + experienceFit + params.roleDomainFit + preferencesFit),
+    );
+    let verdict: MatchVerdict = 'LOW_FIT';
+    if (!isUnrelated) {
+      if (matchScore >= 80) verdict = 'STRONG_MATCH';
+      else if (matchScore >= 65) verdict = 'GOOD_MATCH';
+      else if (matchScore >= 50) verdict = 'POTENTIAL_MATCH';
+    }
+
+    return {
+      experienceFit,
+      preferencesFit,
+      matchScore,
+      verdict,
+      relevance: isUnrelated ? 'UNRELATED' : 'RELATED',
+      reasons,
     };
   }
 

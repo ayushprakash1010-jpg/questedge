@@ -400,9 +400,11 @@ describe('AiMatchingService', () => {
         marketingInternMandate,
       );
 
+      expect(lowResult.relevance).toBe('UNRELATED');
       expect(lowResult.scoreBreakdown.skillsFit).toBe(0);
       expect(lowResult.scoreBreakdown.roleDomainFit).toBe(0);
-      expect(lowResult.scoreBreakdown.experienceFit).toBeLessThanOrEqual(10);
+      expect(lowResult.scoreBreakdown.experienceFit).toBeLessThanOrEqual(3);
+      expect(lowResult.scoreBreakdown.preferencesFit).toBe(0);
       expect(lowResult.matchedSkills).toEqual([]);
       expect(lowResult.verdict).toBe('LOW_FIT');
       const breakdownSum =
@@ -411,8 +413,11 @@ describe('AiMatchingService', () => {
         lowResult.scoreBreakdown.roleDomainFit +
         lowResult.scoreBreakdown.preferencesFit;
       expect(lowResult.matchScore).toBe(breakdownSum);
+      expect(lowResult.matchScore).toBeLessThanOrEqual(5);
       expect(lowResult.breakdownReasons?.skillsFit).toMatch(/0 of 3 mandatory/i);
-      expect(lowResult.breakdownReasons?.roleDomainFit).toMatch(/No title or domain overlap/i);
+      expect(lowResult.breakdownReasons?.roleDomainFit).toMatch(
+        /career track is outside|no title or domain overlap/i,
+      );
       expect(lowResult.breakdownReasons?.experienceFit.length).toBeGreaterThan(10);
       expect(lowResult.breakdownReasons?.preferencesFit.length).toBeGreaterThan(10);
 
@@ -446,32 +451,57 @@ describe('AiMatchingService', () => {
       );
     });
 
-    it('preserves explicit zero scores from Gemini, reconciles headline score with breakdown sum, and maps breakdownReasons', async () => {
+    it('applies field-relevance gate to unrelated Gemini scores and preserves zero scores when related', async () => {
       const genai = require('@google/genai');
-      const generateContentMock = jest.fn().mockResolvedValue({
-        text: JSON.stringify({
-          semanticScore: 55, // deliberately inconsistent with subscores summing to 15
-          skillsFitScore: 0,
-          experienceFitScore: 10,
-          roleFitScore: 0,
-          preferencesFitScore: 5,
-          breakdownReasons: {
-            skillsFit: 'None of the required digital marketing skills are present.',
-            experienceFit: '5 years in frontend is overqualified and unrelated to an intern marketing role.',
-            roleDomainFit: 'Frontend engineering does not overlap with digital marketing.',
-            preferencesFit: 'Remote work aligns, though location and intern stipend expectations are unverified.',
-          },
-          matchedSkills: [],
-          missingSkills: [
-            'Performance Marketing',
-            'Social Media Marketing',
-            'Content Marketing',
-          ],
-          strengths: ['5 years software engineering experience'],
-          gaps: ['Lacks required marketing skills'],
-          summary: 'Low alignment between frontend engineering background and digital marketing intern role.',
-        }),
-      });
+      const generateContentMock = jest
+        .fn()
+        .mockResolvedValueOnce({
+          text: JSON.stringify({
+            semanticScore: 55, // deliberately inconsistent with subscores
+            skillsFitScore: 0,
+            experienceFitScore: 10,
+            roleFitScore: 0,
+            preferencesFitScore: 5,
+            breakdownReasons: {
+              skillsFit: 'None of the required digital marketing skills are present.',
+              experienceFit:
+                '5 years in frontend is overqualified and unrelated to an intern marketing role.',
+              roleDomainFit: 'Frontend engineering does not overlap with digital marketing.',
+              preferencesFit:
+                'Remote work aligns, though location and intern stipend expectations are unverified.',
+            },
+            matchedSkills: [],
+            missingSkills: [
+              'Performance Marketing',
+              'Social Media Marketing',
+              'Content Marketing',
+            ],
+            strengths: ['5 years software engineering experience'],
+            gaps: ['Lacks required marketing skills'],
+            summary:
+              'Low alignment between frontend engineering background and digital marketing intern role.',
+          }),
+        })
+        .mockResolvedValueOnce({
+          text: JSON.stringify({
+            semanticScore: 55, // deliberately inconsistent with 0 + 10 + 15 + 5 = 30
+            skillsFitScore: 0,
+            experienceFitScore: 10,
+            roleFitScore: 15,
+            preferencesFitScore: 5,
+            breakdownReasons: {
+              skillsFit: 'None of the required Angular skills were detected.',
+              experienceFit: '5 years of engineering experience aligns.',
+              roleDomainFit: 'Frontend role aligns closely with candidate profile.',
+              preferencesFit: 'Remote work aligns.',
+            },
+            matchedSkills: [],
+            missingSkills: ['Angular'],
+            strengths: ['Frontend engineering experience'],
+            gaps: ['Lacks Angular'],
+            summary: 'Role aligns despite missing Angular.',
+          }),
+        });
       const genaiSpy = jest
         .spyOn(genai, 'GoogleGenAI')
         .mockImplementation(() => ({
@@ -488,7 +518,7 @@ describe('AiMatchingService', () => {
           } as any,
         );
 
-        const result = await svc.evaluateCandidateAgainstMandate(
+        const unrelatedResult = await svc.evaluateCandidateAgainstMandate(
           {
             id: 'cand-zero-test',
             name: 'Kavita Patel',
@@ -519,18 +549,51 @@ describe('AiMatchingService', () => {
         expect(promptSent).toContain('Expected CTC: INR 3400000');
         expect(promptSent).toContain('SCORING RUBRIC');
 
-        expect(result.isAiGenerated).toBe(true);
-        expect(result.scoreBreakdown.skillsFit).toBe(0);
-        expect(result.scoreBreakdown.roleDomainFit).toBe(0);
-        expect(result.scoreBreakdown.experienceFit).toBe(10);
-        expect(result.scoreBreakdown.preferencesFit).toBe(5);
-        // Must reconcile semanticScore (55) down to exact breakdown sum (15)
-        expect(result.matchScore).toBe(15);
-        expect(result.verdict).toBe('LOW_FIT');
-        expect(result.matchedSkills).toEqual([]);
-        expect(result.breakdownReasons?.skillsFit).toBe(
+        expect(unrelatedResult.isAiGenerated).toBe(true);
+        expect(unrelatedResult.relevance).toBe('UNRELATED');
+        expect(unrelatedResult.scoreBreakdown.skillsFit).toBe(0);
+        expect(unrelatedResult.scoreBreakdown.roleDomainFit).toBe(0);
+        expect(unrelatedResult.scoreBreakdown.experienceFit).toBe(3);
+        expect(unrelatedResult.scoreBreakdown.preferencesFit).toBe(0);
+        expect(unrelatedResult.matchScore).toBe(3);
+        expect(unrelatedResult.verdict).toBe('LOW_FIT');
+        expect(unrelatedResult.matchedSkills).toEqual([]);
+        expect(unrelatedResult.breakdownReasons?.skillsFit).toBe(
           'None of the required digital marketing skills are present.',
         );
+
+        const relatedZeroSkillsResult = await svc.evaluateCandidateAgainstMandate(
+          {
+            id: 'cand-zero-test-related',
+            name: 'Kavita Patel',
+            headline: 'Senior Frontend Engineer',
+            experienceYears: 5,
+            skills: ['React', 'TypeScript'],
+            preferredRoles: ['Frontend Developer'],
+            updatedAt: new Date('2026-04-01'),
+          },
+          {
+            id: 'mandate-zero-test-related',
+            title: 'Frontend Developer',
+            department: 'Engineering',
+            requiredExperience: '3-6 yrs',
+            mandatorySkills: ['Angular'],
+            preferredSkills: [],
+            workModel: 'Remote',
+            updatedAt: new Date('2026-04-01'),
+          },
+        );
+
+        const relatedPromptSent =
+          generateContentMock.mock.calls[1]?.[0]?.contents?.[0]?.parts?.[0]?.text || '';
+        expect(relatedPromptSent).toContain('Preferred Roles: ["Frontend Developer"]');
+        expect(relatedZeroSkillsResult.relevance).toBe('RELATED');
+        expect(relatedZeroSkillsResult.scoreBreakdown.skillsFit).toBe(0);
+        expect(relatedZeroSkillsResult.scoreBreakdown.experienceFit).toBe(10);
+        expect(relatedZeroSkillsResult.scoreBreakdown.roleDomainFit).toBe(15);
+        expect(relatedZeroSkillsResult.scoreBreakdown.preferencesFit).toBe(5);
+        // Must reconcile semanticScore (55) down to exact breakdown sum (30)
+        expect(relatedZeroSkillsResult.matchScore).toBe(30);
       } finally {
         genaiSpy.mockRestore();
       }
@@ -551,10 +614,10 @@ describe('AiMatchingService', () => {
 
       const mumbaiRemote = {
         id: 'mandate-mum-remote',
-        title: 'Digital Marketing - Intern',
-        department: 'Marketing',
+        title: 'Software Developer Intern',
+        department: 'Engineering',
         requiredExperience: '0-1 yrs',
-        mandatorySkills: ['Performance Marketing'],
+        mandatorySkills: ['React'],
         preferredSkills: [],
         workModel: 'Remote',
         location: 'Mumbai',
@@ -781,12 +844,29 @@ describe('AiMatchingService', () => {
         updatedAt: new Date('2026-06-04'),
       };
 
-      const bangaloreMandate = {
-        id: 'mand-blr-alias',
+      const pmMandate = {
+        id: 'mand-blr-pm-scope',
         title: 'Product Manager',
         department: 'Product',
         requiredExperience: '0.5-1 years',
         mandatorySkills: ['Product Strategy'],
+        preferredSkills: [],
+        location: 'Bangalore',
+        workModel: 'On-site',
+        updatedAt: new Date('2026-06-04'),
+      };
+
+      const pmRes = await service.evaluateCandidateAgainstMandate(cand, pmMandate);
+      // resumeSummary "Product-focused" must NOT give 15/20 Role Fit for Product Manager
+      expect(pmRes.scoreBreakdown.roleDomainFit).toBe(0);
+      expect(pmRes.relevance).toBe('UNRELATED');
+
+      const bangaloreMandate = {
+        id: 'mand-blr-alias',
+        title: 'Frontend Developer Intern',
+        department: 'Engineering',
+        requiredExperience: '0.5-1 years',
+        mandatorySkills: ['React'],
         preferredSkills: [],
         location: 'Bangalore',
         workModel: 'On-site',
@@ -797,8 +877,6 @@ describe('AiMatchingService', () => {
       };
 
       const res = await service.evaluateCandidateAgainstMandate(cand, bangaloreMandate);
-      // resumeSummary "Product-focused" must NOT give 15/20 Role Fit for Product Manager
-      expect(res.scoreBreakdown.roleDomainFit).toBe(0);
       // 4 yrs vs 0.5-1 years must trigger overqualification (<= 10)
       expect(res.scoreBreakdown.experienceFit).toBeLessThanOrEqual(10);
       // Bengaluru == Bangalore (5), ON_SITE == On-site, 45d meets 60d pref (5), 34 LPA > 3 LPA (1) => 11 pts
@@ -927,6 +1005,515 @@ describe('AiMatchingService', () => {
         expect(capRes.scoreBreakdown.skillsFit).toBeLessThanOrEqual(14);
         expect(capRes.scoreBreakdown.roleDomainFit).toBeLessThanOrEqual(3);
       } finally {
+        genaiSpy.mockRestore();
+      }
+    });
+
+    it('Phase 1: drops unrelated domain deterministic scores to <= 5% while protecting career switchers and related role families', async () => {
+      const kavita = {
+        id: 'cand-p1-gate',
+        name: 'Kavita Patel',
+        headline: 'Senior Frontend Engineer',
+        experienceYears: 5,
+        skills: ['React', 'TypeScript'],
+        workModel: 'Remote',
+        updatedAt: new Date('2026-07-01'),
+      };
+      const dmIntern = {
+        id: 'mandate-p1-dm',
+        title: 'Digital Marketing - Intern',
+        department: 'Marketing',
+        requiredExperience: '0-1 yrs',
+        mandatorySkills: ['Performance Marketing', 'Social Media Marketing'],
+        preferredSkills: [],
+        workModel: 'Remote',
+        updatedAt: new Date('2026-07-01'),
+      };
+
+      const unrelated = await service.evaluateCandidateAgainstMandate(kavita, dmIntern);
+      expect(unrelated.relevance).toBe('UNRELATED');
+      expect(unrelated.scoreBreakdown.skillsFit).toBe(0);
+      expect(unrelated.scoreBreakdown.roleDomainFit).toBe(0);
+      expect(unrelated.scoreBreakdown.experienceFit).toBeLessThanOrEqual(3);
+      expect(unrelated.scoreBreakdown.preferencesFit).toBe(0);
+      expect(unrelated.matchScore).toBe(
+        unrelated.scoreBreakdown.skillsFit +
+          unrelated.scoreBreakdown.experienceFit +
+          unrelated.scoreBreakdown.roleDomainFit +
+          unrelated.scoreBreakdown.preferencesFit,
+      );
+      expect(unrelated.matchScore).toBeLessThanOrEqual(5);
+
+      const switcher = await service.evaluateCandidateAgainstMandate(
+        {
+          ...kavita,
+          id: 'cand-p1-switcher',
+          preferredRoles: ['Digital Marketing'],
+        },
+        dmIntern,
+      );
+      expect(switcher.relevance).toBe('RELATED');
+      expect(switcher.scoreBreakdown.roleDomainFit).toBeGreaterThan(0);
+      expect(switcher.scoreBreakdown.preferencesFit).toBeGreaterThan(0);
+
+      const roleFamilyRes = await service.evaluateCandidateAgainstMandate(
+        {
+          id: 'cand-p1-family',
+          name: 'Arjun Mehta',
+          headline: 'Software Engineer',
+          experienceYears: 3,
+          skills: ['Go'],
+          workModel: 'Remote',
+          updatedAt: new Date('2026-07-01'),
+        },
+        {
+          id: 'mandate-p1-backend',
+          title: 'Backend Developer',
+          department: 'Engineering',
+          requiredExperience: '2-5 yrs',
+          mandatorySkills: ['Rust'],
+          preferredSkills: [],
+          workModel: 'Remote',
+          updatedAt: new Date('2026-07-01'),
+        },
+      );
+      expect(roleFamilyRes.scoreBreakdown.roleDomainFit).toBeGreaterThanOrEqual(10);
+      expect(roleFamilyRes.relevance).toBe('RELATED');
+      expect(roleFamilyRes.matchScore).toBeGreaterThan(15);
+
+      const aiMlRes = await service.evaluateCandidateAgainstMandate(
+        {
+          id: 'cand-p1-aiml',
+          name: 'Neha Rao',
+          headline: 'AI Engineer',
+          experienceYears: 4,
+          skills: ['Python'],
+          updatedAt: new Date('2026-07-01'),
+        },
+        {
+          id: 'mandate-p1-mldev',
+          title: 'Machine Learning Developer',
+          department: 'AI',
+          requiredExperience: '2-5 yrs',
+          mandatorySkills: ['PyTorch'],
+          preferredSkills: [],
+          updatedAt: new Date('2026-07-01'),
+        },
+      );
+      expect(aiMlRes.scoreBreakdown.roleDomainFit).toBeGreaterThanOrEqual(15);
+    });
+
+    it('Phase 1: handles Senior->Intern cap, employmentType Internship fallback, certification tech extraction, empty-skill JD scan, and skips Gemini batch calls for UNRELATED jobs', async () => {
+      const seniorVsIntern = await service.evaluateCandidateAgainstMandate(
+        {
+          id: 'cand-p1-senior-intern',
+          name: 'Kavita Patel',
+          headline: 'Senior Frontend Engineer',
+          experienceYears: 5,
+          skills: ['React'],
+          certifications: ['AWS Certified Developer'],
+          updatedAt: new Date('2026-07-02'),
+        },
+        {
+          id: 'mandate-p1-intern',
+          title: 'Frontend Developer Intern',
+          department: 'Engineering',
+          employmentType: 'Internship',
+          requiredExperience: null,
+          mandatorySkills: [],
+          preferredSkills: [],
+          description:
+            'Build web UI with React and deploy cloud services on AWS.',
+          updatedAt: new Date('2026-07-02'),
+        },
+      );
+
+      expect(seniorVsIntern.scoreBreakdown.roleDomainFit).toBeLessThanOrEqual(12);
+      expect(seniorVsIntern.matchedSkills).toEqual(
+        expect.arrayContaining(['React', 'AWS']),
+      );
+      expect(seniorVsIntern.scoreBreakdown.experienceFit).toBeLessThanOrEqual(12);
+
+      const genai = require('@google/genai');
+      const generateContentMock = jest.fn().mockResolvedValue({
+        text: JSON.stringify({
+          semanticScore: 82,
+          skillsFitScore: 36,
+          experienceFitScore: 22,
+          roleFitScore: 14,
+          preferencesFitScore: 10,
+          matchedSkills: ['React'],
+          missingSkills: [],
+          strengths: ['Strong React fit'],
+          gaps: [],
+          summary: 'Strong frontend match.',
+        }),
+      });
+      const genaiSpy = jest
+        .spyOn(genai, 'GoogleGenAI')
+        .mockImplementation(() => ({
+          models: { generateContent: generateContentMock },
+        }));
+
+      const origFindUnique = prisma.candidateProfile?.findUnique;
+      const origFindMany = prisma.mandate?.findMany;
+      try {
+        prisma.candidateProfile = {
+          ...(prisma.candidateProfile || {}),
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'cand-p1-batch',
+            userId: 'user-p1-batch',
+            headline: 'Senior Frontend Engineer',
+            experienceYears: 5,
+            skills: ['React', 'TypeScript'],
+            workModel: 'Remote',
+            updatedAt: new Date('2026-07-02'),
+            user: { name: 'Kavita Patel', email: 'kavita@example.com' },
+          }),
+        };
+        prisma.mandate = {
+          ...(prisma.mandate || {}),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'mandate-p1-batch-rel',
+              title: 'Frontend Engineer',
+              department: 'Engineering',
+              requiredExperience: '3-6 yrs',
+              mandatorySkills: ['React'],
+              preferredSkills: [],
+              workModel: 'Remote',
+              status: 'ACTIVE',
+              updatedAt: new Date('2026-07-02'),
+            },
+            {
+              id: 'mandate-p1-batch-unrel',
+              title: 'Digital Marketing - Intern',
+              department: 'Marketing',
+              requiredExperience: '0-1 yrs',
+              mandatorySkills: ['Performance Marketing', 'SEO'],
+              preferredSkills: [],
+              workModel: 'Remote',
+              status: 'ACTIVE',
+              updatedAt: new Date('2026-07-02'),
+            },
+          ]),
+        };
+
+        const batchSvc = new AiMatchingService(
+          prisma,
+          {
+            get: jest.fn((key: string) =>
+              key === 'GEMINI_API_KEY' ? 'test-key' : undefined,
+            ),
+          } as any,
+        );
+
+        const recs = await batchSvc.getRecommendationsForCandidate('user-p1-batch', 10);
+
+        expect(generateContentMock).toHaveBeenCalledTimes(1);
+        const relItem = recs.find((r) => r.mandate.id === 'mandate-p1-batch-rel');
+        const unrelItem = recs.find(
+          (r) => r.mandate.id === 'mandate-p1-batch-unrel',
+        );
+        expect(relItem?.match.isAiGenerated).toBe(true);
+        expect(unrelItem?.match.relevance).toBe('UNRELATED');
+        expect(unrelItem?.match.isAiGenerated).toBe(false);
+        expect(unrelItem?.match.matchScore).toBeLessThanOrEqual(5);
+      } finally {
+        if (origFindUnique && prisma.candidateProfile) {
+          prisma.candidateProfile.findUnique = origFindUnique;
+        }
+        if (origFindMany && prisma.mandate) {
+          prisma.mandate.findMany = origFindMany;
+        }
+        genaiSpy.mockRestore();
+      }
+    });
+
+    it('Audit B1-B3 & S1-S5: hardens cross-track preferredRoles, Senior->Intern cap, Gemini <=5% total cap, Internal Tools vs Intern, prose scan, empty-skill marketing, and fallback counter', async () => {
+      // B1: shared "product" token in preferredRoles must NOT unlock Product Marketing Manager
+      const b1Det = await service.evaluateCandidateAgainstMandate(
+        {
+          id: 'cand-audit-b1',
+          name: 'Kavita Patel',
+          headline: 'Senior Frontend Engineer',
+          experienceYears: 5,
+          skills: ['React', 'TypeScript'],
+          preferredRoles: ['Product Engineer'],
+          workModel: 'Hybrid',
+          updatedAt: new Date('2026-08-01'),
+        },
+        {
+          id: 'mandate-audit-pmm',
+          title: 'Product Marketing Manager',
+          department: 'Marketing',
+          requiredExperience: '3-6 yrs',
+          mandatorySkills: ['Go-to-market', 'Positioning'],
+          preferredSkills: [],
+          workModel: 'Hybrid',
+          updatedAt: new Date('2026-08-01'),
+        },
+      );
+      expect(b1Det.relevance).toBe('UNRELATED');
+      expect(b1Det.scoreBreakdown.roleDomainFit).toBe(0);
+      expect(b1Det.matchScore).toBeLessThanOrEqual(5);
+
+      // B2: Senior candidate listing own field still gets Senior->Intern role cap <= 12
+      const b2OwnField = await service.evaluateCandidateAgainstMandate(
+        {
+          id: 'cand-audit-b2',
+          name: 'Kavita Patel',
+          headline: 'Senior Frontend Engineer',
+          experienceYears: 5,
+          skills: ['React', 'JavaScript'],
+          preferredRoles: ['Frontend Engineer'],
+          updatedAt: new Date('2026-08-01'),
+        },
+        {
+          id: 'mandate-audit-fe-intern',
+          title: 'Frontend Developer Intern',
+          department: 'Engineering',
+          mandatorySkills: ['React', 'JavaScript'],
+          preferredSkills: [],
+          updatedAt: new Date('2026-08-01'),
+        },
+      );
+      expect(b2OwnField.scoreBreakdown.roleDomainFit).toBeLessThanOrEqual(12);
+
+      // S1: "Internal Tools Engineer" must NOT trigger /\bintern/ internship 0-1 yrs fallback
+      const s1InternalTools = await service.evaluateCandidateAgainstMandate(
+        {
+          id: 'cand-audit-s1',
+          name: 'Arjun',
+          headline: 'Senior Software Engineer',
+          experienceYears: 8,
+          skills: ['React', 'Node.js'],
+          updatedAt: new Date('2026-08-01'),
+        },
+        {
+          id: 'mandate-audit-internal',
+          title: 'Internal Tools Engineer',
+          department: 'Engineering',
+          mandatorySkills: ['React', 'Node.js'],
+          preferredSkills: [],
+          updatedAt: new Date('2026-08-01'),
+        },
+      );
+      expect(s1InternalTools.scoreBreakdown.experienceFit).toBeGreaterThanOrEqual(
+        20,
+      );
+
+      // S2: Lowercase English prose ("go live", "react quickly") must NOT match ambiguous Go/React skills,
+      // while capitalized tech mentions still match even if stored lowercase in candidate skills
+      const { scanDescriptionForCandidateSkills } = require('./ai-matching.helpers');
+      expect(
+        scanDescriptionForCandidateSkills(
+          'Our team will go live next quarter and react quickly to feedback.',
+          ['Go', 'React', 'Next.js'],
+        ),
+      ).toEqual([]);
+      expect(
+        scanDescriptionForCandidateSkills(
+          'We build our UI with React and TypeScript across products.',
+          ['react', 'typescript'],
+        ),
+      ).toEqual(['react', 'typescript']);
+
+      // S3: Empty mandatory/preferred skills on cross-track Marketing Intern must still gate to <= 3% UNRELATED
+      const s3EmptySkills = await service.evaluateCandidateAgainstMandate(
+        {
+          id: 'cand-audit-s3',
+          name: 'Kavita Patel',
+          headline: 'Senior Frontend Engineer',
+          experienceYears: 5,
+          skills: ['React', 'TypeScript'],
+          updatedAt: new Date('2026-08-01'),
+        },
+        {
+          id: 'mandate-audit-empty-dm',
+          title: 'Digital Marketing - Intern',
+          department: 'Marketing',
+          mandatorySkills: [],
+          preferredSkills: [],
+          description: '',
+          updatedAt: new Date('2026-08-01'),
+        },
+      );
+      expect(s3EmptySkills.relevance).toBe('UNRELATED');
+      expect(s3EmptySkills.scoreBreakdown.skillsFit).toBe(0);
+      expect(s3EmptySkills.matchScore).toBeLessThanOrEqual(5);
+
+      // B3 + S5: Gemini returning roleFitScore: 3 keeps matchScore <= 5, and skipped UNRELATED mandates do not block Gemini for later chunks
+      const genai = require('@google/genai');
+      const generateContentMock = jest
+        .fn()
+        .mockResolvedValueOnce({
+          text: JSON.stringify({
+            semanticScore: 30,
+            skillsFitScore: 0,
+            experienceFitScore: 12,
+            roleFitScore: 3,
+            preferencesFitScore: 15,
+            matchedSkills: [],
+            missingSkills: ['Performance Marketing'],
+            strengths: ['Engineering'],
+            gaps: ['Marketing'],
+            summary: 'Unrelated.',
+          }),
+        })
+        .mockResolvedValue({
+          text: JSON.stringify({
+            semanticScore: 84,
+            skillsFitScore: 36,
+            experienceFitScore: 22,
+            roleFitScore: 16,
+            preferencesFitScore: 10,
+            matchedSkills: ['React'],
+            missingSkills: [],
+            strengths: ['Strong fit'],
+            gaps: [],
+            summary: 'Good match.',
+          }),
+        });
+      const genaiSpy = jest
+        .spyOn(genai, 'GoogleGenAI')
+        .mockImplementation(() => ({
+          models: { generateContent: generateContentMock },
+        }));
+
+      const origFindUnique = prisma.candidateProfile?.findUnique;
+      const origFindMany = prisma.mandate?.findMany;
+      try {
+        const gSvc = new AiMatchingService(
+          prisma,
+          {
+            get: jest.fn((key: string) =>
+              key === 'GEMINI_API_KEY' ? 'test-key' : undefined,
+            ),
+          } as any,
+        );
+
+        const b3Res = await gSvc.evaluateCandidateAgainstMandate(
+          {
+            id: 'cand-audit-b3',
+            name: 'Kavita Patel',
+            headline: 'Senior Frontend Engineer',
+            experienceYears: 5,
+            skills: ['React'],
+            updatedAt: new Date('2026-08-01'),
+          },
+          {
+            id: 'mandate-audit-b3',
+            title: 'Digital Marketing - Intern',
+            department: 'Marketing',
+            requiredExperience: '0-1 yrs',
+            mandatorySkills: ['Performance Marketing'],
+            preferredSkills: [],
+            updatedAt: new Date('2026-08-01'),
+          },
+        );
+        expect(b3Res.relevance).toBe('UNRELATED');
+        expect(b3Res.scoreBreakdown.experienceFit).toBe(2);
+        expect(b3Res.scoreBreakdown.roleDomainFit).toBe(3);
+        expect(b3Res.scoreBreakdown.preferencesFit).toBe(0);
+        expect(b3Res.matchScore).toBe(5);
+
+        // Gemini S3: empty-skill cross-track Marketing Intern keeps UNRELATED gating <= 5%
+        generateContentMock.mockResolvedValueOnce({
+          text: JSON.stringify({
+            semanticScore: 40,
+            skillsFitScore: 10,
+            experienceFitScore: 12,
+            roleFitScore: 3,
+            preferencesFitScore: 15,
+            matchedSkills: [],
+            missingSkills: [],
+            strengths: ['Engineering'],
+            gaps: ['Marketing'],
+            summary: 'Unrelated.',
+          }),
+        });
+        const s3GeminiEmpty = await gSvc.evaluateCandidateAgainstMandate(
+          {
+            id: 'cand-audit-s3-gem',
+            name: 'Kavita Patel',
+            headline: 'Senior Frontend Engineer',
+            experienceYears: 5,
+            skills: ['React'],
+            updatedAt: new Date('2026-08-01'),
+          },
+          {
+            id: 'mandate-audit-s3-gem',
+            title: 'Digital Marketing - Intern',
+            department: 'Marketing',
+            mandatorySkills: [],
+            preferredSkills: [],
+            updatedAt: new Date('2026-08-01'),
+          },
+        );
+        expect(s3GeminiEmpty.relevance).toBe('UNRELATED');
+        expect(s3GeminiEmpty.scoreBreakdown.skillsFit).toBe(0);
+        expect(s3GeminiEmpty.scoreBreakdown.preferencesFit).toBe(0);
+        expect(s3GeminiEmpty.matchScore).toBeLessThanOrEqual(5);
+
+        // S5: 2 unrelated + 1 related => skipped unrelated must NOT trip consecutiveAiFallbacks >= 2
+        prisma.candidateProfile = {
+          ...(prisma.candidateProfile || {}),
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'cand-audit-s5',
+            userId: 'user-audit-s5',
+            headline: 'Frontend Engineer',
+            experienceYears: 1,
+            skills: [],
+            preferredRoles: [],
+            updatedAt: new Date('2026-08-01'),
+            user: { name: 'Asha', email: 'asha@example.com' },
+          }),
+        };
+        prisma.mandate = {
+          ...(prisma.mandate || {}),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'm-u1',
+              title: 'Digital Marketing - Intern',
+              department: 'Marketing',
+              mandatorySkills: [],
+              preferredSkills: [],
+              status: 'ACTIVE',
+              updatedAt: new Date('2026-08-01'),
+            },
+            {
+              id: 'm-u2',
+              title: 'Sales Representative',
+              department: 'Sales',
+              mandatorySkills: [],
+              preferredSkills: [],
+              status: 'ACTIVE',
+              updatedAt: new Date('2026-08-01'),
+            },
+            {
+              id: 'm-rel-low-det',
+              title: 'Frontend Developer',
+              department: 'Engineering',
+              mandatorySkills: ['TypeScript'],
+              preferredSkills: [],
+              requiredExperience: '1-3 yrs',
+              status: 'ACTIVE',
+              updatedAt: new Date('2026-08-01'),
+            },
+          ]),
+        };
+
+        const recs = await gSvc.getRecommendationsForCandidate('user-audit-s5', 10);
+        const relRec = recs.find((r) => r.mandate.id === 'm-rel-low-det');
+        expect(relRec?.match.isAiGenerated).toBe(true);
+      } finally {
+        if (origFindUnique && prisma.candidateProfile) {
+          prisma.candidateProfile.findUnique = origFindUnique;
+        }
+        if (origFindMany && prisma.mandate) {
+          prisma.mandate.findMany = origFindMany;
+        }
         genaiSpy.mockRestore();
       }
     });

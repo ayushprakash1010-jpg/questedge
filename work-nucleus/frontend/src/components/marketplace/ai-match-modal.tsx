@@ -104,6 +104,9 @@ function getBreakdownReason(
         : `Matched ${matchedSkills.length} skill${matchedSkills.length === 1 ? "" : "s"} (${matchedSample}); all listed requirements covered.`;
     }
     case "experienceFit": {
+      if (match.relevance === "UNRELATED") {
+        return `Experience carries minimal weight (${scoreBreakdown.experienceFit}/25 pts) because your background is in an unrelated field.`;
+      }
       const reqExp = formatRequiredExperience(mandate.requiredExperience);
       return `Assesses years and relevance of experience against ${reqExp ? `${reqExp} required` : "role seniority"} (${scoreBreakdown.experienceFit}/25 pts).`;
     }
@@ -117,6 +120,9 @@ function getBreakdownReason(
       return `Partial or baseline role alignment with "${mandate.title}" (${scoreBreakdown.roleDomainFit}/20 pts).`;
     }
     case "preferencesFit": {
+      if (match.relevance === "UNRELATED" && scoreBreakdown.preferencesFit === 0) {
+        return "Logistics and notice are not counted because core skills and role track belong to a different field.";
+      }
       return `Compares work model (${mandate.workModel || "Flexible"}), location (${mandate.location || "Any"}), notice period, and compensation (${scoreBreakdown.preferencesFit}/15 pts).`;
     }
   }
@@ -216,8 +222,17 @@ export function AiMatchModal({
 
   const score = match?.matchScore ?? 0;
   const verdict = match?.verdict ?? "POTENTIAL_MATCH";
+  const isUnrelatedField = match?.relevance === "UNRELATED";
 
   const getVerdictBadge = () => {
+    if (isUnrelatedField) {
+      return {
+        label: "Different Field",
+        gradient: "from-slate-500 to-slate-700",
+        bg: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700",
+        barBg: "bg-slate-400",
+      };
+    }
     switch (verdict) {
       case "STRONG_MATCH":
         return {
@@ -393,6 +408,11 @@ export function AiMatchModal({
                   <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                     {match.aiSummary}
                   </p>
+                  {isUnrelatedField && (
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Outside your current career track — experience is weighted minimally and logistics are not counted unless you add this role to your target preferences.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -400,7 +420,7 @@ export function AiMatchModal({
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Competency Fit Breakdown
+                    Match Breakdown
                   </h3>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     Hover or tap info for scoring reason
@@ -410,6 +430,8 @@ export function AiMatchModal({
                   {BREAKDOWN_DIMENSIONS.map(({ key, label, max, barClass }) => {
                     const rawValue = match.scoreBreakdown[key];
                     const value = Math.min(max, Math.max(0, Number(rawValue) || 0));
+                    const isLogisticsNotCounted =
+                      isUnrelatedField && key === "preferencesFit" && value === 0;
                     const widthPct = Math.min(100, Math.max(0, (value / max) * 100));
                     const reason = getBreakdownReason(key, match, mandate);
                     const isTooltipOpen = activeTooltip?.key === key;
@@ -443,7 +465,11 @@ export function AiMatchModal({
                             </span>
                             <button
                               type="button"
-                              aria-label={`Why ${label} scored ${value} out of ${max}`}
+                              aria-label={
+                                isLogisticsNotCounted
+                                  ? `Why ${label} is not counted`
+                                  : `Why ${label} scored ${value} out of ${max}`
+                              }
                               aria-describedby={tooltipId}
                               onPointerEnter={(e) => {
                                 if (e.pointerType === "mouse") openHoverTip();
@@ -478,7 +504,13 @@ export function AiMatchModal({
                             </button>
                           </div>
                           <span className="font-bold text-slate-900 dark:text-slate-100 shrink-0">
-                            {value} / {max} pts
+                            {isLogisticsNotCounted ? (
+                              <span className="text-slate-500 dark:text-slate-400 font-semibold">
+                                Not counted
+                              </span>
+                            ) : (
+                              `${value} / ${max} pts`
+                            )}
                           </span>
                         </div>
                         <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
