@@ -3,6 +3,7 @@ import {
   IsOptional,
   IsString,
   IsArray,
+  ArrayMaxSize,
   IsNumber,
   Min,
   Max,
@@ -30,7 +31,8 @@ export class PreflightCheckDto {
 
   @IsOptional()
   @IsArray()
-  skills?: string[];
+  @ArrayMaxSize(300)
+  skills?: any[];
 
   @IsOptional()
   @IsNumber()

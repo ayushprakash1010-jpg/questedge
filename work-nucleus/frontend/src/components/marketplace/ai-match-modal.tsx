@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   X,
   Sparkles,
@@ -95,7 +95,7 @@ function getBreakdownReason(
       }
       if (matchedSkills.length === 0) {
         return scoreBreakdown.skillsFit > 0
-          ? `0 of ${missingSkills.length} listed role skills matched your profile (${missingSkills.slice(0, 3).join(", ")}). Partial credit reflects baseline profile context before re-scoring.`
+          ? `0 of ${missingSkills.length} listed role skills matched your profile (${missingSkills.slice(0, 3).join(", ")}). None of the required skills matched directly; points reflect older cached scoring.`
           : `Matched 0 skills from this role; missing ${missingSkills.slice(0, 3).join(", ")}${missingSkills.length > 3 ? ` +${missingSkills.length - 3} more` : ""}.`;
       }
       const matchedSample = matchedSkills.slice(0, 3).join(", ");
@@ -135,14 +135,40 @@ export function AiMatchModal({
   const [match, setMatch] = useState<MatchEvaluationResult | null>(preloadedMatch);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hoveredTooltipKey, setHoveredTooltipKey] = useState<BreakdownKey | null>(null);
-  const [pinnedTooltipKey, setPinnedTooltipKey] = useState<BreakdownKey | null>(null);
+  const [activeTooltip, setActiveTooltip] = useState<{
+    key: BreakdownKey;
+    pinned: boolean;
+  } | null>(null);
+  const tooltipCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const modalRef = useFocusTrap<HTMLDivElement>({ isOpen, onClose });
 
+  const clearTooltipTimer = () => {
+    if (tooltipCloseTimerRef.current) {
+      clearTimeout(tooltipCloseTimerRef.current);
+      tooltipCloseTimerRef.current = null;
+    }
+  };
+
   useEffect(() => {
-    setHoveredTooltipKey(null);
-    setPinnedTooltipKey(null);
+    clearTooltipTimer();
+    setActiveTooltip(null);
+    return () => clearTooltipTimer();
   }, [isOpen, mandate?.id]);
+
+  // Dismiss any open breakdown tooltip on Escape before the modal trap closes the dialog
+  useEffect(() => {
+    if (!isOpen || !activeTooltip) return;
+    const handleEscapeTooltip = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        clearTooltipTimer();
+        setActiveTooltip(null);
+      }
+    };
+    document.addEventListener("keydown", handleEscapeTooltip, { capture: true });
+    return () =>
+      document.removeEventListener("keydown", handleEscapeTooltip, { capture: true });
+  }, [isOpen, activeTooltip]);
 
   useEffect(() => {
     if (!isOpen || !mandate) return;
@@ -241,7 +267,10 @@ export function AiMatchModal({
         className="relative w-full max-w-3xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-100 dark:border-slate-800 outline-none"
         onClick={(e) => {
           e.stopPropagation();
-          if (pinnedTooltipKey) setPinnedTooltipKey(null);
+          if (activeTooltip?.pinned) {
+            clearTooltipTimer();
+            setActiveTooltip(null);
+          }
         }}
       >
         {/* Header */}
@@ -373,7 +402,7 @@ export function AiMatchModal({
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Competency Fit Breakdown
                   </h3>
-                  <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     Hover or tap info for scoring reason
                   </span>
                 </div>
@@ -383,9 +412,24 @@ export function AiMatchModal({
                     const value = Math.min(max, Math.max(0, Number(rawValue) || 0));
                     const widthPct = Math.min(100, Math.max(0, (value / max) * 100));
                     const reason = getBreakdownReason(key, match, mandate);
-                    const isTooltipOpen =
-                      hoveredTooltipKey === key || pinnedTooltipKey === key;
+                    const isTooltipOpen = activeTooltip?.key === key;
                     const tooltipId = `match-breakdown-tip-${key}`;
+
+                    const openHoverTip = () => {
+                      clearTooltipTimer();
+                      setActiveTooltip((prev) =>
+                        prev?.pinned && prev.key !== key ? prev : { key, pinned: prev?.key === key ? prev.pinned : false },
+                      );
+                    };
+
+                    const scheduleCloseTip = () => {
+                      clearTooltipTimer();
+                      tooltipCloseTimerRef.current = setTimeout(() => {
+                        setActiveTooltip((prev) =>
+                          prev?.key === key && !prev.pinned ? null : prev,
+                        );
+                      }, 180);
+                    };
 
                     return (
                       <div
@@ -400,21 +444,35 @@ export function AiMatchModal({
                             <button
                               type="button"
                               aria-label={`Why ${label} scored ${value} out of ${max}`}
-                              aria-expanded={isTooltipOpen}
-                              aria-controls={isTooltipOpen ? tooltipId : undefined}
-                              onMouseEnter={() => setHoveredTooltipKey(key)}
-                              onMouseLeave={() =>
-                                setHoveredTooltipKey((prev) => (prev === key ? null : prev))
-                              }
-                              onFocus={() => setHoveredTooltipKey(key)}
-                              onBlur={() =>
-                                setHoveredTooltipKey((prev) => (prev === key ? null : prev))
-                              }
+                              aria-describedby={tooltipId}
+                              onPointerEnter={(e) => {
+                                if (e.pointerType === "mouse") openHoverTip();
+                              }}
+                              onPointerLeave={(e) => {
+                                if (e.pointerType === "mouse") scheduleCloseTip();
+                              }}
+                              onFocus={() => {
+                                clearTooltipTimer();
+                                setActiveTooltip((prev) =>
+                                  prev?.key === key ? prev : { key, pinned: false },
+                                );
+                              }}
+                              onBlur={() => {
+                                clearTooltipTimer();
+                                setActiveTooltip((prev) =>
+                                  prev?.key === key ? null : prev,
+                                );
+                              }}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setPinnedTooltipKey((prev) => (prev === key ? null : key));
+                                clearTooltipTimer();
+                                setActiveTooltip((prev) =>
+                                  prev?.key === key && prev.pinned
+                                    ? null
+                                    : { key, pinned: true },
+                                );
                               }}
-                              className="inline-flex items-center justify-center rounded-full p-0.5 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition-colors shrink-0"
+                              className="inline-flex items-center justify-center rounded-full p-0.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition-colors shrink-0"
                             >
                               <Info className="h-3.5 w-3.5" />
                             </button>
@@ -429,15 +487,25 @@ export function AiMatchModal({
                             style={{ width: `${widthPct}%` }}
                           />
                         </div>
-                        {isTooltipOpen && (
-                          <div
-                            id={tooltipId}
-                            role="tooltip"
-                            className="absolute left-2 right-2 top-full mt-1.5 z-30 rounded-lg border border-slate-700/90 bg-slate-900 text-slate-100 dark:bg-slate-800 dark:border-slate-700 px-3 py-2 text-[11px] leading-relaxed shadow-lg pointer-events-none"
-                          >
-                            {reason}
-                          </div>
-                        )}
+                        <div
+                          id={tooltipId}
+                          role="tooltip"
+                          onPointerEnter={(e) => {
+                            if (e.pointerType === "mouse") openHoverTip();
+                          }}
+                          onPointerLeave={(e) => {
+                            if (e.pointerType === "mouse") scheduleCloseTip();
+                          }}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={(e) => e.stopPropagation()}
+                          className={
+                            isTooltipOpen
+                              ? "absolute left-2 right-2 top-full mt-1.5 z-30 rounded-lg border border-slate-700/90 bg-slate-900 text-slate-100 dark:bg-slate-800 dark:border-slate-700 px-3 py-2 text-[11px] leading-relaxed shadow-lg pointer-events-auto"
+                              : "sr-only"
+                          }
+                        >
+                          {reason}
+                        </div>
                       </div>
                     );
                   })}

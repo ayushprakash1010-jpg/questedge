@@ -1,8 +1,16 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
 import { AiMatchingService } from './ai-matching.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
+import {
+  areCitiesCompatible,
+  isStrictFiniteNumber,
+  normalizeExpectedCtcForBudget,
+  parseBoundedScoreValue,
+  parseNoticePeriodPrefDays,
+} from './ai-matching.helpers';
 
 describe('AiMatchingService', () => {
   let service: AiMatchingService;
@@ -574,6 +582,353 @@ describe('AiMatchingService', () => {
       );
       expect(hybridRes.scoreBreakdown.preferencesFit).toBeLessThanOrEqual(11);
       expect(hybridRes.breakdownReasons?.preferencesFit).toMatch(/location differs/i);
+    });
+
+    it('matches canonical skill aliases accurately without substring false positives', async () => {
+      const noMatchPairs: Array<[string[], string[]]> = [
+        [['JavaScript'], ['Java']],
+        [['React'], ['React Native']],
+        [['C'], ['C++']],
+        [['Internet Marketing'], ['.NET']],
+        [['Salesforce'], ['Sales']],
+        [['SQL'], ['NoSQL']],
+        [['Marketing'], ['Performance Marketing']],
+        [['Scalability'], ['Scala']],
+      ];
+      for (const [candSkills, mandSkills] of noMatchPairs) {
+        const res = await service.evaluateCandidateAgainstMandate(
+          { id: `c-no-${mandSkills[0]}`, name: 'Test', skills: candSkills, updatedAt: new Date() },
+          { id: `m-no-${candSkills[0]}`, title: 'Role', mandatorySkills: mandSkills, preferredSkills: [], updatedAt: new Date() },
+        );
+        expect(res.scoreBreakdown.skillsFit).toBe(0);
+        expect(res.matchedSkills).toEqual([]);
+      }
+
+      const aliasPairs: Array<[string[], string[]]> = [
+        [['Golang'], ['Go']],
+        [['K8s'], ['Kubernetes']],
+        [['Machine Learning'], ['ML']],
+        [['ReactJS'], ['React']],
+        [['Node.js'], ['NodeJS']],
+        [['Postgres'], ['PostgreSQL']],
+      ];
+      for (const [candSkills, mandSkills] of aliasPairs) {
+        const res = await service.evaluateCandidateAgainstMandate(
+          { id: `c-yes-${mandSkills[0]}`, name: 'Test', skills: candSkills, updatedAt: new Date() },
+          { id: `m-yes-${candSkills[0]}`, title: 'Role', mandatorySkills: mandSkills, preferredSkills: [], updatedAt: new Date() },
+        );
+        expect(res.scoreBreakdown.skillsFit).toBe(40);
+      }
+    });
+
+    it('isolates ad-hoc candidates from shared caching and refreshes preflight overrides', async () => {
+      const mandate = {
+        id: 'mandate-adhoc-1',
+        title: 'Backend Engineer',
+        mandatorySkills: ['Node.js'],
+        requiredExperience: '2-4 years',
+        location: 'Mumbai',
+        workModel: 'Hybrid',
+        updatedAt: new Date('2026-06-01'),
+      };
+
+      const alice = await service.evaluateCandidateAgainstMandate(
+        { name: 'Alice Prospect', skills: ['Node.js'], currentLocation: 'Mumbai', experienceYears: 3 },
+        mandate,
+      );
+      const bob = await service.evaluateCandidateAgainstMandate(
+        { name: 'Bob Stranger', skills: [], currentLocation: 'Pune', experienceYears: 1 },
+        mandate,
+      );
+
+      expect(bob).not.toBe(alice);
+      expect(bob.aiSummary).toContain('Bob Stranger');
+      expect(bob.aiSummary).not.toContain('Alice Prospect');
+      expect(bob.breakdownReasons?.preferencesFit).toContain('Pune');
+
+      prisma.mandate.findUnique.mockResolvedValue(mockMandate);
+      prisma.candidateProfile.findUnique.mockResolvedValue(mockCandidate);
+
+      const firstPreflight = await service.preflightCheck({
+        mandateId: 'mandate-uuid-1',
+        candidateProfileId: 'candidate-uuid-1',
+        skills: ['TypeScript'],
+      });
+      const secondPreflight = await service.preflightCheck({
+        mandateId: 'mandate-uuid-1',
+        candidateProfileId: 'candidate-uuid-1',
+        skills: ['TypeScript', 'React', 'Node.js', 'PostgreSQL', 'Docker'],
+      });
+
+      expect(secondPreflight.scoreBreakdown.skillsFit).toBeGreaterThan(
+        firstPreflight.scoreBreakdown.skillsFit,
+      );
+    });
+
+    it('rejects whitespace/array scores, handles partial/contradictory Gemini JSON, and coerces non-string arrays', async () => {
+      expect(isStrictFiniteNumber('   ')).toBe(false);
+      expect(isStrictFiniteNumber([])).toBe(false);
+      expect(isStrictFiniteNumber('0x1F')).toBe(false);
+      expect(isStrictFiniteNumber(' 0 ')).toBe(true);
+      expect(parseBoundedScoreValue('   ', 40, 17)).toBe(17);
+      expect(parseBoundedScoreValue([], 40, 17)).toBe(17);
+
+      const genai = require('@google/genai');
+      const generateContentMock = jest
+        .fn()
+        // Call 1: partial response omitting preferencesFitScore + object/number in arrays
+        .mockResolvedValueOnce({
+          text: JSON.stringify({
+            semanticScore: 55,
+            skillsFitScore: 30,
+            experienceFitScore: 20,
+            roleFitScore: 15,
+            matchedSkills: ['React'],
+            missingSkills: [42, { name: 'Node.js' }],
+            strengths: [{ text: 'Solid React portfolio' }],
+            gaps: 'not-an-array',
+            summary: 'Partial match summary.',
+          }),
+        })
+        // Call 2: contradictory response claiming skillsFitScore 25 & roleFitScore 10 with 0 matched skills on unrelated role
+        .mockResolvedValueOnce({
+          text: JSON.stringify({
+            semanticScore: 55,
+            skillsFitScore: 25,
+            experienceFitScore: 10,
+            roleFitScore: 10,
+            preferencesFitScore: 10,
+            matchedSkills: [],
+            missingSkills: ['Performance Marketing'],
+            strengths: ['Frontend experience'],
+            gaps: ['No marketing experience'],
+            summary: 'Contradictory output from model.',
+          }),
+        });
+
+      const genaiSpy = jest
+        .spyOn(genai, 'GoogleGenAI')
+        .mockImplementation(() => ({
+          models: { generateContent: generateContentMock },
+        }));
+
+      try {
+        const svc = new AiMatchingService(
+          prisma,
+          { get: jest.fn((k: string) => (k === 'GEMINI_API_KEY' ? 'test-key' : undefined)) } as any,
+        );
+
+        const partialRes = await svc.evaluateCandidateAgainstMandate(
+          { ...mockCandidate, id: 'cand-partial', updatedAt: new Date('2026-06-02') },
+          { ...mockMandate, id: 'mand-partial', updatedAt: new Date('2026-06-02') },
+        );
+        expect(partialRes.matchScore).toBe(
+          partialRes.scoreBreakdown.skillsFit +
+            partialRes.scoreBreakdown.experienceFit +
+            partialRes.scoreBreakdown.roleDomainFit +
+            partialRes.scoreBreakdown.preferencesFit,
+        );
+        expect(partialRes.strengths).toEqual(['Solid React portfolio']);
+        expect(partialRes.missingSkills).toEqual(['42', 'Node.js']);
+        expect(Array.isArray(partialRes.gaps)).toBe(true);
+
+        const cappedRes = await svc.evaluateCandidateAgainstMandate(
+          {
+            id: 'cand-cap',
+            name: 'Kavita Patel',
+            headline: 'Senior Frontend Engineer',
+            experienceYears: 5,
+            skills: ['React', 'TypeScript'],
+            updatedAt: new Date('2026-06-03'),
+          },
+          {
+            id: 'mand-cap',
+            title: 'Digital Marketing - Intern',
+            department: 'Marketing',
+            requiredExperience: '0-1 yrs',
+            mandatorySkills: ['Performance Marketing'],
+            preferredSkills: [],
+            updatedAt: new Date('2026-06-03'),
+          },
+        );
+        expect(cappedRes.scoreBreakdown.skillsFit).toBe(0);
+        expect(cappedRes.scoreBreakdown.roleDomainFit).toBeLessThanOrEqual(3);
+        expect(cappedRes.matchScore).toBe(
+          cappedRes.scoreBreakdown.skillsFit +
+            cappedRes.scoreBreakdown.experienceFit +
+            cappedRes.scoreBreakdown.roleDomainFit +
+            cappedRes.scoreBreakdown.preferencesFit,
+        );
+      } finally {
+        genaiSpy.mockRestore();
+      }
+    });
+
+    it('normalizes city aliases, ON_SITE spelling, fractional experience, LPA CTC, and role title scoping', async () => {
+      const cand = {
+        id: 'cand-norm-all',
+        name: 'Kavita Patel',
+        headline: 'Frontend Engineer | React & TypeScript',
+        currentDesignation: 'Senior Frontend Developer',
+        resumeSummary: 'Product-focused engineer working on data workflows.',
+        experienceYears: 4,
+        skills: ['React', 'TypeScript'],
+        currentLocation: 'Bengaluru, India',
+        preferredLocations: ['Gurugram'],
+        workModel: 'ON_SITE',
+        noticePeriodDays: 45,
+        expectedCtc: 34, // Entered as LPA
+        updatedAt: new Date('2026-06-04'),
+      };
+
+      const bangaloreMandate = {
+        id: 'mand-blr-alias',
+        title: 'Product Manager',
+        department: 'Product',
+        requiredExperience: '0.5-1 years',
+        mandatorySkills: ['Product Strategy'],
+        preferredSkills: [],
+        location: 'Bangalore',
+        workModel: 'On-site',
+        noticePeriodPref: '60 days',
+        compensationMax: 300000, // 3 LPA in INR
+        currency: 'INR',
+        updatedAt: new Date('2026-06-04'),
+      };
+
+      const res = await service.evaluateCandidateAgainstMandate(cand, bangaloreMandate);
+      // resumeSummary "Product-focused" must NOT give 15/20 Role Fit for Product Manager
+      expect(res.scoreBreakdown.roleDomainFit).toBe(0);
+      // 4 yrs vs 0.5-1 years must trigger overqualification (<= 10)
+      expect(res.scoreBreakdown.experienceFit).toBeLessThanOrEqual(10);
+      // Bengaluru == Bangalore (5), ON_SITE == On-site, 45d meets 60d pref (5), 34 LPA > 3 LPA (1) => 11 pts
+      expect(res.scoreBreakdown.preferencesFit).toBe(11);
+      expect(res.breakdownReasons?.preferencesFit).not.toMatch(/location differs/i);
+      expect(res.breakdownReasons?.preferencesFit).not.toMatch(/work model differs/i);
+      expect(res.breakdownReasons?.preferencesFit).toMatch(/above budget/i);
+    });
+
+    it('handles Prisma.Decimal CTCs, month/range notice prefs, slash/ASP.NET/RESTful skills, multi-city/Pan-India locations, and off-mandate Gemini role cap', async () => {
+      // 1. Prisma.Decimal CTC comparison (DB runtime object) + cross-currency guard
+      expect(
+        normalizeExpectedCtcForBudget(
+          new Prisma.Decimal('3400000.00'),
+          new Prisma.Decimal('300000.00'),
+          'INR',
+        ),
+      ).toBe(3400000);
+      expect(
+        normalizeExpectedCtcForBudget(
+          new Prisma.Decimal('34.00'),
+          new Prisma.Decimal('300000.00'),
+          'INR',
+        ),
+      ).toBe(3400000);
+      expect(
+        normalizeExpectedCtcForBudget(
+          new Prisma.Decimal('3400000.00'),
+          new Prisma.Decimal('150000.00'),
+          'USD',
+        ),
+      ).toBeNull();
+
+      // 2. Notice period units & ranges
+      expect(parseNoticePeriodPrefDays('2 months')).toBe(60);
+      expect(parseNoticePeriodPrefDays('Within 3 months')).toBe(90);
+      expect(parseNoticePeriodPrefDays('15-30 days')).toBe(30);
+      expect(parseNoticePeriodPrefDays('Immediate to 30 days')).toBe(30);
+      expect(parseNoticePeriodPrefDays('Immediate')).toBe(15);
+
+      // 3. Multi-city and Pan India compatibility
+      expect(areCitiesCompatible('Bengaluru', 'Bangalore / Hyderabad')).toBe(true);
+      expect(areCitiesCompatible('Pune', 'Pan India')).toBe(true);
+
+      // 4. Slash-joined / ASP.NET / RESTful skills & Prisma.Decimal candidate evaluation
+      const decimalCand = {
+        id: 'cand-decimal-1',
+        name: 'Kavita Patel',
+        headline: 'Senior Frontend Developer',
+        experienceYears: 10,
+        skills: ['React/Redux', 'HTML/CSS', 'ASP.NET', 'RESTful APIs'],
+        currentLocation: 'Bengaluru',
+        workModel: 'Hybrid',
+        noticePeriodDays: 45,
+        expectedCtc: new Prisma.Decimal('3400000.00'),
+        updatedAt: new Date('2026-06-05'),
+      };
+      const decimalMandate = {
+        id: 'mand-decimal-1',
+        title: 'Digital Marketing Intern',
+        department: 'Marketing',
+        requiredExperience: 'Fresher',
+        mandatorySkills: ['React', 'CSS', '.NET', 'REST API'],
+        preferredSkills: [],
+        location: 'Bangalore / Hyderabad',
+        workModel: 'Hybrid',
+        noticePeriodPref: '2 months',
+        compensationMax: new Prisma.Decimal('300000.00'),
+        currency: 'INR',
+        updatedAt: new Date('2026-06-05'),
+      };
+      const decimalRes = await service.evaluateCandidateAgainstMandate(
+        decimalCand,
+        decimalMandate,
+      );
+      expect(decimalRes.scoreBreakdown.skillsFit).toBe(40);
+      expect(decimalRes.scoreBreakdown.experienceFit).toBeLessThanOrEqual(10); // Fresher overqualification
+      // 5 (loc/model) + 5 (45d <= 2 months 60d) + 1 (34L Decimal > 3L Decimal) = 11
+      expect(decimalRes.scoreBreakdown.preferencesFit).toBe(11);
+      expect(decimalRes.breakdownReasons?.preferencesFit).toMatch(/expected CTC above budget/i);
+
+      // 5. Off-mandate soft skill in Gemini output must NOT bypass the unrelated role cap
+      const genai = require('@google/genai');
+      const genaiSpy = jest.spyOn(genai, 'GoogleGenAI').mockImplementation(() => ({
+        models: {
+          generateContent: jest.fn().mockResolvedValue({
+            text: JSON.stringify({
+              semanticScore: 55,
+              skillsFitScore: 25,
+              experienceFitScore: 10,
+              roleFitScore: 12,
+              preferencesFitScore: 8,
+              matchedSkills: ['Communication'],
+              missingSkills: ['Performance Marketing'],
+              strengths: ['Strong communication'],
+              gaps: ['No marketing domain experience'],
+              summary: 'Unrelated domain with only generic soft skill listed.',
+            }),
+          }),
+        },
+      }));
+      try {
+        const gsvc = new AiMatchingService(
+          prisma,
+          { get: jest.fn((k: string) => (k === 'GEMINI_API_KEY' ? 'test-key' : undefined)) } as any,
+        );
+        const capRes = await gsvc.evaluateCandidateAgainstMandate(
+          {
+            id: 'cand-soft-cap',
+            name: 'Kavita Patel',
+            headline: 'Senior Frontend Engineer',
+            experienceYears: 5,
+            skills: ['React', 'TypeScript'],
+            updatedAt: new Date('2026-06-06'),
+          },
+          {
+            id: 'mand-soft-cap',
+            title: 'Digital Marketing Intern',
+            department: 'Marketing',
+            requiredExperience: '0-1 yrs',
+            mandatorySkills: ['Performance Marketing'],
+            preferredSkills: [],
+            updatedAt: new Date('2026-06-06'),
+          },
+        );
+        expect(capRes.scoreBreakdown.skillsFit).toBeLessThanOrEqual(14);
+        expect(capRes.scoreBreakdown.roleDomainFit).toBeLessThanOrEqual(3);
+      } finally {
+        genaiSpy.mockRestore();
+      }
     });
   });
 });

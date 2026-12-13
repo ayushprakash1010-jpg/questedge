@@ -1,4 +1,5 @@
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsEmail,
@@ -57,6 +58,7 @@ export class UpsertCandidateProfileDto {
   })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(300)
   skills?: any[];
 
   @ApiPropertyOptional({ description: 'Education history as JSON array' })
@@ -82,6 +84,7 @@ export class UpsertCandidateProfileDto {
   @ApiPropertyOptional({ example: ['Bengaluru', 'Remote'] })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(30)
   @IsString({ each: true })
   preferredLocations?: string[];
 

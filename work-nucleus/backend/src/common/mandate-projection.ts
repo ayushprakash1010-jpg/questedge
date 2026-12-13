@@ -28,6 +28,7 @@ export const CANDIDATE_MANDATE_SELECT = {
   compensationMin: true,
   compensationMax: true,
   currency: true,
+  noticePeriodPref: true,
   acceptsDirectApply: true,
   acceptsReferrals: true,
   applicationDeadline: true,

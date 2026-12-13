@@ -3,7 +3,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  BadRequestException,
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -17,13 +16,26 @@ import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
 import {
   MatchEvaluationResult,
-  MatchScoreBreakdown,
   MatchScoreBreakdownReasons,
   MatchVerdict,
   MandateMatchItem,
   CandidateMatchItem,
 } from './interfaces/match-result.interface';
 import { PreflightCheckDto } from './dto/preflight-check.dto';
+import {
+  areCitiesCompatible,
+  canonicalizeWorkModel,
+  coerceStringArray,
+  computePreflightOverrideHash,
+  expandNormalizedSkillKeys,
+  isStrictFiniteNumber,
+  normalizeExpectedCtcForBudget,
+  normalizeSkillToken,
+  parseBoundedScoreValue,
+  parseExperienceRange,
+  parseNoticePeriodPrefDays,
+  parseNumericValue,
+} from './ai-matching.helpers';
 
 @Injectable()
 export class AiMatchingService {
@@ -53,12 +65,19 @@ export class AiMatchingService {
     candidate: any,
     mandate: any,
     includeResumeFile?: boolean,
-  ): string {
-    const candidateId = candidate.id || 'adhoc-candidate';
+  ): string | null {
+    // Never cache ad-hoc/id-less candidates to avoid cross-user or cross-company data leakage
+    if (!candidate?.id) {
+      return null;
+    }
+    const candidateId = candidate.id;
     const mandateId = mandate.id || 'adhoc-mandate';
     const resumeTag =
       includeResumeFile && candidate.resumeUrl ? candidate.resumeUrl : '';
-    return `${candidateId}:${mandateId}:${candidate.updatedAt || ''}:${mandate.updatedAt || ''}:${resumeTag}`;
+    const overrideTag = candidate._preflightOverrideHash
+      ? `:${candidate._preflightOverrideHash}`
+      : '';
+    return `${candidateId}:${mandateId}:${candidate.updatedAt || ''}:${mandate.updatedAt || ''}:${resumeTag}${overrideTag}`;
   }
 
   async evaluateCandidateAgainstMandate(
@@ -72,7 +91,7 @@ export class AiMatchingService {
       options?.includeResumeFile,
     );
 
-    const cached = this.cache.get(cacheKey);
+    const cached = cacheKey ? this.cache.get(cacheKey) : undefined;
     if (cached) {
       await this.aiCost?.logGeminiCall({
         orgId: mandate?.orgId || mandate?.organization?.id,
@@ -107,12 +126,14 @@ export class AiMatchingService {
       }
     }
 
-    // Cache AI results for 1 hour; cache transient deterministic fallbacks briefly (2 min) so later loads recover
-    this.cache.set(
-      cacheKey,
-      finalResult,
-      transientAiFallback ? 2 * 60 * 1000 : this.CACHE_TTL_MS,
-    );
+    if (cacheKey) {
+      // Cache AI results for 1 hour; cache transient deterministic fallbacks briefly (2 min) so later loads recover
+      this.cache.set(
+        cacheKey,
+        finalResult,
+        transientAiFallback ? 2 * 60 * 1000 : this.CACHE_TTL_MS,
+      );
+    }
 
     return finalResult;
   }
@@ -230,7 +251,8 @@ export class AiMatchingService {
 
       if (!canCallAi) {
         for (const { mandate, deterministic } of slice) {
-          const cached = this.cache.get(this.buildCacheKey(candidate, mandate));
+          const sliceKey = this.buildCacheKey(candidate, mandate);
+          const cached = sliceKey ? this.cache.get(sliceKey) : undefined;
           matches.push({
             mandate: toMandateDto(mandate),
             match: cached ?? deterministic,
@@ -382,6 +404,21 @@ export class AiMatchingService {
     }
 
     if (candidateData) {
+      const mergedSkills =
+        dto.skills && dto.skills.length > 0
+          ? dto.skills.slice(0, 80)
+          : candidateData.skills;
+      const overrideHash = computePreflightOverrideHash({
+        candidateName: dto.candidateName ?? null,
+        candidateEmail: dto.candidateEmail ?? null,
+        headline: dto.headline ?? null,
+        experienceYears: dto.experienceYears ?? null,
+        skills: dto.skills ?? null,
+        expectedCtc: dto.expectedCtc ?? null,
+        noticePeriodDays: dto.noticePeriodDays ?? null,
+        currentLocation: dto.currentLocation ?? null,
+        workModel: dto.workModel ?? null,
+      });
       candidateData = {
         ...candidateData,
         name: dto.candidateName || candidateData.name,
@@ -391,12 +428,12 @@ export class AiMatchingService {
           dto.experienceYears !== undefined && dto.experienceYears !== null
             ? dto.experienceYears
             : candidateData.experienceYears,
-        skills:
-          dto.skills && dto.skills.length > 0
-            ? dto.skills
-            : candidateData.skills,
+        skills: mergedSkills,
         expectedCtc: dto.expectedCtc ?? candidateData.expectedCtc,
         noticePeriodDays: dto.noticePeriodDays ?? candidateData.noticePeriodDays,
+        currentLocation: dto.currentLocation || candidateData.currentLocation,
+        workModel: dto.workModel || candidateData.workModel,
+        _preflightOverrideHash: overrideHash,
       };
     } else {
       candidateData = {
@@ -404,7 +441,7 @@ export class AiMatchingService {
         email: dto.candidateEmail || 'candidate@example.com',
         headline: dto.headline || '',
         experienceYears: dto.experienceYears ?? 3,
-        skills: dto.skills || [],
+        skills: Array.isArray(dto.skills) ? dto.skills.slice(0, 80) : [],
         expectedCtc: dto.expectedCtc ?? null,
         noticePeriodDays: dto.noticePeriodDays ?? 30,
         currentLocation: dto.currentLocation || '',
@@ -567,14 +604,17 @@ export class AiMatchingService {
       experienceReason: rawExperienceReason,
     } = this.evaluateExperienceFit(candidateExp, mandate.requiredExperience);
 
-    // 3. Role & Domain Fit (0 - 20 points)
-    const roleContext = [
+    // 3. Role & Domain Fit (0 - 20 points): match strictly on job title / headline; fall back to summary snippet only when both are absent
+    const primaryRoleContext = [
       candidate.headline,
       candidate.currentDesignation,
-      candidate.resumeSummary,
     ]
       .filter(Boolean)
-      .join(' ');
+      .join(' ')
+      .trim();
+    const roleContext =
+      primaryRoleContext ||
+      String(candidate.resumeSummary || '').trim().slice(0, 160);
     const { roleScore, roleReason } = this.evaluateRoleDomainFit(
       roleContext,
       mandate.title,
@@ -615,8 +655,7 @@ export class AiMatchingService {
 
     if (matchedSkills.length > 0) {
       strengths.push(
-        `Technical skill match: ${matchedSkills.slice(0, 3).join(', ')}${
-          matchedSkills.length > 3 ? ` +${matchedSkills.length - 3} more` : ''
+        `Technical skill match: ${matchedSkills.slice(0, 3).join(', ')}${matchedSkills.length > 3 ? ` +${matchedSkills.length - 3} more` : ''
         }`,
       );
     }
@@ -650,17 +689,14 @@ export class AiMatchingService {
       strengths.push('Profile under general evaluation for transferable skills');
     }
 
-    const aiSummary = `${candidate.name || 'Candidate'} scores ${matchScore}% for ${
-      mandate.title
-    }. ${
-      matchedSkills.length > 0
+    const aiSummary = `${candidate.name || 'Candidate'} scores ${matchScore}% for ${mandate.title
+      }. ${matchedSkills.length > 0
         ? `Aligns on core proficiencies in ${matchedSkills.slice(0, 2).join(', ')}.`
         : 'Requires additional verification on required competencies.'
-    } ${
-      missingSkills.length > 0
+      } ${missingSkills.length > 0
         ? `Candidate may require upskilling in ${missingSkills.slice(0, 2).join(', ')}.`
         : 'Demonstrates comprehensive qualifications.'
-    }`;
+      }`;
 
     return {
       matchScore,
@@ -747,9 +783,20 @@ export class AiMatchingService {
       candidate.certifications,
     );
     const projectsSummary = this.formatProjectsDigest(candidate.projects);
-    const allSkills = this.extractResumeSkillEvidence(candidate).map((s) =>
-      this.sanitizePromptValue(s, 80),
-    );
+    const allSkills = this.extractResumeSkillEvidence(candidate)
+      .slice(0, 60)
+      .map((s) => this.sanitizePromptValue(s, 80));
+    const safeMandatorySkills = this.extractSkillsArray(mandate.mandatorySkills)
+      .slice(0, 30)
+      .map((s) => this.sanitizePromptValue(s, 80));
+    const safePreferredSkills = this.extractSkillsArray(mandate.preferredSkills)
+      .slice(0, 30)
+      .map((s) => this.sanitizePromptValue(s, 80));
+    const safePreferredLocations = this.extractSkillsArray(
+      candidate.preferredLocations,
+    )
+      .slice(0, 10)
+      .map((s) => this.sanitizePromptValue(s, 60));
     const safeCandidateSummary = this.sanitizePromptValue(
       candidate.resumeSummary,
       2000,
@@ -761,7 +808,11 @@ export class AiMatchingService {
         : 'Not specified';
     const candidateExpCtc =
       candidate.expectedCtc !== null && candidate.expectedCtc !== undefined
-        ? `${candidate.currency || mandate.currency || 'INR'} ${candidate.expectedCtc}`
+        ? candidate.currency
+          ? `${candidate.currency} ${candidate.expectedCtc}`
+          : !mandate.currency || String(mandate.currency).toUpperCase() === 'INR'
+            ? `INR ${candidate.expectedCtc}`
+            : `${candidate.expectedCtc} (currency unspecified on candidate profile)`
         : 'Not specified';
 
     const prompt = `
@@ -781,10 +832,11 @@ Department: ${this.sanitizePromptValue(mandate.department || 'General', 120)}
 Description: ${safeMandateDesc}
 Required Experience: ${this.sanitizePromptValue(mandate.requiredExperience || 'Not specified', 80)}
 Education Requirement: ${this.sanitizePromptValue(mandate.educationRequirement || 'Not specified', 200)}
-Mandatory Skills: ${JSON.stringify(mandate.mandatorySkills || [])}
-Preferred Skills: ${JSON.stringify(mandate.preferredSkills || [])}
+Mandatory Skills: ${JSON.stringify(safeMandatorySkills)}
+Preferred Skills: ${JSON.stringify(safePreferredSkills)}
 Work Model: ${this.sanitizePromptValue(mandate.workModel || 'Flexible', 60)}
 Location: ${this.sanitizePromptValue(mandate.location || 'Any', 120)}
+Notice Period Preference: ${this.sanitizePromptValue(mandate.noticePeriodPref || 'Standard (up to 30 days)', 60)}
 Employment Type: ${this.sanitizePromptValue(mandate.employmentType || 'Not specified', 60)}
 Compensation Range: ${this.sanitizePromptValue(mandateComp, 80)}
 </mandate_requirements>
@@ -800,6 +852,7 @@ Education: ${this.sanitizePromptValue(educationSummary, 400)}
 Certifications: ${this.sanitizePromptValue(certificationsSummary, 400)}
 Projects: ${this.sanitizePromptValue(projectsSummary, 900)}
 Location: ${this.sanitizePromptValue(candidate.currentLocation || 'N/A', 120)}
+Preferred Locations: ${JSON.stringify(safePreferredLocations)}
 Work Model: ${this.sanitizePromptValue(candidate.workModel || 'N/A', 60)}
 Notice Period: ${candidate.noticePeriodDays ?? 'N/A'} days
 Expected CTC: ${this.sanitizePromptValue(candidateExpCtc, 60)}
@@ -812,8 +865,8 @@ SCORING RUBRIC (anchor every score strictly to its evidence band — avoid middl
 - experienceFitScore (0-25): 0-6 if severely underqualified or unrelated domain; 6-12 if heavily overqualified (e.g. 5+ yrs for a 0-1 yr intern) or notable years gap; 18-25 if years and domain depth align cleanly.
 - roleFitScore (0-20): 0-3 if functional track/domain is unrelated (e.g. Software Engineer for Digital Marketing — NEVER give 10/20 when domains do not align); 6-13 if same domain family with major seniority mismatch (e.g. Senior Engineer for Intern); 15-20 if role title, level, and domain align directly.
 - preferencesFitScore (0-15): Start at 15 and deduct:
-  * Location & Work Model: Do NOT penalize a city difference when Work Model is Remote. Deduct 4-7 pts if Mandate is On-site or Hybrid in a different city than the candidate, or if preferred work model conflicts (e.g. On-site vs Remote/Hybrid).
-  * Notice Period: Deduct 2-4 pts if notice exceeds 60 days.
+  * Location & Work Model: Do NOT penalize a city difference when Mandate Work Model is Remote or when Mandate city is in Preferred Locations. Deduct 4-7 pts if Mandate is On-site or Hybrid in a city not matching Current or Preferred Locations, and deduct 2-3 pts if Work Model preference conflicts (e.g. On-site vs Remote/Hybrid).
+  * Notice Period: Deduct 2-4 pts if candidate notice exceeds Mandate Notice Period Preference.
   * Compensation: Deduct 3-5 pts if candidate Expected CTC clearly exceeds Mandate Compensation Range (or senior CTC expectations vs intern/junior role).
 
 Output ONLY valid JSON with this exact schema:
@@ -856,19 +909,22 @@ Output ONLY valid JSON with this exact schema:
     try {
       const response: any = await withGeminiRateLimit(
         async () => {
+          const controller = new AbortController();
           const generatePromise = ai.models.generateContent({
             model: this.modelName,
             contents: [{ role: 'user', parts }],
             config: {
               responseMimeType: 'application/json',
               temperature: 0.2,
+              maxOutputTokens: 2048,
+              abortSignal: controller.signal,
             },
           });
           const timeoutPromise = new Promise<never>((_, reject) => {
-            timer = setTimeout(
-              () => reject(new Error('Gemini matching generation timed out')),
-              boundedCallTimeoutMs,
-            );
+            timer = setTimeout(() => {
+              controller.abort();
+              reject(new Error('Gemini matching generation timed out'));
+            }, boundedCallTimeoutMs);
           });
           return Promise.race([generatePromise, timeoutPromise]);
         },
@@ -889,7 +945,7 @@ Output ONLY valid JSON with this exact schema:
 
       const parsed = JSON.parse(cleanJson);
 
-      const skillsFit = this.parseBoundedScore(
+      let skillsFit = this.parseBoundedScore(
         parsed.skillsFitScore,
         40,
         baseline.scoreBreakdown.skillsFit,
@@ -899,31 +955,94 @@ Output ONLY valid JSON with this exact schema:
         25,
         baseline.scoreBreakdown.experienceFit,
       );
-      const roleDomainFit = this.parseBoundedScore(
+      let roleDomainFit = this.parseBoundedScore(
         parsed.roleFitScore,
         20,
         baseline.scoreBreakdown.roleDomainFit,
       );
-      const preferencesFit = this.parseBoundedScore(
+      let preferencesFit = this.parseBoundedScore(
         parsed.preferencesFitScore,
         15,
         baseline.scoreBreakdown.preferencesFit,
       );
 
-      // Reconcile headline match score with the exact breakdown sum so percentage and meter pts always agree
-      const hasAllBreakdownScores = [
-        parsed.skillsFitScore,
-        parsed.experienceFitScore,
-        parsed.roleFitScore,
-        parsed.preferencesFitScore,
-      ].every((val) => this.hasFiniteNumber(val));
-      const breakdownTotal = Math.min(
+      const rawMatchedSkills = coerceStringArray(
+        parsed.matchedSkills,
+        baseline.matchedSkills,
+        { allowEmpty: true, maxItems: 30, maxLen: 80 },
+      );
+      const matchedSkills =
+        rawMatchedSkills.length === 0 &&
+        skillsFit > 14 &&
+        baseline.matchedSkills.length > 0
+          ? baseline.matchedSkills
+          : rawMatchedSkills;
+      const missingSkills = coerceStringArray(
+        parsed.missingSkills,
+        baseline.missingSkills,
+        { allowEmpty: true, maxItems: 30, maxLen: 80 },
+      );
+      const strengths = coerceStringArray(
+        parsed.strengths,
+        baseline.strengths,
+        { allowEmpty: false, maxItems: 8, maxLen: 220 },
+      );
+      const gaps = coerceStringArray(parsed.gaps, baseline.gaps, {
+        allowEmpty: true,
+        maxItems: 8,
+        maxLen: 220,
+      });
+
+      // Rule-anchored guardrails keep LLM scores consistent with verified skills, domain, and logistics
+      const mandatoryList = this.extractSkillsArray(mandate.mandatorySkills);
+      const preferredList = this.extractSkillsArray(mandate.preferredSkills);
+      const mandateNormKeys = new Set(
+        [...mandatoryList, ...preferredList].flatMap((s) =>
+          expandNormalizedSkillKeys(s),
+        ),
+      );
+      const geminiMatchedShareMandate = matchedSkills.some((m) =>
+        expandNormalizedSkillKeys(m).some((k) => mandateNormKeys.has(k)),
+      );
+      if (
+        mandatoryList.length > 0 &&
+        baseline.scoreBreakdown.skillsFit === 0 &&
+        matchedSkills.length === 0
+      ) {
+        skillsFit = 0;
+      } else if (
+        mandateNormKeys.size > 0 &&
+        baseline.scoreBreakdown.skillsFit === 0 &&
+        !geminiMatchedShareMandate
+      ) {
+        skillsFit = Math.min(skillsFit, 14);
+      }
+
+      const hasRoleTitle = Boolean(
+        candidate.headline?.trim() || candidate.currentDesignation?.trim(),
+      );
+      if (
+        hasRoleTitle &&
+        mandatoryList.length > 0 &&
+        baseline.scoreBreakdown.roleDomainFit === 0 &&
+        baseline.scoreBreakdown.skillsFit === 0 &&
+        !geminiMatchedShareMandate
+      ) {
+        roleDomainFit = Math.min(roleDomainFit, 3);
+      }
+
+      if (baseline.scoreBreakdown.preferencesFit <= 12) {
+        preferencesFit = Math.min(
+          preferencesFit,
+          baseline.scoreBreakdown.preferencesFit + 2,
+        );
+      }
+
+      // Always reconcile headline match score to the exact breakdown sum so percentage and meter pts agree
+      const matchScore = Math.min(
         100,
         Math.max(0, skillsFit + experienceFit + roleDomainFit + preferencesFit),
       );
-      const matchScore = hasAllBreakdownScores
-        ? breakdownTotal
-        : this.parseBoundedScore(parsed.semanticScore, 100, breakdownTotal);
 
       let verdict: MatchVerdict = 'LOW_FIT';
       if (matchScore >= 80) verdict = 'STRONG_MATCH';
@@ -954,12 +1073,6 @@ Output ONLY valid JSON with this exact schema:
           baselineReasons.preferencesFit,
       };
 
-      const matchedSkills = Array.isArray(parsed.matchedSkills)
-        ? parsed.matchedSkills
-            .map((s: any) => String(s || '').trim())
-            .filter(Boolean)
-        : baseline.matchedSkills;
-
       return {
         matchScore,
         verdict,
@@ -971,14 +1084,9 @@ Output ONLY valid JSON with this exact schema:
         },
         breakdownReasons,
         matchedSkills,
-        missingSkills: Array.isArray(parsed.missingSkills)
-          ? parsed.missingSkills
-          : baseline.missingSkills,
-        strengths:
-          Array.isArray(parsed.strengths) && parsed.strengths.length > 0
-            ? parsed.strengths
-            : baseline.strengths,
-        gaps: Array.isArray(parsed.gaps) ? parsed.gaps : baseline.gaps,
+        missingSkills,
+        strengths,
+        gaps,
         aiSummary:
           typeof parsed.summary === 'string' && parsed.summary.trim().length > 0
             ? parsed.summary.trim()
@@ -1019,25 +1127,11 @@ Output ONLY valid JSON with this exact schema:
   }
 
   private normalizeSkill(skill: string): string {
-    return skill
-      .toLowerCase()
-      .replace(/\.js\b/g, '')
-      .replace(/[\.\-_]/g, '')
-      .trim();
+    return normalizeSkillToken(skill);
   }
 
   private hasFiniteNumber(rawValue: unknown): boolean {
-    if (
-      rawValue === null ||
-      rawValue === undefined ||
-      rawValue === '' ||
-      typeof rawValue === 'boolean'
-    ) {
-      return false;
-    }
-    const num =
-      typeof rawValue === 'number' ? rawValue : Number(String(rawValue).trim());
-    return Number.isFinite(num);
+    return isStrictFiniteNumber(rawValue);
   }
 
   private parseBoundedScore(
@@ -1045,11 +1139,7 @@ Output ONLY valid JSON with this exact schema:
     max: number,
     fallback: number,
   ): number {
-    const safeFallback = Math.min(max, Math.max(0, Math.round(fallback)));
-    if (!this.hasFiniteNumber(rawValue)) return safeFallback;
-    const num =
-      typeof rawValue === 'number' ? rawValue : Number(String(rawValue).trim());
-    return Math.min(max, Math.max(0, Math.round(num)));
+    return parseBoundedScoreValue(rawValue, max, fallback);
   }
 
   private sanitizeReasonText(rawReason: unknown): string {
@@ -1067,19 +1157,13 @@ Output ONLY valid JSON with this exact schema:
     missingSkills: string[];
     skillsReason: string;
   } {
-    const normCandidate = candidateSkills
-      .map((s) => this.normalizeSkill(s))
-      .filter(Boolean);
+    const candidateNormSet = new Set(
+      candidateSkills.flatMap((s) => expandNormalizedSkillKeys(s)),
+    );
 
-    const hasSkillMatch = (normTarget: string): boolean => {
-      if (!normTarget) return false;
-      return normCandidate.some((c) => {
-        if (c === normTarget) return true;
-        if (Math.min(c.length, normTarget.length) >= 3) {
-          return c.includes(normTarget) || normTarget.includes(c);
-        }
-        return false;
-      });
+    const hasSkillMatch = (rawTarget: string): boolean => {
+      const targetKeys = expandNormalizedSkillKeys(rawTarget);
+      return targetKeys.some((k) => candidateNormSet.has(k));
     };
 
     const matchedSkills: string[] = [];
@@ -1087,8 +1171,7 @@ Output ONLY valid JSON with this exact schema:
 
     let mandatoryMatches = 0;
     for (const mandatory of mandatorySkills) {
-      const normMandatory = this.normalizeSkill(mandatory);
-      if (hasSkillMatch(normMandatory)) {
+      if (hasSkillMatch(mandatory)) {
         mandatoryMatches++;
         matchedSkills.push(mandatory);
       } else {
@@ -1098,8 +1181,7 @@ Output ONLY valid JSON with this exact schema:
 
     let preferredMatches = 0;
     for (const preferred of preferredSkills) {
-      const normPreferred = this.normalizeSkill(preferred);
-      if (hasSkillMatch(normPreferred)) {
+      if (hasSkillMatch(preferred)) {
         preferredMatches++;
         if (!matchedSkills.includes(preferred)) {
           matchedSkills.push(preferred);
@@ -1151,26 +1233,42 @@ Output ONLY valid JSON with this exact schema:
     candidateYears: number,
     requiredExpString?: string,
   ): { experienceScore: number; minExp: number; experienceReason: string } {
-    let minExp = 0;
-    let maxExp: number | null = null;
-    if (requiredExpString) {
-      const numbers = requiredExpString.match(/\d+/g);
-      if (numbers && numbers.length > 0) {
-        minExp = parseInt(numbers[0], 10);
-        if (numbers.length > 1) {
-          const parsedMax = parseInt(numbers[1], 10);
-          if (Number.isFinite(parsedMax) && parsedMax >= minExp) {
-            maxExp = parsedMax;
-          }
-        }
-      }
-    }
+    const { minExp, maxExp } = parseExperienceRange(requiredExpString);
 
-    if (maxExp !== null && maxExp <= 2 && candidateYears > maxExp + 2) {
+    // Entry/intern smooth overqualification curve avoids sudden cliffs around 3 vs 3.5 years
+    if (maxExp !== null && maxExp <= 2) {
+      if (candidateYears <= maxExp + 0.5 && candidateYears >= minExp) {
+        return {
+          experienceScore: 24,
+          minExp,
+          experienceReason: `${candidateYears} yrs fits the ${requiredExpString || `0-${maxExp} yrs`} requirement.`,
+        };
+      }
+      if (candidateYears > maxExp + 2.5) {
+        return {
+          experienceScore: 10,
+          minExp,
+          experienceReason: `${candidateYears} yrs experience significantly exceeds the ${requiredExpString} range.`,
+        };
+      }
+      if (candidateYears > maxExp + 1.5) {
+        return {
+          experienceScore: 14,
+          minExp,
+          experienceReason: `${candidateYears} yrs exceeds the ${requiredExpString} entry range.`,
+        };
+      }
+      if (candidateYears > maxExp + 0.5) {
+        return {
+          experienceScore: 18,
+          minExp,
+          experienceReason: `${candidateYears} yrs is moderately above the ${requiredExpString} range.`,
+        };
+      }
       return {
-        experienceScore: 10,
+        experienceScore: 16,
         minExp,
-        experienceReason: `${candidateYears} yrs experience significantly exceeds the ${requiredExpString} range.`,
+        experienceReason: `${candidateYears} yrs against ${requiredExpString || 'entry-level'} expectations.`,
       };
     }
 
@@ -1237,7 +1335,8 @@ Output ONLY valid JSON with this exact schema:
         new Set(
           text
             .toLowerCase()
-            .split(/[\s\-_/]+/)
+            .replace(/[^a-z0-9\s]+/g, ' ')
+            .split(/\s+/)
             .filter((t) => t.length > 2 && !roleStopwords.has(t)),
         ),
       );
@@ -1247,7 +1346,7 @@ Output ONLY valid JSON with this exact schema:
       return {
         roleScore: 10,
         roleReason:
-          'No current role title or summary provided on profile (neutral baseline).',
+          'No current role title provided on profile (neutral baseline).',
       };
     }
 
@@ -1280,38 +1379,26 @@ Output ONLY valid JSON with this exact schema:
     const reasonParts: string[] = [];
 
     // Work model & location fit (max 5 pts)
-    const cModel = (candidate.workModel || '').toLowerCase();
-    const mModel = (mandate.workModel || '').toLowerCase();
-    const cCity = (candidate.currentLocation || '')
-      .toLowerCase()
-      .split(',')[0]
-      .trim();
-    const mCity = (mandate.location || '')
-      .toLowerCase()
-      .split('(')[0]
-      .split(',')[0]
-      .trim();
-    const cityMismatchOnPhysicalRole =
-      mModel !== 'remote' &&
-      cCity.length >= 2 &&
-      mCity.length >= 2 &&
-      mCity !== 'any' &&
-      mCity !== 'remote' &&
-      !cCity.includes(mCity) &&
-      !mCity.includes(cCity);
+    const cModel = canonicalizeWorkModel(candidate.workModel);
+    const mModel = canonicalizeWorkModel(mandate.workModel);
+    const candidateLocations = [
+      candidate.currentLocation,
+      ...this.extractSkillsArray(candidate.preferredLocations),
+    ].filter((loc) => typeof loc === 'string' && loc.trim().length > 0);
+    const locationCompatible =
+      mModel === 'remote' ||
+      candidateLocations.length === 0 ||
+      candidateLocations.some((loc) =>
+        areCitiesCompatible(loc, mandate.location),
+      );
+    const cityMismatchOnPhysicalRole = mModel !== 'remote' && !locationCompatible;
 
     let modelLocScore = 5;
-    if (
-      !cModel ||
-      !mModel ||
-      cModel === mModel ||
-      mModel === 'remote' ||
-      cModel === 'flexible'
-    ) {
+    if (!cModel || !mModel || cModel === mModel || cModel === 'flexible' || mModel === 'flexible') {
       if (cityMismatchOnPhysicalRole) {
         modelLocScore = 2;
         reasonParts.push(
-          `work model (${mandate.workModel}) aligns, but location differs (${candidate.currentLocation} vs ${mandate.location})`,
+          `work model (${mandate.workModel}) aligns, but location differs (${candidate.currentLocation || candidateLocations[0]} vs ${mandate.location})`,
         );
       } else {
         reasonParts.push(
@@ -1320,42 +1407,54 @@ Output ONLY valid JSON with this exact schema:
             : 'work model flexible',
         );
       }
+    } else if (mModel === 'remote') {
+      // Remote roles tolerate city difference, only minor penalty if candidate specifically prefers on-site/hybrid
+      modelLocScore = 3;
+      reasonParts.push(
+        `role is remote while profile prefers ${candidate.workModel}`,
+      );
     } else {
       modelLocScore = cityMismatchOnPhysicalRole ? 1 : 2;
       reasonParts.push(
         cityMismatchOnPhysicalRole
-          ? `work model differs (${candidate.workModel} vs ${mandate.workModel}) and location differs (${candidate.currentLocation} vs ${mandate.location})`
+          ? `work model differs (${candidate.workModel} vs ${mandate.workModel}) and location differs (${candidate.currentLocation || candidateLocations[0]} vs ${mandate.location})`
           : `work model differs (${candidate.workModel} vs ${mandate.workModel})`,
       );
     }
     score += modelLocScore;
 
     // Notice period fit (max 5 pts)
+    const noticePrefDays = parseNoticePeriodPrefDays(mandate.noticePeriodPref);
     const hasNotice =
       candidate.noticePeriodDays !== null &&
       candidate.noticePeriodDays !== undefined;
     const notice = hasNotice ? Number(candidate.noticePeriodDays) : 30;
-    if (notice <= 30) {
+    if (notice <= noticePrefDays) {
       score += 5;
       reasonParts.push(
-        hasNotice ? `${notice}d notice aligns` : 'standard notice assumed',
+        hasNotice ? `${notice}d notice meets preference` : 'standard notice assumed',
       );
-    } else if (notice <= 60) {
+    } else if (notice <= Math.max(noticePrefDays + 30, 60)) {
       score += 3;
-      reasonParts.push(`${notice}d notice is moderate`);
+      reasonParts.push(`${notice}d notice is moderate vs ${noticePrefDays}d target`);
     } else {
       score += 1;
-      reasonParts.push(`${notice}d notice is extended`);
+      reasonParts.push(`${notice}d notice exceeds ${noticePrefDays}d target`);
     }
 
     // Compensation fit (max 5 pts)
-    if (candidate.expectedCtc && mandate.compensationMax) {
-      const expected = Number(candidate.expectedCtc);
-      const maxBudget = Number(mandate.compensationMax);
-      if (expected <= maxBudget) {
+    const normalizedExpected = normalizeExpectedCtcForBudget(
+      candidate.expectedCtc,
+      mandate.compensationMax,
+      mandate.currency,
+      candidate.currency,
+    );
+    const maxBudget = parseNumericValue(mandate.compensationMax);
+    if (normalizedExpected !== null && maxBudget !== null && maxBudget > 0) {
+      if (normalizedExpected <= maxBudget) {
         score += 5;
         reasonParts.push('expected CTC within budget');
-      } else if (expected <= maxBudget * 1.15) {
+      } else if (normalizedExpected <= maxBudget * 1.15) {
         score += 3;
         reasonParts.push('expected CTC slightly above budget');
       } else {
@@ -1364,7 +1463,13 @@ Output ONLY valid JSON with this exact schema:
       }
     } else {
       score += 5;
-      reasonParts.push('CTC not compared');
+      const hasRawBoth =
+        parseNumericValue(candidate.expectedCtc) !== null &&
+        maxBudget !== null &&
+        maxBudget > 0;
+      reasonParts.push(
+        hasRawBoth ? 'CTC currency differs' : 'CTC not compared',
+      );
     }
 
     const joined = reasonParts.join('; ');

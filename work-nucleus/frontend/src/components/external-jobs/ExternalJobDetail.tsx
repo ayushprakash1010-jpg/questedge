@@ -174,6 +174,12 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
                   </div>
                 ))}
               </div>
+              {match.skillsScore + match.experienceScore + match.roleFitScore + match.preferencesScore !==
+                match.totalScore && (
+                <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-400">
+                  Overall score adjusted to {match.totalScore}% to reflect domain, role-focus, or seniority limits.
+                </p>
+              )}
 
               {/* Matched / Missing Skills */}
               {match.matchedSkills.length > 0 && (
