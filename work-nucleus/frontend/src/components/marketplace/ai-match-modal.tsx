@@ -15,9 +15,11 @@ import {
   Calendar,
   Loader2,
   Clock,
+  Info,
 } from "lucide-react";
 import {
   MatchEvaluationResult,
+  MatchScoreBreakdown,
   Mandate,
   getCandidateMandateMatch,
 } from "@/lib/marketplace-api";
@@ -43,6 +45,83 @@ interface AiMatchModalProps {
   preloadedMatch?: MatchEvaluationResult | null;
 }
 
+type BreakdownKey = keyof MatchScoreBreakdown;
+
+const BREAKDOWN_DIMENSIONS: Array<{
+  key: BreakdownKey;
+  label: string;
+  max: number;
+  barClass: string;
+}> = [
+  {
+    key: "skillsFit",
+    label: "Skills Alignment",
+    max: 40,
+    barClass: "bg-emerald-500",
+  },
+  {
+    key: "experienceFit",
+    label: "Experience Depth",
+    max: 25,
+    barClass: "bg-emerald-600",
+  },
+  {
+    key: "roleDomainFit",
+    label: "Role & Domain Synergy",
+    max: 20,
+    barClass: "bg-teal-600",
+  },
+  {
+    key: "preferencesFit",
+    label: "Logistics & Notice Fit",
+    max: 15,
+    barClass: "bg-amber-500",
+  },
+];
+
+function getBreakdownReason(
+  key: BreakdownKey,
+  match: MatchEvaluationResult,
+  mandate: Mandate,
+): string {
+  const apiReason = match.breakdownReasons?.[key]?.trim();
+  if (apiReason) return apiReason;
+
+  const { scoreBreakdown, matchedSkills, missingSkills } = match;
+  switch (key) {
+    case "skillsFit": {
+      if (matchedSkills.length === 0 && missingSkills.length === 0) {
+        return `No specific required skills were listed on this role (${scoreBreakdown.skillsFit}/40 pts).`;
+      }
+      if (matchedSkills.length === 0) {
+        return scoreBreakdown.skillsFit > 0
+          ? `0 of ${missingSkills.length} listed role skills matched your profile (${missingSkills.slice(0, 3).join(", ")}). Partial credit reflects baseline profile context before re-scoring.`
+          : `Matched 0 skills from this role; missing ${missingSkills.slice(0, 3).join(", ")}${missingSkills.length > 3 ? ` +${missingSkills.length - 3} more` : ""}.`;
+      }
+      const matchedSample = matchedSkills.slice(0, 3).join(", ");
+      return missingSkills.length > 0
+        ? `Matched ${matchedSkills.length} skill${matchedSkills.length === 1 ? "" : "s"} (${matchedSample}); missing ${missingSkills.slice(0, 2).join(", ")}${missingSkills.length > 2 ? ` +${missingSkills.length - 2} more` : ""}.`
+        : `Matched ${matchedSkills.length} skill${matchedSkills.length === 1 ? "" : "s"} (${matchedSample}); all listed requirements covered.`;
+    }
+    case "experienceFit": {
+      const reqExp = formatRequiredExperience(mandate.requiredExperience);
+      return `Assesses years and relevance of experience against ${reqExp ? `${reqExp} required` : "role seniority"} (${scoreBreakdown.experienceFit}/25 pts).`;
+    }
+    case "roleDomainFit": {
+      if (scoreBreakdown.roleDomainFit === 0) {
+        return `No title or domain overlap between your profile background and "${mandate.title}".`;
+      }
+      if (scoreBreakdown.roleDomainFit >= 18) {
+        return `Strong title and domain alignment with "${mandate.title}"${mandate.department ? ` (${mandate.department})` : ""}.`;
+      }
+      return `Partial or baseline role alignment with "${mandate.title}" (${scoreBreakdown.roleDomainFit}/20 pts).`;
+    }
+    case "preferencesFit": {
+      return `Compares work model (${mandate.workModel || "Flexible"}), location (${mandate.location || "Any"}), notice period, and compensation (${scoreBreakdown.preferencesFit}/15 pts).`;
+    }
+  }
+}
+
 export function AiMatchModal({
   isOpen,
   onClose,
@@ -56,7 +135,14 @@ export function AiMatchModal({
   const [match, setMatch] = useState<MatchEvaluationResult | null>(preloadedMatch);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hoveredTooltipKey, setHoveredTooltipKey] = useState<BreakdownKey | null>(null);
+  const [pinnedTooltipKey, setPinnedTooltipKey] = useState<BreakdownKey | null>(null);
   const modalRef = useFocusTrap<HTMLDivElement>({ isOpen, onClose });
+
+  useEffect(() => {
+    setHoveredTooltipKey(null);
+    setPinnedTooltipKey(null);
+  }, [isOpen, mandate?.id]);
 
   useEffect(() => {
     if (!isOpen || !mandate) return;
@@ -153,7 +239,10 @@ export function AiMatchModal({
         aria-describedby="ai-match-modal-description"
         tabIndex={-1}
         className="relative w-full max-w-3xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-100 dark:border-slate-800 outline-none"
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (pinnedTooltipKey) setPinnedTooltipKey(null);
+        }}
       >
         {/* Header */}
         <div className="relative px-6 py-5 bg-gradient-to-r from-slate-900 via-slate-800 to-[#0E3F2B] text-white flex items-start justify-between">
@@ -280,73 +369,78 @@ export function AiMatchModal({
 
               {/* 4 Score Breakdown Meters */}
               <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Competency Fit Breakdown
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Competency Fit Breakdown
+                  </h3>
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                    Hover or tap info for scoring reason
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Skills Fit */}
-                  <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-                    <div className="flex justify-between items-center text-xs mb-1.5">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">Skills Alignment</span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100">
-                        {match.scoreBreakdown.skillsFit} / 40 pts
-                      </span>
-                    </div>
-                    <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                        style={{ width: `${(match.scoreBreakdown.skillsFit / 40) * 100}%` }}
-                      />
-                    </div>
-                  </div>
+                  {BREAKDOWN_DIMENSIONS.map(({ key, label, max, barClass }) => {
+                    const rawValue = match.scoreBreakdown[key];
+                    const value = Math.min(max, Math.max(0, Number(rawValue) || 0));
+                    const widthPct = Math.min(100, Math.max(0, (value / max) * 100));
+                    const reason = getBreakdownReason(key, match, mandate);
+                    const isTooltipOpen =
+                      hoveredTooltipKey === key || pinnedTooltipKey === key;
+                    const tooltipId = `match-breakdown-tip-${key}`;
 
-                  {/* Experience Fit */}
-                  <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-                    <div className="flex justify-between items-center text-xs mb-1.5">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">Experience Depth</span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100">
-                        {match.scoreBreakdown.experienceFit} / 25 pts
-                      </span>
-                    </div>
-                    <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                    return (
                       <div
-                        className="h-full bg-emerald-600 rounded-full transition-all duration-500"
-                        style={{ width: `${(match.scoreBreakdown.experienceFit / 25) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Role Fit */}
-                  <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-                    <div className="flex justify-between items-center text-xs mb-1.5">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">Role & Domain Synergy</span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100">
-                        {match.scoreBreakdown.roleDomainFit} / 20 pts
-                      </span>
-                    </div>
-                    <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-teal-600 rounded-full transition-all duration-500"
-                        style={{ width: `${(match.scoreBreakdown.roleDomainFit / 20) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Preferences Fit */}
-                  <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-                    <div className="flex justify-between items-center text-xs mb-1.5">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">Logistics & Notice Fit</span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100">
-                        {match.scoreBreakdown.preferencesFit} / 15 pts
-                      </span>
-                    </div>
-                    <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-amber-500 rounded-full transition-all duration-500"
-                        style={{ width: `${(match.scoreBreakdown.preferencesFit / 15) * 100}%` }}
-                      />
-                    </div>
-                  </div>
+                        key={key}
+                        className="relative p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900"
+                      >
+                        <div className="flex justify-between items-center text-xs mb-1.5 gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-slate-700 dark:text-slate-300 truncate">
+                              {label}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Why ${label} scored ${value} out of ${max}`}
+                              aria-expanded={isTooltipOpen}
+                              aria-controls={isTooltipOpen ? tooltipId : undefined}
+                              onMouseEnter={() => setHoveredTooltipKey(key)}
+                              onMouseLeave={() =>
+                                setHoveredTooltipKey((prev) => (prev === key ? null : prev))
+                              }
+                              onFocus={() => setHoveredTooltipKey(key)}
+                              onBlur={() =>
+                                setHoveredTooltipKey((prev) => (prev === key ? null : prev))
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPinnedTooltipKey((prev) => (prev === key ? null : key));
+                              }}
+                              className="inline-flex items-center justify-center rounded-full p-0.5 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition-colors shrink-0"
+                            >
+                              <Info className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          <span className="font-bold text-slate-900 dark:text-slate-100 shrink-0">
+                            {value} / {max} pts
+                          </span>
+                        </div>
+                        <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full ${barClass} rounded-full transition-all duration-500`}
+                            style={{ width: `${widthPct}%` }}
+                          />
+                        </div>
+                        {isTooltipOpen && (
+                          <div
+                            id={tooltipId}
+                            role="tooltip"
+                            className="absolute left-2 right-2 top-full mt-1.5 z-30 rounded-lg border border-slate-700/90 bg-slate-900 text-slate-100 dark:bg-slate-800 dark:border-slate-700 px-3 py-2 text-[11px] leading-relaxed shadow-lg pointer-events-none"
+                          >
+                            {reason}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

@@ -353,5 +353,169 @@ describe('AiMatchingService', () => {
       expect(Date.now() - started).toBeLessThan(2000);
       expect(recommendations.every((r) => !r.match.isAiGenerated)).toBe(true);
     });
+
+    it('scores completely unrelated Frontend vs Digital Marketing Intern accurately with zero skills/role inflation and breakdownReasons', async () => {
+      const frontendCandidate = {
+        id: 'cand-kavita',
+        name: 'Kavita Patel',
+        headline: 'Senior Frontend Engineer',
+        currentDesignation: 'Senior Frontend Engineer',
+        currentCompany: 'WebCraft Labs',
+        experienceYears: 5,
+        skills: ['React', 'Next.js', 'TypeScript', 'Tailwind CSS'],
+        education: [{ degree: 'B.Tech in Computer Science & Engineering' }],
+        currentLocation: 'Bengaluru',
+        workModel: 'Hybrid',
+        noticePeriodDays: 30,
+        updatedAt: new Date('2026-03-01'),
+      };
+
+      const marketingInternMandate = {
+        id: 'mandate-dm-intern',
+        title: 'Digital Marketing - Intern',
+        department: 'Software and Marketing',
+        requiredExperience: '0-1 yrs',
+        mandatorySkills: [
+          'Performance Marketing',
+          'Social Media Marketing',
+          'Content Marketing',
+        ],
+        preferredSkills: [],
+        workModel: 'Remote',
+        location: 'Mumbai',
+        updatedAt: new Date('2026-03-01'),
+        organization: { id: 'org-growyt', name: 'GrowYT Consulting LLP' },
+      };
+
+      const lowResult = await service.evaluateCandidateAgainstMandate(
+        frontendCandidate,
+        marketingInternMandate,
+      );
+
+      expect(lowResult.scoreBreakdown.skillsFit).toBe(0);
+      expect(lowResult.scoreBreakdown.roleDomainFit).toBe(0);
+      expect(lowResult.scoreBreakdown.experienceFit).toBeLessThanOrEqual(10);
+      expect(lowResult.matchedSkills).toEqual([]);
+      expect(lowResult.verdict).toBe('LOW_FIT');
+      const breakdownSum =
+        lowResult.scoreBreakdown.skillsFit +
+        lowResult.scoreBreakdown.experienceFit +
+        lowResult.scoreBreakdown.roleDomainFit +
+        lowResult.scoreBreakdown.preferencesFit;
+      expect(lowResult.matchScore).toBe(breakdownSum);
+      expect(lowResult.breakdownReasons?.skillsFit).toMatch(/0 of 3 mandatory/i);
+      expect(lowResult.breakdownReasons?.roleDomainFit).toMatch(/No title or domain overlap/i);
+      expect(lowResult.breakdownReasons?.experienceFit.length).toBeGreaterThan(10);
+      expect(lowResult.breakdownReasons?.preferencesFit.length).toBeGreaterThan(10);
+
+      // Contrast against well-aligned Senior Frontend Engineer mandate
+      const alignedFrontendMandate = {
+        id: 'mandate-fe-senior',
+        title: 'Senior Frontend Engineer',
+        department: 'Engineering',
+        requiredExperience: '4-7 years',
+        mandatorySkills: ['React', 'Next.js', 'TypeScript'],
+        preferredSkills: ['Tailwind CSS'],
+        workModel: 'Hybrid',
+        location: 'Bengaluru',
+        updatedAt: new Date('2026-03-01'),
+        organization: { id: 'org-acme', name: 'Acme Software' },
+      };
+
+      const highResult = await service.evaluateCandidateAgainstMandate(
+        frontendCandidate,
+        alignedFrontendMandate,
+      );
+      expect(highResult.verdict).toBe('STRONG_MATCH');
+      expect(highResult.scoreBreakdown.skillsFit).toBe(40);
+      expect(highResult.scoreBreakdown.experienceFit).toBe(25);
+      expect(highResult.scoreBreakdown.roleDomainFit).toBe(20);
+      expect(highResult.matchScore).toBe(
+        highResult.scoreBreakdown.skillsFit +
+          highResult.scoreBreakdown.experienceFit +
+          highResult.scoreBreakdown.roleDomainFit +
+          highResult.scoreBreakdown.preferencesFit,
+      );
+    });
+
+    it('preserves explicit zero scores from Gemini, reconciles headline score with breakdown sum, and maps breakdownReasons', async () => {
+      const genai = require('@google/genai');
+      const generateContentMock = jest.fn().mockResolvedValue({
+        text: JSON.stringify({
+          semanticScore: 55, // deliberately inconsistent with subscores summing to 15
+          skillsFitScore: 0,
+          experienceFitScore: 10,
+          roleFitScore: 0,
+          preferencesFitScore: 5,
+          breakdownReasons: {
+            skillsFit: 'None of the required digital marketing skills are present.',
+            experienceFit: '5 years in frontend is overqualified and unrelated to an intern marketing role.',
+            roleDomainFit: 'Frontend engineering does not overlap with digital marketing.',
+            preferencesFit: 'Remote work aligns, though location and intern stipend expectations are unverified.',
+          },
+          matchedSkills: [],
+          missingSkills: [
+            'Performance Marketing',
+            'Social Media Marketing',
+            'Content Marketing',
+          ],
+          strengths: ['5 years software engineering experience'],
+          gaps: ['Lacks required marketing skills'],
+          summary: 'Low alignment between frontend engineering background and digital marketing intern role.',
+        }),
+      });
+      const genaiSpy = jest
+        .spyOn(genai, 'GoogleGenAI')
+        .mockImplementation(() => ({
+          models: { generateContent: generateContentMock },
+        }));
+
+      try {
+        const svc = new AiMatchingService(
+          prisma,
+          {
+            get: jest.fn((key: string) =>
+              key === 'GEMINI_API_KEY' ? 'test-key' : undefined,
+            ),
+          } as any,
+        );
+
+        const result = await svc.evaluateCandidateAgainstMandate(
+          {
+            id: 'cand-zero-test',
+            name: 'Kavita Patel',
+            headline: 'Senior Frontend Engineer',
+            experienceYears: 5,
+            skills: ['React', 'TypeScript'],
+            updatedAt: new Date('2026-04-01'),
+          },
+          {
+            id: 'mandate-zero-test',
+            title: 'Digital Marketing - Intern',
+            department: 'Marketing',
+            requiredExperience: '0-1 yrs',
+            mandatorySkills: ['Performance Marketing', 'Social Media Marketing'],
+            preferredSkills: [],
+            workModel: 'Remote',
+            updatedAt: new Date('2026-04-01'),
+          },
+        );
+
+        expect(result.isAiGenerated).toBe(true);
+        expect(result.scoreBreakdown.skillsFit).toBe(0);
+        expect(result.scoreBreakdown.roleDomainFit).toBe(0);
+        expect(result.scoreBreakdown.experienceFit).toBe(10);
+        expect(result.scoreBreakdown.preferencesFit).toBe(5);
+        // Must reconcile semanticScore (55) down to exact breakdown sum (15)
+        expect(result.matchScore).toBe(15);
+        expect(result.verdict).toBe('LOW_FIT');
+        expect(result.matchedSkills).toEqual([]);
+        expect(result.breakdownReasons?.skillsFit).toBe(
+          'None of the required digital marketing skills are present.',
+        );
+      } finally {
+        genaiSpy.mockRestore();
+      }
+    });
   });
 });

@@ -586,12 +586,20 @@ export interface MatchScoreBreakdown {
   preferencesFit: number;
 }
 
+export interface MatchScoreBreakdownReasons {
+  skillsFit: string;
+  experienceFit: string;
+  roleDomainFit: string;
+  preferencesFit: string;
+}
+
 export type MatchVerdict = 'STRONG_MATCH' | 'GOOD_MATCH' | 'POTENTIAL_MATCH' | 'LOW_FIT';
 
 export interface MatchEvaluationResult {
   matchScore: number;
   verdict: MatchVerdict;
   scoreBreakdown: MatchScoreBreakdown;
+  breakdownReasons?: MatchScoreBreakdownReasons;
   matchedSkills: string[];
   missingSkills: string[];
   strengths: string[];

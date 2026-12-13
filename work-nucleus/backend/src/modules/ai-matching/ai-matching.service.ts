@@ -18,6 +18,7 @@ import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
 import {
   MatchEvaluationResult,
   MatchScoreBreakdown,
+  MatchScoreBreakdownReasons,
   MatchVerdict,
   MandateMatchItem,
   CandidateMatchItem,
@@ -553,16 +554,18 @@ export class AiMatchingService {
       skillsScore,
       matchedSkills,
       missingSkills,
+      skillsReason,
     } = this.evaluateSkillsFit(candidateSkills, mandatorySkills, preferredSkills);
 
     // 2. Experience Fit (0 - 25 points)
     const candidateExp = candidate.experienceYears
       ? Number(candidate.experienceYears)
       : 0;
-    const { experienceScore, minExp } = this.evaluateExperienceFit(
-      candidateExp,
-      mandate.requiredExperience,
-    );
+    const {
+      experienceScore: rawExperienceScore,
+      minExp,
+      experienceReason: rawExperienceReason,
+    } = this.evaluateExperienceFit(candidateExp, mandate.requiredExperience);
 
     // 3. Role & Domain Fit (0 - 20 points)
     const roleContext = [
@@ -572,19 +575,31 @@ export class AiMatchingService {
     ]
       .filter(Boolean)
       .join(' ');
-    const roleScore = this.evaluateRoleDomainFit(
+    const { roleScore, roleReason } = this.evaluateRoleDomainFit(
       roleContext,
       mandate.title,
       mandate.department || '',
     );
 
-    // 4. Preferences & Logistics (0 - 15 points)
-    const preferencesScore = this.evaluatePreferencesFit(
-      candidate,
-      mandate,
-    );
+    // Cap domain-irrelevant experience when both required skills and role title/domain show zero overlap
+    const hasExplicitRoleContext = roleContext.trim().length > 0;
+    const isCompletelyUnrelatedDomain =
+      skillsScore === 0 &&
+      roleScore === 0 &&
+      hasExplicitRoleContext &&
+      mandatorySkills.length > 0;
+    const experienceScore = isCompletelyUnrelatedDomain
+      ? Math.min(rawExperienceScore, 10)
+      : rawExperienceScore;
+    const experienceReason = isCompletelyUnrelatedDomain
+      ? `${rawExperienceReason} Capped due to zero skill or domain overlap with the role.`
+      : rawExperienceReason;
 
-    // Aggregate total clamped to 100
+    // 4. Preferences & Logistics (0 - 15 points)
+    const { preferencesScore, preferencesReason } =
+      this.evaluatePreferencesFit(candidate, mandate);
+
+    // Aggregate total clamped to 100 (exact sum of the 4 breakdown dimensions)
     const rawTotal = skillsScore + experienceScore + roleScore + preferencesScore;
     const matchScore = Math.min(100, Math.max(0, Math.round(rawTotal)));
 
@@ -655,6 +670,12 @@ export class AiMatchingService {
         experienceFit: experienceScore,
         roleDomainFit: roleScore,
         preferencesFit: preferencesScore,
+      },
+      breakdownReasons: {
+        skillsFit: skillsReason,
+        experienceFit: experienceReason,
+        roleDomainFit: roleReason,
+        preferencesFit: preferencesReason,
       },
       matchedSkills,
       missingSkills,
@@ -777,11 +798,17 @@ ${resumeInlinePart ? 'The candidate’s full resume PDF is attached — prioriti
 
 Output ONLY valid JSON with this exact schema:
 {
-  "semanticScore": number (0 to 100),
-  "skillsFitScore": number (0 to 40),
-  "experienceFitScore": number (0 to 25),
-  "roleFitScore": number (0 to 20),
-  "preferencesFitScore": number (0 to 15),
+  "semanticScore": number (0 to 100; MUST equal skillsFitScore + experienceFitScore + roleFitScore + preferencesFitScore),
+  "skillsFitScore": number (0 to 40; give 0 if none of the required or preferred skills match),
+  "experienceFitScore": number (0 to 25; score both years and domain relevance, penalizing mismatch or clear overqualification),
+  "roleFitScore": number (0 to 20; give 0 if role title and domain background are completely unrelated),
+  "preferencesFitScore": number (0 to 15; compare work model, location, notice period, and compensation),
+  "breakdownReasons": {
+    "skillsFit": "1 concise plain-English sentence explaining the skills score",
+    "experienceFit": "1 concise plain-English sentence explaining the experience score",
+    "roleDomainFit": "1 concise plain-English sentence explaining the role and domain fit score",
+    "preferencesFit": "1 concise plain-English sentence explaining the logistics and notice fit score"
+  },
   "matchedSkills": ["skill1", "skill2"],
   "missingSkills": ["missingSkill1"],
   "strengths": ["Clear strength 1", "Clear strength 2"],
@@ -842,38 +869,100 @@ Output ONLY valid JSON with this exact schema:
 
       const parsed = JSON.parse(cleanJson);
 
-      const semanticScore = Math.min(
-        100,
-        Math.max(0, Math.round(Number(parsed.semanticScore) || baseline.matchScore)),
+      const skillsFit = this.parseBoundedScore(
+        parsed.skillsFitScore,
+        40,
+        baseline.scoreBreakdown.skillsFit,
+      );
+      const experienceFit = this.parseBoundedScore(
+        parsed.experienceFitScore,
+        25,
+        baseline.scoreBreakdown.experienceFit,
+      );
+      const roleDomainFit = this.parseBoundedScore(
+        parsed.roleFitScore,
+        20,
+        baseline.scoreBreakdown.roleDomainFit,
+      );
+      const preferencesFit = this.parseBoundedScore(
+        parsed.preferencesFitScore,
+        15,
+        baseline.scoreBreakdown.preferencesFit,
       );
 
+      // Reconcile headline match score with the exact breakdown sum so percentage and meter pts always agree
+      const hasAllBreakdownScores = [
+        parsed.skillsFitScore,
+        parsed.experienceFitScore,
+        parsed.roleFitScore,
+        parsed.preferencesFitScore,
+      ].every((val) => this.hasFiniteNumber(val));
+      const breakdownTotal = Math.min(
+        100,
+        Math.max(0, skillsFit + experienceFit + roleDomainFit + preferencesFit),
+      );
+      const matchScore = hasAllBreakdownScores
+        ? breakdownTotal
+        : this.parseBoundedScore(parsed.semanticScore, 100, breakdownTotal);
+
       let verdict: MatchVerdict = 'LOW_FIT';
-      if (semanticScore >= 80) verdict = 'STRONG_MATCH';
-      else if (semanticScore >= 65) verdict = 'GOOD_MATCH';
-      else if (semanticScore >= 50) verdict = 'POTENTIAL_MATCH';
+      if (matchScore >= 80) verdict = 'STRONG_MATCH';
+      else if (matchScore >= 65) verdict = 'GOOD_MATCH';
+      else if (matchScore >= 50) verdict = 'POTENTIAL_MATCH';
+
+      const rawReasons =
+        parsed.breakdownReasons && typeof parsed.breakdownReasons === 'object'
+          ? parsed.breakdownReasons
+          : {};
+      const baselineReasons = baseline.breakdownReasons || {
+        skillsFit: '',
+        experienceFit: '',
+        roleDomainFit: '',
+        preferencesFit: '',
+      };
+      const breakdownReasons: MatchScoreBreakdownReasons = {
+        skillsFit:
+          this.sanitizeReasonText(rawReasons.skillsFit) || baselineReasons.skillsFit,
+        experienceFit:
+          this.sanitizeReasonText(rawReasons.experienceFit) ||
+          baselineReasons.experienceFit,
+        roleDomainFit:
+          this.sanitizeReasonText(rawReasons.roleDomainFit) ||
+          baselineReasons.roleDomainFit,
+        preferencesFit:
+          this.sanitizeReasonText(rawReasons.preferencesFit) ||
+          baselineReasons.preferencesFit,
+      };
+
+      const matchedSkills = Array.isArray(parsed.matchedSkills)
+        ? parsed.matchedSkills
+            .map((s: any) => String(s || '').trim())
+            .filter(Boolean)
+        : baseline.matchedSkills;
 
       return {
-        matchScore: semanticScore,
+        matchScore,
         verdict,
         scoreBreakdown: {
-          skillsFit: Math.min(40, Math.max(0, Math.round(Number(parsed.skillsFitScore) || baseline.scoreBreakdown.skillsFit))),
-          experienceFit: Math.min(25, Math.max(0, Math.round(Number(parsed.experienceFitScore) || baseline.scoreBreakdown.experienceFit))),
-          roleDomainFit: Math.min(20, Math.max(0, Math.round(Number(parsed.roleFitScore) || baseline.scoreBreakdown.roleDomainFit))),
-          preferencesFit: Math.min(15, Math.max(0, Math.round(Number(parsed.preferencesFitScore) || baseline.scoreBreakdown.preferencesFit))),
+          skillsFit,
+          experienceFit,
+          roleDomainFit,
+          preferencesFit,
         },
-        matchedSkills: Array.isArray(parsed.matchedSkills) && parsed.matchedSkills.length > 0
-          ? parsed.matchedSkills
-          : baseline.matchedSkills,
+        breakdownReasons,
+        matchedSkills,
         missingSkills: Array.isArray(parsed.missingSkills)
           ? parsed.missingSkills
           : baseline.missingSkills,
-        strengths: Array.isArray(parsed.strengths) && parsed.strengths.length > 0
-          ? parsed.strengths
-          : baseline.strengths,
+        strengths:
+          Array.isArray(parsed.strengths) && parsed.strengths.length > 0
+            ? parsed.strengths
+            : baseline.strengths,
         gaps: Array.isArray(parsed.gaps) ? parsed.gaps : baseline.gaps,
-        aiSummary: typeof parsed.summary === 'string' && parsed.summary.trim().length > 0
-          ? parsed.summary.trim()
-          : baseline.aiSummary,
+        aiSummary:
+          typeof parsed.summary === 'string' && parsed.summary.trim().length > 0
+            ? parsed.summary.trim()
+            : baseline.aiSummary,
         evaluatedAt: new Date().toISOString(),
         isAiGenerated: true,
       };
@@ -917,12 +1006,61 @@ Output ONLY valid JSON with this exact schema:
       .trim();
   }
 
+  private hasFiniteNumber(rawValue: unknown): boolean {
+    if (
+      rawValue === null ||
+      rawValue === undefined ||
+      rawValue === '' ||
+      typeof rawValue === 'boolean'
+    ) {
+      return false;
+    }
+    const num =
+      typeof rawValue === 'number' ? rawValue : Number(String(rawValue).trim());
+    return Number.isFinite(num);
+  }
+
+  private parseBoundedScore(
+    rawValue: unknown,
+    max: number,
+    fallback: number,
+  ): number {
+    const safeFallback = Math.min(max, Math.max(0, Math.round(fallback)));
+    if (!this.hasFiniteNumber(rawValue)) return safeFallback;
+    const num =
+      typeof rawValue === 'number' ? rawValue : Number(String(rawValue).trim());
+    return Math.min(max, Math.max(0, Math.round(num)));
+  }
+
+  private sanitizeReasonText(rawReason: unknown): string {
+    if (typeof rawReason !== 'string') return '';
+    return rawReason.replace(/\s+/g, ' ').trim().slice(0, 220);
+  }
+
   private evaluateSkillsFit(
     candidateSkills: string[],
     mandatorySkills: string[],
     preferredSkills: string[],
-  ): { skillsScore: number; matchedSkills: string[]; missingSkills: string[] } {
-    const normCandidate = candidateSkills.map((s) => this.normalizeSkill(s));
+  ): {
+    skillsScore: number;
+    matchedSkills: string[];
+    missingSkills: string[];
+    skillsReason: string;
+  } {
+    const normCandidate = candidateSkills
+      .map((s) => this.normalizeSkill(s))
+      .filter(Boolean);
+
+    const hasSkillMatch = (normTarget: string): boolean => {
+      if (!normTarget) return false;
+      return normCandidate.some((c) => {
+        if (c === normTarget) return true;
+        if (Math.min(c.length, normTarget.length) >= 3) {
+          return c.includes(normTarget) || normTarget.includes(c);
+        }
+        return false;
+      });
+    };
 
     const matchedSkills: string[] = [];
     const missingSkills: string[] = [];
@@ -930,10 +1068,7 @@ Output ONLY valid JSON with this exact schema:
     let mandatoryMatches = 0;
     for (const mandatory of mandatorySkills) {
       const normMandatory = this.normalizeSkill(mandatory);
-      const isMatch = normCandidate.some(
-        (c) => c === normMandatory || c.includes(normMandatory) || normMandatory.includes(c),
-      );
-      if (isMatch) {
+      if (hasSkillMatch(normMandatory)) {
         mandatoryMatches++;
         matchedSkills.push(mandatory);
       } else {
@@ -944,10 +1079,7 @@ Output ONLY valid JSON with this exact schema:
     let preferredMatches = 0;
     for (const preferred of preferredSkills) {
       const normPreferred = this.normalizeSkill(preferred);
-      const isMatch = normCandidate.some(
-        (c) => c === normPreferred || c.includes(normPreferred) || normPreferred.includes(c),
-      );
-      if (isMatch) {
+      if (hasSkillMatch(normPreferred)) {
         preferredMatches++;
         if (!matchedSkills.includes(preferred)) {
           matchedSkills.push(preferred);
@@ -955,88 +1087,235 @@ Output ONLY valid JSON with this exact schema:
       }
     }
 
-    // Weight: Mandatory skills 30 pts, Preferred 10 pts
-    const mandatoryWeight = mandatorySkills.length > 0 ? (mandatoryMatches / mandatorySkills.length) * 30 : 25;
-    const preferredWeight = preferredSkills.length > 0 ? (preferredMatches / preferredSkills.length) * 10 : 8;
+    let skillsScore = 0;
+    let skillsReason = '';
+
+    if (mandatorySkills.length === 0 && preferredSkills.length === 0) {
+      skillsScore = 20;
+      skillsReason =
+        'No mandatory or preferred skills specified on this role (neutral baseline).';
+    } else if (mandatorySkills.length > 0 && preferredSkills.length > 0) {
+      const mandatoryWeight = (mandatoryMatches / mandatorySkills.length) * 30;
+      const preferredWeight = (preferredMatches / preferredSkills.length) * 10;
+      skillsScore = Math.min(40, Math.round(mandatoryWeight + preferredWeight));
+      skillsReason = `Matched ${mandatoryMatches}/${mandatorySkills.length} mandatory and ${preferredMatches}/${preferredSkills.length} preferred skills.`;
+    } else if (mandatorySkills.length > 0) {
+      skillsScore = Math.min(
+        40,
+        Math.round((mandatoryMatches / mandatorySkills.length) * 40),
+      );
+      skillsReason =
+        mandatoryMatches === 0
+          ? `Matched 0 of ${mandatorySkills.length} mandatory skills (${missingSkills.slice(0, 3).join(', ')}).`
+          : `Matched ${mandatoryMatches} of ${mandatorySkills.length} mandatory skills (${matchedSkills.slice(0, 3).join(', ')}).`;
+    } else {
+      skillsScore = Math.min(
+        40,
+        Math.round((preferredMatches / preferredSkills.length) * 40),
+      );
+      skillsReason =
+        preferredMatches === 0
+          ? `Matched 0 of ${preferredSkills.length} preferred skills.`
+          : `Matched ${preferredMatches} of ${preferredSkills.length} preferred skills.`;
+    }
 
     return {
-      skillsScore: Math.min(40, Math.round(mandatoryWeight + preferredWeight)),
+      skillsScore,
       matchedSkills,
       missingSkills,
+      skillsReason,
     };
   }
 
   private evaluateExperienceFit(
     candidateYears: number,
     requiredExpString?: string,
-  ): { experienceScore: number; minExp: number } {
+  ): { experienceScore: number; minExp: number; experienceReason: string } {
     let minExp = 0;
+    let maxExp: number | null = null;
     if (requiredExpString) {
       const numbers = requiredExpString.match(/\d+/g);
       if (numbers && numbers.length > 0) {
         minExp = parseInt(numbers[0], 10);
+        if (numbers.length > 1) {
+          const parsedMax = parseInt(numbers[1], 10);
+          if (Number.isFinite(parsedMax) && parsedMax >= minExp) {
+            maxExp = parsedMax;
+          }
+        }
       }
     }
 
-    if (minExp === 0) return { experienceScore: 22, minExp: 0 };
+    if (maxExp !== null && maxExp <= 2 && candidateYears > maxExp + 2) {
+      return {
+        experienceScore: 10,
+        minExp,
+        experienceReason: `${candidateYears} yrs experience significantly exceeds the ${requiredExpString} range.`,
+      };
+    }
 
-    if (candidateYears >= minExp) return { experienceScore: 25, minExp };
-    if (candidateYears >= minExp - 1) return { experienceScore: 18, minExp };
-    if (candidateYears >= minExp - 2) return { experienceScore: 12, minExp };
-    return { experienceScore: 5, minExp };
+    if (minExp === 0) {
+      return {
+        experienceScore: 22,
+        minExp: 0,
+        experienceReason: `Profile has ${candidateYears} yrs against ${requiredExpString || 'entry-level'} expectations.`,
+      };
+    }
+
+    if (candidateYears >= minExp) {
+      return {
+        experienceScore: 25,
+        minExp,
+        experienceReason: `${candidateYears} yrs meets or exceeds the ${requiredExpString || `${minExp}+ yrs`} requirement.`,
+      };
+    }
+    if (candidateYears >= minExp - 1) {
+      return {
+        experienceScore: 18,
+        minExp,
+        experienceReason: `${candidateYears} yrs is slightly below the ${minExp}+ yrs target.`,
+      };
+    }
+    if (candidateYears >= minExp - 2) {
+      return {
+        experienceScore: 12,
+        minExp,
+        experienceReason: `${candidateYears} yrs is below the ${minExp}+ yrs target.`,
+      };
+    }
+    return {
+      experienceScore: 5,
+      minExp,
+      experienceReason: `${candidateYears} yrs falls well short of the ${minExp}+ yrs requirement.`,
+    };
   }
 
   private evaluateRoleDomainFit(
     candidateRole: string,
     mandateTitle: string,
     mandateDept: string,
-  ): number {
-    const cTokens = candidateRole.toLowerCase().split(/[\s\-_/]+/);
-    const mTokens = `${mandateTitle} ${mandateDept}`.toLowerCase().split(/[\s\-_/]+/);
+  ): { roleScore: number; roleReason: string } {
+    const roleStopwords = new Set([
+      'senior',
+      'junior',
+      'lead',
+      'principal',
+      'staff',
+      'associate',
+      'intern',
+      'trainee',
+      'head',
+      'chief',
+      'and',
+      'for',
+      'the',
+      'with',
+      'from',
+    ]);
+    const tokenize = (text: string) =>
+      Array.from(
+        new Set(
+          text
+            .toLowerCase()
+            .split(/[\s\-_/]+/)
+            .filter((t) => t.length > 2 && !roleStopwords.has(t)),
+        ),
+      );
 
-    let commonCount = 0;
-    for (const token of cTokens) {
-      if (token.length > 2 && mTokens.includes(token)) {
-        commonCount++;
-      }
+    const cTokens = tokenize(candidateRole || '');
+    if (cTokens.length === 0) {
+      return {
+        roleScore: 10,
+        roleReason:
+          'No current role title or summary provided on profile (neutral baseline).',
+      };
     }
 
-    if (commonCount >= 2) return 20;
-    if (commonCount === 1) return 15;
-    return 10;
+    const mTokens = new Set(tokenize(`${mandateTitle} ${mandateDept}`));
+    const matchedTokens = cTokens.filter((token) => mTokens.has(token));
+
+    if (matchedTokens.length >= 2) {
+      return {
+        roleScore: 20,
+        roleReason: `Strong title and domain alignment (${matchedTokens.slice(0, 3).join(', ')}).`,
+      };
+    }
+    if (matchedTokens.length === 1) {
+      return {
+        roleScore: 15,
+        roleReason: `Partial title or domain alignment around "${matchedTokens[0]}".`,
+      };
+    }
+    return {
+      roleScore: 0,
+      roleReason: `No title or domain overlap with "${mandateTitle}".`,
+    };
   }
 
-  private evaluatePreferencesFit(candidate: any, mandate: any): number {
+  private evaluatePreferencesFit(
+    candidate: any,
+    mandate: any,
+  ): { preferencesScore: number; preferencesReason: string } {
     let score = 0;
+    const reasonParts: string[] = [];
 
     // Work model fit (max 5 pts)
     const cModel = (candidate.workModel || '').toLowerCase();
     const mModel = (mandate.workModel || '').toLowerCase();
     if (!cModel || !mModel || cModel === mModel || mModel === 'remote' || cModel === 'flexible') {
       score += 5;
+      reasonParts.push(
+        cModel && mModel
+          ? `work model (${mandate.workModel}) aligns`
+          : 'work model flexible',
+      );
     } else {
       score += 2;
+      reasonParts.push(
+        `work model differs (${candidate.workModel} vs ${mandate.workModel})`,
+      );
     }
 
     // Notice period fit (max 5 pts)
-    const notice = candidate.noticePeriodDays !== null && candidate.noticePeriodDays !== undefined
-      ? Number(candidate.noticePeriodDays)
-      : 30;
-    if (notice <= 30) score += 5;
-    else if (notice <= 60) score += 3;
-    else score += 1;
+    const hasNotice =
+      candidate.noticePeriodDays !== null &&
+      candidate.noticePeriodDays !== undefined;
+    const notice = hasNotice ? Number(candidate.noticePeriodDays) : 30;
+    if (notice <= 30) {
+      score += 5;
+      reasonParts.push(
+        hasNotice ? `${notice}d notice aligns` : 'standard notice assumed',
+      );
+    } else if (notice <= 60) {
+      score += 3;
+      reasonParts.push(`${notice}d notice is moderate`);
+    } else {
+      score += 1;
+      reasonParts.push(`${notice}d notice is extended`);
+    }
 
     // Compensation fit (max 5 pts)
     if (candidate.expectedCtc && mandate.compensationMax) {
       const expected = Number(candidate.expectedCtc);
       const maxBudget = Number(mandate.compensationMax);
-      if (expected <= maxBudget) score += 5;
-      else if (expected <= maxBudget * 1.15) score += 3;
-      else score += 1;
+      if (expected <= maxBudget) {
+        score += 5;
+        reasonParts.push('expected CTC within budget');
+      } else if (expected <= maxBudget * 1.15) {
+        score += 3;
+        reasonParts.push('expected CTC slightly above budget');
+      } else {
+        score += 1;
+        reasonParts.push('expected CTC above budget');
+      }
     } else {
       score += 5;
+      reasonParts.push('CTC not compared');
     }
 
-    return score;
+    const joined = reasonParts.join('; ');
+    const formatted =
+      joined.charAt(0).toUpperCase() + joined.slice(1) + '.';
+    return { preferencesScore: score, preferencesReason: formatted };
   }
 }
