@@ -107,8 +107,11 @@ export function ScoutHero() {
                 Referrals Hired / Year
               </label>
               <span
-                className="text-[20px] font-semibold leading-7 text-[var(--qe-text-primary)]"
-                style={{ fontFamily: "var(--font-mono)" }}
+                className="text-[20px] font-bold leading-7 text-[var(--qe-text-primary)]"
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
               >
                 {hiresPerYear}
               </span>
@@ -145,16 +148,16 @@ export function ScoutHero() {
                 <span className="text-[15px] font-medium leading-[22px] text-[var(--qe-text-primary)]">
                   Average role CTC
                 </span>
-                <span
-                  className="text-[12px] leading-4 text-[var(--qe-text-muted)]"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
+                <span className="text-[12px] leading-4 text-[var(--qe-text-muted)]">
                   Example assumption
                 </span>
               </div>
               <span
-                className="shrink-0 whitespace-nowrap text-[17px] font-medium leading-6 text-[var(--qe-text-primary)]"
-                style={{ fontFamily: "var(--font-mono)" }}
+                className="shrink-0 whitespace-nowrap text-[17px] font-semibold leading-6 text-[var(--qe-text-primary)]"
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
               >
                 {formatInr(AVG_ROLE_CTC)}
               </span>
@@ -165,16 +168,16 @@ export function ScoutHero() {
                 <span className="text-[15px] font-semibold leading-[22px] text-[var(--qe-text-primary)]">
                   Illustrative bounty per hire
                 </span>
-                <span
-                  className="text-[12px] leading-4 text-[var(--qe-brand-ink)]"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
+                <span className="text-[12px] font-medium leading-4 text-[var(--qe-brand-ink)]">
                   8.33% of CTC · 1 month
                 </span>
               </div>
               <span
-                className="shrink-0 whitespace-nowrap text-[17px] font-semibold leading-6 text-[var(--qe-text-primary)]"
-                style={{ fontFamily: "var(--font-mono)" }}
+                className="shrink-0 whitespace-nowrap text-[17px] font-bold leading-6 text-[var(--qe-text-primary)]"
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
               >
                 {formatInr(AVG_BOUNTY)}
               </span>
@@ -193,7 +196,10 @@ export function ScoutHero() {
             </div>
             <span
               className="shrink-0 whitespace-nowrap text-[28px] font-bold leading-9 tracking-[-0.02em] text-[var(--qe-brand-primary)] sm:text-[34px] sm:leading-10"
-              style={{ fontFamily: "var(--font-mono)" }}
+              style={{
+                fontFamily: "var(--font-display)",
+                fontVariantNumeric: "tabular-nums",
+              }}
             >
               {formatInr(annualEarnings)}
             </span>

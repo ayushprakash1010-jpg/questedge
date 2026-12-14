@@ -74,10 +74,7 @@ export function CompanySafeguards() {
               </p>
 
               <div className="border-t border-[var(--qe-border-subtle)] pt-3">
-                <span
-                  className="text-[12px] font-medium leading-4 text-[var(--qe-brand-ink)]"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
+                <span className="text-[12px] font-medium leading-4 text-[var(--qe-brand-ink)]">
                   {item.tag}
                 </span>
               </div>

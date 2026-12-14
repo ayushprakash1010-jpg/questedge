@@ -182,8 +182,11 @@ export function CandidateHero() {
             </div>
 
             <div
-              className="pt-1 text-[20px] font-semibold leading-7 tracking-[-0.01em] text-[var(--qe-text-primary)]"
-              style={{ fontFamily: "var(--font-mono)" }}
+              className="pt-1 text-[20px] font-bold leading-7 tracking-[-0.01em] text-[var(--qe-text-primary)]"
+              style={{
+                fontFamily: "var(--font-display)",
+                fontVariantNumeric: "tabular-nums",
+              }}
             >
               ₹42L–₹56L
             </div>

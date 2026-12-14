@@ -7,10 +7,10 @@ import { Menu, X } from "lucide-react";
 import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 
 const NAV_LINKS = [
-  { label: "For Candidates", href: "/" },
-  { label: "Browse Jobs", href: "/jobs" },
-  { label: "For Companies", href: "/companies" },
-  { label: "For Talent Scouts", href: "/scouts" },
+  { label: "Candidates", href: "/" },
+  { label: "Companies", href: "/companies" },
+  { label: "Talent Scouts", href: "/scouts" },
+  { label: "Jobs", href: "/jobs" },
 ];
 
 function getContextualActions(pathname: string) {

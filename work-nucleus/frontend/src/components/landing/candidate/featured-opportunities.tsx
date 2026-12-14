@@ -11,6 +11,7 @@ interface PreviewRole {
   sourceLabel: string;
   isLive: boolean;
   highlighted: boolean;
+  hasCompensation?: boolean;
   title: string;
   locationLine: string;
   compensation: string;
@@ -66,6 +67,7 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
           sourceLabel: m.organization?.name || m.department || "Company mandate",
           isLive: true,
           highlighted: false,
+          hasCompensation: Boolean(comp),
           title: m.title,
           locationLine: locParts.length > 0 ? locParts.join(" · ") : "Location flexible",
           compensation: comp || "Compensation shared on role",
@@ -121,10 +123,7 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
             >
               <div className="flex flex-col gap-5">
                 <div className="flex h-6 items-center justify-between gap-2">
-                  <span
-                    className="truncate text-[13px] font-medium leading-4 text-[var(--qe-text-secondary)]"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
+                  <span className="truncate text-[13px] font-medium leading-4 text-[var(--qe-text-secondary)]">
                     {role.sourceLabel}
                   </span>
 
@@ -156,8 +155,16 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
 
               <div className="flex flex-col gap-5">
                 <div
-                  className="text-[18px] font-semibold leading-6 text-[var(--qe-text-primary)]"
-                  style={{ fontFamily: "var(--font-mono)" }}
+                  className={
+                    role.hasCompensation !== false
+                      ? "text-[18px] font-bold leading-6 text-[var(--qe-text-primary)]"
+                      : "text-[15px] font-medium leading-6 text-[var(--qe-text-secondary)]"
+                  }
+                  style={
+                    role.hasCompensation !== false
+                      ? { fontFamily: "var(--font-display)", fontVariantNumeric: "tabular-nums" }
+                      : undefined
+                  }
                 >
                   {role.compensation}
                 </div>

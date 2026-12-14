@@ -31,10 +31,7 @@ export function CompanyWorkspaceCard() {
             Bengaluru · Hybrid · 2 openings
           </p>
         </div>
-        <span
-          className="shrink-0 rounded-[6px] border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-2 py-1 text-[12px] font-semibold leading-4 tracking-[0.06em] text-[var(--qe-brand-ink)]"
-          style={{ fontFamily: "var(--font-mono)" }}
-        >
+        <span className="shrink-0 rounded-[6px] border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-2 py-1 text-[12px] font-semibold leading-4 tracking-[0.06em] text-[var(--qe-brand-ink)]">
           LIVE
         </span>
       </div>
@@ -44,7 +41,10 @@ export function CompanyWorkspaceCard() {
         <div className="flex flex-1 flex-col gap-1.5 px-6 py-5 sm:px-7 sm:py-6">
           <span
             className="text-[28px] font-bold leading-9 tracking-[-0.02em] text-[var(--qe-text-primary)] sm:text-[30px]"
-            style={{ fontFamily: "var(--font-mono)" }}
+            style={{
+              fontFamily: "var(--font-display)",
+              fontVariantNumeric: "tabular-nums",
+            }}
           >
             4
           </span>
@@ -56,7 +56,10 @@ export function CompanyWorkspaceCard() {
         <div className="flex flex-1 flex-col gap-1.5 px-6 py-5 sm:px-7 sm:py-6">
           <span
             className="text-[28px] font-bold leading-9 tracking-[-0.02em] text-[var(--qe-brand-primary)] sm:text-[30px]"
-            style={{ fontFamily: "var(--font-mono)" }}
+            style={{
+              fontFamily: "var(--font-display)",
+              fontVariantNumeric: "tabular-nums",
+            }}
           >
             2
           </span>
@@ -94,7 +97,7 @@ export function CompanyWorkspaceCard() {
             </div>
             <span
               className="shrink-0 text-right text-[13px] font-semibold leading-5 text-[var(--qe-brand-ink)]"
-              style={{ fontFamily: "var(--font-mono)" }}
+              style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {candidate.fit}
             </span>
@@ -112,7 +115,7 @@ export function CompanyWorkspaceCard() {
         </div>
         <span
           className="shrink-0 text-[13px] font-semibold leading-5 text-[var(--qe-brand-secondary)]"
-          style={{ fontFamily: "var(--font-mono)" }}
+          style={{ fontVariantNumeric: "tabular-nums" }}
         >
           8.33% of CTC
         </span>

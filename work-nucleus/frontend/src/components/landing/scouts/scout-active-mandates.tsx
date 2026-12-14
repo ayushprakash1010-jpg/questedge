@@ -159,8 +159,15 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
                   </span>
                   <div className="flex items-baseline gap-2">
                     <span
-                      className="text-[28px] font-bold leading-9 tracking-[-0.02em] text-[var(--qe-brand-primary)] sm:text-[30px] sm:leading-[38px]"
-                      style={{ fontFamily: "var(--font-mono)" }}
+                      className={
+                        mandate.rewardValue === "See mandate"
+                          ? "text-[20px] font-bold leading-7 tracking-[-0.015em] text-[var(--qe-brand-primary)]"
+                          : "text-[28px] font-bold leading-9 tracking-[-0.02em] text-[var(--qe-brand-primary)] sm:text-[30px] sm:leading-[38px]"
+                      }
+                      style={{
+                        fontFamily: "var(--font-display)",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
                     >
                       {mandate.rewardValue}
                     </span>

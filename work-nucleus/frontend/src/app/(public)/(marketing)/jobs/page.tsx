@@ -119,7 +119,7 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
             <span className="text-xs font-medium text-[var(--qe-brand-ink)]">Reward</span>
             <span
               className="text-sm font-semibold text-[var(--qe-brand-ink)]"
-              style={{ fontFamily: "var(--font-mono)" }}
+              style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {rewardLabel}
             </span>

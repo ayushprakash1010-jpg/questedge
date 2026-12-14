@@ -110,8 +110,11 @@ export function CompanyHero() {
                 Role CTC (Annual)
               </label>
               <span
-                className="text-[20px] font-semibold leading-7 text-[var(--qe-text-primary)]"
-                style={{ fontFamily: "var(--font-mono)" }}
+                className="text-[20px] font-bold leading-7 text-[var(--qe-text-primary)]"
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
               >
                 {formatInr(ctc)}
               </span>
@@ -148,16 +151,16 @@ export function CompanyHero() {
                 <span className="text-[15px] font-medium leading-[22px] text-[var(--qe-text-secondary)]">
                   Traditional agency
                 </span>
-                <span
-                  className="text-[12px] leading-4 text-[var(--qe-text-muted)]"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
+                <span className="text-[12px] leading-4 text-[var(--qe-text-muted)]">
                   20% of CTC
                 </span>
               </div>
               <span
-                className="text-[17px] font-medium leading-6 text-[var(--qe-text-muted)] line-through"
-                style={{ fontFamily: "var(--font-mono)" }}
+                className="text-[17px] font-semibold leading-6 text-[var(--qe-text-muted)] line-through"
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
               >
                 {formatInr(agencyFee)}
               </span>
@@ -168,16 +171,16 @@ export function CompanyHero() {
                 <span className="text-[15px] font-semibold leading-[22px] text-[var(--qe-text-primary)]">
                   Company referral bounty
                 </span>
-                <span
-                  className="text-[12px] leading-4 text-[var(--qe-brand-ink)]"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
+                <span className="text-[12px] font-medium leading-4 text-[var(--qe-brand-ink)]">
                   8.33% of CTC benchmark
                 </span>
               </div>
               <span
-                className="text-[17px] font-semibold leading-6 text-[var(--qe-text-primary)]"
-                style={{ fontFamily: "var(--font-mono)" }}
+                className="text-[17px] font-bold leading-6 text-[var(--qe-text-primary)]"
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
               >
                 {formatInr(questedgeBounty)}
               </span>
@@ -196,7 +199,10 @@ export function CompanyHero() {
             </div>
             <span
               className="text-[28px] font-bold leading-9 tracking-[-0.02em] text-[var(--qe-brand-primary)] sm:text-[34px] sm:leading-10"
-              style={{ fontFamily: "var(--font-mono)" }}
+              style={{
+                fontFamily: "var(--font-display)",
+                fontVariantNumeric: "tabular-nums",
+              }}
             >
               {formatInr(estimatedSavings)}
             </span>

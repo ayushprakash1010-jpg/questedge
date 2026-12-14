@@ -123,7 +123,7 @@ export function TimelineStatusCard({
                       ? "font-medium text-[var(--qe-text-muted)]"
                       : "font-medium text-[var(--qe-text-secondary)]"
                 }`}
-                style={{ fontFamily: "var(--font-mono)" }}
+                style={{ fontVariantNumeric: "tabular-nums" }}
               >
                 {stage.date}
               </div>
@@ -140,7 +140,7 @@ export function TimelineStatusCard({
           </span>
           <span
             className="text-[15px] font-bold leading-5 text-[var(--qe-brand-secondary)]"
-            style={{ fontFamily: "var(--font-mono)" }}
+            style={{ fontVariantNumeric: "tabular-nums" }}
           >
             {footerNote.value}
           </span>
