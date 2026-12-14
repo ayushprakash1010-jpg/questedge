@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { getCandidateProfile, upsertCandidateProfile, parseResumeText, exportCandidateData, eraseCandidateData, deleteCandidateResume } from "@/lib/marketplace-api";
 import { getClientApiUrl, getDemoRole } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -760,35 +760,39 @@ export default function CandidateProfilePage() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
           <div className="min-w-0">
             {/* Step progress */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 mb-6 shadow-xs flex items-center gap-0">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 mb-6 shadow-xs flex items-center overflow-x-auto">
               {STEPS.map((s, i) => {
                 const Icon = s.icon;
                 const isActive = s.id === step;
                 const isDone = s.id < step;
                 return (
-                  <div key={s.id} className="flex items-center flex-1">
+                  <Fragment key={s.id}>
                     <button
                       type="button"
                       onClick={() => isDone && setStep(s.id)}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all text-xs sm:text-sm font-medium ${
+                      className={`shrink-0 flex items-center gap-2 px-2.5 md:px-3 py-2 rounded-lg border transition-all text-xs md:text-sm font-medium whitespace-nowrap ${
                         isActive
-                          ? "bg-emerald-700 text-white shadow-xs"
+                          ? "bg-emerald-700 border-emerald-700 text-white shadow-xs"
                           : isDone
-                          ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
-                          : "bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-800 cursor-default"
+                          ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+                          : "bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800 cursor-default"
                       }`}
                     >
                       {isDone ? (
-                        <CheckCircle2 className="h-4 w-4" />
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
                       ) : (
-                        <Icon className="h-4 w-4" />
+                        <Icon className="h-4 w-4 shrink-0" />
                       )}
-                      <span className="hidden sm:inline whitespace-nowrap">{s.label}</span>
+                      <span className="hidden sm:inline">{s.label}</span>
                     </button>
                     {i < STEPS.length - 1 && (
-                      <div className={`flex-1 h-0.5 mx-1.5 ${isDone ? "bg-emerald-500" : "bg-slate-200 dark:bg-slate-700"}`} />
+                      <div
+                        className={`flex-1 min-w-[14px] h-0.5 mx-1.5 sm:mx-2.5 transition-colors ${
+                          isDone ? "bg-emerald-500" : "bg-slate-200 dark:bg-slate-700"
+                        }`}
+                      />
                     )}
-                  </div>
+                  </Fragment>
                 );
               })}
             </div>
