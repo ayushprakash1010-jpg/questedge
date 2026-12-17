@@ -8,9 +8,9 @@ import { Check, Lock, MapPin, RotateCcw, Search } from "lucide-react";
 type ConsentPreviewState = "pending" | "approved" | "declined";
 
 const BENEFITS = [
-  "Search open company roles and referrable mandates",
+  "Check your role match and skill gaps before you apply",
   "Approve every referral before your CV is shared",
-  "Track interviews to offer in one place",
+  "Track referrals, interviews, offers, and joining in one place",
 ];
 
 const POPULAR_CHIPS = [
@@ -59,7 +59,7 @@ export function CandidateHero() {
             >
               <span className="block">Get referred to great roles.</span>
               <span className="block text-[var(--qe-brand-primary)]">
-                Only with your yes.
+                Skip the resume pile.
               </span>
             </h1>
 
