@@ -195,7 +195,7 @@ const DropdownMenuItem = React.forwardRef<HTMLButtonElement, DropdownMenuItemPro
         role="menuitem"
         onClick={handleClick}
         className={cn(
-          "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-slate-600 transition-colors focus:outline-none disabled:pointer-events-none disabled:opacity-50",
+          "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left whitespace-nowrap text-sm font-medium text-slate-600 transition-colors focus:outline-none disabled:pointer-events-none disabled:opacity-50 [&>svg]:shrink-0",
           variant === "default" && "hover:bg-slate-50 hover:text-slate-900 focus-visible:bg-slate-50",
           variant === "danger" && "text-red-600 hover:bg-red-50 focus-visible:bg-red-50",
           inset && "pl-8",

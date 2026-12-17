@@ -339,3 +339,46 @@ export function extractDocxTextFromBuffer(buffer: Buffer): string {
     .trim()
     .slice(0, MAX_TEXT_CHARS);
 }
+
+const DEMO_HEADLINE_MOJIBAKE_PATTERN =
+  /\u00c3\u00a2\u00e2\u201a\u00ac\u00e2\u20ac\u009d|\u00c3\u00a2\u00e2\u201a\u00ac\u00e2\u20ac\u009c|\u00e2\u20ac\u0094|\u00e2\u20ac\u0093/g;
+
+/**
+ * Repairs legacy double-encoded UTF-8 dash mojibake in demo profile headlines
+ * without modifying real user profiles.
+ */
+export function repairDemoHeadlineText(
+  headline: string | null | undefined,
+  isDemoAccount?: boolean | null,
+): string | null | undefined {
+  if (!isDemoAccount || typeof headline !== 'string') {
+    return headline;
+  }
+  if (!DEMO_HEADLINE_MOJIBAKE_PATTERN.test(headline)) {
+    return headline;
+  }
+  DEMO_HEADLINE_MOJIBAKE_PATTERN.lastIndex = 0;
+  return headline
+    .replace(DEMO_HEADLINE_MOJIBAKE_PATTERN, '\u2014')
+    .replace(/[ \t]*\u2014[ \t]*/g, ' \u2014 ')
+    .trim();
+}
+
+/**
+ * Lazily persists repaired demo headline text when an existing mojibake demo row
+ * is loaded, swallowing persistence errors so read paths remain resilient.
+ */
+export async function healDemoHeadlineRecord<
+  T extends { id: string; headline?: string | null; isDemoAccount?: boolean | null },
+>(
+  record: T | null | undefined,
+  persist: (id: string, headline: string) => Promise<unknown>,
+): Promise<T | null | undefined> {
+  if (!record) return record;
+  const repaired = repairDemoHeadlineText(record.headline, record.isDemoAccount);
+  if (typeof repaired === 'string' && repaired !== record.headline) {
+    record.headline = repaired;
+    await persist(record.id, repaired).catch(() => undefined);
+  }
+  return record;
+}

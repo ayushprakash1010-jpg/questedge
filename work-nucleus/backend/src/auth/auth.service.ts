@@ -20,6 +20,7 @@ import {
   serializePublicOrganization,
   trimNullableOrgField,
 } from '../common/organization-profile';
+import { healDemoHeadlineRecord } from '../common/candidate-profile.util';
 
 @Injectable()
 export class AuthService {
@@ -568,6 +569,10 @@ export class AuthService {
         });
     }
 
+    await healDemoHeadlineRecord(recruiter, (id, headline) =>
+      this.prisma.recruiterProfile.update({ where: { id }, data: { headline } }),
+    );
+
     return {
       id: recruiter.id,
       email: recruiter.email,
@@ -617,6 +622,10 @@ export class AuthService {
           );
         });
     }
+
+    await healDemoHeadlineRecord(candidate, (id, headline) =>
+      this.prisma.candidateProfile.update({ where: { id }, data: { headline } }),
+    );
 
     return {
       id: candidate.id,
@@ -686,7 +695,7 @@ export class AuthService {
   }
 
   // -------------------------------------------------------------------------
-  // DEMO ACCOUNT Ã¢â‚¬â€ provision all 3 profiles for a single Auth0 sub
+  // DEMO ACCOUNT — provision all 3 profiles for a single Auth0 sub
   // -------------------------------------------------------------------------
 
   async provisionDemo(auth0Sub: string, email: string, dto: DemoProvisionDto) {
@@ -723,6 +732,14 @@ export class AuthService {
       existingRecruiter?.isDemoAccount &&
       existingCandidate?.isDemoAccount
     ) {
+      await Promise.all([
+        healDemoHeadlineRecord(existingRecruiter, (id, headline) =>
+          this.prisma.recruiterProfile.update({ where: { id }, data: { headline } }),
+        ),
+        healDemoHeadlineRecord(existingCandidate, (id, headline) =>
+          this.prisma.candidateProfile.update({ where: { id }, data: { headline } }),
+        ),
+      ]);
       throw new ConflictException('Demo account is already fully provisioned.');
     }
 
@@ -763,7 +780,7 @@ export class AuthService {
             auth0Sub,
             email: recruiterEmail,
             name: `${dto.name} (Recruiter)`,
-            headline: 'Demo Recruiter Ã¢â‚¬â€ Technical Talent Acquisition',
+            headline: 'Demo Recruiter — Technical Talent Acquisition',
             experienceYears: 5,
             isVerified: true,
             verifiedAt: new Date(),
@@ -783,7 +800,7 @@ export class AuthService {
             email: candidateEmail,
             emailHash,
             name: `${dto.name} (Candidate)`,
-            headline: 'Demo Candidate Ã¢â‚¬â€ Full-Stack Engineer',
+            headline: 'Demo Candidate — Full-Stack Engineer',
             experienceYears: 4,
             currentCompany: 'Previous Corp',
             currentDesignation: 'Software Engineer',
@@ -853,6 +870,9 @@ isDemoAccount: true,
           where: { auth0Sub },
         });
         if (!recruiter?.isDemoAccount) return null;
+        await healDemoHeadlineRecord(recruiter, (id, headline) =>
+          this.prisma.recruiterProfile.update({ where: { id }, data: { headline } }),
+        );
         return {
           userType: 'RECRUITER',
           activeRole: 'RECRUITER',
@@ -877,6 +897,9 @@ isDemoAccount: true,
           where: { auth0Sub },
         });
         if (!candidate?.isDemoAccount) return null;
+        await healDemoHeadlineRecord(candidate, (id, headline) =>
+          this.prisma.candidateProfile.update({ where: { id }, data: { headline } }),
+        );
         return {
           userType: 'CANDIDATE',
           activeRole: 'CANDIDATE',

@@ -18,6 +18,7 @@ import { JobQueueService } from '../job-queue/job-queue.service';
 import {
   buildCandidateBackgroundPatch,
   formatEducationSummary,
+  healDemoHeadlineRecord,
 } from '../../common/candidate-profile.util';
 import { hasSupportStaffPrivilege } from '../../auth/support-role.util';
 import {
@@ -383,6 +384,10 @@ export class CandidatePortalService {
 
     await this.consolidateCandidateProfiles(profile.id).catch((err) =>
       this.logger.warn(`Failed to consolidate candidate profiles: ${err.message}`),
+    );
+
+    await healDemoHeadlineRecord(profile, (id, headline) =>
+      this.prisma.candidateProfile.update({ where: { id }, data: { headline } }),
     );
 
     return profile;

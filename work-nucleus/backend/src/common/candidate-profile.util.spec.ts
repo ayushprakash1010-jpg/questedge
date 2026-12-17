@@ -4,6 +4,8 @@ import {
   buildResumeDownloadFilename,
   extractDocxTextFromBuffer,
   formatEducationSummary,
+  healDemoHeadlineRecord,
+  repairDemoHeadlineText,
 } from './candidate-profile.util';
 
 describe('candidate-profile.util', () => {
@@ -237,5 +239,55 @@ describe('candidate-profile.util', () => {
     const t0 = Date.now();
     expect(extractDocxTextFromBuffer(Buffer.concat([oLfh, overName, overComp, cd, eocd]))).toBe('');
     expect(Date.now() - t0).toBeLessThan(200);
+  });
+
+  it('repairs mojibake dashes only on demo headlines and lazily heals persisted records', async () => {
+    const brokenCandidate = 'Demo Candidate \u00c3\u00a2\u00e2\u201a\u00ac\u00e2\u20ac\u009d Full-Stack Engineer';
+    const brokenRecruiter = 'Demo Recruiter \u00c3\u00a2\u00e2\u201a\u00ac\u00e2\u20ac\u009d Technical Talent Acquisition';
+
+    expect(repairDemoHeadlineText(brokenCandidate, true)).toBe(
+      'Demo Candidate \u2014 Full-Stack Engineer',
+    );
+    expect(repairDemoHeadlineText(brokenRecruiter, true)).toBe(
+      'Demo Recruiter \u2014 Technical Talent Acquisition',
+    );
+    // Real user profiles must never be mutated
+    expect(repairDemoHeadlineText(brokenCandidate, false)).toBe(brokenCandidate);
+    expect(repairDemoHeadlineText('Senior Engineer — Backend', true)).toBe(
+      'Senior Engineer — Backend',
+    );
+
+    const persist = jest.fn().mockResolvedValue({});
+    const demoRow = {
+      id: 'cand-demo-1',
+      headline: brokenCandidate,
+      isDemoAccount: true,
+    };
+    await healDemoHeadlineRecord(demoRow, persist);
+    expect(demoRow.headline).toBe('Demo Candidate \u2014 Full-Stack Engineer');
+    expect(persist).toHaveBeenCalledWith(
+      'cand-demo-1',
+      'Demo Candidate \u2014 Full-Stack Engineer',
+    );
+
+    // Non-demo rows and clean rows skip persistence completely
+    persist.mockClear();
+    await healDemoHeadlineRecord(
+      { id: 'cand-real-1', headline: brokenCandidate, isDemoAccount: false },
+      persist,
+    );
+    expect(persist).not.toHaveBeenCalled();
+
+    // Persistence failures are swallowed safely on read paths
+    const failingRow = {
+      id: 'rec-demo-1',
+      headline: brokenRecruiter,
+      isDemoAccount: true,
+    };
+    await expect(
+      healDemoHeadlineRecord(failingRow, jest.fn().mockRejectedValue(new Error('db busy'))),
+    ).resolves.toMatchObject({
+      headline: 'Demo Recruiter \u2014 Technical Talent Acquisition',
+    });
   });
 });

@@ -274,7 +274,7 @@ export function TopBar() {
             <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 md:block" />
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="min-w-[208px]">
+          <DropdownMenuContent align="end" className="w-max min-w-[228px]">
             <DropdownMenuItem onClick={() => (window.location.href = profileHref)}>
               <User className="h-4 w-4" /> Profile
             </DropdownMenuItem>

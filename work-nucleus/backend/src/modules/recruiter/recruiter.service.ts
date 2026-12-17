@@ -19,7 +19,10 @@ import { AiScreeningService } from '../ai-screening/ai-screening.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
-import { buildResumeDownloadFilename } from '../../common/candidate-profile.util';
+import {
+  buildResumeDownloadFilename,
+  healDemoHeadlineRecord,
+} from '../../common/candidate-profile.util';
 
 export interface RecruiterDashboard {
   profile: RecruiterProfile;
@@ -700,6 +703,9 @@ export class RecruiterService {
     }
 
     if (!profile) throw new NotFoundException('Recruiter profile not found.');
+    await healDemoHeadlineRecord(profile, (id, headline) =>
+      this.prisma.recruiterProfile.update({ where: { id }, data: { headline } }),
+    );
     return profile;
   }
 
