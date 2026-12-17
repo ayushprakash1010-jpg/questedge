@@ -42,7 +42,7 @@ export function CompanyHero() {
           <div className="flex w-full flex-col gap-7 pb-9 pt-7">
             <h1
               id="company-hero-heading"
-              className="max-w-[620px] text-[40px] font-extrabold leading-[46px] tracking-[-0.035em] text-[var(--qe-text-primary)] sm:text-[52px] sm:leading-[58px] lg:text-[60px] lg:leading-[66px]"
+              className="max-w-[640px] text-balance text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] text-[var(--qe-text-primary)] sm:text-[48px] sm:leading-[54px] lg:text-[54px] lg:leading-[60px]"
               style={{ fontFamily: "var(--font-display)" }}
             >
               <span className="block">Ditch noisy job boards.</span>
