@@ -4,9 +4,9 @@ import { useState } from "react";
 import { ArrowRight, Calculator, Check, Lock } from "lucide-react";
 
 const BENEFITS = [
-  "Publish structured roles with defined referral bounties",
-  "Review AI-ranked referrals with candidate consent",
-  "Release rewards only after company-confirmed tenure",
+  "See who fits — and why — with AI skill scores and gap clarity",
+  "Run interviews, OTP-consented BGV, and e-signed offers in one place",
+  "No upfront retainers, no duplicate fees — pay only once a hire stays",
 ];
 
 const MIN_CTC = 1000000;
@@ -45,9 +45,9 @@ export function CompanyHero() {
               className="max-w-[620px] text-[40px] font-extrabold leading-[46px] tracking-[-0.035em] text-[var(--qe-text-primary)] sm:text-[52px] sm:leading-[58px] lg:text-[60px] lg:leading-[66px]"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              <span className="block">Skip agency fees.</span>
+              <span className="block">Ditch noisy job boards.</span>
               <span className="block text-[var(--qe-brand-primary)]">
-                Hire vetted referrals.
+                Interview candidates who actually fit.
               </span>
             </h1>
 
