@@ -42,6 +42,7 @@ import {
   ArrowRight,
   Gift,
   Trash2,
+  AlertCircle,
 } from "lucide-react";
 
 // ── Stepper config ────────────────────────────────────────────────
@@ -391,6 +392,16 @@ function formatExperience(value: unknown, maxLength = 40): string {
   return clean.slice(0, maxLength);
 }
 
+function normalizeExtractedJdText(raw: string): string {
+  return raw
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/^[ \t]{2,}/, "").replace(/[ \t]+$/, ""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 function formatReadableJdText(raw: string): string {
   return raw
     .replace(/\r\n/g, "\n")
@@ -398,6 +409,7 @@ function formatReadableJdText(raw: string): string {
     .replace(/\*\*(.*?)\*\*/g, "$1")
     .replace(/__(.*?)__/g, "$1")
     .replace(/^[ \t]*[-*]\s+/gm, "• ")
+    .replace(/^[ \t]{2,}/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -451,16 +463,16 @@ async function extractJobDescriptionText(file: File): Promise<{ text: string; tr
     }
     text = pageTexts.join("\n\n");
   } else {
-    throw new Error("Choose a PDF or TXT job description file.");
+    throw new Error("Choose a PDF, DOCX, or TXT job description file.");
   }
 
-  text = text.replace(/\u0000/g, "").trim();
+  text = normalizeExtractedJdText(text.replace(/\u0000/g, ""));
   if (text.length > MAX_JOB_DESCRIPTION_TEXT_LENGTH) {
     text = text.slice(0, MAX_JOB_DESCRIPTION_TEXT_LENGTH).trimEnd();
     truncated = true;
   }
   if (!text) {
-    throw new Error("No readable text was found. Use a text-based PDF or TXT file.");
+    throw new Error("No readable text was found. Use a text-based PDF, DOCX, or TXT file.");
   }
 
   return { text, truncated };
@@ -2067,6 +2079,17 @@ function CreateMandateContent() {
                 </FormField>
               </div>
 
+              {form.currency === "INR" &&
+                ((Number(form.compensationMin) > 0 && Number(form.compensationMin) < 100000) ||
+                  (Number(form.compensationMax) > 0 && Number(form.compensationMax) < 100000)) && (
+                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <p>
+                      Entered salary looks unusually low for <strong>annual CTC in INR</strong> (for example, ₹18,000/year is ₹1,500/month). If you meant monthly pay, multiply by 12 (e.g. <span className="font-mono font-semibold">18000 → 216000</span>).
+                    </p>
+                  </div>
+                )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                 <FormField
                   label="Application Deadline"
@@ -2439,7 +2462,7 @@ function CreateMandateContent() {
                   <div className="px-5 py-4">
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Job Description Preview</p>
                     <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap line-clamp-6">
-                      {form.description}
+                      {formatReadableJdText(form.description)}
                     </p>
                   </div>
                 )}

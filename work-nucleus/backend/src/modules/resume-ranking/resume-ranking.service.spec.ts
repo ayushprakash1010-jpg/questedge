@@ -1848,5 +1848,41 @@ Skills: React, Node.js, PostgreSQL, TypeScript, AWS, Docker.`,
         'cand-b',
       ]);
     });
+
+    it('matches comma-punctuated statutes and composite parenthesized skills without false positives', () => {
+      const result = scoreCandidatesDeterministically({
+        jobDescription: {
+          title: 'Company Secretary (CS)',
+          summary: 'Manage corporate secretarial compliance, ROC filings, and board governance.',
+        },
+        skills: [
+          { name: 'Companies Act, 2013', priority: 'MANDATORY' },
+          { name: 'Drafting (Resolutions, Minutes, Notices)', priority: 'MANDATORY' },
+        ],
+        candidates: [
+          {
+            candidateId: 'cand-cs-match',
+            candidateName: 'CS Candidate',
+            resumeText:
+              'Qualified ACS with 3 years experience under Companies Act 2013. Drafted board resolutions and minutes for AGM/EGM meetings.',
+          },
+          {
+            candidateId: 'cand-drafting-only',
+            candidateName: 'CAD Drafter',
+            resumeText:
+              'Mechanical engineer with 4 years experience in CAD drafting and blueprint preparation.',
+          },
+        ],
+      });
+
+      const byId = new Map(result.rankings.map((r) => [r.candidateId, r]));
+      expect(byId.get('cand-cs-match')!.scoreBreakdown.skillsMatch.evidence).toEqual(
+        expect.arrayContaining([
+          'Companies Act, 2013',
+          'Drafting (Resolutions, Minutes, Notices)',
+        ]),
+      );
+      expect(byId.get('cand-drafting-only')!.scoreBreakdown.skillsMatch.evidence).toEqual([]);
+    });
   });
 });

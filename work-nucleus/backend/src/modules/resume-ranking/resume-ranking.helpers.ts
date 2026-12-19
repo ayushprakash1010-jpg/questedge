@@ -437,6 +437,10 @@ function skillAppearsInText(skill: string, lowerText: string): boolean {
   const norm = normalizeSkillToken(skill);
   if (!norm) return false;
   const variants = new Set<string>([norm]);
+  if (norm.includes(',') || norm.includes(';')) {
+    const depunct = normalizeSkillToken(norm.replace(/[,;]+/g, ' '));
+    if (depunct) variants.add(depunct);
+  }
   if (norm.endsWith('.js')) {
     const base = norm.slice(0, -3);
     if (base && base !== 'next' && base.length >= 3) {
@@ -458,6 +462,33 @@ function skillAppearsInText(skill: string, lowerText: string): boolean {
     );
     if (rx.test(lowerText)) return true;
   }
+
+  // Handle composite parenthesized comma lists like "Drafting (Resolutions, Minutes, Notices)"
+  // requiring at least half (min 2) of the distinct inner terms to avoid false positives on generic outer words.
+  const parensMatch = norm.match(/^([^(]+)\(([^)]+)\)$/);
+  if (parensMatch) {
+    const innerTerms = Array.from(
+      new Set(
+        parensMatch[2]
+          .split(/[,;/]+/)
+          .map((t) => normalizeSkillToken(t))
+          .filter((t) => t.length >= 4),
+      ),
+    );
+    if (innerTerms.length >= 2) {
+      const requiredHits = Math.max(2, Math.ceil(innerTerms.length / 2));
+      let hits = 0;
+      for (const term of innerTerms) {
+        const rx = new RegExp(
+          `(?:^|[^a-z0-9+#.])${escapeRegExp(term)}(?:$|[^a-z0-9+#])`,
+          'i',
+        );
+        if (rx.test(lowerText)) hits += 1;
+        if (hits >= requiredHits) return true;
+      }
+    }
+  }
+
   return false;
 }
 

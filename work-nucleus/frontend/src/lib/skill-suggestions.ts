@@ -7,7 +7,7 @@ export interface BasicSkillOption {
 
 const AMBIGUOUS_CASE_SENSITIVE_SKILLS = new Set(["go", "r", "rust", "swift", "jest", "sales"]);
 
-const ROLE_SKILL_HINTS: Array<{ pattern: RegExp; skills: string[] }> = [
+const ROLE_SKILL_HINTS: Array<{ pattern: RegExp; descPattern?: RegExp; skills: string[] }> = [
   {
     pattern: /\b(hr|human\s+resources?|hrbp|people\s+ops|talent\s+acquisition|recruiter|recruiting|staffing|payroll)\b/i,
     skills: [
@@ -136,7 +136,7 @@ const ROLE_SKILL_HINTS: Array<{ pattern: RegExp; skills: string[] }> = [
     ],
   },
   {
-    pattern: /\b(marketing|seo|sem|growth|content\s+creator|social\s+media|brand|performance\s+marketing|copywriter)\b/i,
+    pattern: /\b(marketing|seo|sem|growth\s+(?:hacker|hacking|marketing|marketer|manager|lead|head|strategy|experiments?)|content\s+creator|social\s+media|brand\s+(?:manager|marketing|strategy|identity|awareness|design|building)|performance\s+marketing|copywriter)\b/i,
     skills: [
       "Content Marketing",
       "Social Media Marketing",
@@ -150,7 +150,22 @@ const ROLE_SKILL_HINTS: Array<{ pattern: RegExp; skills: string[] }> = [
     ],
   },
   {
+    pattern: /\b(company\s+secretary|corporate\s+secretarial|secretarial\s+practice|secretarial\s+standards?|roc\s+filings?|mca\s+(?:portal|e-?filings?|compliances?)|companies\s+act)\b/i,
+    skills: [
+      "Companies Act, 2013",
+      "LLP Act",
+      "Secretarial Standards",
+      "ROC Filings",
+      "MCA Portal",
+      "Corporate Secretarial Practice",
+      "FEMA",
+      "Corporate Governance",
+      "Regulatory Compliance",
+    ],
+  },
+  {
     pattern: /\b(finance|accountant|accounting|chartered\s+accountant|tax|audit|controller|cfo|financial\s+analyst)\b/i,
+    descPattern: /\b(financial\s+(?:accounting|modeling|analyst|reporting|planning)|accounting|bookkeeping|income\s+tax|gst|direct\s+tax|indirect\s+tax|corporate\s+tax|tax\s+(?:planning|advisory|filing|returns?|compliance|audit)|taxation|internal\s+audit|statutory\s+audit|audit\s+(?:&|and)\s+assurance|cfo|fp&a|tally|balance\s+sheet)\b/i,
     skills: [
       "Financial Accounting",
       "Financial Modeling",
@@ -178,6 +193,7 @@ const ROLE_SKILL_HINTS: Array<{ pattern: RegExp; skills: string[] }> = [
   },
   {
     pattern: /\b(legal|counsel|compliance|contracts|advocate)\b/i,
+    descPattern: /\b(legal\s+(?:counsel|advisory|contracts?|drafting|research|review)|contracts?\s+(?:drafting|negotiation|management|review)|advocate|litigation|arbitration|in-house\s+counsel)\b/i,
     skills: ["Legal & Contracts", "Regulatory Compliance", "Negotiation", "Risk Assessment", "Written Communication"],
   },
 ];
@@ -292,7 +308,7 @@ export function getContextualSkillSuggestions({
         rule.skills.forEach((skill, idx) => {
           bump(skill, 40 - idx);
         });
-      } else if (cleanDesc && rule.pattern.test(cleanDesc)) {
+      } else if (cleanDesc && (rule.descPattern ?? rule.pattern).test(cleanDesc)) {
         rule.skills.slice(0, 5).forEach((skill, idx) => {
           bump(skill, 18 - idx);
         });
