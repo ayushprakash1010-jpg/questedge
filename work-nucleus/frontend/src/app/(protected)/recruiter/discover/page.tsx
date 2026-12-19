@@ -14,6 +14,8 @@ import { MandateCard } from "@/components/marketplace/MandateCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
+import { DepartmentCombobox } from "@/components/ui/department-combobox";
+import { MANDATE_FILTER_DEPARTMENTS } from "@/lib/mandate-utils";
 import { cn } from "@/lib/utils";
 import {
   Search,
@@ -353,10 +355,11 @@ export default function RecruiterDiscoverPage() {
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Department
               </p>
-              <Input
-                placeholder="e.g. Engineering"
+              <DepartmentCombobox
                 value={department}
-                onChange={(e) => setDepartment(e.target.value)}
+                onChange={(next) => setDepartment(next)}
+                options={MANDATE_FILTER_DEPARTMENTS}
+                placeholder="Any department"
                 className="text-sm"
               />
             </div>

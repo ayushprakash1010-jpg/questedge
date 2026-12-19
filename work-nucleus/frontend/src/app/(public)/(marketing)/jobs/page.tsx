@@ -16,15 +16,12 @@ import {
   publicDiscoverMandates,
 } from "@/lib/marketplace-api";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
-import { formatRequiredExperience } from "@/lib/mandate-utils";
+import { formatRequiredExperience, PUBLIC_DOMAIN_FILTERS } from "@/lib/mandate-utils";
 
 // ─── Filter Config ────────────────────────────────────────────────
 
 const WORK_MODELS = ["Remote", "Hybrid", "On-site"];
-const DOMAINS = [
-  "Engineering", "Product", "Design", "Sales", "Marketing",
-  "Operations", "Finance", "HR", "Data", "Legal",
-];
+const DOMAINS = PUBLIC_DOMAIN_FILTERS;
 
 function parseMinReward(value: string | null): number | undefined {
   const parsed = Number(value);

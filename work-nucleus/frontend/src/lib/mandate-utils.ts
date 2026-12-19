@@ -172,6 +172,45 @@ export function formatCompensationRange(
   return null;
 }
 
+/** Canonical domain filter tokens used on public job boards & mandate discovery filters (matched via case-insensitive substring). */
+export const PUBLIC_DOMAIN_FILTERS = [
+  "Engineering",
+  "Product",
+  "Design",
+  "Sales",
+  "Marketing",
+  "Operations",
+  "Finance",
+  "HR",
+  "Data",
+  "Legal",
+] as const;
+
+/** Preset department options shown when creating/editing mandates (aligned so substring filters match automatically). */
+export const DEPARTMENT_OPTIONS = [
+  "Engineering",
+  "Data & AI",
+  "Product",
+  "Design",
+  "Sales",
+  "Marketing",
+  "Finance & Accounting",
+  "Legal & Compliance",
+  "Corporate Secretarial",
+  "Human Resources (HR)",
+  "Operations",
+  "Customer Success",
+  "Administration",
+] as const;
+
+/** Filter presets for internal mandate discovery (short canonical tokens so both "Finance" and "Finance & Accounting" match). */
+export const MANDATE_FILTER_DEPARTMENTS = [
+  ...PUBLIC_DOMAIN_FILTERS,
+  "Corporate Secretarial",
+  "Customer Success",
+  "Administration",
+] as const;
+
 /** Returns whether a company user role can manage or delete unpublished DRAFT mandates. */
 export function canManageCompanyMandates(
   profile?: { userType?: string | null; role?: string | null } | null,

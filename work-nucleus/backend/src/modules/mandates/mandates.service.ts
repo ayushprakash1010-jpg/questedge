@@ -1362,7 +1362,7 @@ export class MandatesService {
             orgId,
             title: mandate.title,
             industry: 'Technology',
-            department: mandate.department || 'Engineering',
+            department: mandate.department || 'General',
             quarter: Math.floor(new Date().getMonth() / 3) + 1,
             year: new Date().getFullYear(),
             totalRoles: mandate.numberOfOpenings || 1,

@@ -17,6 +17,7 @@ import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
+import { DepartmentCombobox } from "@/components/ui/department-combobox";
 import {
   canManageCompanyMandates,
   formatCompensationRange,
@@ -1769,11 +1770,14 @@ function CreateMandateContent() {
                 </FormField>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField label="Department">
-                    <Input
+                  <FormField
+                    label="Department"
+                    hint="Pick a standard department or type a custom one"
+                  >
+                    <DepartmentCombobox
                       value={form.department}
-                      onChange={(e) => update("department", e.target.value)}
-                      placeholder="e.g. Engineering"
+                      onChange={(next) => update("department", next)}
+                      placeholder="Select or type department..."
                     />
                   </FormField>
                   <FormField label="Number of Openings">
