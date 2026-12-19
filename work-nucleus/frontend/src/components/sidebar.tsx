@@ -339,8 +339,15 @@ export interface BreadcrumbContext {
   subLabel?: string;
 }
 
-function getSubPageLabel(pathname: string): string | undefined {
-  if (pathname === "/mandates/create") return "New Mandate";
+function getSubPageLabel(pathname: string, searchString = ""): string | undefined {
+  if (pathname === "/mandates/create") {
+    const params = new URLSearchParams(searchString);
+    return params.get("edit")
+      ? "Edit Mandate"
+      : params.get("duplicate")
+        ? "Duplicate Mandate"
+        : "New Mandate";
+  }
   if (pathname === "/mandates/rewards") return "Rewards";
   if (/^\/mandates\/[^/]+\/ranking/.test(pathname)) return "Resume Ranking";
   if (/^\/mandates\/[^/]+\/referrals/.test(pathname)) return "Referrals";
@@ -393,7 +400,7 @@ export function resolveNavContext(
           portalLabel: config.portalShortLabel,
           sectionLabel: section.title,
           pageLabel: item.label,
-          subLabel: getSubPageLabel(pathname),
+          subLabel: getSubPageLabel(pathname, searchString),
         };
       }
     }

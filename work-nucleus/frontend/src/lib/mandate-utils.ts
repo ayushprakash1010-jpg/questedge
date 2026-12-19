@@ -211,6 +211,75 @@ export const MANDATE_FILTER_DEPARTMENTS = [
   "Administration",
 ] as const;
 
+export interface StripRecruiterSectionResult {
+  cleaned: string;
+  removedSection: boolean;
+  removedLabel: string | null;
+}
+
+const INTERNAL_RECRUITER_HEADER_PATTERN =
+  /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(recruiter\s+screening\s+inputs?|internal\s+recruiter\s+(?:notes?|inputs?)|agency\s+screening\s+(?:inputs?|notes?))(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
+
+const INTERNAL_SOURCING_MARKER_PATTERN =
+  /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(?:search\s+keywords(?:\s*\([^)]*\))?|boolean\s+string(?:\s*\([^)]*\))?|shortlisting\s+questions(?:\s*\([^)]*\))?)(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
+
+/**
+ * Removes trailing internal agency/recruiter sourcing blocks (e.g., "Recruiter Screening Inputs",
+ * Excel tracker notes, Boolean strings, vendor attribution) from uploaded JD text before
+ * populating the public Job Description or sending it to extraction.
+ * Refuses to truncate if the remaining JD body would be too short (< 80 chars).
+ */
+export function stripInternalRecruiterSection(raw: string): StripRecruiterSectionResult {
+  const source = String(raw ?? "");
+  if (!source.trim()) {
+    return { cleaned: source, removedSection: false, removedLabel: null };
+  }
+
+  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  let cutIndex = -1;
+  let removedLabel: string | null = null;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const headerMatch = lines[i].match(INTERNAL_RECRUITER_HEADER_PATTERN);
+    if (headerMatch) {
+      cutIndex = i;
+      removedLabel = headerMatch[1].trim();
+      break;
+    }
+
+    // Fallback: standalone "Search Keywords" / "Boolean String" / "Shortlisting Questions" block
+    // only when accompanied by another internal sourcing cue within the following 25 lines.
+    if (INTERNAL_SOURCING_MARKER_PATTERN.test(lines[i])) {
+      const lookahead = lines.slice(i + 1, i + 26).join("\n");
+      if (
+        /\b(?:excel\s+tracker|boolean\s+string|search\s+keywords|answer\s+type:|shortlisting\s+questions)\b/i.test(
+          lookahead,
+        )
+      ) {
+        cutIndex = i;
+        removedLabel = "Recruiter Screening Inputs";
+        break;
+      }
+    }
+  }
+
+  if (cutIndex <= 0) {
+    return { cleaned: source, removedSection: false, removedLabel: null };
+  }
+
+  const cleaned = lines
+    .slice(0, cutIndex)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  if (cleaned.length < 80) {
+    return { cleaned: source, removedSection: false, removedLabel: null };
+  }
+
+  return { cleaned, removedSection: true, removedLabel };
+}
+
 /** Returns whether a company user role can manage or delete unpublished DRAFT mandates. */
 export function canManageCompanyMandates(
   profile?: { userType?: string | null; role?: string | null } | null,

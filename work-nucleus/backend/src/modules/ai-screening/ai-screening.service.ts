@@ -707,7 +707,9 @@ export class AiScreeningService {
       - Organize into clear sections using uppercase section headers: ABOUT THE ROLE, KEY RESPONSIBILITIES, REQUIRED QUALIFICATIONS, optionally NICE TO HAVE (only for explicitly preferred/nice-to-have items), and WHAT WE OFFER (when present in <existing_notes>).
       - Use "• " bullets for list items.
       - If <existing_notes> is present:
-        • Preserve every factual detail from those notes, including statutory/regulatory standard codes, section numbers, named acts, named regulatory authorities/offices, petitions/applications, and named software tools.
+        • Preserve every factual detail from those notes, including statutory/regulatory standard codes, section numbers, named acts, named regulatory authorities/offices, petitions/applications, named software tools, compensation qualifiers (e.g. "Negotiable for strong profile"), and alternate degree/experience criteria (e.g. "3+ years with an advanced degree").
+        • Omit internal agency/recruiter-only sections if present (such as "Recruiter Screening Inputs", "Prepared by <vendor>", Excel tracker instructions, "Search Keywords", "Boolean String", or "Shortlisting Questions").
+        • Clean up obvious stray punctuation typos (like a stray trailing "?" on a statement) without changing meaning.
         • Do NOT insert <role_context> Location or Work Model as stated requirements if they do not appear in <existing_notes>.
         • Preserve qualifiers like "Preferred" or "or equivalent" instead of turning them into strict "must have" rules; if <existing_notes> contains conflicting experience ranges, preserve both clearly or note the range neutrally.
         • Do NOT downgrade items listed under Required / Key Responsibilities in <existing_notes> into NICE TO HAVE even if they appear under Preferred Skills in <role_context>.
@@ -795,7 +797,9 @@ export class AiScreeningService {
       - For a brief hiring request, you may write a reasonable professional description, but do not invent specific locations, compensation, dates, opening counts, notice periods, or company/team facts.
       - For a detailed job description, preserve its meaning and requirements. Do not invent skills or qualifications. Mark information that is not provided as an empty string, null, or empty array.
       - Classify skills listed under Required Skills / Required Competencies / Must-Have as mandatorySkills (reserve preferredSkills strictly for explicitly preferred or nice-to-have items).
-      - Keep every skill concise and standalone — never bundle multiple distinct skills inside parentheses like "Drafting (Resolutions, Minutes, Notices)"; split them into individual skills instead.
+      - Keep every skill concise, standalone, and searchable (typically 1-4 words, e.g. "LLM", "MLOps", "Model Versioning", "Red-Teaming", "Indic NLP", "Prompt Injection") — never emit long prose clauses (like "legal, regulatory or other high-stakes text"), parenthesized comma lists (like "Drafting (Resolutions, Minutes, Notices)"), or vague orphan fragments (like standalone "evaluation" when "LLM Evaluation Harness" is already listed).
+      - Prefer standard spelling-neutral skill names where common (e.g. "Prompt Injection" rather than "prompt injection defence").
+      - Exclude internal agency/recruiter-only blocks (such as "Recruiter Screening Inputs", "Prepared by <agency>", Excel tracker instructions, "Search Keywords", "Boolean String", or "Shortlisting Questions") from description and teamDescription.
       - Use Markdown, never HTML, for the description.
 
       Return only valid JSON with exactly this structure:
