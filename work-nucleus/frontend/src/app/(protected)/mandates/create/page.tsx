@@ -791,6 +791,7 @@ function CreateMandateContent() {
     setHasGeneratedOnce(false);
     setPreviousDescription(null);
     setAiSuggestedSkills([]);
+    setIsJdPreviewExpanded(false);
     toast.info("Cleared unsaved draft.");
   };
 
@@ -800,6 +801,7 @@ function CreateMandateContent() {
   const [isSuggestingSkills, setIsSuggestingSkills] = useState(false);
   const [aiSuggestedSkills, setAiSuggestedSkills] = useState<string[]>([]);
   const [previousDescription, setPreviousDescription] = useState<string | null>(null);
+  const [isJdPreviewExpanded, setIsJdPreviewExpanded] = useState(false);
   const isAiBusy = isGenerating || isReadingJobDescription || isDraftingJd;
 
   const applyGeneratedMandate = (data: any, sourceDescription?: string) => {
@@ -2462,14 +2464,58 @@ function CreateMandateContent() {
                   </div>
                 )}
 
-                {form.description && (
-                  <div className="px-5 py-4">
-                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Job Description Preview</p>
-                    <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap line-clamp-6">
-                      {formatReadableJdText(form.description)}
-                    </p>
-                  </div>
-                )}
+                {form.description && (() => {
+                  const readablePreview = formatReadableJdText(form.description);
+                  const isLongPreview =
+                    readablePreview.split("\n").length > 6 || readablePreview.length > 360;
+                  return (
+                    <div className="px-5 py-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Job Description Preview
+                        </p>
+                        {isLongPreview && (
+                          <button
+                            type="button"
+                            onClick={() => setIsJdPreviewExpanded((prev) => !prev)}
+                            aria-expanded={isJdPreviewExpanded}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 transition-colors"
+                          >
+                            {isJdPreviewExpanded ? (
+                              <>
+                                Show less
+                                <ChevronUp className="h-3.5 w-3.5" />
+                              </>
+                            ) : (
+                              <>
+                                Read full JD
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                      <p
+                        className={cn(
+                          "text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed",
+                          !isJdPreviewExpanded && "line-clamp-6",
+                        )}
+                      >
+                        {readablePreview}
+                      </p>
+                      {isLongPreview && isJdPreviewExpanded && (
+                        <button
+                          type="button"
+                          onClick={() => setIsJdPreviewExpanded(false)}
+                          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 transition-colors"
+                        >
+                          Show less
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}
