@@ -198,6 +198,14 @@ const ROLE_SKILL_HINTS: Array<{ pattern: RegExp; descPattern?: RegExp; skills: s
   },
 ];
 
+function normalizeDedupKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[,;]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -266,10 +274,10 @@ export function getContextualSkillSuggestions({
     return [];
   }
 
-  const selectedSet = new Set(selected.map((s) => s.trim().toLowerCase()));
+  const selectedSet = new Set(selected.map((s) => normalizeDedupKey(s)));
   const catalogByLower = new Map<string, BasicSkillOption>();
   for (const item of catalog) {
-    catalogByLower.set(item.name.trim().toLowerCase(), item);
+    catalogByLower.set(normalizeDedupKey(item.name), item);
   }
 
   const scored = new Map<string, { name: string; score: number; order: number }>();
@@ -278,11 +286,11 @@ export function getContextualSkillSuggestions({
   const bump = (rawName: string, delta: number) => {
     const trimmed = rawName.trim();
     if (!trimmed) return;
-    const lower = trimmed.toLowerCase();
-    if (selectedSet.has(lower)) return;
+    const dedupKey = normalizeDedupKey(trimmed);
+    if (selectedSet.has(dedupKey)) return;
 
-    const canonical = catalogByLower.get(lower)?.name ?? trimmed;
-    const key = canonical.toLowerCase();
+    const canonical = catalogByLower.get(dedupKey)?.name ?? trimmed;
+    const key = normalizeDedupKey(canonical);
     const existing = scored.get(key);
     if (existing) {
       existing.score += delta;
@@ -319,7 +327,7 @@ export function getContextualSkillSuggestions({
   // 3. Direct catalog mentions inside Title, Department, or JD text
   for (const option of catalog) {
     const lowerName = option.name.trim().toLowerCase();
-    if (selectedSet.has(lowerName)) continue;
+    if (selectedSet.has(normalizeDedupKey(option.name))) continue;
 
     const caseSensitive = AMBIGUOUS_CASE_SENSITIVE_SKILLS.has(lowerName);
     const aliases = buildAliases(option.name);

@@ -965,7 +965,7 @@ function CreateMandateContent() {
           ? `Education: ${form.educationRequirement.trim()}`
           : "",
         "</role_context>",
-        hasExistingNotes ? `<existing_notes>\n${snapshot.slice(0, 6000)}\n</existing_notes>` : "",
+        hasExistingNotes ? `<existing_notes>\n${snapshot.slice(0, 15000)}\n</existing_notes>` : "",
       ]
         .filter(Boolean)
         .join("\n");
@@ -1027,7 +1027,7 @@ function CreateMandateContent() {
         `Title: ${form.title.trim() || "Open Role"}`,
         form.department.trim() ? `Department: ${form.department.trim()}` : "",
         form.description.trim()
-          ? `<existing_notes>\n${form.description.trim().slice(0, 6000)}\n</existing_notes>`
+          ? `<existing_notes>\n${form.description.trim().slice(0, 15000)}\n</existing_notes>`
           : "",
       ]
         .filter(Boolean)

@@ -655,7 +655,7 @@ export class AiScreeningService {
         const response = await this.generateWithTimeout(
           {
             model: modelName,
-            contents: `Title: ${title}\nDepartment: ${department}\nJD:\n${jdNotes.slice(0, 6000)}`,
+            contents: `Title: ${title}\nDepartment: ${department}\nJD:\n${jdNotes.slice(0, 15000)}`,
             config: {
               systemInstruction: systemPrompt,
               responseMimeType: 'application/json',
