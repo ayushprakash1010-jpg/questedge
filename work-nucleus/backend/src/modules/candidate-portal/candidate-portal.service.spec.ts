@@ -1110,4 +1110,57 @@ describe('CandidatePortalService', () => {
       );
     });
   });
+
+  describe('linkGuestApplicationsForVerifiedProfile', () => {
+    it('links only verified Guest Apply applications and skips manual HR intake rows', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValue({
+        id: 'profile-guest-1',
+        email: 'arjun@example.com',
+      });
+      const mixedApps = [
+        {
+          id: 'app-guest-linkedin',
+          mandateId: 'm-1',
+          hiringPlanId: 'hp-1',
+          candidate: {
+            notes: '[Attribution:m-1] Source: linkedin | Medium: social | Campaign: job_share',
+          },
+        },
+        {
+          id: 'app-manual-intake',
+          mandateId: 'm-2',
+          hiringPlanId: 'hp-2',
+          candidate: {
+            notes:
+              '[Attribution:m-2] Source: linkedin_easy_apply | Medium: manual_intake | Campaign: mandate_kanban',
+          },
+        },
+      ];
+      prisma.candidateApplication.findMany = jest
+        .fn()
+        // 1st call: getMyApplications(false) list query (no link lookup)
+        .mockResolvedValueOnce([])
+        // 2nd call: getMyApplications(true) link lookup
+        .mockResolvedValueOnce(mixedApps)
+        // 3rd call: getMyApplications(true) list query
+        .mockResolvedValueOnce([]);
+      prisma.candidateApplication.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      prisma.referral.findMany.mockResolvedValue([]);
+
+      // Unverified session must NOT claim anything
+      await service.getMyApplications('profile-guest-1', false);
+      expect(prisma.candidateApplication.updateMany).not.toHaveBeenCalled();
+
+      // Verified session claims only Guest Apply row, never manual HR intake
+      await service.getMyApplications('profile-guest-1', true);
+      expect(prisma.candidateApplication.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: ['app-guest-linkedin'] },
+          candidateProfileId: null,
+          referralId: null,
+        },
+        data: { candidateProfileId: 'profile-guest-1' },
+      });
+    });
+  });
 });

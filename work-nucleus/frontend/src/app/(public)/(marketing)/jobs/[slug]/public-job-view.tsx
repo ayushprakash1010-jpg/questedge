@@ -491,7 +491,7 @@ export function PublicJobView({
   );
 
   const candidateSignInHref = `/auth/login?returnTo=${encodeURIComponent(
-    `/candidate/jobs?q=${encodeURIComponent(job.title)}`,
+    `/candidate/applications`,
   )}`;
   const scoutReferHref = `/auth/login?returnTo=${encodeURIComponent(
     `/recruiter/mandates/${job.id}`,
@@ -912,7 +912,7 @@ export function PublicJobView({
                     className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-green-300 bg-white px-4 py-2 text-xs font-semibold text-green-800 hover:bg-green-100 transition-colors"
                   >
                     <LogIn className="h-3.5 w-3.5" />
-                    Sign in to track status &amp; view AI match
+                    Create account to track your application
                   </a>
                 </CardContent>
               </Card>
@@ -949,7 +949,7 @@ export function PublicJobView({
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           required
-                          placeholder="John Doe"
+                          placeholder="Ayush Prakash"
                         />
                       </div>
                       <div>
@@ -961,7 +961,7 @@ export function PublicJobView({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           required
-                          placeholder="john@example.com"
+                          placeholder="ayush@example.com"
                         />
                       </div>
                     </div>

@@ -50,6 +50,7 @@ describe('Comms EmailService (Resend-first with SendGrid fallback)', () => {
     expect(sent.to).toEqual(['candidate@example.com']);
     expect(sent.text).toContain('Hi there,');
     expect(sent.text).not.toContain('evil.com');
+    expect(sent.html).toContain(encodeURIComponent('/candidate/applications'));
   });
 
   it('wraps bare RESEND_FROM_EMAIL cleanly and swallows Resend API errors', async () => {
