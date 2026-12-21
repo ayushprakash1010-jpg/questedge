@@ -120,7 +120,7 @@ export function FeaturedOpportunities({
 
           <Link
             href="/jobs"
-            className="inline-flex items-center gap-1.5 pb-1 text-[15px] font-semibold leading-5 text-[var(--qe-brand-primary)] transition-colors hover:text-[var(--qe-brand-primary-hover)]"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-[15px] font-semibold leading-5 text-[var(--qe-brand-primary)] transition-colors hover:text-[var(--qe-brand-primary-hover)]"
           >
             <span>Browse all jobs</span>
             <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />

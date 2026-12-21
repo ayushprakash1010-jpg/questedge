@@ -117,8 +117,8 @@
 .stepTitle {
   font-family: var(--font-display), system-ui, sans-serif;
   font-weight: 800;
-  font-size: clamp(20px, 1.63vw, 23px);
-  line-height: 1.22;
+  font-size: clamp(18.5px, 1.42vw, 20.5px);
+  line-height: 1.24;
   letter-spacing: -0.027em;
   color: #0f172a;
   margin: 17px 0 10px;
@@ -515,7 +515,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .keyPhrase::after {
-    animation: drawline 0.58s ease-out 0.32s both;
+    animation: drawline 0.48s ease-out 0.12s both;
   }
 
   .connector::before {

@@ -341,7 +341,7 @@ export function JobsDirectoryClient({
           >
             Browse open roles
           </h1>
-          <p className="mt-3 text-base text-[var(--qe-text-secondary)]">
+          <p className="mt-3 text-balance text-base text-[var(--qe-text-secondary)]">
             {total > 0 ? (
               <>
                 <span className="font-bold text-[var(--qe-text-primary)]">{total}</span> open roles — apply directly or refer a trusted candidate

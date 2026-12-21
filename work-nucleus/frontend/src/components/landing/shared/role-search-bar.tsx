@@ -26,11 +26,11 @@ export function RoleSearchBar() {
   }
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-6">
       <form
         onSubmit={handleSearch}
         role="search"
-        className="flex w-full max-w-[640px] flex-col gap-2 rounded-[12px] border border-[var(--qe-border-strong)] bg-[var(--qe-bg-canvas)] p-2 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.18)] sm:h-16 sm:flex-row sm:items-center sm:gap-0 sm:py-2 sm:pl-5 sm:pr-2"
+        className="flex w-full flex-col gap-2 rounded-[12px] border border-[var(--qe-border-strong)] bg-[var(--qe-bg-canvas)] p-2 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.18)] sm:h-16 sm:flex-row sm:items-center sm:gap-0 sm:py-2 sm:pl-5 sm:pr-2 xl:max-w-[680px] xl:flex-1"
       >
         <label className="flex flex-1 items-center gap-2.5 px-2.5 py-2 sm:px-0 sm:py-0">
           <Search
@@ -77,7 +77,7 @@ export function RoleSearchBar() {
         </button>
       </form>
 
-      <div className="flex w-full flex-wrap items-center gap-1.5 pt-3 sm:gap-2 sm:pt-4">
+      <div className="flex w-full flex-wrap items-center gap-1.5 sm:gap-2 xl:w-auto xl:shrink-0 xl:flex-nowrap xl:justify-end">
         <span className="hidden pr-1 text-[14px] leading-5 text-[var(--qe-text-muted)] sm:inline">
           Popular:
         </span>

@@ -59,13 +59,13 @@ export function CompanySavingsSection() {
 
         <div className="mx-auto w-full max-w-[490px] overflow-hidden rounded-[16px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] shadow-[0_32px_64px_-24px_rgba(15,23,42,0.16),0_2px_6px_rgba(15,23,42,0.04)] lg:ml-auto lg:mr-0">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--qe-border-subtle)] px-6 py-[18px] sm:px-7">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <Calculator className="h-4 w-4 shrink-0 text-[var(--qe-brand-secondary)]" aria-hidden="true" />
-              <span className="text-[14px] font-semibold leading-5 text-[var(--qe-brand-secondary)]">
-                Illustrative hiring cost estimator
+              <span className="whitespace-nowrap text-[14px] font-semibold leading-5 text-[var(--qe-brand-secondary)]">
+                Hiring cost estimator
               </span>
             </div>
-            <span className="rounded-full border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-2.5 py-1 text-[12px] font-semibold leading-4 text-[var(--qe-text-muted)]">
+            <span className="shrink-0 whitespace-nowrap rounded-full border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-2.5 py-1 text-[12px] font-semibold leading-4 text-[var(--qe-text-muted)]">
               Example
             </span>
           </div>

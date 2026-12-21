@@ -254,6 +254,9 @@
 }
 
 @media (min-width: 981px) {
+  .section {
+    min-height: min(calc(100svh - 76px), 824px);
+  }
   .stage {
     min-height: 385px;
   }

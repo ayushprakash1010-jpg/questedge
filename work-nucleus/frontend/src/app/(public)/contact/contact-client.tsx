@@ -81,7 +81,7 @@ export function ContactClient() {
 
         {/* Quick Contact Cards */}
         <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 sm:mt-14 sm:grid-cols-3">
-          <div className="rounded-[16px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-6 text-center shadow-[0_8px_24px_-18px_rgba(15,23,42,0.16)]">
+          <div className="rounded-[16px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-6 text-center shadow-[0_6px_14px_-12px_rgba(14,63,43,0.15)]">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[10px] bg-[var(--qe-brand-secondary-subtle)]">
               <Building2 className="h-6 w-6 text-[var(--qe-brand-secondary)]" aria-hidden="true" />
             </div>
@@ -102,7 +102,7 @@ export function ContactClient() {
             </a>
           </div>
 
-          <div className="rounded-[16px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-6 text-center shadow-[0_8px_24px_-18px_rgba(15,23,42,0.16)]">
+          <div className="rounded-[16px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-6 text-center shadow-[0_6px_14px_-12px_rgba(14,63,43,0.15)]">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[10px] bg-[#ecfdf5]">
               <Target className="h-6 w-6 text-[#0f766e]" aria-hidden="true" />
             </div>
@@ -123,7 +123,7 @@ export function ContactClient() {
             </a>
           </div>
 
-          <div className="rounded-[16px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-6 text-center shadow-[0_8px_24px_-18px_rgba(15,23,42,0.16)]">
+          <div className="rounded-[16px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-6 text-center shadow-[0_6px_14px_-12px_rgba(14,63,43,0.15)]">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[10px] bg-[var(--qe-brand-primary-subtle)]">
               <UserCircle className="h-6 w-6 text-[var(--qe-brand-primary)]" aria-hidden="true" />
             </div>
@@ -147,7 +147,7 @@ export function ContactClient() {
 
         {/* Contact Form */}
         <div className="mx-auto mt-12 max-w-2xl sm:mt-14">
-          <div className="rounded-[20px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-7 shadow-[0_24px_48px_-28px_rgba(15,23,42,0.18)] sm:p-10">
+          <div className="rounded-[20px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-7 shadow-[0_6px_14px_-12px_rgba(14,63,43,0.15)] sm:p-10">
             {draftOpened ? (
               <div className="flex flex-col items-center py-8 text-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--qe-brand-primary-subtle)]">
@@ -235,7 +235,7 @@ export function ContactClient() {
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="contact-first">First Name</Label>
+                    <Label htmlFor="contact-first">First name</Label>
                     <Input
                       id="contact-first"
                       name="firstName"
@@ -248,7 +248,7 @@ export function ContactClient() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="contact-last">Last Name</Label>
+                    <Label htmlFor="contact-last">Last name</Label>
                     <Input
                       id="contact-last"
                       name="lastName"
@@ -263,7 +263,7 @@ export function ContactClient() {
                 </div>
 
                 <div>
-                  <Label htmlFor="contact-email">Email Address</Label>
+                  <Label htmlFor="contact-email">Email address</Label>
                   <Input
                     id="contact-email"
                     name="email"
@@ -299,11 +299,17 @@ export function ContactClient() {
                   Open email draft
                 </Button>
                 <p className="text-center text-xs text-[var(--qe-text-muted)]">
-                  Opens your default mail app addressed to{" "}
-                  <span className="font-medium text-[var(--qe-text-secondary)]">
-                    {recipient}
-                  </span>
-                  .
+                  {reason ? (
+                    <>
+                      Opens your default mail app addressed to{" "}
+                      <span className="font-medium text-[var(--qe-text-secondary)]">
+                        {recipient}
+                      </span>
+                      .
+                    </>
+                  ) : (
+                    "Opens your default mail app addressed to the matching QuestEdge team."
+                  )}
                 </p>
               </form>
             )}

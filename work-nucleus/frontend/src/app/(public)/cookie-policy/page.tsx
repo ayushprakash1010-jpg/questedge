@@ -6,16 +6,26 @@ export const metadata: Metadata = {
 
 export default function CookiePolicyPage() {
   return (
-    <section className="bg-white dark:bg-slate-900 py-20 sm:py-28">
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl">
-          Cookie Policy
-        </h1>
-        <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
-          Last updated: March 26, 2026
-        </p>
+    <section className="qe-public bg-[var(--qe-bg-canvas)] dark:bg-slate-900">
+      <div className="border-b border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] py-12 sm:py-16 dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+          <span className="inline-flex items-center rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--qe-brand-ink)]">
+            Legal
+          </span>
+          <h1
+            className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-[var(--qe-text-primary)] dark:text-slate-100 sm:text-4xl"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
+            Cookie Policy
+          </h1>
+          <p className="mt-3 text-sm text-[var(--qe-text-muted)] dark:text-slate-400">
+            Last updated: March 26, 2026
+          </p>
+        </div>
+      </div>
 
-        <div className="mt-10 space-y-8 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+      <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="space-y-8 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
           <section>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               1. What Are Cookies

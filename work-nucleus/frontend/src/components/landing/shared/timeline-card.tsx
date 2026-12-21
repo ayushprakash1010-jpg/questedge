@@ -88,7 +88,7 @@ export function TimelineStatusCard({
 
               {/* Stage Text */}
               <div
-                className={`flex flex-1 flex-col gap-0.5 ${
+                className={`flex min-w-0 flex-1 flex-col gap-0.5 ${
                   isLast ? "pb-6" : "pb-[22px]"
                 }`}
               >
@@ -102,7 +102,7 @@ export function TimelineStatusCard({
                   {stage.title}
                 </div>
                 <div
-                  className={`text-[14px] leading-5 ${
+                  className={`text-[14px] leading-snug ${
                     stage.status === "active"
                       ? "font-medium text-[var(--qe-brand-primary)]"
                       : stage.status === "pending-amber"
