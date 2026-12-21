@@ -39,8 +39,8 @@ export function TimelineStatusCard({
           <p className="text-[14px] leading-5 text-[var(--qe-text-muted)]">{subtitle}</p>
         </div>
         <span
-          className="shrink-0 rounded-[6px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-2 py-1 text-[12px] font-medium leading-4 text-[var(--qe-text-secondary)]"
-          style={{ fontFamily: "var(--font-mono)" }}
+          className="shrink-0 rounded-[6px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-2 py-1 text-[12px] font-semibold leading-4 tracking-[0.02em] text-[var(--qe-text-secondary)]"
+          style={{ fontVariantNumeric: "tabular-nums" }}
         >
           {refCode}
         </span>

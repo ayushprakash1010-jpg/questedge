@@ -5,6 +5,7 @@ import {
   formatCompensationRange,
   previewGridClass,
 } from "@/components/landing/shared/public-mandates";
+import { RoleSearchBar } from "@/components/landing/shared/role-search-bar";
 
 interface PreviewRole {
   id: string;
@@ -51,7 +52,15 @@ const EXAMPLE_ROLES: PreviewRole[] = [
   },
 ];
 
-export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[] }) {
+export function FeaturedOpportunities({
+  liveMandates,
+  id = "jobs",
+  showSearch = false,
+}: {
+  liveMandates: Mandate[];
+  id?: string;
+  showSearch?: boolean;
+}) {
   const hasLiveRoles = liveMandates.length > 0;
 
   const roles: PreviewRole[] = hasLiveRoles
@@ -78,8 +87,9 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
 
   return (
     <section
+      id={id}
       aria-labelledby="featured-roles-heading"
-      className="bg-[var(--qe-bg-surface)] py-16 lg:py-[96px]"
+      className="scroll-mt-20 bg-[var(--qe-bg-surface)] py-16 lg:py-[96px]"
     >
       <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-5 sm:px-8 xl:px-0">
         {/* Section Header */}
@@ -110,6 +120,8 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
             <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </Link>
         </div>
+
+        {showSearch && <RoleSearchBar />}
 
         <div className={previewGridClass(roles.length)}>
           {roles.map((role) => (
