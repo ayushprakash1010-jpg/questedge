@@ -117,4 +117,106 @@ describe('AiScreeningService inline JD drafting', () => {
     expect(res.scoutEvaluation.strengths.length).toBeGreaterThan(0);
     expect(res.scoutEvaluation.summary.length).toBeGreaterThan(10);
   });
+
+  it('extracts role, company, experience, location, education, and bulleted projects via resume heuristics', async () => {
+    const service = createService();
+    const res = await service.parseResumeToProfile(
+      [
+        'ARJUN MEHTA',
+        'Senior Full Stack Developer',
+        'Email: arjun.mehta@example.com | Phone: +91 9876543210',
+        'Location: Bengaluru, India',
+        'LinkedIn: linkedin.com/in/arjunmehta | GitHub: github.com/arjunmehta',
+        'SUMMARY',
+        'Senior Full Stack Developer with 5+ years of experience building scalable web applications using React, Node.js, and TypeScript. Designed distributed systems and mentored teams on WebSockets and microservices.',
+        'WORK EXPERIENCE',
+        'Senior Software Engineer — Swiggy (Mar 2022 – Present)',
+        '• Built high-throughput order tracking systems with Node.js and Redis',
+        'Software Engineer — Freshworks (Jun 2019 – Feb 2022)',
+        '• Led migration of core CRM modules to React and TypeScript',
+        'Junior Developer — Zoho (Jul 2018 – May 2019)',
+        'EDUCATION',
+        'B.Tech in Computer Science — NIT Surathkal (2014–2018) — CGPA: 8.6/10',
+        'CERTIFICATIONS',
+        'AWS Solutions Architect Associate (2023)',
+        'Google Cloud Professional Developer (2022)',
+        'PROJECTS',
+        '• E-commerce Platform: Full-stack Next.js + NestJS platform with Stripe payments, serving 1000+ daily orders',
+        '• Real-time Analytics Dashboard: Built with React, D3.js, and WebSockets for live data visualization',
+        '• Open Source: Contributed to Next.js and NestJS repositories (5 merged PRs)',
+      ].join('\n'),
+    );
+
+    expect(res.name).toBe('ARJUN MEHTA');
+    expect(res.currentDesignation).toBe('Senior Software Engineer');
+    expect(res.currentCompany).toBe('Swiggy');
+    expect(res.experienceYears).toBe(5);
+    expect(res.currentLocation).toBe('Bengaluru, India');
+    expect(res.linkedin).toBe('https://linkedin.com/in/arjunmehta');
+    expect(res.github).toBe('https://github.com/arjunmehta');
+    expect(res.education).toEqual([
+      'B.Tech in Computer Science — NIT Surathkal (2014–2018) — CGPA: 8.6/10',
+    ]);
+    expect(res.certifications).toHaveLength(2);
+    expect(res.projects).toEqual([
+      {
+        name: 'E-commerce Platform',
+        description:
+          'Full-stack Next.js + NestJS platform with Stripe payments, serving 1000+ daily orders',
+        technologies: [],
+        projectUrl: '',
+      },
+      {
+        name: 'Real-time Analytics Dashboard',
+        description:
+          'Built with React, D3.js, and WebSockets for live data visualization',
+        technologies: [],
+        projectUrl: '',
+      },
+      {
+        name: 'Open Source',
+        description:
+          'Contributed to Next.js and NestJS repositories (5 merged PRs)',
+        technologies: [],
+        projectUrl: '',
+      },
+    ]);
+  });
+
+  it('infers experience years from work date spans and avoids false-positive education matches in prose', async () => {
+    const service = createService();
+    const res = await service.parseResumeToProfile(
+      [
+        'Ananya Rao',
+        'Staff Platform Engineer',
+        'ananya.rao@example.com | +91 9123456780',
+        'Designed resilient systems across distributed teams using WebSockets and microservices.',
+        'EXPERIENCE',
+        'Staff Engineer — Razorpay (2019 – Present)',
+        '• Scaled payment processing systems serving millions of requests',
+      ].join('\n'),
+    );
+
+    const expectedYears = new Date().getFullYear() - 2019;
+    expect(res.currentDesignation).toBe('Staff Engineer');
+    expect(res.currentCompany).toBe('Razorpay');
+    expect(res.experienceYears).toBe(expectedYears);
+    expect(res.education).toEqual([]);
+  });
+
+  it('falls back to the subtitle below the candidate name when no experience section exists', async () => {
+    const service = createService();
+    const res = await service.parseResumeToProfile(
+      [
+        'Vikram Sharma',
+        'Frontend Engineer',
+        'vikram@example.com',
+        'Location: Pune, India • Remote',
+      ].join('\n'),
+    );
+
+    expect(res.currentDesignation).toBe('Frontend Engineer');
+    expect(res.currentCompany).toBe('');
+    expect(res.currentLocation).toBe('Pune, India');
+  });
 });
