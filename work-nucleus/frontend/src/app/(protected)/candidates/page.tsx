@@ -53,6 +53,9 @@ interface Application {
   isApplicationRecord?: boolean;
   status: string;
   isReferral?: boolean;
+  channelSource?: string | null;
+  channelLabel?: string | null;
+  linkedinUrl?: string | null;
   offer?: { id: string; status: string } | null;
   aiMatchScore: string | null;
   aiMatchSummary: string | null;
@@ -85,6 +88,9 @@ interface Candidate {
   phone: string | null;
   resumeUrl: string | null;
   source: string;
+  channelSource?: string | null;
+  channelLabel?: string | null;
+  linkedinUrl?: string | null;
   currentCompany: string | null;
   currentRole: string | null;
   experienceYears: string | null;
@@ -119,6 +125,33 @@ const sourceColors: Record<string, string> = {
   LINKEDIN: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-900/60",
   RECRUITER_DIRECT: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800/60",
 };
+
+const LINKEDIN_CHANNEL_CLASS =
+  "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/60";
+
+function getCandidateOriginMeta(c: Pick<Candidate, "source" | "channelSource" | "channelLabel">): {
+  label: string;
+  className: string;
+} {
+  if (c.source === "REFERRAL") {
+    return { label: "Referral", className: sourceColors.REFERRAL };
+  }
+  if (c.source === "RECRUITER_DIRECT") {
+    return { label: "Talent Scout (Self)", className: sourceColors.RECRUITER_DIRECT };
+  }
+  if (c.channelLabel) {
+    return {
+      label: c.channelLabel,
+      className: c.channelSource?.startsWith("linkedin")
+        ? LINKEDIN_CHANNEL_CLASS
+        : sourceColors[c.source] ?? "",
+    };
+  }
+  return {
+    label: c.source === "DIRECT" ? "Direct" : c.source.replace("_", " "),
+    className: sourceColors[c.source] ?? "",
+  };
+}
 
 const VALID_CANDIDATE_STATUSES: CandidateStatus[] = [
   "ACTIVE",
@@ -529,6 +562,8 @@ export default function CandidatesPage() {
       "Current Role",
       "Current Company",
       "Source",
+      "Channel",
+      "LinkedIn URL",
       "Experience (yrs)",
       "Best AI Score (%)",
       "Primary Position",
@@ -545,6 +580,12 @@ export default function CandidatesPage() {
         c.currentRole ?? "",
         c.currentCompany ?? "",
         c.source,
+        c.source === "REFERRAL"
+          ? "Talent Scout"
+          : c.source === "RECRUITER_DIRECT"
+          ? "Talent Scout (Self)"
+          : c.channelLabel || c.channelSource || "",
+        c.linkedinUrl || "",
         c.experienceYears ?? "",
         bestScore !== null ? bestScore : "",
         mainApp?.mandate?.title || mainApp?.hiringPlan?.title || "",
@@ -1073,18 +1114,17 @@ export default function CandidatesPage() {
                       </div>
                     </DataTableCell>
                     <DataTableCell>
-                      <Badge
-                        variant="outline"
-                        className={cn("text-xs font-semibold whitespace-nowrap", sourceColors[c.source] ?? "")}
-                      >
-                        {c.source === "RECRUITER_DIRECT"
-                          ? "Talent Scout (Self)"
-                          : c.source === "REFERRAL"
-                          ? "Referral"
-                          : c.source === "DIRECT"
-                          ? "Direct"
-                          : c.source.replace("_", " ")}
-                      </Badge>
+                      {(() => {
+                        const origin = getCandidateOriginMeta(c);
+                        return (
+                          <Badge
+                            variant="outline"
+                            className={cn("text-xs font-semibold whitespace-nowrap", origin.className)}
+                          >
+                            {origin.label}
+                          </Badge>
+                        );
+                      })()}
                     </DataTableCell>
                     <DataTableCell className="tabular-nums whitespace-nowrap">
                       {c.experienceYears
@@ -1248,6 +1288,18 @@ export default function CandidatesPage() {
                                   >
                                     Quick Review
                                   </button>
+                                )}
+                                {!app.isReferral && app.channelLabel && (
+                                  <span
+                                    className={cn(
+                                      "rounded-md border px-2 py-0.5 text-[11px] font-medium",
+                                      app.channelSource?.startsWith("linkedin")
+                                        ? LINKEDIN_CHANNEL_CLASS
+                                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700",
+                                    )}
+                                  >
+                                    {app.channelLabel}
+                                  </span>
                                 )}
                                 {!app.isReferral && app.status === "SELECTED" && (
                                   <Link

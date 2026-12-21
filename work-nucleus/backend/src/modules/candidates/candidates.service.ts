@@ -10,7 +10,10 @@ import { UpdateCandidateDto } from './dto/update-candidate.dto';
 import { QueryCandidatesDto } from './dto/query-candidates.dto';
 import { Prisma } from '@prisma/client';
 import { isSafePublicUrlAsync } from '../external-jobs/services/url-safety.util';
-import { mergeNotesPreservingAttribution } from '../../common/candidate-profile.util';
+import {
+  extractApplicationAttribution,
+  mergeNotesPreservingAttribution,
+} from '../../common/candidate-profile.util';
 
 @Injectable()
 export class CandidatesService {
@@ -176,26 +179,47 @@ export class CandidatesService {
       this.prisma.candidate.count({ where }),
     ]);
 
-    // Backfill candidateProfileId & resumeUrl from linked CandidateProfile for direct/recruiter applications
+    // Backfill candidateProfileId, resumeUrl, and per-mandate channel attribution (without exposing raw notes in list payloads)
     const planCandidates = rawPlanCandidates.map((c: any) => {
-      const appWithProfile = (c.applications || []).find(
-        (a: any) =>
-          a.candidateProfile &&
-          (!planOrMandateId ||
-            a.mandateId === planOrMandateId ||
-            a.hiringPlanId === planOrMandateId),
-      ) || (c.applications || []).find((a: any) => a.candidateProfile);
-
-      const linkedProfile = appWithProfile?.candidateProfile;
-      return {
-        ...c,
-        applications: (c.applications || []).map((a: any) => ({
+      const enrichedApps = (c.applications || []).map((a: any) => {
+        const attrScopeId = a.mandateId || (a.hiringPlanId ? `hp_${a.hiringPlanId}` : null);
+        const appAttr = extractApplicationAttribution(c.notes, attrScopeId);
+        return {
           ...a,
           isReferral: Boolean(a.referralId),
           referralId: a.referralId ?? null,
           mandateId: a.mandateId ?? null,
           isApplicationRecord: true,
-        })),
+          channelSource: appAttr.utmSource,
+          channelLabel: appAttr.channelLabel,
+          linkedinUrl: appAttr.linkedinUrl,
+        };
+      });
+
+      const appWithProfile =
+        enrichedApps.find(
+          (a: any) =>
+            a.candidateProfile &&
+            (!planOrMandateId ||
+              a.mandateId === planOrMandateId ||
+              a.hiringPlanId === planOrMandateId),
+        ) || enrichedApps.find((a: any) => a.candidateProfile);
+
+      const primaryApp =
+        enrichedApps.find(
+          (a: any) =>
+            planOrMandateId &&
+            (a.mandateId === planOrMandateId || a.hiringPlanId === planOrMandateId),
+        ) || enrichedApps[0];
+      const fallbackAttr = extractApplicationAttribution(c.notes);
+      const linkedProfile = appWithProfile?.candidateProfile;
+      const { notes: _omitNotes, ...safeCandidate } = c;
+      return {
+        ...safeCandidate,
+        channelSource: primaryApp?.channelSource ?? fallbackAttr.utmSource,
+        channelLabel: primaryApp?.channelLabel ?? fallbackAttr.channelLabel,
+        linkedinUrl: primaryApp?.linkedinUrl ?? fallbackAttr.linkedinUrl,
+        applications: enrichedApps,
         candidateProfileId:
           c.candidateProfileId || appWithProfile?.candidateProfileId || linkedProfile?.id,
         resumeUrl: c.resumeUrl || linkedProfile?.resumeUrl || null,
@@ -371,22 +395,33 @@ export class CandidatesService {
       },
     });
 
-    const data = topApps.map((app) => ({
-      ...app.candidate,
-      applications: [
-        {
-          id: app.id,
-          hiringPlanId: app.hiringPlanId,
-          mandateId: app.mandateId,
-          status: app.status,
-          aiMatchScore: app.aiMatchScore,
-          aiMatchSummary: app.aiMatchSummary,
-          appliedAt: app.appliedAt,
-          hiringPlan: app.hiringPlan,
-          mandate: app.mandate,
-        },
-      ],
-    }));
+    const data = topApps.map((app) => {
+      const attrScopeId = app.mandateId || (app.hiringPlanId ? `hp_${app.hiringPlanId}` : null);
+      const attr = extractApplicationAttribution(app.candidate.notes, attrScopeId);
+      const { notes: _omitNotes, ...safeCandidate } = app.candidate;
+      return {
+        ...safeCandidate,
+        channelSource: attr.utmSource,
+        channelLabel: attr.channelLabel,
+        linkedinUrl: attr.linkedinUrl,
+        applications: [
+          {
+            id: app.id,
+            hiringPlanId: app.hiringPlanId,
+            mandateId: app.mandateId,
+            status: app.status,
+            aiMatchScore: app.aiMatchScore,
+            aiMatchSummary: app.aiMatchSummary,
+            appliedAt: app.appliedAt,
+            hiringPlan: app.hiringPlan,
+            mandate: app.mandate,
+            channelSource: attr.utmSource,
+            channelLabel: attr.channelLabel,
+            linkedinUrl: attr.linkedinUrl,
+          },
+        ],
+      };
+    });
 
     return {
       data,
