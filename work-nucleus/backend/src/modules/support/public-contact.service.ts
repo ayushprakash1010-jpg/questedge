@@ -19,37 +19,37 @@ const REASON_META: Record<PublicContactReason, ReasonMeta> = {
     label: 'Company Setup Inquiry',
     category: 'ONBOARDING',
     priority: 'HIGH',
-    teamEmail: 'companies@questedge.in',
+    teamEmail: 'admin@questedge.in',
   },
   'recruiter-join': {
     label: 'Talent Scout Onboarding',
     category: 'ONBOARDING',
     priority: 'MEDIUM',
-    teamEmail: 'recruiters@questedge.in',
+    teamEmail: 'admin@questedge.in',
   },
   'candidate-help': {
     label: 'Candidate Application Help',
     category: 'GENERAL',
     priority: 'MEDIUM',
-    teamEmail: 'candidates@questedge.in',
+    teamEmail: 'admin@questedge.in',
   },
   billing: {
     label: 'Billing or Payment Question',
     category: 'BILLING',
     priority: 'HIGH',
-    teamEmail: 'companies@questedge.in',
+    teamEmail: 'admin@questedge.in',
   },
   support: {
     label: 'Technical Support',
     category: 'TECHNICAL',
     priority: 'MEDIUM',
-    teamEmail: 'companies@questedge.in',
+    teamEmail: 'admin@questedge.in',
   },
   press: {
     label: 'Partnership / Press Inquiry',
     category: 'GENERAL',
     priority: 'LOW',
-    teamEmail: 'companies@questedge.in',
+    teamEmail: 'admin@questedge.in',
   },
 };
 

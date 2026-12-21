@@ -171,10 +171,10 @@ export default function CookiePolicyPage() {
             <p className="mt-3">
               If you have questions about our use of cookies, contact us at{" "}
               <a
-                href="mailto:privacy@questedge.in"
+                href="mailto:admin@questedge.in"
                 className="text-emerald-700 dark:text-emerald-400 hover:underline"
               >
-                privacy@questedge.in
+                admin@questedge.in
               </a>
               .
             </p>

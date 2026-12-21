@@ -97,7 +97,7 @@ describe('PublicContactService', () => {
     expect(html).not.toContain('<script>');
     expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;script&gt;');
-    expect(html).toContain('companies@questedge.in');
+    expect(html).toContain('admin@questedge.in');
     expect(options).toEqual({ replyTo: 'asha@example.com' });
   });
 
@@ -119,7 +119,7 @@ describe('PublicContactService', () => {
       1,
       'ops@questedge.in',
       expect.any(String),
-      expect.stringContaining('candidates@questedge.in'),
+      expect.stringContaining('admin@questedge.in'),
       { replyTo: 'riya@example.com' },
     );
   });
