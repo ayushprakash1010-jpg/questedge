@@ -316,8 +316,7 @@ export class EmailService {
     mandateTitle: string;
   }): Promise<void> {
     const frontendUrl = this.getFrontendUrl();
-    const returnTo = `/candidate/jobs?q=${encodeURIComponent(params.mandateTitle || '')}`;
-    const trackLink = `${frontendUrl}/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
+    const trackLink = `${frontendUrl}/auth/login?returnTo=${encodeURIComponent('/candidate/applications')}`;
 
     const greetingName = sanitizeGreetingName(params.candidateName);
     const safeCandidate = escapeHtml(greetingName);
@@ -330,7 +329,7 @@ export class EmailService {
       fromName: 'QuestEdge Careers',
       toEmail: params.toEmail,
       subject: `Application received: ${logMandate} at ${logCompany}`,
-      text: `Hi ${greetingName},\n\nThank you for applying for the ${logMandate} role at ${logCompany}. We have received your application and shared it with the hiring team.\n\nNo account is required for your application to be reviewed. Want to track your status and see your AI match score? Create a free account or sign in:\n${trackLink}\n\n— QuestEdge`,
+      text: `Hi ${greetingName},\n\nThank you for applying for the ${logMandate} role at ${logCompany}. We have received your application and shared it with the hiring team.\n\nNo account is required for your application to be reviewed. Want to track your application status anytime? Create a free account or sign in using this email address:\n${trackLink}\n\n— QuestEdge`,
       html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.6; color: #1e293b;">
             <div style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
@@ -339,10 +338,10 @@ export class EmailService {
               <p>Thank you for applying for the <strong>${safeMandate}</strong> role at <strong>${safeCompany}</strong>. We&apos;ve received your application and shared it directly with the hiring team.</p>
               <p style="font-size: 13px; color: #475569;">No account is needed for your application to be reviewed — the team will reach out if shortlisted.</p>
               <div style="margin: 24px 0;">
-                <a href="${trackLink}" style="display: inline-block; padding: 12px 22px; background-color: #047857; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 14px;">Create account to track status &amp; see AI match</a>
+                <a href="${trackLink}" style="display: inline-block; padding: 12px 22px; background-color: #047857; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 14px;">Create account to track your application</a>
               </div>
               <p style="font-size: 12px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 14px;">
-                If you didn&apos;t apply for this role, you can safely ignore this email. — QuestEdge
+                Sign in with this same email address to see your status automatically. If you didn&apos;t apply for this role, you can safely ignore this email. — QuestEdge
               </p>
             </div>
           </div>

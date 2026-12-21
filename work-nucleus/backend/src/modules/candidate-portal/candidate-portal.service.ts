@@ -17,6 +17,7 @@ import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import {
   buildCandidateBackgroundPatch,
+  extractApplicationAttribution,
   formatEducationSummary,
   healDemoHeadlineRecord,
 } from '../../common/candidate-profile.util';
@@ -257,6 +258,7 @@ export class CandidatePortalService {
         },
       });
       if (auth0Sub) Auth0JwtStrategy.invalidateCache(auth0Sub);
+      await this.linkGuestApplicationsForVerifiedProfile(saved, emailVerified);
       return saved;
     }
 
@@ -273,6 +275,7 @@ export class CandidatePortalService {
         },
       });
       if (auth0Sub) Auth0JwtStrategy.invalidateCache(auth0Sub);
+      await this.linkGuestApplicationsForVerifiedProfile(created, emailVerified);
       return created;
     } catch (err: any) {
       if (err?.code === 'P2002') {
@@ -304,10 +307,75 @@ export class CandidatePortalService {
             },
           });
           if (auth0Sub) Auth0JwtStrategy.invalidateCache(auth0Sub);
+          await this.linkGuestApplicationsForVerifiedProfile(relinked, emailVerified);
           return relinked;
         }
       }
       throw err;
+    }
+  }
+
+  /**
+   * Safely links prior unauthenticated Guest Apply applications matching a verified
+   * candidate email so users can track their status after creating an account.
+   * Explicitly skips HR manual-intake rows (`Medium: manual_intake`) so org-private
+   * manual records never auto-expose a user's global profile/resume (H1 invariant).
+   */
+  private async linkGuestApplicationsForVerifiedProfile(
+    profile: { id: string; email?: string | null },
+    emailVerified: boolean,
+  ): Promise<void> {
+    if (!emailVerified || !profile?.id || !profile?.email) return;
+    const cleanEmail = profile.email.trim().toLowerCase();
+    if (!cleanEmail || cleanEmail.includes('@placeholder.com')) return;
+    if (
+      !this.prisma.candidateApplication?.findMany ||
+      !this.prisma.candidateApplication?.updateMany
+    ) {
+      return;
+    }
+
+    try {
+      const candidates = await this.prisma.candidateApplication.findMany({
+        where: {
+          candidateProfileId: null,
+          referralId: null,
+          sourceType: 'DIRECT_APPLICATION',
+          candidate: {
+            email: { equals: cleanEmail, mode: 'insensitive' },
+          },
+        },
+        select: {
+          id: true,
+          mandateId: true,
+          hiringPlanId: true,
+          candidate: { select: { notes: true } },
+        },
+      });
+
+      const eligibleIds = candidates
+        .filter((app) => {
+          const scopeId =
+            app.mandateId || (app.hiringPlanId ? `hp_${app.hiringPlanId}` : null);
+          const attr = extractApplicationAttribution(app.candidate?.notes, scopeId);
+          return attr.utmMedium !== 'manual_intake';
+        })
+        .map((app) => app.id);
+
+      if (eligibleIds.length > 0) {
+        await this.prisma.candidateApplication.updateMany({
+          where: {
+            id: { in: eligibleIds },
+            candidateProfileId: null,
+            referralId: null,
+          },
+          data: { candidateProfileId: profile.id },
+        });
+      }
+    } catch (err: any) {
+      this.logger.warn(
+        `Failed to link guest applications for profile ${profile.id}: ${err?.message || err}`,
+      );
     }
   }
 
@@ -1340,7 +1408,18 @@ export class CandidatePortalService {
     return createdApp;
   }
 
-  async getMyApplications(candidateId: string) {
+  async getMyApplications(candidateId: string, emailVerified = false) {
+    if (emailVerified && this.prisma.candidateProfile?.findUnique) {
+      const canonical = await this.prisma.candidateProfile
+        .findUnique({
+          where: { id: candidateId },
+          select: { id: true, email: true },
+        })
+        .catch(() => null);
+      if (canonical) {
+        await this.linkGuestApplicationsForVerifiedProfile(canonical, true);
+      }
+    }
     const candidateIds = await this.consolidateCandidateProfiles(candidateId).catch(() => [candidateId]);
     const [applications, referrals] = await Promise.all([
       this.prisma.candidateApplication.findMany({

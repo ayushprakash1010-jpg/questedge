@@ -142,7 +142,16 @@ export default function ProtectedLayout({
           intendedRole = "company";
         }
 
-        const target = intendedRole ? `/onboarding?role=${intendedRole}` : "/onboarding";
+        const onboardingParams = new URLSearchParams();
+        if (intendedRole) {
+          onboardingParams.set("role", intendedRole);
+        }
+        if (pathname.startsWith("/") && !pathname.startsWith("//")) {
+          const searchStr = typeof window !== "undefined" ? window.location.search : "";
+          onboardingParams.set("returnTo", `${pathname}${searchStr}`);
+        }
+        const qs = onboardingParams.toString();
+        const target = qs ? `/onboarding?${qs}` : "/onboarding";
         router.push(target);
         return;
       }

@@ -308,7 +308,10 @@ export class CandidatePortalController {
     } catch {
       return { applications: [], referrals: [] };
     }
-    return this.candidatePortalService.getMyApplications(profile.id);
+    return this.candidatePortalService.getMyApplications(
+      profile.id,
+      user.emailVerified === true,
+    );
   }
 
   @Post('applications/:applicationId/withdraw')
