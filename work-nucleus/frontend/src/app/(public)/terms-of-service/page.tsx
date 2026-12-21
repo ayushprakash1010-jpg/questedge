@@ -245,10 +245,10 @@ export default function TermsOfServicePage() {
             <p className="mt-3">
               For questions about these Terms, contact us at{" "}
               <a
-                href="mailto:legal@questedge.com"
+                href="mailto:legal@questedge.in"
                 className="text-emerald-700 dark:text-emerald-400 hover:underline"
               >
-                legal@questedge.com
+                legal@questedge.in
               </a>
               .
             </p>

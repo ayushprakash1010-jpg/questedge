@@ -170,10 +170,10 @@ export default function PrivacyPolicyPage() {
               withdraw consent for data processing. To exercise these rights,
               contact us at{" "}
               <a
-                href="mailto:privacy@questedge.com"
+                href="mailto:privacy@questedge.in"
                 className="text-emerald-700 dark:text-emerald-400 hover:underline"
               >
-                privacy@questedge.com
+                privacy@questedge.in
               </a>
               .
             </p>
@@ -198,10 +198,10 @@ export default function PrivacyPolicyPage() {
               If you have questions about this Privacy Policy, please contact us
               at{" "}
               <a
-                href="mailto:privacy@questedge.com"
+                href="mailto:privacy@questedge.in"
                 className="text-emerald-700 dark:text-emerald-400 hover:underline"
               >
-                privacy@questedge.com
+                privacy@questedge.in
               </a>
               .
             </p>
