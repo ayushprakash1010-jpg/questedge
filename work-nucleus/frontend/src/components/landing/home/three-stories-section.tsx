@@ -62,15 +62,15 @@ const STORIES: [StoryConfig, StoryConfig, StoryConfig] = [
     scenes: [
       {
         headline: "I know a great designer. Who’s hiring?",
-        body: "Arjun just showed me his latest project. I’d love to introduce him to a team in Mumbai, but I don’t know which teams are looking.",
+        body: "Ayush just showed me his latest project. I’d love to introduce him to a team in Mumbai, but I don’t know which teams are looking.",
       },
       {
-        headline: "This role sounds like Arjun.",
-        body: "I find Studio Kite on QuestEdge. They need a product designer for their mobile app, so I send Arjun a private referral invite.",
+        headline: "This role sounds like Ayush.",
+        body: "I find Studio Kite on QuestEdge. They need a product designer for their mobile app, so I send Ayush a private referral invite.",
       },
       {
-        headline: "Arjun’s interested. He’s in.",
-        body: "Arjun reviews the opening and accepts. Studio Kite gets his application, and I can follow the referral on QuestEdge.",
+        headline: "Ayush’s interested. He’s in.",
+        body: "Ayush reviews the opening and accepts. Studio Kite gets his application, and I can follow the referral on QuestEdge.",
       },
     ],
   },
@@ -94,7 +94,7 @@ const STORIES: [StoryConfig, StoryConfig, StoryConfig] = [
       },
       {
         headline: "Now we can plan interviews together.",
-        body: "Maya applied directly. Dev referred Arjun. Our team can review both applications side by side and decide who to meet.",
+        body: "Maya applied directly. Dev referred Ayush. Our team can review both applications side by side and decide who to meet.",
       },
     ],
   },
@@ -298,7 +298,7 @@ function ProblemsSvg({ index }: { index: 0 | 1 | 2 }) {
   if (index === 1) {
     return (
       <>
-        <NoteBubble x={42} y={58} rotate={-5} title="Arjun Rao" sub="Product designer" letter="AR" color="#047857" />
+        <NoteBubble x={42} y={58} rotate={-5} title="Ayush Prakash" sub="Product designer" letter="AP" color="#047857" />
         <NoteBubble x={97} y={150} rotate={3} title="“Know any teams" sub="hiring in Mumbai?”" letter="…" color="#4565ac" width={264} />
         <NoteBubble x={38} y={238} rotate={-5} title="New message" sub="To whom?" letter="?" color="#ba573b" width={224} />
       </>
@@ -318,12 +318,12 @@ function OutcomeSvg({ index, step }: { index: 0 | 1 | 2; step: number }) {
   const rows: [string, string, string, string][] = last
     ? [
         ["Maya Shah", "Application submitted", "MS", "Track application"],
-        ["Arjun Rao", "Invitation accepted", "AR", "Track referral"],
+        ["Ayush Prakash", "Invitation accepted", "AP", "Track referral"],
         ["Maya Shah", "Direct application", "MS", "Review applications"],
       ]
     : [
         ["Mumbai · Hybrid", "2–4 years of experience", "⌕", "Apply directly"],
-        ["Arjun Rao", "Mobile app designer", "AR", "Send private invite"],
+        ["Ayush Prakash", "Mobile app designer", "AP", "Send private invite"],
         ["Applications", "Direct and Scout referrals", "+", "Publish opening"],
       ];
   const activeRow = rows[index];
@@ -353,7 +353,7 @@ function OutcomeSvg({ index, step }: { index: 0 | 1 | 2; step: number }) {
                 </text>
               </g>
               <g data-anim="pop">
-                <text x="22" y="184">Arjun Rao</text>
+                <text x="22" y="184">Ayush Prakash</text>
                 <text x="310" y="184" textAnchor="end" className={styles.fine}>
                   Scout referral
                 </text>

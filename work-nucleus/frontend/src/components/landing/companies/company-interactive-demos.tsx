@@ -46,18 +46,18 @@ const REVIEWS: [ReviewFinding, ReviewFinding, ReviewFinding][] = [
     {
       quote: "Built a responsive web dashboard for logistics teams.",
       reason:
-        "The résumé describes web work. Ask Arjun for a native mobile example.",
+        "The résumé describes web work. Ask Ayush for a native mobile example.",
       ask: true,
     },
     {
       quote: "Interviewed 12 dispatchers to map their daily workflows.",
       reason:
-        "Arjun has conducted user interviews. Ask how the findings influenced the dashboard.",
+        "Ayush has conducted user interviews. Ask how the findings influenced the dashboard.",
     },
     {
       quote: "Maintained 45 Figma components across three product teams.",
       reason:
-        "Arjun has maintained a shared library. Ask how teams requested changes.",
+        "Ayush has maintained a shared library. Ask how teams requested changes.",
     },
   ],
   [
@@ -91,7 +91,7 @@ interface SamplePerson {
 
 const INITIAL_PEOPLE: SamplePerson[] = [
   { name: "Maya Shah", roleIndex: 0, stageIndex: 1, source: "Direct application" },
-  { name: "Arjun Rao", roleIndex: 0, stageIndex: 1, source: "Scout referral" },
+  { name: "Ayush Prakash", roleIndex: 0, stageIndex: 1, source: "Scout referral" },
   { name: "Leena Das", roleIndex: 0, stageIndex: 1, source: "Direct application" },
   {
     name: "Zoya Khan",

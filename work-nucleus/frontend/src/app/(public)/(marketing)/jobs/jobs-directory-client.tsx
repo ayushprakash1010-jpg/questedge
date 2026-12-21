@@ -344,7 +344,7 @@ export function JobsDirectoryClient({
           <p className="mt-3 text-balance text-base text-[var(--qe-text-secondary)]">
             {total > 0 ? (
               <>
-                <span className="font-bold text-[var(--qe-text-primary)]">{total}</span> open roles — apply directly or refer a trusted candidate
+                <span className="font-bold text-[var(--qe-text-primary)]">{total}</span> open {total === 1 ? "role" : "roles"} — apply directly or refer a trusted candidate
               </>
             ) : (
               "Explore open company roles — apply directly or refer trusted candidates from your network"
@@ -423,7 +423,7 @@ export function JobsDirectoryClient({
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-[var(--qe-text-secondary)]" aria-live="polite" aria-atomic="true">
-              <span className="font-semibold text-[var(--qe-text-primary)]">{total}</span> open roles
+              <span className="font-semibold text-[var(--qe-text-primary)]">{total}</span> open {total === 1 ? "role" : "roles"}
             </p>
             {location && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1 text-xs font-medium text-[var(--qe-brand-ink)]">
