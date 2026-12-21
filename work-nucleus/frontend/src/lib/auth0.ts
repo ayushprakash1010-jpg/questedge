@@ -26,4 +26,7 @@ export const auth0 = new Auth0Client({
     login: "/auth/login",
     logout: "/auth/logout",
   },
+  // Return 204 instead of 401 when unauthenticated so public pages do not trigger
+  // SWR error retries or 401 console spam in Incognito/logged-out sessions.
+  noContentProfileResponseWhenUnauthenticated: true,
 });

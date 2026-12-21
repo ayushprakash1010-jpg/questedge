@@ -9,6 +9,7 @@ import {
   formatEducationSummary,
   healDemoHeadlineRecord,
   mapUtmToCandidateSource,
+  mergeNotesPreservingAttribution,
   repairDemoHeadlineText,
   sanitizeLinkedinUrl,
   sanitizeUtmValue,
@@ -386,5 +387,18 @@ describe('candidate-profile.util', () => {
         'm-1',
       ).linkedinUrl,
     ).toBeNull();
+  });
+
+  it('preserves attribution lines when HR saves notes via PATCH', () => {
+    const existing =
+      '[Attribution:m-1] Source: linkedin | Medium: social | Campaign: job_share\nInitial screening note';
+    const merged = mergeNotesPreservingAttribution(
+      existing,
+      'Great React depth\n[Attribution:m-2] Source: whatsapp',
+    );
+    expect(merged).toContain('[Attribution:m-1] Source: linkedin');
+    expect(merged).toContain('Great React depth');
+    expect(merged).not.toContain('[Attribution:m-2]');
+    expect(extractApplicationAttribution(merged, 'm-1').utmSource).toBe('linkedin');
   });
 });

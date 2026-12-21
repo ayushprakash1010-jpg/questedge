@@ -120,6 +120,61 @@ const sourceLabel: Record<string, string> = {
   RECRUITER_DIRECT: "Talent Scout (Self-Applied)",
 };
 
+const KNOWN_CHANNEL_LABELS: Record<string, string> = {
+  linkedin: "LinkedIn",
+  linkedin_easy_apply: "LinkedIn Easy Apply",
+  linkedin_dm: "LinkedIn DM",
+  whatsapp: "WhatsApp",
+  x: "X",
+  twitter: "X",
+  email: "Email",
+  qr_code: "QR Code",
+  social_post: "Social Post",
+  device_share: "Share Sheet",
+  questedge: "Direct Link",
+  direct: "Direct",
+  job_board: "Job Board",
+};
+
+const ATTRIBUTION_LINE_RE = /^\[Attribution(?::[a-zA-Z0-9_-]{1,64})?\]\s/;
+
+function stripAttributionLines(notes: string | null | undefined): string {
+  if (!notes) return "";
+  return notes
+    .split(/\r?\n/)
+    .filter((line) => !ATTRIBUTION_LINE_RE.test(line.trim()))
+    .join("\n")
+    .trim();
+}
+
+function getDisplaySourceLabel(app: Pick<ApplicationDetail, "candidate" | "mandateId">): string {
+  const rawNotes = app.candidate.notes || "";
+  const lines = rawNotes.split(/\r?\n/).map((l) => l.trim());
+  const scopedPrefix = app.mandateId ? `[Attribution:${app.mandateId}] ` : null;
+  const matchedLine =
+    (scopedPrefix && lines.find((l) => l.startsWith(scopedPrefix))) ||
+    lines.find((l) => l.startsWith("[Attribution] "));
+  if (matchedLine) {
+    const body = matchedLine.slice(matchedLine.indexOf("]") + 1).trim();
+    const sourcePart = body
+      .split("|")
+      .map((p) => p.trim())
+      .find((p) => p.toLowerCase().startsWith("source:"));
+    if (sourcePart) {
+      const key = sourcePart.slice(sourcePart.indexOf(":") + 1).trim().toLowerCase();
+      if (KNOWN_CHANNEL_LABELS[key]) return KNOWN_CHANNEL_LABELS[key];
+      if (key) {
+        return key
+          .split(/[_-]+/)
+          .filter(Boolean)
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(" ");
+      }
+    }
+  }
+  return sourceLabel[app.candidate.source] ?? app.candidate.source;
+}
+
 const statusPillClass: Record<string, string> = {
   ACTIVE: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60",
   SELECTED: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60",
@@ -381,10 +436,10 @@ function printCandidateScorecard(app: ApplicationDetail) {
   </div>
   ` : ""}
 
-  ${app.candidate.notes ? `
+  ${stripAttributionLines(app.candidate.notes) ? `
   <div class="card">
     <h4>Internal Evaluation Notes</h4>
-    <p style="margin: 0; font-size: 12px; color: #334155; white-space: pre-wrap;">${escapeHtml(app.candidate.notes)}</p>
+    <p style="margin: 0; font-size: 12px; color: #334155; white-space: pre-wrap;">${escapeHtml(stripAttributionLines(app.candidate.notes))}</p>
   </div>
   ` : ""}
 
@@ -583,13 +638,18 @@ export function CandidateSheet({
   };
 
   const handleSaveNote = async () => {
-    if (!noteDraft.trim() || !app) return;
+    const trimmed = noteDraft.trim();
+    if (!trimmed || !app) return;
     setSavingNote(true);
     try {
+      const existingVisible = stripAttributionLines(app.candidate.notes);
+      const nextNotes = existingVisible
+        ? `${existingVisible}\n${trimmed}`
+        : trimmed;
       const res = await fetch(`/api/candidates/${app.candidate.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes: noteDraft }),
+        body: JSON.stringify({ notes: nextNotes }),
       });
       if (res.ok) {
         setNoteDraft("");
@@ -1214,7 +1274,7 @@ function HeroCard({
             </MetaItem>
           )}
           <MetaItem icon={Heart}>
-            Source: {sourceLabel[app.candidate.source] ?? app.candidate.source}
+            Source: {getDisplaySourceLabel(app)}
           </MetaItem>
         </div>
 
@@ -1832,18 +1892,19 @@ function NotesSection({
   onSave: () => void;
   saving: boolean;
 }) {
+  const visibleNotes = stripAttributionLines(candidateNotes);
   return (
     <div className="px-5 py-4">
       <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
         Internal Notes
       </p>
-      {candidateNotes && (
-        <div className="mb-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+      {visibleNotes && (
+        <div className="mb-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-wrap">
           <p className="mb-1 flex items-center gap-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500">
             <Clock className="h-2.5 w-2.5" />
             Saved note
           </p>
-          {candidateNotes}
+          {visibleNotes}
         </div>
       )}
       <Textarea
