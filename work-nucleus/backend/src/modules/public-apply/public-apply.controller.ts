@@ -8,6 +8,7 @@ import {
   UploadedFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { ApiOperation, ApiTags, ApiConsumes } from '@nestjs/swagger';
 import { Public } from '../../auth/decorators/public.decorator';
 import { PublicApplyService } from './public-apply.service';
@@ -26,6 +27,7 @@ export class PublicApplyController {
   }
 
   @Post(':slug/apply')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @ApiOperation({ summary: 'Submit a job application' })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(

@@ -15,6 +15,7 @@ describe('MandatesController', () => {
     findOne: jest.Mock;
     remove: jest.Mock;
     exportPipelinePdf: jest.Mock;
+    addCandidateToMandate: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -24,6 +25,7 @@ describe('MandatesController', () => {
       findOne: jest.fn(),
       remove: jest.fn(),
       exportPipelinePdf: jest.fn(),
+      addCandidateToMandate: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -121,5 +123,53 @@ describe('MandatesController', () => {
     );
     expect(resMock.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
     expect(resMock.send).toHaveBeenCalledWith(pdfBuf);
+  });
+
+  it('restricts manual candidate intake to ADMIN, HR, and HIRING_MANAGER company users', async () => {
+    const allowedUserTypes = Reflect.getMetadata(
+      USER_TYPES_KEY,
+      MandatesController.prototype.addCandidate,
+    );
+    const allowedRoles = Reflect.getMetadata(
+      ROLES_KEY,
+      MandatesController.prototype.addCandidate,
+    );
+
+    expect(allowedUserTypes).toEqual(
+      expect.arrayContaining([UserType.COMPANY_ADMIN, UserType.COMPANY_USER]),
+    );
+    expect(allowedRoles).toEqual(
+      expect.arrayContaining([Role.ADMIN, Role.HR, Role.HIRING_MANAGER]),
+    );
+
+    mandatesService.addCandidateToMandate.mockResolvedValue({
+      message: 'Candidate added to pipeline',
+      applicationId: 'app-1',
+      candidateId: 'cand-1',
+      aiScoringQueued: false,
+    });
+
+    const res = await controller.addCandidate(
+      { orgId: 'org-1', id: 'user-hr-1' },
+      '00000000-0000-4000-8000-000000000001',
+      {
+        name: 'Riya Verma',
+        email: 'riya@example.com',
+        sourceChannel: 'linkedin_easy_apply',
+      },
+      undefined,
+    );
+
+    expect(mandatesService.addCandidateToMandate).toHaveBeenCalledWith(
+      'org-1',
+      '00000000-0000-4000-8000-000000000001',
+      {
+        name: 'Riya Verma',
+        email: 'riya@example.com',
+        sourceChannel: 'linkedin_easy_apply',
+      },
+      undefined,
+    );
+    expect(res.applicationId).toBe('app-1');
   });
 });

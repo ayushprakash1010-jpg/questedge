@@ -32,6 +32,8 @@ import {
   GraduationCap,
   IndianRupee,
   LogIn,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 type SubmitState = "idle" | "submitting" | "success" | "error" | "conflict";
@@ -267,9 +269,11 @@ export function PublicJobView({
 }) {
   const job = initialJob;
   const [showForm, setShowForm] = useState(false);
+  const [showExtraDetails, setShowExtraDetails] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [linkedinUrl, setLinkedinUrl] = useState("");
   const [currentRole, setCurrentRole] = useState("");
   const [currentCompany, setCurrentCompany] = useState("");
   const [experienceYears, setExperienceYears] = useState("");
@@ -295,7 +299,7 @@ export function PublicJobView({
       title: job.title,
       organization: job.organization,
       isClosed: job.isClosed,
-      ...readCurrentUtmParams(),
+      ...readCurrentUtmParams(job.slug),
     });
   }, [job]);
 
@@ -359,14 +363,44 @@ export function PublicJobView({
       return;
     }
 
+    const trimmedLinkedin = linkedinUrl.trim();
+    if (trimmedLinkedin) {
+      const candidateUrl = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmedLinkedin)
+        ? trimmedLinkedin
+        : `https://${trimmedLinkedin}`;
+      let validLinkedin = false;
+      try {
+        const parsed = new URL(candidateUrl);
+        const host = parsed.hostname.toLowerCase();
+        validLinkedin =
+          (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+          !parsed.username &&
+          !parsed.password &&
+          !parsed.port &&
+          (host === "linkedin.com" || host.endsWith(".linkedin.com")) &&
+          /^\/(?:in|pub)\/[^/\s]+/i.test(parsed.pathname);
+      } catch {
+        validLinkedin = false;
+      }
+      if (!validLinkedin) {
+        setShowExtraDetails(true);
+        setErrorMessage(
+          "Please enter a valid LinkedIn profile URL (for example linkedin.com/in/your-name).",
+        );
+        return;
+      }
+    }
+
     setSubmitState("submitting");
     setErrorMessage("");
     setConflictMessage("");
 
+    const utm = readCurrentUtmParams(job.slug);
     const formData = new FormData();
     formData.append("name", name.trim());
     formData.append("email", email.trim());
     if (phone.trim()) formData.append("phone", phone.trim());
+    if (trimmedLinkedin) formData.append("linkedinUrl", trimmedLinkedin);
     if (currentRole.trim()) formData.append("currentRole", currentRole.trim());
     if (currentCompany.trim()) formData.append("currentCompany", currentCompany.trim());
     if (experienceYears.trim()) formData.append("experienceYears", experienceYears.trim());
@@ -374,6 +408,9 @@ export function PublicJobView({
     if (noticePeriodDays.trim()) formData.append("noticePeriodDays", noticePeriodDays.trim());
     if (expectedCtc.trim()) formData.append("expectedCtc", expectedCtc.trim());
     if (coverLetter.trim()) formData.append("coverLetter", coverLetter.trim());
+    if (utm.utm_source) formData.append("utmSource", utm.utm_source);
+    if (utm.utm_medium) formData.append("utmMedium", utm.utm_medium);
+    if (utm.utm_campaign) formData.append("utmCampaign", utm.utm_campaign);
     formData.append("resume", resumeFile);
 
     try {
@@ -868,7 +905,7 @@ export function PublicJobView({
                     Application Submitted!
                   </h3>
                   <p className="mt-2 max-w-md text-sm text-green-700">
-                    Thank you for applying to {job.title} at {job.organization}. You&apos;ll hear from the hiring team if shortlisted.
+                    Thank you for applying to {job.title} at {job.organization}. You&apos;ll receive a confirmation email at <span className="font-medium">{email.trim()}</span> shortly — the hiring team will reach out if shortlisted.
                   </p>
                   <a
                     href={candidateSignInHref}
@@ -897,6 +934,9 @@ export function PublicJobView({
                   <CardTitle className="text-xl">
                     Apply for {job.title}
                   </CardTitle>
+                  <p className="text-xs text-slate-500">
+                    Takes ~30 seconds — no account required. Just your name, email, and resume.
+                  </p>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleSubmit} className="space-y-5">
@@ -926,111 +966,6 @@ export function PublicJobView({
                       </div>
                     </div>
 
-                    <div className="grid gap-5 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                          Phone
-                        </label>
-                        <Input
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="+91 98765 43210"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                          Current Role <span className="font-normal text-slate-400">(Optional)</span>
-                        </label>
-                        <Input
-                          value={currentRole}
-                          onChange={(e) => setCurrentRole(e.target.value)}
-                          maxLength={160}
-                          placeholder="e.g. Assistant HR Manager"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid gap-5 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                          Current Company <span className="font-normal text-slate-400">(Optional)</span>
-                        </label>
-                        <Input
-                          value={currentCompany}
-                          onChange={(e) => setCurrentCompany(e.target.value)}
-                          maxLength={160}
-                          placeholder="e.g. Acme Technologies"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                          Experience (Years) <span className="font-normal text-slate-400">(Optional)</span>
-                        </label>
-                        <Input
-                          type="number"
-                          min="0"
-                          max="60"
-                          step="0.5"
-                          value={experienceYears}
-                          onChange={(e) => setExperienceYears(e.target.value)}
-                          placeholder="e.g. 4"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid items-end gap-5 sm:grid-cols-3">
-                      <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                          Education <span className="font-normal text-slate-400">(Optional)</span>
-                        </label>
-                        <Input
-                          value={education}
-                          onChange={(e) => setEducation(e.target.value)}
-                          maxLength={300}
-                          placeholder="e.g. MBA, B.Tech"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                          Notice Period (Days) <span className="font-normal text-slate-400">(Optional)</span>
-                        </label>
-                        <Input
-                          type="number"
-                          min="0"
-                          max="365"
-                          step="1"
-                          value={noticePeriodDays}
-                          onChange={(e) => setNoticePeriodDays(e.target.value)}
-                          placeholder="e.g. 30"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                          Expected CTC <span className="font-normal text-slate-400">(Optional)</span>
-                        </label>
-                        <Input
-                          type="number"
-                          min="0"
-                          step="10000"
-                          value={expectedCtc}
-                          onChange={(e) => setExpectedCtc(e.target.value)}
-                          placeholder="e.g. 1200000 / yr"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                        Cover Letter
-                      </label>
-                      <Textarea
-                        value={coverLetter}
-                        onChange={(e) => setCoverLetter(e.target.value)}
-                        placeholder="Tell us why you're interested in this role..."
-                        className="min-h-[120px]"
-                      />
-                    </div>
-
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-slate-700">
                         Resume <span className="text-red-500">*</span>
@@ -1045,7 +980,7 @@ export function PublicJobView({
                       {resumeFile ? (
                         <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
                           <FileText className="h-5 w-5 text-[var(--qe-brand-primary)]" />
-                          <span className="flex-1 text-sm text-slate-700">
+                          <span className="flex-1 truncate text-sm text-slate-700">
                             {resumeFile.name}
                           </span>
                           <span className="text-xs text-slate-400">
@@ -1067,11 +1002,180 @@ export function PublicJobView({
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 px-4 py-8 text-sm text-slate-500 transition hover:border-[var(--qe-brand-primary)] hover:text-[var(--qe-brand-ink)]"
+                          className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 px-4 py-6 text-sm text-slate-500 transition hover:border-[var(--qe-brand-primary)] hover:text-[var(--qe-brand-ink)]"
                         >
                           <Upload className="h-5 w-5" />
                           Click to upload resume (PDF, DOCX, or DOC — max 10 MB)
                         </button>
+                      )}
+                    </div>
+
+                    {/* Expandable optional details — keeps initial Quick Apply to 3 fields */}
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/60">
+                      <button
+                        type="button"
+                        aria-expanded={showExtraDetails}
+                        onClick={() => setShowExtraDetails((prev) => !prev)}
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-100/70 rounded-xl"
+                      >
+                        <div className="min-w-0">
+                          <span className="text-sm font-medium text-slate-800">
+                            Add extra details (optional)
+                          </span>
+                          <p className="text-xs text-slate-500">
+                            Phone, LinkedIn profile, experience, CTC &amp; cover letter
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {(() => {
+                            const count = [
+                              phone,
+                              linkedinUrl,
+                              currentRole,
+                              currentCompany,
+                              experienceYears,
+                              education,
+                              noticePeriodDays,
+                              expectedCtc,
+                              coverLetter,
+                            ].filter((v) => v.trim().length > 0).length;
+                            return count > 0 ? (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                {count} filled
+                              </span>
+                            ) : null;
+                          })()}
+                          {showExtraDetails ? (
+                            <ChevronUp className="h-4 w-4 text-slate-500" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 text-slate-500" />
+                          )}
+                        </div>
+                      </button>
+
+                      {showExtraDetails && (
+                        <div className="space-y-4 border-t border-slate-200 bg-white px-4 py-4 rounded-b-xl">
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                Phone
+                              </label>
+                              <Input
+                                value={phone}
+                                onChange={(e) => setPhone(e.target.value)}
+                                placeholder="+91 98765 43210"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                LinkedIn Profile URL <span className="font-normal text-slate-400">(Optional)</span>
+                              </label>
+                              <Input
+                                type="text"
+                                inputMode="url"
+                                value={linkedinUrl}
+                                onChange={(e) => setLinkedinUrl(e.target.value)}
+                                maxLength={300}
+                                placeholder="https://www.linkedin.com/in/your-name"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                Current Role <span className="font-normal text-slate-400">(Optional)</span>
+                              </label>
+                              <Input
+                                value={currentRole}
+                                onChange={(e) => setCurrentRole(e.target.value)}
+                                maxLength={160}
+                                placeholder="e.g. Assistant HR Manager"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                Current Company <span className="font-normal text-slate-400">(Optional)</span>
+                              </label>
+                              <Input
+                                value={currentCompany}
+                                onChange={(e) => setCurrentCompany(e.target.value)}
+                                maxLength={160}
+                                placeholder="e.g. Acme Technologies"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid items-end gap-4 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                Experience (Years) <span className="font-normal text-slate-400">(Optional)</span>
+                              </label>
+                              <Input
+                                type="number"
+                                min="0"
+                                max="60"
+                                step="0.5"
+                                value={experienceYears}
+                                onChange={(e) => setExperienceYears(e.target.value)}
+                                placeholder="e.g. 4"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                Education <span className="font-normal text-slate-400">(Optional)</span>
+                              </label>
+                              <Input
+                                value={education}
+                                onChange={(e) => setEducation(e.target.value)}
+                                maxLength={300}
+                                placeholder="e.g. MBA, B.Tech"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid items-end gap-4 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                Notice Period (Days) <span className="font-normal text-slate-400">(Optional)</span>
+                              </label>
+                              <Input
+                                type="number"
+                                min="0"
+                                max="365"
+                                step="1"
+                                value={noticePeriodDays}
+                                onChange={(e) => setNoticePeriodDays(e.target.value)}
+                                placeholder="e.g. 30"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                                Expected CTC <span className="font-normal text-slate-400">(Optional)</span>
+                              </label>
+                              <Input
+                                type="number"
+                                min="0"
+                                step="10000"
+                                value={expectedCtc}
+                                onChange={(e) => setExpectedCtc(e.target.value)}
+                                placeholder="e.g. 1200000 / yr"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                              Cover Letter
+                            </label>
+                            <Textarea
+                              value={coverLetter}
+                              onChange={(e) => setCoverLetter(e.target.value)}
+                              placeholder="Tell us why you're interested in this role..."
+                              className="min-h-[100px]"
+                            />
+                          </div>
+                        </div>
                       )}
                     </div>
 

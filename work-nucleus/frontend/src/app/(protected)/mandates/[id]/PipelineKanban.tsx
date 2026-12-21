@@ -26,6 +26,8 @@ import {
   ChevronDown,
   FileSpreadsheet,
   Filter,
+  UserPlus,
+  Upload,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiClient, apiFetchBlob, readResponseError } from "@/lib/api";
@@ -37,6 +39,8 @@ import {
   type PipelineOutcomeFilter,
 } from "@/lib/pipeline-export";
 import { toast } from "@/components/ui/toaster";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useProfile } from "@/hooks/use-profile";
 import { CandidateSheet } from "@/components/hiring-plans/candidate-sheet";
 import { InviteModal } from "@/components/assessments/invite-modal";
 import { ScheduleVideoModal } from "@/components/assessments/schedule-video-modal";
@@ -56,6 +60,9 @@ interface CandidateApplication {
   mandateId?: string;
   isReferral?: boolean;
   referralId?: string;
+  channelSource?: string | null;
+  channelLabel?: string | null;
+  linkedinUrl?: string | null;
   status?: string;
   appliedAt?: string | null;
   completedAt?: string | null;
@@ -99,6 +106,45 @@ interface OpenMenuState {
   left: number;
 }
 
+const MANUAL_SOURCE_OPTIONS = [
+  { value: "linkedin_easy_apply", label: "LinkedIn Easy Apply" },
+  { value: "linkedin_dm", label: "LinkedIn DM" },
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "job_board", label: "Job Board" },
+  { value: "direct", label: "Direct / Email" },
+] as const;
+
+function isSafeLinkedinHref(url: string | null | undefined): url is string {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.port &&
+      (host === "linkedin.com" || host.endsWith(".linkedin.com")) &&
+      /^\/(?:in|pub)\/[^/\s]+/i.test(parsed.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function LinkedInIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77Z" />
+    </svg>
+  );
+}
+
 export function PipelineKanban({
   mandateId,
   mandateTitle,
@@ -134,6 +180,113 @@ export function PipelineKanban({
   const [loadingAssessments, setLoadingAssessments] = useState(false);
   const [selectedAssessment, setSelectedAssessment] = useState<HiringAssessment | null>(null);
   const [inviteCandidate, setInviteCandidate] = useState<CandidateApplication | null>(null);
+
+  const { profile } = useProfile();
+  const canAddCandidates = Boolean(
+    profile &&
+      (profile.userType === "COMPANY_ADMIN" ||
+        ["ADMIN", "HR", "HIRING_MANAGER"].includes(
+          (profile.role || "").toUpperCase(),
+        )),
+  );
+
+  // Manual intake modal (e.g. LinkedIn Easy Apply / DM applicants)
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newSource, setNewSource] = useState<string>("linkedin_easy_apply");
+  const [newPhone, setNewPhone] = useState("");
+  const [newRole, setNewRole] = useState("");
+  const [newCompany, setNewCompany] = useState("");
+  const [newExp, setNewExp] = useState("");
+  const [newLinkedin, setNewLinkedin] = useState("");
+  const [newNotes, setNewNotes] = useState("");
+  const [newResume, setNewResume] = useState<File | null>(null);
+  const [addingCandidate, setAddingCandidate] = useState(false);
+  const [addError, setAddError] = useState("");
+
+  const resetAddCandidateForm = useCallback(() => {
+    setNewName("");
+    setNewEmail("");
+    setNewSource("linkedin_easy_apply");
+    setNewPhone("");
+    setNewRole("");
+    setNewCompany("");
+    setNewExp("");
+    setNewLinkedin("");
+    setNewNotes("");
+    setNewResume(null);
+    setAddError("");
+  }, []);
+
+  const addModalRef = useFocusTrap<HTMLDivElement>({
+    isOpen: addModalOpen,
+    onClose: () => {
+      if (!addingCandidate) {
+        setAddModalOpen(false);
+        resetAddCandidateForm();
+      }
+    },
+  });
+
+  const handleAddCandidateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim() || !newEmail.trim()) {
+      setAddError("Name and email are required.");
+      return;
+    }
+    const trimmedLinkedin = newLinkedin.trim();
+    if (trimmedLinkedin) {
+      const normalized = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmedLinkedin)
+        ? trimmedLinkedin
+        : `https://${trimmedLinkedin}`;
+      if (!isSafeLinkedinHref(normalized)) {
+        setAddError(
+          "Please enter a valid LinkedIn URL (e.g. https://www.linkedin.com/in/username).",
+        );
+        return;
+      }
+    }
+
+    setAddingCandidate(true);
+    setAddError("");
+
+    const formData = new FormData();
+    formData.append("name", newName.trim());
+    formData.append("email", newEmail.trim());
+    formData.append("sourceChannel", newSource);
+    if (newPhone.trim()) formData.append("phone", newPhone.trim());
+    if (newRole.trim()) formData.append("currentRole", newRole.trim());
+    if (newCompany.trim()) formData.append("currentCompany", newCompany.trim());
+    if (newExp.trim()) formData.append("experienceYears", newExp.trim());
+    if (trimmedLinkedin) formData.append("linkedinUrl", trimmedLinkedin);
+    if (newNotes.trim()) formData.append("notes", newNotes.trim());
+    if (newResume) formData.append("resume", newResume);
+
+    try {
+      const res = await fetch(`/api/mandates/${mandateId}/candidates`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) {
+        throw new Error(await readResponseError(res, "Failed to add candidate"));
+      }
+      const data = await res.json().catch(() => ({}));
+      toast.success(
+        data?.aiScoringQueued
+          ? `${newName.trim()} added to Sourced — AI scoring started`
+          : `${newName.trim()} added to Sourced`,
+      );
+      setAddModalOpen(false);
+      resetAddCandidateForm();
+      await fetchPipeline();
+      onUpdated?.();
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : "Failed to add candidate");
+    } finally {
+      setAddingCandidate(false);
+    }
+  };
 
   const handleViewResume = (candidateId: string, candidateName?: string) => {
     const nameParam = encodeURIComponent(candidateName || "Candidate");
@@ -292,6 +445,8 @@ export function PipelineKanban({
         app.candidateProfile?.headline,
         app.candidateProfile?.currentCompany,
         app.referral?.recruiter?.name,
+        app.channelLabel,
+        app.channelSource,
       ]
         .filter(Boolean)
         .join(" ")
@@ -733,6 +888,20 @@ export function PipelineKanban({
               )}
             </div>
 
+            {canAddCandidates && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAddError("");
+                  setAddModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 h-8 rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 text-xs font-semibold text-white transition-colors"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>Add Candidate</span>
+              </button>
+            )}
+
             <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 text-xs">
               <button
                 type="button"
@@ -766,10 +935,23 @@ export function PipelineKanban({
       )}
 
       {applications.length === 0 && (
-        <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400">
           <span>
-            No candidates in the pipeline yet. Direct applications and accepted referrals will appear here automatically.
+            No candidates in the pipeline yet. Direct applications and accepted referrals appear here automatically, or pull in a LinkedIn applicant manually.
           </span>
+          {canAddCandidates && (
+            <button
+              type="button"
+              onClick={() => {
+                setAddError("");
+                setAddModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white transition-colors shrink-0"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Add Candidate
+            </button>
+          )}
         </div>
       )}
 
@@ -876,13 +1058,36 @@ export function PipelineKanban({
                         {/* Source badge & quick actions */}
                         <div className="mt-auto pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
                           {app.referral ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md truncate border border-emerald-100 dark:border-emerald-900/60 flex-1">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md truncate border border-emerald-100 dark:border-emerald-900/60 flex-1 min-w-0">
                               {app.referral.recruiter.name}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 rounded-md truncate border border-slate-100 dark:border-slate-800 flex-1">
-                              Direct App
-                            </span>
+                            <div className="flex items-center gap-1 min-w-0 flex-1">
+                              <span
+                                title={app.channelLabel || "Direct Application"}
+                                className={cn(
+                                  "inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md truncate border",
+                                  app.channelSource?.startsWith("linkedin")
+                                    ? "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/60"
+                                    : "bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 border-slate-100 dark:border-slate-800",
+                                )}
+                              >
+                                {app.channelLabel || "Direct App"}
+                              </span>
+                              {isSafeLinkedinHref(app.linkedinUrl) && (
+                                <a
+                                  href={app.linkedinUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  aria-label={`Open ${app.candidateProfile.name}'s LinkedIn profile`}
+                                  title="Open LinkedIn Profile"
+                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-sky-200 dark:border-sky-900/60 bg-white dark:bg-slate-900 text-[#0A66C2] hover:bg-sky-50 dark:hover:bg-sky-950/50 transition-colors"
+                                >
+                                  <LinkedInIcon className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
                           )}
                           {(app.resumeUrl || app.candidateProfile?.resumeUrl) && (
                             <button
@@ -1034,9 +1239,31 @@ export function PipelineKanban({
                               {app.referral.recruiter.name}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center text-[11px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
-                              Direct App
-                            </span>
+                            <div className="inline-flex items-center gap-1.5">
+                              <span
+                                className={cn(
+                                  "inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-md border",
+                                  app.channelSource?.startsWith("linkedin")
+                                    ? "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/60"
+                                    : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-transparent",
+                                )}
+                              >
+                                {app.channelLabel || "Direct App"}
+                              </span>
+                              {isSafeLinkedinHref(app.linkedinUrl) && (
+                                <a
+                                  href={app.linkedinUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  aria-label={`Open ${app.candidateProfile.name}'s LinkedIn profile`}
+                                  title="Open LinkedIn Profile"
+                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-sky-200 dark:border-sky-900/60 bg-white dark:bg-slate-900 text-[#0A66C2] hover:bg-sky-50 dark:hover:bg-sky-950/50 transition-colors"
+                                >
+                                  <LinkedInIcon className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
                           )}
                         </td>
                         <td className="px-3 py-3">
@@ -1299,6 +1526,290 @@ export function PipelineKanban({
           applicationId={inviteCandidate.id}
         />
       )}
+
+      {/* Manual Candidate Intake Modal (LinkedIn Easy Apply / DM) */}
+      {addModalOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+            onClick={() => {
+              if (!addingCandidate) {
+                setAddModalOpen(false);
+                resetAddCandidateForm();
+              }
+            }}
+          >
+            <div
+              ref={addModalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="add-candidate-modal-title"
+              tabIndex={-1}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl focus:outline-none"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-5 py-4">
+                <div>
+                  <h3
+                    id="add-candidate-modal-title"
+                    className="text-sm font-bold text-slate-900 dark:text-slate-100"
+                  >
+                    Add Candidate to Pipeline
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Pull a LinkedIn Easy Apply or DM applicant straight into Stage 1 (Sourced){mandateTitle ? ` for ${mandateTitle}` : ""}.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={addingCandidate}
+                  onClick={() => {
+                    setAddModalOpen(false);
+                    resetAddCandidateForm();
+                  }}
+                  aria-label="Close add candidate dialog"
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleAddCandidateSubmit} className="space-y-4 p-5 text-xs">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="add-cand-name" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                      Full Name <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="add-cand-name"
+                      type="text"
+                      required
+                      maxLength={200}
+                      value={newName}
+                      onChange={(e) => setNewName(e.target.value)}
+                      placeholder="e.g. Priya Sharma"
+                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="add-cand-email" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                      Email <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="add-cand-email"
+                      type="email"
+                      required
+                      maxLength={254}
+                      value={newEmail}
+                      onChange={(e) => setNewEmail(e.target.value)}
+                      placeholder="priya@example.com"
+                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="add-cand-source" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                      Source Channel
+                    </label>
+                    <select
+                      id="add-cand-source"
+                      value={newSource}
+                      onChange={(e) => setNewSource(e.target.value)}
+                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                    >
+                      {MANUAL_SOURCE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="add-cand-phone" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                      Phone <span className="font-normal text-slate-400">(Optional)</span>
+                    </label>
+                    <input
+                      id="add-cand-phone"
+                      type="text"
+                      maxLength={20}
+                      value={newPhone}
+                      onChange={(e) => setNewPhone(e.target.value)}
+                      placeholder="+91 98765 43210"
+                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="add-cand-linkedin" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    LinkedIn Profile URL <span className="font-normal text-slate-400">(Optional)</span>
+                  </label>
+                  <input
+                    id="add-cand-linkedin"
+                    type="text"
+                    inputMode="url"
+                    maxLength={300}
+                    value={newLinkedin}
+                    onChange={(e) => setNewLinkedin(e.target.value)}
+                    placeholder="https://www.linkedin.com/in/username"
+                    className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="add-cand-role" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                      Current Role
+                    </label>
+                    <input
+                      id="add-cand-role"
+                      type="text"
+                      maxLength={160}
+                      value={newRole}
+                      onChange={(e) => setNewRole(e.target.value)}
+                      placeholder="AI Engineer"
+                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="add-cand-company" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                      Company
+                    </label>
+                    <input
+                      id="add-cand-company"
+                      type="text"
+                      maxLength={160}
+                      value={newCompany}
+                      onChange={(e) => setNewCompany(e.target.value)}
+                      placeholder="Acme Labs"
+                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="add-cand-exp" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                      Exp (yrs)
+                    </label>
+                    <input
+                      id="add-cand-exp"
+                      type="number"
+                      min="0"
+                      max="70"
+                      step="0.5"
+                      value={newExp}
+                      onChange={(e) => setNewExp(e.target.value)}
+                      placeholder="4"
+                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="add-cand-resume" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    Resume PDF / DOCX <span className="font-normal text-slate-400">(Optional — triggers automatic AI match scoring)</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-2.5 hover:border-emerald-500 transition-colors">
+                    <span className="flex items-center gap-2 min-w-0 truncate text-slate-600 dark:text-slate-300">
+                      <Upload className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                      <span className="truncate">
+                        {newResume ? newResume.name : "Choose PDF, DOCX, or DOC (max 10 MB)"}
+                      </span>
+                    </span>
+                    {newResume && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setNewResume(null);
+                        }}
+                        className="rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                        aria-label="Remove selected resume"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <input
+                      id="add-cand-resume"
+                      type="file"
+                      accept=".pdf,.docx,.doc"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 10 * 1024 * 1024) {
+                          setAddError("Resume file size must not exceed 10 MB.");
+                          return;
+                        }
+                        if (!/\.(pdf|docx?)$/i.test(file.name)) {
+                          setAddError("Please upload a PDF, DOCX, or DOC file.");
+                          return;
+                        }
+                        setAddError("");
+                        setNewResume(file);
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <div>
+                  <label htmlFor="add-cand-notes" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    Internal Notes <span className="font-normal text-slate-400">(Optional)</span>
+                  </label>
+                  <textarea
+                    id="add-cand-notes"
+                    rows={2}
+                    maxLength={2000}
+                    value={newNotes}
+                    onChange={(e) => setNewNotes(e.target.value)}
+                    placeholder="e.g. Strong RAG project shared via LinkedIn DM"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                  />
+                </div>
+
+                {addError && (
+                  <div className="flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-red-700 dark:text-red-300">
+                    <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{addError}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    disabled={addingCandidate}
+                    onClick={() => {
+                      setAddModalOpen(false);
+                      resetAddCandidateForm();
+                    }}
+                    className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={addingCandidate}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 px-4 text-xs font-semibold text-white disabled:opacity-60"
+                  >
+                    {addingCandidate ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Adding...
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="h-3.5 w-3.5" />
+                        Add to Sourced
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

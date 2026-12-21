@@ -15,6 +15,9 @@ export interface PipelineExportApp {
   rejectionReason?: string | null;
   selectionNotes?: string | null;
   isReferral?: boolean;
+  channelSource?: string | null;
+  channelLabel?: string | null;
+  linkedinUrl?: string | null;
   offer?: { id: string; status: string } | null;
   decision?: { id: string; decision: string } | null;
   _count?: { feedbacks?: number };
@@ -192,6 +195,8 @@ export function buildPipelineCsv(
     "AI Match (%)",
     "Feedback Count",
     "Source",
+    "Channel",
+    "LinkedIn URL",
     "Talent Scout",
     "Decision / Rejection Notes",
     "Applied Date",
@@ -219,6 +224,8 @@ export function buildPipelineCsv(
       app.aiMatchScore != null ? Math.round(Number(app.aiMatchScore)) : "",
       app._count?.feedbacks ?? 0,
       isRef ? "Talent Scout Referral" : "Direct Application",
+      isRef ? "Talent Scout" : app.channelLabel || app.channelSource || "",
+      app.linkedinUrl || "",
       app.referral?.recruiter?.name || "",
       notes,
       formatDateCell(app.appliedAt),

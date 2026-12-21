@@ -88,4 +88,28 @@ export class SubmitApplicationDto {
   @IsString()
   @MaxLength(5000)
   coverLetter?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => toOptionalTrimmedString(value))
+  @IsString()
+  @MaxLength(300)
+  linkedinUrl?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => toOptionalTrimmedString(value))
+  @IsString()
+  @MaxLength(64)
+  utmSource?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => toOptionalTrimmedString(value))
+  @IsString()
+  @MaxLength(64)
+  utmMedium?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => toOptionalTrimmedString(value))
+  @IsString()
+  @MaxLength(100)
+  utmCampaign?: string;
 }

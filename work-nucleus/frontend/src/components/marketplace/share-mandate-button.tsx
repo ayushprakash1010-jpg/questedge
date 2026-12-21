@@ -77,6 +77,7 @@ export function ShareMandateButton({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [qrError, setQrError] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedLinkedinUrl, setCopiedLinkedinUrl] = useState(false);
   const [copiedPost, setCopiedPost] = useState(false);
   const [mounted, setMounted] = useState(false);
   const modalRef = useFocusTrap<HTMLDivElement>({
@@ -248,10 +249,25 @@ export function ShareMandateButton({
     typeof navigator !== "undefined" &&
     typeof navigator.share === "function";
 
-  const linkedinUrl = buildUtmShareUrl(shareUrl, "linkedin");
+  const linkedinUrl = (() => {
+    const base = buildUtmShareUrl(shareUrl, "linkedin");
+    return base.includes("#") ? base : `${base}#apply-form`;
+  })();
   const whatsappUrl = buildUtmShareUrl(shareUrl, "whatsapp");
   const xUrl = buildUtmShareUrl(shareUrl, "x");
   const emailUrl = buildUtmShareUrl(shareUrl, "email");
+
+  const handleCopyLinkedinUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(linkedinUrl);
+      setCopiedLinkedinUrl(true);
+      trackShare("linkedin");
+      toast.success("LinkedIn Quick Apply link copied!");
+      setTimeout(() => setCopiedLinkedinUrl(false), 2000);
+    } catch {
+      toast.error("Could not copy LinkedIn link");
+    }
+  };
 
   const linkedinHref = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
     linkedinUrl,
@@ -475,6 +491,41 @@ export function ShareMandateButton({
                         </Button>
                       </div>
                     </div>
+
+                    {/* LinkedIn external-apply URL shortcut */}
+                    {mandate.acceptsDirectApply !== false && (
+                      <div className="rounded-xl border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/70 dark:bg-sky-950/30 p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-sky-900 dark:text-sky-200">
+                              LinkedIn Quick Apply Link (UTM + #apply-form)
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-snug text-sky-800/80 dark:text-sky-300/80">
+                              Paste into LinkedIn&apos;s <strong>&ldquo;At an external website&rdquo;</strong> field so visitors land straight on the 3-field Quick Apply form.
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={handleCopyLinkedinUrl}
+                            className="shrink-0 gap-1.5 border-sky-300 dark:border-sky-800 bg-white dark:bg-slate-900 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/40"
+                          >
+                            {copiedLinkedinUrl ? (
+                              <>
+                                <Check className="h-3.5 w-3.5" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" />
+                                Copy LinkedIn URL
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Social & Messaging shortcuts */}
                     <div>
