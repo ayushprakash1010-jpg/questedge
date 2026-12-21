@@ -805,4 +805,227 @@ describe('MandatesService', () => {
     expect(res.filename).toMatch(/^senior-frontend-engineer-made-it-pipeline-\d{4}-\d{2}-\d{2}\.pdf$/);
     expect(res.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
   });
+
+  it('persists UTM attribution and sends non-blocking confirmation email on applyToPublicMandate', async () => {
+    const prisma = (service as any).prisma;
+    const emailService = (service as any).emailService;
+    emailService.sendApplicationConfirmation = jest
+      .fn()
+      .mockRejectedValue(new Error('sendgrid down'));
+    (service as any).fileUpload = {
+      uploadResume: jest.fn().mockResolvedValue('resumes/cand-1/cv.pdf'),
+    };
+    (service as any).queue = {
+      enqueue: jest.fn().mockResolvedValue(undefined),
+    };
+
+    prisma.mandate.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    prisma.mandate.findFirst = jest.fn().mockResolvedValue({
+      id: 'm-pub-1',
+      orgId: 'org-1',
+      publicSlug: 'ai-engineer-abc',
+      title: 'AI Engineer',
+      status: 'ACTIVE',
+      acceptsDirectApply: true,
+      applicationDeadline: null,
+      ownershipPeriodDays: 90,
+      organization: { id: 'org-1', name: 'Ignova' },
+    });
+    jest.spyOn(service, 'ensureMandatePipelineSetup').mockResolvedValue({
+      mandate: { orgId: 'org-1' } as any,
+      backingPlanId: 'hp-1',
+      stages: [{ id: 'stage-1', name: 'Sourced', stageOrder: 1 } as any],
+    });
+    prisma.candidateProfile = { findFirst: jest.fn().mockResolvedValue(null) };
+    prisma.candidate = {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockImplementation(async ({ data }: any) => ({
+        id: 'cand-1',
+        ...data,
+      })),
+      update: jest.fn().mockResolvedValue({ id: 'cand-1' }),
+    };
+    prisma.candidateApplication = {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: 'app-1' }),
+    };
+    prisma.candidateStageHistory = { create: jest.fn().mockResolvedValue({}) };
+
+    const file: any = {
+      originalname: 'resume.pdf',
+      mimetype: 'application/pdf',
+      size: 1024,
+      buffer: Buffer.from('%PDF-1.4'),
+    };
+
+    const res = await service.applyToPublicMandate(
+      'ai-engineer-abc',
+      {
+        name: 'Arjun Dev',
+        email: 'Arjun@Example.com',
+        utmSource: 'linkedin',
+        utmMedium: 'social',
+        utmCampaign: 'job_share',
+        linkedinUrl: 'https://www.linkedin.com/in/arjun-dev',
+      },
+      file,
+    );
+
+    expect(res.applicationId).toBe('app-1');
+    expect(prisma.candidate.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          email: 'arjun@example.com',
+          notes:
+            '[Attribution:m-pub-1] Source: linkedin | Medium: social | Campaign: job_share | LinkedIn: https://www.linkedin.com/in/arjun-dev',
+        }),
+      }),
+    );
+    expect(emailService.sendApplicationConfirmation).toHaveBeenCalledWith({
+      toEmail: 'arjun@example.com',
+      candidateName: 'Arjun Dev',
+      companyName: 'Ignova',
+      mandateTitle: 'AI Engineer',
+    });
+    expect((service as any).queue.enqueue).toHaveBeenCalledWith(
+      'resume-score-one',
+      expect.objectContaining({
+        applicationId: 'app-1',
+        candidateId: 'cand-1',
+      }),
+    );
+  });
+
+  it('addCandidateToMandate enforces H1/H2/L6 safety checks and supports resume-less intake', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.findFirst = jest.fn().mockResolvedValueOnce({
+      id: 'm-closed',
+      orgId: 'org-1',
+      title: 'Closed Role',
+      status: 'CLOSED',
+    });
+    await expect(
+      service.addCandidateToMandate('org-1', 'm-closed', {
+        name: 'Riya',
+        email: 'riya@example.com',
+      }),
+    ).rejects.toThrow(/closed or filled/i);
+
+    prisma.mandate.findFirst = jest.fn().mockResolvedValue({
+      id: 'm-1',
+      orgId: 'org-1',
+      title: 'AI Engineer',
+      status: 'ACTIVE',
+      organization: { id: 'org-1', name: 'Ignova' },
+    });
+
+    await expect(
+      service.addCandidateToMandate('org-1', 'm-1', {
+        name: 'Riya',
+        email: 'riya@example.com',
+        linkedinUrl: 'javascript:alert(1)',
+      }),
+    ).rejects.toThrow(/valid LinkedIn profile URL/i);
+
+    jest.spyOn(service, 'ensureMandatePipelineSetup').mockResolvedValue({
+      mandate: { orgId: 'org-1' } as any,
+      backingPlanId: 'hp-1',
+      stages: [{ id: 'stage-1', name: 'Sourced', stageOrder: 1 } as any],
+    });
+
+    // H2: must block when candidate has an active Talent Scout claim on this mandate
+    prisma.candidateProfile = {
+      findFirst: jest.fn().mockResolvedValue({ id: 'global-profile-1' }),
+    };
+    prisma.claimScope = {
+      findFirst: jest.fn().mockResolvedValueOnce({
+        sourceType: 'RECRUITER_REFERRAL',
+        status: 'ACTIVE',
+        ownershipExpiresAt: new Date(Date.now() + 86_400_000),
+        referral: { status: 'PENDING_CONSENT', consent: { status: 'PENDING', expiresAt: new Date(Date.now() + 86_400_000) } },
+      }),
+    };
+    await expect(
+      service.addCandidateToMandate('org-1', 'm-1', {
+        name: 'Scouted Candidate',
+        email: 'scouted@example.com',
+      }),
+    ).rejects.toThrow(/active Talent Scout referral claim/i);
+
+    // H1: even when a global CandidateProfile exists without an active claim, manual intake must NOT link candidateProfileId
+    prisma.claimScope.findFirst.mockResolvedValue(null);
+    prisma.candidate = {
+      findFirst: jest
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'cand-dm-1', email: 'riya@example.com' }),
+      create: jest.fn().mockImplementation(async ({ data }: any) => ({
+        id: 'cand-dm-1',
+        ...data,
+      })),
+      update: jest.fn().mockResolvedValue({}),
+    };
+    prisma.candidateApplication = {
+      findFirst: jest.fn().mockResolvedValue({ id: 'app-existing' }),
+      create: jest.fn().mockResolvedValue({ id: 'app-dm-1' }),
+    };
+    prisma.candidateStageHistory = { create: jest.fn().mockResolvedValue({}) };
+
+    const created = await service.addCandidateToMandate('org-1', 'm-1', {
+      name: 'Riya Verma',
+      email: 'riya@example.com',
+      sourceChannel: 'linkedin_dm',
+      linkedinUrl: 'www.linkedin.com/in/riya-verma',
+      notes: 'Messaged founder directly',
+    });
+
+    expect(created).toEqual({
+      message: 'Candidate added to pipeline',
+      applicationId: 'app-dm-1',
+      candidateId: 'cand-dm-1',
+      aiScoringQueued: false,
+    });
+    expect(prisma.candidateApplication.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          candidateProfileId: null,
+        }),
+      }),
+    );
+    expect(prisma.candidate.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          notes: expect.stringContaining('[Attribution:m-1] Source: linkedin_dm'),
+        }),
+      }),
+    );
+
+    // Second insert for same email/mandate must conflict cleanly
+    await expect(
+      service.addCandidateToMandate('org-1', 'm-1', {
+        name: 'Riya Verma',
+        email: 'riya@example.com',
+      }),
+    ).rejects.toThrow(/already in the pipeline/i);
+  });
+
+  it('filterAndSortPipelineApps allows searching by channel attribution label', () => {
+    const apps: any[] = [
+      {
+        id: 'a-li',
+        channelSource: 'linkedin_easy_apply',
+        channelLabel: 'LinkedIn Easy Apply',
+        candidateProfile: { name: 'Asha', email: 'asha@example.com' },
+      },
+      {
+        id: 'a-wa',
+        channelSource: 'whatsapp',
+        channelLabel: 'WhatsApp',
+        candidateProfile: { name: 'Dev', email: 'dev@example.com' },
+      },
+    ];
+    expect(filterAndSortPipelineApps(apps, { q: 'linkedin' }).map((a) => a.id)).toEqual([
+      'a-li',
+    ]);
+  });
 });

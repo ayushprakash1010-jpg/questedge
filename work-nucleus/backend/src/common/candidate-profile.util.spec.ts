@@ -1,11 +1,17 @@
 import * as zlib from 'zlib';
 import {
+  appendApplicationAttributionNote,
   buildCandidateBackgroundPatch,
   buildResumeDownloadFilename,
+  extractApplicationAttribution,
   extractDocxTextFromBuffer,
+  formatChannelLabel,
   formatEducationSummary,
   healDemoHeadlineRecord,
+  mapUtmToCandidateSource,
   repairDemoHeadlineText,
+  sanitizeLinkedinUrl,
+  sanitizeUtmValue,
 } from './candidate-profile.util';
 
 describe('candidate-profile.util', () => {
@@ -289,5 +295,96 @@ describe('candidate-profile.util', () => {
     ).resolves.toMatchObject({
       headline: 'Demo Recruiter \u2014 Technical Talent Acquisition',
     });
+  });
+
+  it('sanitizes UTM tokens, validates LinkedIn URLs, and maps CandidateSource safely', () => {
+    expect(sanitizeUtmValue('LinkedIn | Easy\nApply')).toBe('linkedin_easy_apply');
+    expect(formatChannelLabel('linkedin_easy_apply')).toBe('LinkedIn Easy Apply');
+    expect(formatChannelLabel('linkedin_dm')).toBe('LinkedIn DM');
+    expect(formatChannelLabel('college_fair')).toBe('College Fair');
+
+    // Public/UTM input must never spoof REFERRAL or flip questedge copy-link off JOB_BOARD
+    expect(mapUtmToCandidateSource(undefined)).toBe('JOB_BOARD');
+    expect(mapUtmToCandidateSource('linkedin')).toBe('JOB_BOARD');
+    expect(mapUtmToCandidateSource('questedge')).toBe('JOB_BOARD');
+    expect(mapUtmToCandidateSource('referral')).toBe('JOB_BOARD');
+    expect(mapUtmToCandidateSource('direct')).toBe('DIRECT');
+
+    expect(sanitizeLinkedinUrl('https://www.linkedin.com/in/jane-doe')).toBe(
+      'https://www.linkedin.com/in/jane-doe',
+    );
+    expect(sanitizeLinkedinUrl('http://www.linkedin.com/in/jane-doe')).toBe(
+      'https://www.linkedin.com/in/jane-doe',
+    );
+    expect(sanitizeLinkedinUrl('www.linkedin.com/in/jane-doe')).toBe(
+      'https://www.linkedin.com/in/jane-doe',
+    );
+    expect(sanitizeLinkedinUrl('https://in.linkedin.com/pub/jane-doe/1/2/3')).toBe(
+      'https://in.linkedin.com/pub/jane-doe/1/2/3',
+    );
+    expect(sanitizeLinkedinUrl('javascript:alert(1)')).toBeNull();
+    expect(sanitizeLinkedinUrl('https://evil.example/?ref=linkedin.com')).toBeNull();
+    expect(sanitizeLinkedinUrl('https://linkedin.com/in/a|b')).toBeNull();
+    expect(sanitizeLinkedinUrl('https://user:pass@www.linkedin.com/in/jane-doe')).toBeNull();
+    expect(sanitizeLinkedinUrl('https://www.linkedin.com:8443/in/jane-doe')).toBeNull();
+    expect(sanitizeLinkedinUrl('https://www.linkedin.com/redir/redirect?url=https%3A%2F%2Fevil.com')).toBeNull();
+  });
+
+  it('scopes attribution per mandate, preserves oversized HR notes & CRLF, and dedupes whole lines', () => {
+    const first = appendApplicationAttributionNote(
+      'Strong system design background.',
+      {
+        source: 'whatsapp',
+        medium: 'messaging',
+        campaign: 'job_share',
+      },
+      null,
+      { mandateId: 'm-1' },
+    );
+    const second = appendApplicationAttributionNote(
+      first,
+      {
+        source: 'linkedin_easy_apply',
+        medium: 'manual_intake',
+        campaign: 'mandate_kanban',
+        linkedinUrl: 'https://www.linkedin.com/in/arjun-dev',
+      },
+      'Reached out via [Attribution:m-9] spoof check',
+      { mandateId: 'm-2' },
+    );
+
+    expect(extractApplicationAttribution(second, 'm-1').utmSource).toBe('whatsapp');
+    expect(extractApplicationAttribution(second, 'm-1').linkedinUrl).toBeNull();
+    expect(extractApplicationAttribution(second, 'm-2')).toEqual({
+      utmSource: 'linkedin_easy_apply',
+      channelLabel: 'LinkedIn Easy Apply',
+      utmMedium: 'manual_intake',
+      utmCampaign: 'mandate_kanban',
+      linkedinUrl: 'https://www.linkedin.com/in/arjun-dev',
+    });
+    expect(second).toContain('Strong system design background.');
+    expect(second).toContain('Reached out via Attribution spoof check');
+    expect(second?.match(/\[Attribution:m-9\]/g)).toBeNull();
+
+    // Oversized HR notes and CRLF line endings must never be truncated or rewritten
+    const oversized = `Header\r\n${'x'.repeat(4200)}\r\nEND-OF-NOTE`;
+    expect(appendApplicationAttributionNote(oversized, { source: 'linkedin' }, null, { mandateId: 'm-3' })).toBe(
+      oversized,
+    );
+    const crlfShort = 'line1\r\nline2';
+    expect(appendApplicationAttributionNote(crlfShort, {})).toBe(crlfShort);
+
+    // Extra-note dedupe matches whole lines, not substrings ("ok" vs "Bookkeeping")
+    expect(appendApplicationAttributionNote('Bookkeeping skills', {}, 'ok')).toBe(
+      'Bookkeeping skills\nok',
+    );
+
+    // Unsafe URLs injected into notes are rejected on read
+    expect(
+      extractApplicationAttribution(
+        '[Attribution:m-1] Source: linkedin | LinkedIn: javascript:alert(1)',
+        'm-1',
+      ).linkedinUrl,
+    ).toBeNull();
   });
 });

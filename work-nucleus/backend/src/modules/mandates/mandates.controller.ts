@@ -19,6 +19,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiTags,
   ApiOperation,
@@ -29,6 +30,7 @@ import {
 } from '@nestjs/swagger';
 import { MandatesService } from './mandates.service';
 import { SubmitApplicationDto } from '../public-apply/dto/submit-application.dto';
+import { AddMandateCandidateDto } from './dto/add-mandate-candidate.dto';
 import { CreateMandateDto } from './dto/create-mandate.dto';
 import { UpdateMandateDto } from './dto/update-mandate.dto';
 import { FilterMandateDto } from './dto/filter-mandate.dto';
@@ -83,6 +85,7 @@ export class MandatesController {
 
   @Post('public/:idOrSlug/apply')
   @Public()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary:
@@ -420,6 +423,48 @@ export class MandatesController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.mandatesService.getPipeline(user.orgId, id);
+  }
+
+  @Post(':id/candidates')
+  @UserTypes(UserType.COMPANY_ADMIN, UserType.COMPANY_USER)
+  @Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary:
+      'Company: Manually add a candidate (e.g. LinkedIn Easy Apply or DM) directly to Stage 1 of the mandate pipeline',
+  })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('resume', {
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  async addCandidate(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AddMandateCandidateDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    const result = await this.mandatesService.addCandidateToMandate(
+      user.orgId,
+      id,
+      dto,
+      file,
+    );
+    await this.audit?.logSafe({
+      orgId: user.orgId,
+      userId: user.id,
+      action: 'MANDATE_CANDIDATE_ADDED',
+      entityType: 'MANDATE',
+      entityId: id,
+      changes: {
+        applicationId: result.applicationId,
+        sourceChannel: dto.sourceChannel || 'linkedin_easy_apply',
+        hasResume: Boolean(file),
+      },
+    });
+    return result;
   }
 
   @Get(':id/pipeline/export/pdf')

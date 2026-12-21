@@ -36,9 +36,14 @@ import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { SubmitApplicationDto } from '../public-apply/dto/submit-application.dto';
+import { AddMandateCandidateDto } from './dto/add-mandate-candidate.dto';
 import {
+  appendApplicationAttributionNote,
   buildCandidateBackgroundPatch,
+  extractApplicationAttribution,
   formatEducationSummary,
+  mapUtmToCandidateSource,
+  sanitizeLinkedinUrl,
 } from '../../common/candidate-profile.util';
 
 /**
@@ -813,17 +818,7 @@ export class MandatesService {
     return this.queryPublicMandate(idOrSlug, PUBLIC_MANDATE_SELECT);
   }
 
-  /**
-   * Public guest direct-apply for a shareable mandate (no Auth0 login required).
-   */
-  async applyToPublicMandate(
-    idOrSlug: string,
-    dto: SubmitApplicationDto,
-    file?: Express.Multer.File,
-  ): Promise<{ message: string; applicationId: string }> {
-    if (!file) {
-      throw new BadRequestException('Resume file is required');
-    }
+  private validateResumeFile(file: Express.Multer.File): void {
     const maxBytes = 10 * 1024 * 1024;
     if (file.size > maxBytes) {
       throw new BadRequestException('Resume file size must not exceed 10 MB');
@@ -840,31 +835,47 @@ export class MandatesService {
     if (!this.fileUpload) {
       throw new BadRequestException('Resume upload service is unavailable');
     }
+  }
 
-    const mandate = await this.queryPublicMandate(idOrSlug, {
-      ...PUBLIC_MANDATE_SELECT,
-      ownershipPeriodDays: true,
-    });
-
-    if (mandate.status !== 'ACTIVE') {
-      throw new BadRequestException(
-        'This position is no longer accepting applications.',
-      );
-    }
-    if (
-      mandate.applicationDeadline &&
-      new Date(mandate.applicationDeadline).getTime() < Date.now()
-    ) {
-      throw new BadRequestException(
-        'The application deadline for this position has passed.',
-      );
-    }
-    if (mandate.acceptsDirectApply === false) {
-      throw new BadRequestException(
-        'This position only accepts talent scout referrals.',
-      );
-    }
-
+  /**
+   * Shared candidate + application creation flow used by both public Guest Apply
+   * and HR manual intake inside the Mandate Pipeline Kanban.
+   */
+  private async upsertCandidateAndCreateApplication(params: {
+    mandate: {
+      id: string;
+      orgId: string;
+      ownershipPeriodDays?: number | null;
+    };
+    dto: {
+      name: string;
+      email: string;
+      phone?: string;
+      currentRole?: string;
+      currentCompany?: string;
+      experienceYears?: number;
+      education?: string;
+      noticePeriodDays?: number;
+      expectedCtc?: number;
+      coverLetter?: string;
+      linkedinUrl?: string;
+      utmSource?: string;
+      utmMedium?: string;
+      utmCampaign?: string;
+    };
+    file?: Express.Multer.File;
+    extraNote?: string;
+    checkClaimConflict: boolean;
+    updateClaimScope: boolean;
+    linkCandidateProfile: boolean;
+    duplicateMessage: string;
+    claimConflictMessage: string;
+  }): Promise<{
+    applicationId: string;
+    candidateId: string;
+    aiScoringQueued: boolean;
+  }> {
+    const { mandate, dto, file } = params;
     const email = dto.email.trim().toLowerCase();
     const name = dto.name.trim();
     if (!name) {
@@ -883,7 +894,11 @@ export class MandatesService {
         })
       : null;
 
-    if (candidateProfile && (this.prisma as any).claimScope?.findFirst) {
+    if (
+      params.checkClaimConflict &&
+      candidateProfile &&
+      (this.prisma as any).claimScope?.findFirst
+    ) {
       const existingClaim = await (this.prisma as any).claimScope.findFirst({
         where: {
           candidateProfileId: candidateProfile.id,
@@ -918,13 +933,9 @@ export class MandatesService {
             existingClaim.sourceType === SourceType.DIRECT_APPLICATION ||
             existingClaim.sourceType === (SourceType as any).RECRUITER_SELF_APPLY
           ) {
-            throw new ConflictException(
-              'You have already applied to this position.',
-            );
+            throw new ConflictException(params.duplicateMessage);
           }
-          throw new ConflictException(
-            'You already have an active talent scout referral for this position. Please sign in to respond via your Referral Requests.',
-          );
+          throw new ConflictException(params.claimConflictMessage);
         }
       }
     }
@@ -936,12 +947,12 @@ export class MandatesService {
       },
     });
 
-    if (legacyCandidate || candidateProfile) {
+    if (legacyCandidate || (params.linkCandidateProfile && candidateProfile)) {
       const duplicateCheckClauses: Prisma.CandidateApplicationWhereInput[] = [];
       if (legacyCandidate) {
         duplicateCheckClauses.push({ candidateId: legacyCandidate.id });
       }
-      if (candidateProfile) {
+      if (params.linkCandidateProfile && candidateProfile) {
         duplicateCheckClauses.push({
           candidateProfileId: candidateProfile.id,
         });
@@ -961,13 +972,24 @@ export class MandatesService {
         },
       });
       if (existingApp) {
-        throw new ConflictException(
-          'You have already applied to this position.',
-        );
+        throw new ConflictException(params.duplicateMessage);
       }
     }
 
+    const attributionInput = {
+      source: dto.utmSource,
+      medium: dto.utmMedium,
+      campaign: dto.utmCampaign,
+      linkedinUrl: dto.linkedinUrl,
+    };
     const submittedBackground = buildCandidateBackgroundPatch({}, dto);
+    const mappedSource = mapUtmToCandidateSource(dto.utmSource);
+    const initialNotes = appendApplicationAttributionNote(
+      null,
+      attributionInput,
+      params.extraNote,
+      { mandateId: mandate.id },
+    );
 
     if (!legacyCandidate) {
       legacyCandidate = await this.prisma.candidate.create({
@@ -976,41 +998,64 @@ export class MandatesService {
           name,
           email,
           phone: dto.phone?.trim() || null,
-          source: CandidateSource.JOB_BOARD,
+          source: CandidateSource[mappedSource],
+          ...(initialNotes ? { notes: initialNotes } : {}),
           ...submittedBackground,
         },
       });
     }
 
-    const resumeKey = await this.fileUpload.uploadResume(
-      file,
-      legacyCandidate.id,
+    let resumeKey: string | null = null;
+    if (file) {
+      resumeKey = await this.fileUpload!.uploadResume(file, legacyCandidate.id);
+    }
+
+    const mergedNotes = appendApplicationAttributionNote(
+      legacyCandidate.notes,
+      attributionInput,
+      params.extraNote,
+      { mandateId: mandate.id },
     );
-    const candidateUpdateData = {
-      resumeUrl: resumeKey,
+    const candidateUpdateData: Record<string, unknown> = {
+      ...(resumeKey ? { resumeUrl: resumeKey } : {}),
       ...(dto.phone?.trim() && !legacyCandidate.phone
         ? { phone: dto.phone.trim() }
         : {}),
+      ...(mergedNotes && mergedNotes !== legacyCandidate.notes
+        ? { notes: mergedNotes }
+        : {}),
       ...buildCandidateBackgroundPatch(legacyCandidate, dto),
     };
-    await this.prisma.candidate.update({
-      where: { id: legacyCandidate.id },
-      data: candidateUpdateData,
-    });
+    if (Object.keys(candidateUpdateData).length > 0) {
+      await this.prisma.candidate.update({
+        where: { id: legacyCandidate.id },
+        data: candidateUpdateData,
+      });
+    }
 
     const firstStage = stages[0] || null;
-    const application = await this.prisma.candidateApplication.create({
-      data: {
-        candidateId: legacyCandidate.id,
-        hiringPlanId: backingPlanId,
-        mandateId: mandate.id,
-        candidateProfileId: candidateProfile?.id ?? null,
-        currentStageId: firstStage?.id ?? null,
-        sourceType: 'DIRECT_APPLICATION',
-        coverLetter: dto.coverLetter?.trim() || null,
-        status: 'ACTIVE',
-      },
-    });
+    let application: any;
+    try {
+      application = await this.prisma.candidateApplication.create({
+        data: {
+          candidateId: legacyCandidate.id,
+          hiringPlanId: backingPlanId,
+          mandateId: mandate.id,
+          candidateProfileId: params.linkCandidateProfile
+            ? (candidateProfile?.id ?? null)
+            : null,
+          currentStageId: firstStage?.id ?? null,
+          sourceType: 'DIRECT_APPLICATION',
+          coverLetter: dto.coverLetter?.trim() || null,
+          status: 'ACTIVE',
+        },
+      });
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        throw new ConflictException(params.duplicateMessage);
+      }
+      throw err;
+    }
 
     if (firstStage && this.prisma.candidateStageHistory?.create) {
       await this.prisma.candidateStageHistory
@@ -1023,7 +1068,11 @@ export class MandatesService {
         .catch(() => {});
     }
 
-    if (candidateProfile && (this.prisma as any).claimScope?.upsert) {
+    if (
+      params.updateClaimScope &&
+      candidateProfile &&
+      (this.prisma as any).claimScope?.upsert
+    ) {
       const ownershipExpiresAt = new Date();
       ownershipExpiresAt.setDate(
         ownershipExpiresAt.getDate() + (mandate.ownershipPeriodDays || 90),
@@ -1056,7 +1105,9 @@ export class MandatesService {
         .catch(() => {});
     }
 
-    if (this.queue) {
+    let aiScoringQueued = false;
+    if (this.queue && resumeKey) {
+      aiScoringQueued = true;
       await this.queue
         .enqueue('resume-score-one', {
           applicationId: application.id,
@@ -1065,16 +1116,151 @@ export class MandatesService {
           candidateName: name,
           resumeKey,
         })
-        .catch((err) =>
+        .catch((err) => {
+          aiScoringQueued = false;
           this.logger.warn(
-            `Failed to enqueue resume scoring for public mandate apply: ${err.message}`,
-          ),
-        );
+            `Failed to enqueue resume scoring for mandate application: ${err.message}`,
+          );
+        });
     }
 
     return {
-      message: 'Application submitted successfully',
       applicationId: application.id,
+      candidateId: legacyCandidate.id,
+      aiScoringQueued,
+    };
+  }
+
+  /**
+   * Public guest direct-apply for a shareable mandate (no Auth0 login required).
+   */
+  async applyToPublicMandate(
+    idOrSlug: string,
+    dto: SubmitApplicationDto,
+    file?: Express.Multer.File,
+  ): Promise<{ message: string; applicationId: string }> {
+    if (!file) {
+      throw new BadRequestException('Resume file is required');
+    }
+    this.validateResumeFile(file);
+
+    const mandate = await this.queryPublicMandate(idOrSlug, {
+      ...PUBLIC_MANDATE_SELECT,
+      ownershipPeriodDays: true,
+    });
+
+    if (mandate.status !== 'ACTIVE') {
+      throw new BadRequestException(
+        'This position is no longer accepting applications.',
+      );
+    }
+    if (
+      mandate.applicationDeadline &&
+      new Date(mandate.applicationDeadline).getTime() < Date.now()
+    ) {
+      throw new BadRequestException(
+        'The application deadline for this position has passed.',
+      );
+    }
+    if (mandate.acceptsDirectApply === false) {
+      throw new BadRequestException(
+        'This position only accepts talent scout referrals.',
+      );
+    }
+
+    const result = await this.upsertCandidateAndCreateApplication({
+      mandate,
+      dto,
+      file,
+      checkClaimConflict: true,
+      updateClaimScope: true,
+      linkCandidateProfile: true,
+      duplicateMessage: 'You have already applied to this position.',
+      claimConflictMessage:
+        'You already have an active talent scout referral for this position. Please sign in to respond via your Referral Requests.',
+    });
+
+    void this.emailService
+      ?.sendApplicationConfirmation?.({
+        toEmail: dto.email.trim().toLowerCase(),
+        candidateName: dto.name.trim(),
+        companyName:
+          (mandate as any).organization?.name || 'the hiring team',
+        mandateTitle: mandate.title,
+      })
+      ?.catch((err) =>
+        this.logger.warn(
+          `Failed to send application confirmation email: ${err?.message || err}`,
+        ),
+      );
+
+    return {
+      message: 'Application submitted successfully',
+      applicationId: result.applicationId,
+    };
+  }
+
+  /**
+   * Company manual intake: add an applicant (e.g. from LinkedIn Easy Apply or DM)
+   * directly into Stage 1 of a Mandate's pipeline with optional resume AI scoring.
+   */
+  async addCandidateToMandate(
+    orgId: string,
+    mandateId: string,
+    dto: AddMandateCandidateDto,
+    file?: Express.Multer.File,
+  ): Promise<{
+    message: string;
+    applicationId: string;
+    candidateId: string;
+    aiScoringQueued: boolean;
+  }> {
+    const mandate = await this.findOwnMandate(orgId, mandateId);
+
+    if (mandate.status === 'CLOSED' || mandate.status === 'FILLED') {
+      throw new BadRequestException(
+        'Cannot add candidates to a closed or filled mandate.',
+      );
+    }
+
+    if (dto.linkedinUrl?.trim() && !sanitizeLinkedinUrl(dto.linkedinUrl)) {
+      throw new BadRequestException(
+        'Please enter a valid LinkedIn profile URL (for example https://www.linkedin.com/in/username).',
+      );
+    }
+
+    if (file) {
+      this.validateResumeFile(file);
+    }
+
+    const result = await this.upsertCandidateAndCreateApplication({
+      mandate,
+      dto: {
+        name: dto.name,
+        email: dto.email,
+        phone: dto.phone,
+        currentRole: dto.currentRole,
+        currentCompany: dto.currentCompany,
+        experienceYears: dto.experienceYears,
+        linkedinUrl: dto.linkedinUrl,
+        utmSource: dto.sourceChannel || 'linkedin_easy_apply',
+        utmMedium: 'manual_intake',
+        utmCampaign: 'mandate_kanban',
+      },
+      file,
+      extraNote: dto.notes,
+      checkClaimConflict: true,
+      updateClaimScope: false,
+      linkCandidateProfile: false,
+      duplicateMessage:
+        'This candidate is already in the pipeline for this mandate.',
+      claimConflictMessage:
+        'This candidate is currently under an active Talent Scout referral claim for this mandate.',
+    });
+
+    return {
+      message: 'Candidate added to pipeline',
+      ...result,
     };
   }
 
@@ -1301,19 +1487,20 @@ export class MandatesService {
   }
 
   async ensureMandatePipelineSetup(orgId: string, mandateId: string) {
-    const existingLock = this.pipelineSetupLocks.get(mandateId);
+    const lockKey = `${orgId}:${mandateId}`;
+    const existingLock = this.pipelineSetupLocks.get(lockKey);
     if (existingLock) {
       return existingLock;
     }
 
     const promise = this.runMandatePipelineSetup(orgId, mandateId).finally(
       () => {
-        if (this.pipelineSetupLocks.get(mandateId) === promise) {
-          this.pipelineSetupLocks.delete(mandateId);
+        if (this.pipelineSetupLocks.get(lockKey) === promise) {
+          this.pipelineSetupLocks.delete(lockKey);
         }
       },
     );
-    this.pipelineSetupLocks.set(mandateId, promise);
+    this.pipelineSetupLocks.set(lockKey, promise);
     return promise;
   }
 
@@ -1475,17 +1662,18 @@ export class MandatesService {
   }
 
   async getPipeline(orgId: string, mandateId: string) {
-    const existingSync = this.pipelineSyncLocks.get(mandateId);
+    const lockKey = `${orgId}:${mandateId}`;
+    const existingSync = this.pipelineSyncLocks.get(lockKey);
     if (existingSync) {
       return existingSync;
     }
 
     const promise = this.runGetPipeline(orgId, mandateId).finally(() => {
-      if (this.pipelineSyncLocks.get(mandateId) === promise) {
-        this.pipelineSyncLocks.delete(mandateId);
+      if (this.pipelineSyncLocks.get(lockKey) === promise) {
+        this.pipelineSyncLocks.delete(lockKey);
       }
     });
-    this.pipelineSyncLocks.set(mandateId, promise);
+    this.pipelineSyncLocks.set(lockKey, promise);
     return promise;
   }
 
@@ -1700,6 +1888,8 @@ export class MandatesService {
             currentRole: true,
             currentCompany: true,
             experienceYears: true,
+            source: true,
+            notes: true,
           },
         },
         candidateProfile: {
@@ -1738,12 +1928,32 @@ export class MandatesService {
       const linkedRef = app.referralId ? referralMap.get(app.referralId) : null;
       const resumeUrl =
         app.candidateProfile?.resumeUrl || app.candidate?.resumeUrl || null;
+      const attribution = extractApplicationAttribution(
+        (app.candidate as any)?.notes,
+        app.mandateId || mandateId,
+      );
+      const safeCandidate = app.candidate
+        ? {
+            id: app.candidate.id,
+            name: app.candidate.name,
+            email: app.candidate.email,
+            resumeUrl: app.candidate.resumeUrl,
+            currentRole: app.candidate.currentRole,
+            currentCompany: app.candidate.currentCompany,
+            experienceYears: app.candidate.experienceYears,
+            source: (app.candidate as any).source,
+          }
+        : app.candidate;
       return {
         ...app,
+        candidate: safeCandidate,
         candidateId: app.candidateProfileId || app.candidateId,
         legacyCandidateId: app.candidateId,
         resumeUrl,
         isReferral: Boolean(app.referralId),
+        channelSource: attribution.utmSource,
+        channelLabel: attribution.channelLabel,
+        linkedinUrl: attribution.linkedinUrl,
         referral: linkedRef
           ? {
               id: linkedRef.id,

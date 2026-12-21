@@ -4,17 +4,23 @@ import {
   ConflictException,
   BadRequestException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
+import { EmailService } from '../comms/email.service';
 import { SubmitApplicationDto } from './dto/submit-application.dto';
 import { CandidateSource } from '@prisma/client';
 import {
   PUBLIC_ORG_SELECT,
   serializePublicOrganization,
 } from '../../common/organization-profile';
-import { buildCandidateBackgroundPatch } from '../../common/candidate-profile.util';
+import {
+  appendApplicationAttributionNote,
+  buildCandidateBackgroundPatch,
+  mapUtmToCandidateSource,
+} from '../../common/candidate-profile.util';
 
 @Injectable()
 export class PublicApplyService {
@@ -24,6 +30,7 @@ export class PublicApplyService {
     private readonly prisma: PrismaService,
     private readonly fileUpload: FileUploadService,
     private readonly queue: JobQueueService,
+    @Optional() private readonly emailService?: EmailService,
   ) {}
 
   async getJobBySlug(slug: string) {
@@ -83,6 +90,7 @@ export class PublicApplyService {
       include: {
         hiringPlan: {
           include: {
+            organization: { select: { name: true } },
             pipelineStages: { orderBy: { stageOrder: 'asc' }, take: 1 },
           },
         },
@@ -94,12 +102,29 @@ export class PublicApplyService {
     }
 
     const { orgId, hiringPlanId } = publishing;
+    const email = dto.email.trim().toLowerCase();
+    const name = dto.name.trim();
 
     const submittedBackground = buildCandidateBackgroundPatch({}, dto);
+    const attributionNotes = appendApplicationAttributionNote(
+      null,
+      {
+        source: dto.utmSource,
+        medium: dto.utmMedium,
+        campaign: dto.utmCampaign,
+        linkedinUrl: dto.linkedinUrl,
+      },
+      null,
+      { mandateId: `hp_${hiringPlanId}` },
+    );
+    const mappedSource = mapUtmToCandidateSource(dto.utmSource);
 
-    // Find or create candidate (unique per org + email)
-    let candidate = await this.prisma.candidate.findUnique({
-      where: { orgId_email: { orgId, email: dto.email } },
+    // Find or create candidate (case-insensitive per org + email)
+    let candidate = await this.prisma.candidate.findFirst({
+      where: {
+        orgId,
+        email: { equals: email, mode: 'insensitive' },
+      },
     });
 
     if (candidate) {
@@ -121,10 +146,11 @@ export class PublicApplyService {
       candidate = await this.prisma.candidate.create({
         data: {
           orgId,
-          name: dto.name,
-          email: dto.email,
+          name,
+          email,
           phone: dto.phone || null,
-          source: CandidateSource.JOB_BOARD,
+          source: CandidateSource[mappedSource],
+          ...(attributionNotes ? { notes: attributionNotes } : {}),
           ...submittedBackground,
         },
       });
@@ -132,12 +158,26 @@ export class PublicApplyService {
 
     // Upload resume
     const resumeKey = await this.fileUpload.uploadResume(file, candidate.id);
+    const mergedNotes = appendApplicationAttributionNote(
+      candidate.notes,
+      {
+        source: dto.utmSource,
+        medium: dto.utmMedium,
+        campaign: dto.utmCampaign,
+        linkedinUrl: dto.linkedinUrl,
+      },
+      null,
+      { mandateId: `hp_${hiringPlanId}` },
+    );
     await this.prisma.candidate.update({
       where: { id: candidate.id },
       data: {
         resumeUrl: resumeKey,
         ...(dto.phone?.trim() && !candidate.phone
           ? { phone: dto.phone.trim() }
+          : {}),
+        ...(mergedNotes && mergedNotes !== candidate.notes
+          ? { notes: mergedNotes }
           : {}),
         ...buildCandidateBackgroundPatch(candidate, dto),
       },
@@ -147,14 +187,24 @@ export class PublicApplyService {
     const firstStage = publishing.hiringPlan.pipelineStages[0] || null;
 
     // Create application
-    const application = await this.prisma.candidateApplication.create({
-      data: {
-        candidateId: candidate.id,
-        hiringPlanId,
-        currentStageId: firstStage?.id || null,
-        coverLetter: dto.coverLetter || null,
-      },
-    });
+    let application: any;
+    try {
+      application = await this.prisma.candidateApplication.create({
+        data: {
+          candidateId: candidate.id,
+          hiringPlanId,
+          currentStageId: firstStage?.id || null,
+          coverLetter: dto.coverLetter || null,
+        },
+      });
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        throw new ConflictException(
+          'You have already applied to this position',
+        );
+      }
+      throw err;
+    }
 
     // Create initial stage history
     if (firstStage) {
@@ -172,11 +222,26 @@ export class PublicApplyService {
         applicationId: application.id,
         candidateId: candidate.id,
         hiringPlanId,
-        candidateName: dto.name,
+        candidateName: name,
         resumeKey,
       })
       .catch((err) =>
         this.logger.warn(`Failed to enqueue resume scoring: ${err.message}`),
+      );
+
+    void this.emailService
+      ?.sendApplicationConfirmation?.({
+        toEmail: email,
+        candidateName: name,
+        companyName:
+          (publishing.hiringPlan as any)?.organization?.name ||
+          'the hiring team',
+        mandateTitle: publishing.hiringPlan.title || 'this role',
+      })
+      ?.catch((err) =>
+        this.logger.warn(
+          `Failed to send public application confirmation email: ${err?.message || err}`,
+        ),
       );
 
     return {

@@ -23,6 +23,28 @@ function escapeHtml(str: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
+function sanitizeLogText(str: unknown): string {
+  if (str === null || str === undefined) return '';
+  return String(str).replace(/[\r\n\t]+/g, ' ').trim();
+}
+
+/**
+ * Prevents public-form attackers from injecting URLs, phishing lines, or long messages
+ * into confirmation emails sent from QuestEdge's verified sender.
+ */
+function sanitizeGreetingName(raw: unknown): string {
+  const cleaned = sanitizeLogText(raw).replace(/\s+/g, ' ');
+  if (!cleaned || cleaned.length > 80) return 'there';
+  if (
+    /https?:|www\.|@|[a-z0-9-]+\.(?:com|in|org|net|io|co|ai|xyz|me|info|biz|app|dev|link|click|site|online)\b/i.test(
+      cleaned,
+    )
+  ) {
+    return 'there';
+  }
+  return cleaned;
+}
+
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -221,6 +243,68 @@ export class EmailService {
       this.logger.log(`📧 SENDGRID STATUS CHECK EMAIL SENT TO: ${params.toEmail}`);
     } catch (error: any) {
       this.logger.error(`Failed to send status check email to ${params.toEmail}`);
+      if (error.response) {
+        this.logger.error(error.response.body);
+      }
+    }
+  }
+
+  async sendApplicationConfirmation(params: {
+    toEmail: string;
+    candidateName: string;
+    companyName: string;
+    mandateTitle: string;
+  }): Promise<void> {
+    const frontendUrl = this.getFrontendUrl();
+    const returnTo = `/candidate/jobs?q=${encodeURIComponent(params.mandateTitle || '')}`;
+    const trackLink = `${frontendUrl}/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
+    const fromEmail = process.env.SENDGRID_FROM_EMAIL;
+
+    const greetingName = sanitizeGreetingName(params.candidateName);
+    const safeCandidate = escapeHtml(greetingName);
+    const safeCompany = escapeHtml(params.companyName || 'the hiring team');
+    const safeMandate = escapeHtml(params.mandateTitle || 'this role');
+    const logMandate = sanitizeLogText(params.mandateTitle || 'this role');
+    const logCompany = sanitizeLogText(params.companyName || 'the hiring team');
+
+    if (!process.env.SENDGRID_API_KEY || !fromEmail) {
+      this.logger.log('----------------------------------------------------');
+      this.logger.log(`📧 MOCK APPLICATION CONFIRMATION SENT TO: ${sanitizeLogText(params.toEmail)}`);
+      this.logger.log(
+        `Subject: Application received: ${logMandate} at ${logCompany}`,
+      );
+      this.logger.log(`Hi ${greetingName}, we received your application for ${logMandate} at ${logCompany}.`);
+      this.logger.log(`Optional tracking link: ${trackLink}`);
+      this.logger.log('----------------------------------------------------');
+      return;
+    }
+
+    try {
+      await sgMail.send({
+        from: `"QuestEdge Careers" <${fromEmail}>`,
+        to: params.toEmail,
+        subject: `Application received: ${logMandate} at ${logCompany}`,
+        text: `Hi ${greetingName},\n\nThank you for applying for the ${logMandate} role at ${logCompany}. We have received your application and shared it with the hiring team.\n\nNo account is required for your application to be reviewed. Want to track your status and see your AI match score? Create a free account or sign in:\n${trackLink}\n\n— QuestEdge`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.6; color: #1e293b;">
+            <div style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
+              <h2 style="color: #064e3b; margin-top: 0;">Application received!</h2>
+              <p>Hi ${safeCandidate},</p>
+              <p>Thank you for applying for the <strong>${safeMandate}</strong> role at <strong>${safeCompany}</strong>. We&apos;ve received your application and shared it directly with the hiring team.</p>
+              <p style="font-size: 13px; color: #475569;">No account is needed for your application to be reviewed — the team will reach out if shortlisted.</p>
+              <div style="margin: 24px 0;">
+                <a href="${trackLink}" style="display: inline-block; padding: 12px 22px; background-color: #047857; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 14px;">Create account to track status &amp; see AI match</a>
+              </div>
+              <p style="font-size: 12px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 14px;">
+                If you didn&apos;t apply for this role, you can safely ignore this email. — QuestEdge
+              </p>
+            </div>
+          </div>
+        `,
+      });
+      this.logger.log(`📧 SENDGRID APPLICATION CONFIRMATION SENT TO: ${params.toEmail}`);
+    } catch (error: any) {
+      this.logger.error(`Failed to send application confirmation to ${params.toEmail}`);
       if (error.response) {
         this.logger.error(error.response.body);
       }

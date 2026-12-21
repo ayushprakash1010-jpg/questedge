@@ -22,6 +22,9 @@ export interface PipelinePdfApplication {
   rejectionReason?: string | null;
   selectionNotes?: string | null;
   isReferral?: boolean;
+  channelSource?: string | null;
+  channelLabel?: string | null;
+  linkedinUrl?: string | null;
   offer?: { id: string; status: string } | null;
   decision?: { id: string; decision: string } | null;
   _count?: { feedbacks?: number };
@@ -177,6 +180,8 @@ export function filterAndSortPipelineApps<T extends PipelinePdfApplication>(
         app.candidateProfile?.headline,
         app.candidateProfile?.currentCompany,
         app.referral?.recruiter?.name,
+        app.channelLabel,
+        app.channelSource,
       ]
         .filter(Boolean)
         .join(' ')
@@ -568,7 +573,9 @@ export async function renderMandatePipelinePdfBuffer(
         ? `Referral (${normalizePdfText(app.referral.recruiter.name)})`
         : app.isReferral
           ? 'Referral'
-          : 'Direct Application';
+          : app.channelLabel
+            ? `Direct Application (${normalizePdfText(app.channelLabel)})`
+            : 'Direct Application';
       const appliedStr = formatDateIst(app.appliedAt);
       const decidedStr = formatDateIst(app.completedAt);
 

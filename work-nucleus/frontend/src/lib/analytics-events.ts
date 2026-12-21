@@ -48,22 +48,55 @@ export function buildUtmShareUrl(baseUrl: string, channel: ShareChannel): string
   }
 }
 
-export function readCurrentUtmParams(): {
+export function readCurrentUtmParams(scopeKey?: string): {
   utm_source?: string;
   utm_medium?: string;
   utm_campaign?: string;
 } {
   if (typeof window === "undefined") return {};
+  const storageKey = scopeKey ? `qe_utm:${scopeKey}` : null;
   try {
     const params = new URLSearchParams(window.location.search);
     const utm_source = params.get("utm_source") || undefined;
     const utm_medium = params.get("utm_medium") || undefined;
     const utm_campaign = params.get("utm_campaign") || undefined;
-    return {
+    const current = {
       ...(utm_source ? { utm_source } : {}),
       ...(utm_medium ? { utm_medium } : {}),
       ...(utm_campaign ? { utm_campaign } : {}),
     };
+
+    if (storageKey) {
+      if (Object.keys(current).length > 0) {
+        try {
+          window.sessionStorage.setItem(storageKey, JSON.stringify(current));
+        } catch {
+          // Ignore storage quota/privacy restrictions
+        }
+        return current;
+      }
+      try {
+        const saved = window.sessionStorage.getItem(storageKey);
+        if (saved) {
+          const parsed = JSON.parse(saved) as Record<string, unknown>;
+          return {
+            ...(typeof parsed.utm_source === "string"
+              ? { utm_source: parsed.utm_source }
+              : {}),
+            ...(typeof parsed.utm_medium === "string"
+              ? { utm_medium: parsed.utm_medium }
+              : {}),
+            ...(typeof parsed.utm_campaign === "string"
+              ? { utm_campaign: parsed.utm_campaign }
+              : {}),
+          };
+        }
+      } catch {
+        // Ignore storage read/parse failures
+      }
+    }
+
+    return current;
   } catch {
     return {};
   }

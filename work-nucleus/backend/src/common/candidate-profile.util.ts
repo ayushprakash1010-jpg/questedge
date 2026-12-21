@@ -382,3 +382,317 @@ export async function healDemoHeadlineRecord<
   }
   return record;
 }
+
+// ── Channel & LinkedIn Attribution Helpers (Zero-Migration Note Tag) ────────
+
+const ATTRIBUTION_MARKER = '[Attribution]';
+const MAX_CANDIDATE_NOTES_CHARS = 4000;
+
+export interface ApplicationAttributionInput {
+  source?: string | null;
+  medium?: string | null;
+  campaign?: string | null;
+  linkedinUrl?: string | null;
+}
+
+export interface ParsedApplicationAttribution {
+  utmSource: string | null;
+  channelLabel: string | null;
+  utmMedium: string | null;
+  utmCampaign: string | null;
+  linkedinUrl: string | null;
+}
+
+const KNOWN_CHANNEL_LABELS: Record<string, string> = {
+  linkedin: 'LinkedIn',
+  linkedin_easy_apply: 'LinkedIn Easy Apply',
+  linkedin_dm: 'LinkedIn DM',
+  whatsapp: 'WhatsApp',
+  x: 'X',
+  twitter: 'X',
+  email: 'Email',
+  qr_code: 'QR Code',
+  social_post: 'Social Post',
+  device_share: 'Share Sheet',
+  questedge: 'Direct Link',
+  direct: 'Direct',
+  job_board: 'Job Board',
+  referral: 'Referral',
+  agency: 'Agency',
+  internal: 'Internal',
+};
+
+/**
+ * Sanitizes UTM/source tokens into safe, bounded, single-line lowercase keys
+ * immune to note-tag delimiter injection.
+ */
+export function sanitizeUtmValue(raw: unknown, maxLength = 64): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\r\n\t|]+/g, ' ')
+    .replace(/[^a-z0-9._\-\s]/g, '')
+    .replace(/\s+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, maxLength);
+  return cleaned || null;
+}
+
+/**
+ * Formats a sanitized channel/UTM key for human display in Kanban & exports.
+ */
+export function formatChannelLabel(raw: string | null | undefined): string | null {
+  const key = sanitizeUtmValue(raw);
+  if (!key) return null;
+  if (KNOWN_CHANNEL_LABELS[key]) return KNOWN_CHANNEL_LABELS[key];
+  return key
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+/**
+ * Maps a sanitized channel key to the closest existing Prisma CandidateSource enum value.
+ * Never maps public/UTM input to REFERRAL (reserved strictly for verified scout referrals).
+ */
+export function mapUtmToCandidateSource(
+  raw: string | null | undefined,
+): 'DIRECT' | 'JOB_BOARD' {
+  const key = sanitizeUtmValue(raw);
+  if (key === 'direct') return 'DIRECT';
+  return 'JOB_BOARD';
+}
+
+/**
+ * Validates and normalizes an optional LinkedIn profile URL.
+ * Enforces https, linkedin.com (or subdomains), no credentials/port, and /in/ or /pub/ profile path.
+ */
+export function sanitizeLinkedinUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  let trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 300) return null;
+  if (/[\r\n|]/.test(trimmed)) return null;
+
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+    if (/^(?:[a-z]{2,3}\.)?(?:www\.)?linkedin\.com\/[^\s]+$/i.test(trimmed)) {
+      trimmed = `https://${trimmed}`;
+    } else {
+      return null;
+    }
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
+    if (parsed.username || parsed.password || parsed.port) {
+      return null;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'linkedin.com' && !host.endsWith('.linkedin.com')) {
+      return null;
+    }
+    if (!/^\/(?:in|pub)\/[^/\s]+/i.test(parsed.pathname)) {
+      return null;
+    }
+    parsed.protocol = 'https:';
+    const normalized = parsed.toString();
+    return normalized.length <= 300 ? normalized : null;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeAttributionScopeId(scopeId?: string | null): string | null {
+  if (typeof scopeId !== 'string') return null;
+  const cleaned = scopeId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  return cleaned || null;
+}
+
+function getAttributionMarkerForScope(scopeId?: string | null): string {
+  const safeScope = sanitizeAttributionScopeId(scopeId);
+  return safeScope ? `[Attribution:${safeScope}]` : ATTRIBUTION_MARKER;
+}
+
+function parseAttributionLine(
+  line: string,
+  marker: string,
+): ParsedApplicationAttribution {
+  const body = line.slice(marker.length).trim();
+  const parts = body.split('|').map((p) => p.trim());
+  let utmSource: string | null = null;
+  let utmMedium: string | null = null;
+  let utmCampaign: string | null = null;
+  let linkedinUrl: string | null = null;
+
+  for (const part of parts) {
+    const idx = part.indexOf(':');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim().toLowerCase();
+    const val = part.slice(idx + 1).trim();
+    if (key === 'source') utmSource = sanitizeUtmValue(val, 64);
+    else if (key === 'medium') utmMedium = sanitizeUtmValue(val, 64);
+    else if (key === 'campaign') utmCampaign = sanitizeUtmValue(val, 100);
+    else if (key === 'linkedin') linkedinUrl = sanitizeLinkedinUrl(val);
+  }
+
+  return {
+    utmSource,
+    channelLabel: formatChannelLabel(utmSource),
+    utmMedium,
+    utmCampaign,
+    linkedinUrl,
+  };
+}
+
+/**
+ * Extracts structured UTM/channel attribution and validated LinkedIn URL from Candidate.notes.
+ * Prefers the per-mandate marker `[Attribution:<mandateId>]` and falls back to legacy `[Attribution]`.
+ */
+export function extractApplicationAttribution(
+  notes: string | null | undefined,
+  mandateId?: string | null,
+): ParsedApplicationAttribution {
+  const empty: ParsedApplicationAttribution = {
+    utmSource: null,
+    channelLabel: null,
+    utmMedium: null,
+    utmCampaign: null,
+    linkedinUrl: null,
+  };
+  if (typeof notes !== 'string' || !notes) {
+    return empty;
+  }
+
+  const lines = notes.split(/\r?\n/);
+  const scopedMarker = mandateId ? getAttributionMarkerForScope(mandateId) : null;
+  if (scopedMarker && scopedMarker !== ATTRIBUTION_MARKER) {
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith(`${scopedMarker} `)) {
+        return parseAttributionLine(trimmed, scopedMarker);
+      }
+    }
+  }
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith(`${ATTRIBUTION_MARKER} `)) {
+      return parseAttributionLine(trimmed, ATTRIBUTION_MARKER);
+    }
+  }
+
+  return empty;
+}
+
+/**
+ * Non-destructively appends structured UTM/LinkedIn attribution (scoped per mandate ID
+ * when supplied) and an optional manual HR note into Candidate.notes.
+ * Never truncates existing HR notes or rewrites line endings when nothing changes.
+ */
+export function appendApplicationAttributionNote(
+  existingNotes: string | null | undefined,
+  attribution: ApplicationAttributionInput,
+  extraNote?: string | null,
+  options?: { mandateId?: string | null },
+): string | null {
+  const incomingSource = sanitizeUtmValue(attribution.source, 64);
+  const incomingMedium = sanitizeUtmValue(attribution.medium, 64);
+  const incomingCampaign = sanitizeUtmValue(attribution.campaign, 100);
+  const incomingLinkedin = sanitizeLinkedinUrl(attribution.linkedinUrl);
+
+  const safeExtra =
+    typeof extraNote === 'string'
+      ? extraNote
+          .replace(/\[Attribution(?::[^\]]*)?\]/gi, 'Attribution')
+          .trim()
+          .slice(0, 2000)
+      : '';
+
+  const marker = getAttributionMarkerForScope(options?.mandateId);
+  const hasExistingText = typeof existingNotes === 'string' && existingNotes.length > 0;
+  const baseText = hasExistingText ? existingNotes : '';
+  const lineEnding = baseText.includes('\r\n') ? '\r\n' : '\n';
+  const baseLines = baseText.length > 0 ? baseText.split(/\r?\n/) : [];
+  const normalizedExistingLines = new Set(
+    baseLines.map((line) => line.trim().toLowerCase()).filter(Boolean),
+  );
+
+  const existingAttrIdx = baseLines.findIndex((line) =>
+    line.trim().startsWith(`${marker} `),
+  );
+
+  const additions: string[] = [];
+  let updatedLines: string[] | null = null;
+
+  const hasIncomingAttribution = Boolean(
+    incomingSource || incomingMedium || incomingCampaign || incomingLinkedin,
+  );
+  if (hasIncomingAttribution) {
+    if (existingAttrIdx < 0) {
+      const segments: string[] = [];
+      if (incomingSource) segments.push(`Source: ${incomingSource}`);
+      if (incomingMedium) segments.push(`Medium: ${incomingMedium}`);
+      if (incomingCampaign) segments.push(`Campaign: ${incomingCampaign}`);
+      if (incomingLinkedin) segments.push(`LinkedIn: ${incomingLinkedin}`);
+      if (segments.length > 0) {
+        additions.push(`${marker} ${segments.join(' | ')}`);
+      }
+    } else {
+      // Keep the mandate's original channel intact; only backfill missing LinkedIn URL on the same scope
+      const existingParsed = parseAttributionLine(
+        baseLines[existingAttrIdx].trim(),
+        marker,
+      );
+      if (!existingParsed.linkedinUrl && incomingLinkedin) {
+        const segments: string[] = [];
+        if (existingParsed.utmSource) segments.push(`Source: ${existingParsed.utmSource}`);
+        if (existingParsed.utmMedium) segments.push(`Medium: ${existingParsed.utmMedium}`);
+        if (existingParsed.utmCampaign) segments.push(`Campaign: ${existingParsed.utmCampaign}`);
+        segments.push(`LinkedIn: ${incomingLinkedin}`);
+        const replacementLine = `${marker} ${segments.join(' | ')}`;
+        updatedLines = [...baseLines];
+        updatedLines[existingAttrIdx] = replacementLine;
+      }
+    }
+  }
+
+  if (safeExtra) {
+    const extraLines = safeExtra
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const missingExtraLines = extraLines.filter(
+      (l) => !normalizedExistingLines.has(l.toLowerCase()),
+    );
+    if (missingExtraLines.length > 0) {
+      additions.push(missingExtraLines.join(lineEnding));
+    }
+  }
+
+  if (!updatedLines && additions.length === 0) {
+    return existingNotes ?? null;
+  }
+
+  let candidateText = updatedLines ? updatedLines.join(lineEnding) : baseText;
+  if (updatedLines && candidateText.length > MAX_CANDIDATE_NOTES_CHARS) {
+    // Do not modify or truncate an already-oversized note
+    candidateText = baseText;
+  }
+
+  let changed = updatedLines !== null && candidateText !== baseText;
+  for (const chunk of additions) {
+    const nextText = candidateText.trim().length > 0
+      ? `${candidateText}${lineEnding}${chunk}`
+      : chunk;
+    if (nextText.length <= MAX_CANDIDATE_NOTES_CHARS) {
+      candidateText = nextText;
+      changed = true;
+    }
+  }
+
+  return changed ? candidateText : existingNotes ?? null;
+}
