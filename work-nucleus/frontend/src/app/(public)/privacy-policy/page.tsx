@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | QuestEdge",
+  title: "Privacy Policy",
 };
 
 export default function PrivacyPolicyPage() {

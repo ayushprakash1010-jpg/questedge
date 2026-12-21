@@ -36,6 +36,7 @@ const jetbrainsMono = localFont({
   style: "normal",
   variable: "--font-mono",
   display: "swap",
+  preload: false,
   adjustFontFallback: false,
   fallback: [
     "ui-monospace",

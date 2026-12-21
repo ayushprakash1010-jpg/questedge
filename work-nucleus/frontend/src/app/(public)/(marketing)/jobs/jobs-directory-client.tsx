@@ -62,7 +62,7 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
-      className="group spring-lift flex flex-col rounded-2xl border border-[var(--qe-border-subtle)] bg-white p-6 shadow-sm transition-all hover:border-[var(--qe-brand-accent)] hover:shadow-[0_16px_32px_-16px_rgba(5,150,105,0.18)]"
+      className="group spring-lift min-w-0 flex flex-col rounded-2xl border border-[var(--qe-border-subtle)] bg-white p-6 shadow-sm transition-all hover:border-[var(--qe-brand-accent)] hover:shadow-[0_16px_32px_-16px_rgba(5,150,105,0.18)]"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
@@ -82,9 +82,12 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
       </div>
 
       {/* Meta row */}
-      <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-500">
+      <div className="mt-4 flex min-w-0 flex-wrap gap-3 text-xs text-slate-500">
         {mandate.location && (
-          <span className="flex min-w-0 items-center gap-1" title={normalizeLocation(mandate.location)}>
+          <span
+            className="flex min-w-0 max-w-full items-center gap-1"
+            title={normalizeLocation(mandate.location)}
+          >
             <MapPin className="h-3 w-3 shrink-0" />
             <span className="truncate">{normalizeLocation(mandate.location)}</span>
           </span>
@@ -214,7 +217,7 @@ export function JobsDirectoryClient({
   const [page, setPage] = useState(initialPage);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const skipInitialFetchRef = useRef(Boolean(initialResult));
+  const lastFetchedKeyRef = useRef<string | null>(initialResult ? initialKey : null);
 
   // URL → state: only when query string changes from outside (links, back/forward).
   const searchParamsString = searchParams.toString();
@@ -264,7 +267,18 @@ export function JobsDirectoryClient({
     return () => clearTimeout(timer);
   }, [search, debouncedSearch]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
+    const requestKey = buildJobsFilterKey({
+      page,
+      q: debouncedSearch,
+      location,
+      workModel,
+      department: domain,
+      minReward,
+    });
+    if (!force && lastFetchedKeyRef.current === requestKey) return;
+    lastFetchedKeyRef.current = requestKey;
+
     setLoading(true);
     setError(null);
     try {
@@ -278,32 +292,24 @@ export function JobsDirectoryClient({
         ...(minReward && { minReward }),
       };
       const result = await publicDiscoverMandates(filters);
+      if (lastFetchedKeyRef.current !== requestKey) return;
       setMandates(result.data);
       setTotal(result.meta.total);
       setTotalPages(result.meta.totalPages);
     } catch {
+      if (lastFetchedKeyRef.current !== requestKey) return;
+      lastFetchedKeyRef.current = null;
       setError("Unable to load open roles right now. Please try again.");
     } finally {
-      setLoading(false);
+      if (lastFetchedKeyRef.current === requestKey || lastFetchedKeyRef.current === null) {
+        setLoading(false);
+      }
     }
   }, [page, debouncedSearch, location, workModel, domain, minReward]);
 
   useEffect(() => {
-    const currentKey = buildJobsFilterKey({
-      page,
-      q: debouncedSearch,
-      location,
-      workModel,
-      department: domain,
-      minReward,
-    });
-    if (skipInitialFetchRef.current && currentKey === initialKey) {
-      skipInitialFetchRef.current = false;
-      return;
-    }
-    skipInitialFetchRef.current = false;
     load();
-  }, [load, page, debouncedSearch, location, workModel, domain, minReward, initialKey]);
+  }, [load]);
 
   const resetFilters = () => {
     setSearch("");
@@ -576,7 +582,7 @@ export function JobsDirectoryClient({
                 <p className="text-sm font-medium text-red-700">{error}</p>
                 <button
                   type="button"
-                  onClick={load}
+                  onClick={() => load(true)}
                   className="mt-4 inline-flex items-center justify-center rounded-lg border border-[var(--qe-border-strong)] bg-white px-4 py-2 text-xs font-semibold text-[var(--qe-text-primary)] transition-colors hover:bg-[var(--qe-bg-surface)]"
                 >
                   Try again
@@ -584,7 +590,7 @@ export function JobsDirectoryClient({
               </div>
             ) : (
               <>
-                <motion.div layout className="grid gap-5 md:grid-cols-2">
+                <motion.div layout className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   <AnimatePresence mode="popLayout">
                     {mandates.length === 0 ? (
                       <EmptyState onReset={resetFilters} />
