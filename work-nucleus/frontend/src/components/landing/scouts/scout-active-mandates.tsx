@@ -88,8 +88,9 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
 
   return (
     <section
+      id="mandates"
       aria-labelledby="active-mandates-heading"
-      className="border-t border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] py-16 lg:py-[96px]"
+      className="scroll-mt-20 border-t border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] py-16 lg:py-[96px]"
     >
       <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-5 sm:px-8 xl:px-0">
         {/* Header */}
@@ -206,7 +207,11 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
                 </div>
 
                 <a
-                  href="/auth/login?returnTo=/recruiter/discover"
+                  href={
+                    mandate.isLive
+                      ? `/auth/login?returnTo=${encodeURIComponent(`/recruiter/mandates/${mandate.id}`)}`
+                      : "/auth/login?returnTo=/recruiter/discover"
+                  }
                   className="inline-flex h-[46px] items-center justify-center rounded-[8px] bg-[var(--qe-bg-inverse)] text-[15px] font-semibold leading-5 text-[var(--qe-text-inverse)] transition-opacity hover:opacity-90"
                 >
                   Refer candidate

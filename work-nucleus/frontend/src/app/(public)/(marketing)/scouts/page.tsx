@@ -126,7 +126,7 @@ export default async function ScoutsLandingPage() {
         }}
         secondaryCta={{
           label: "Explore opportunities",
-          href: "#referrals",
+          href: "#mandates",
         }}
         journeyLabel="Your journey as a Talent Scout"
         steps={SCOUT_STEPS}
