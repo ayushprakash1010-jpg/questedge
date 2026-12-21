@@ -3,6 +3,7 @@ import { ArrowRight, MapPin } from "lucide-react";
 import { getMandateSharePath, type Mandate } from "@/lib/marketplace-api";
 import {
   formatCompensationRange,
+  formatLocationLine,
   previewGridClass,
 } from "@/components/landing/shared/public-mandates";
 import { RoleSearchBar } from "@/components/landing/shared/role-search-bar";
@@ -70,7 +71,6 @@ export function FeaturedOpportunities({
           m.compensationMax,
           m.currency,
         );
-        const locParts = [m.location, m.workModel].filter(Boolean);
         return {
           id: m.id,
           sourceLabel: m.organization?.name || m.department || "Company mandate",
@@ -78,7 +78,7 @@ export function FeaturedOpportunities({
           highlighted: false,
           hasCompensation: Boolean(comp),
           title: m.title,
-          locationLine: locParts.length > 0 ? locParts.join(" · ") : "Location flexible",
+          locationLine: formatLocationLine(m.location, m.workModel),
           compensation: comp || "Compensation shared on role",
           href: getMandateSharePath(m),
         };
@@ -158,9 +158,11 @@ export function FeaturedOpportunities({
                   >
                     {role.title}
                   </h3>
-                  <div className="flex items-center gap-2 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]">
+                  <div className="flex min-w-0 items-center gap-2 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]">
                     <MapPin className="h-4 w-4 shrink-0 text-[var(--qe-text-muted)]" aria-hidden="true" />
-                    <span>{role.locationLine}</span>
+                    <span className="truncate" title={role.locationLine}>
+                      {role.locationLine}
+                    </span>
                   </div>
                 </div>
               </div>
