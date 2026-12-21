@@ -30,7 +30,7 @@ const SCOUT_JOBS: ScoutJob[] = [
     brief: "Design a mobile checkout and test prototypes with shoppers.",
     contacts: [
       {
-        name: "Arjun Rao",
+        name: "Ayush Rao",
         skill: "Mobile app designer",
         reason:
           "I remember how you simplified checkout on our last project. Studio Kite is looking for that same skill.",
