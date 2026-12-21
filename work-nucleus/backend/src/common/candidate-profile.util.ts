@@ -696,3 +696,35 @@ export function appendApplicationAttributionNote(
 
   return changed ? candidateText : existingNotes ?? null;
 }
+
+/**
+ * Ensures PATCH updates to Candidate.notes never wipe out existing `[Attribution...]` lines.
+ */
+export function mergeNotesPreservingAttribution(
+  existingNotes: string | null | undefined,
+  incomingNotes: string | null | undefined,
+): string | null {
+  const existingLines =
+    typeof existingNotes === 'string' && existingNotes.length > 0
+      ? existingNotes.split(/\r?\n/)
+      : [];
+  const attributionLines = existingLines.filter((line) =>
+    /^\[Attribution(?::[a-zA-Z0-9_-]{1,64})?\]\s/.test(line.trim()),
+  );
+
+  const incomingCleanLines =
+    typeof incomingNotes === 'string'
+      ? incomingNotes
+          .split(/\r?\n/)
+          .map((line) =>
+            line.replace(/\[Attribution(?::[^\]]*)?\]/gi, 'Attribution').trimEnd(),
+          )
+          .filter((line) => line.trim().length > 0)
+      : [];
+
+  const combinedLines = [...attributionLines, ...incomingCleanLines];
+  if (combinedLines.length === 0) {
+    return null;
+  }
+  return combinedLines.join('\n').slice(0, MAX_CANDIDATE_NOTES_CHARS);
+}

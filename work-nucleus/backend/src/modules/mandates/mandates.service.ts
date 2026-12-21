@@ -455,10 +455,24 @@ export class MandatesService {
       );
     }
 
+    const shouldRefreshDraftSlug =
+      mandate.status === 'DRAFT' &&
+      typeof dto.title === 'string' &&
+      dto.title.trim().length > 0 &&
+      dto.title.trim() !== (mandate.title || '').trim();
+
     return this.prisma.mandate.update({
       where: { id },
       data: {
         ...dto,
+        ...(shouldRefreshDraftSlug
+          ? {
+              publicSlug: this.buildMandatePublicSlug(
+                dto.title!.trim(),
+                mandate.id.slice(0, 8),
+              ),
+            }
+          : {}),
         compensationMin: dto.compensationMin ?? undefined,
         compensationMax: dto.compensationMax ?? undefined,
         referralRewardAmount: dto.referralRewardAmount ?? undefined,

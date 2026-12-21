@@ -1028,4 +1028,49 @@ describe('MandatesService', () => {
       'a-li',
     ]);
   });
+
+  it('refreshes publicSlug when renaming a DRAFT mandate but leaves ACTIVE slugs frozen', async () => {
+    const prisma = (service as any).prisma;
+    prisma.mandate.findFirst = jest
+      .fn()
+      .mockResolvedValueOnce({
+        id: '12345678-0000-4000-8000-000000000001',
+        orgId: 'org-1',
+        status: 'DRAFT',
+        title: 'Extract the mandate details',
+        publicSlug: 'extract-the-mandate-details-12345678',
+        compensationMin: null,
+        compensationMax: null,
+        referralRewardType: 'FIXED',
+        referralRewardAmount: null,
+      })
+      .mockResolvedValueOnce({
+        id: '87654321-0000-4000-8000-000000000002',
+        orgId: 'org-1',
+        status: 'ACTIVE',
+        title: 'AI Engineer',
+        publicSlug: 'ai-engineer-87654321',
+        compensationMin: null,
+        compensationMax: null,
+        referralRewardType: 'FIXED',
+        referralRewardAmount: null,
+      });
+    prisma.mandate.update = jest.fn().mockImplementation(async ({ data }: any) => data);
+
+    await service.update('org-1', '12345678-0000-4000-8000-000000000001', {
+      title: 'Senior Full Stack Engineer',
+    });
+    expect(prisma.mandate.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          publicSlug: 'senior-full-stack-engineer-12345678',
+        }),
+      }),
+    );
+
+    await service.update('org-1', '87654321-0000-4000-8000-000000000002', {
+      title: 'Senior AI Engineer',
+    });
+    expect(prisma.mandate.update.mock.calls[1][0].data.publicSlug).toBeUndefined();
+  });
 });

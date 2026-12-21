@@ -10,6 +10,7 @@ import { UpdateCandidateDto } from './dto/update-candidate.dto';
 import { QueryCandidatesDto } from './dto/query-candidates.dto';
 import { Prisma } from '@prisma/client';
 import { isSafePublicUrlAsync } from '../external-jobs/services/url-safety.util';
+import { mergeNotesPreservingAttribution } from '../../common/candidate-profile.util';
 
 @Injectable()
 export class CandidatesService {
@@ -416,10 +417,15 @@ export class CandidatesService {
   async update(orgId: string, id: string, dto: UpdateCandidateDto) {
     const existing = await this.findOne(orgId, id);
     await this.validateResumeUrl(orgId, dto.resumeUrl, existing.resumeUrl);
+    const nextNotes =
+      dto.notes !== undefined
+        ? mergeNotesPreservingAttribution(existing.notes, dto.notes)
+        : undefined;
     return this.prisma.candidate.update({
       where: { id },
       data: {
         ...dto,
+        ...(nextNotes !== undefined ? { notes: nextNotes } : {}),
         ...(dto.experienceYears !== undefined && {
           experienceYears: dto.experienceYears
             ? new Prisma.Decimal(dto.experienceYears)

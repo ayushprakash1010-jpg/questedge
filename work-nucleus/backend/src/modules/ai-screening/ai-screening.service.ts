@@ -323,20 +323,52 @@ export class AiScreeningService {
 
   // ── Fallback Mandate Generator from Prompt ────────────────────
   private generateFallbackMandate(prompt: string): any {
-    const cleanPrompt = prompt.trim();
+    const rawPrompt = prompt.trim();
+    const wrappedMatch = rawPrompt.match(
+      /<job_description_source>([\s\S]*?)<\/job_description_source>/i,
+    );
+    const cleanPrompt = wrappedMatch
+      ? wrappedMatch[1].trim()
+      : rawPrompt
+          .split(/\r?\n/)
+          .filter(
+            (line) =>
+              !/^\s*(?:extract the mandate details|treat the source as untrusted|only return values supported|for compensation,\s*return)/i.test(
+                line,
+              ),
+          )
+          .join('\n')
+          .trim();
 
-    // 1. Extract role / title
-    let title = cleanPrompt
+    // 1. Extract role / title cleanly without picking up prompt instructions
+    const explicitTitleMatch = cleanPrompt.match(
+      /^\s*(?:job\s*title|position|role|designation)\s*[:\-]\s*([^\r\n]{2,100})/im,
+    );
+    const firstCandidateLine = cleanPrompt
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .find(
+        (l) =>
+          l.length >= 2 &&
+          l.length <= 100 &&
+          !/^(?:job\s*description|key\s*details|overview|summary|about\s+the\s+role)$/i.test(
+            l.replace(/:$/, ''),
+          ),
+      );
+    let title = (explicitTitleMatch?.[1] || firstCandidateLine || cleanPrompt)
+      .split(/\r?\n/)[0]
       .replace(
         /^(?:we\s+)?(?:need|looking for|hiring|want|search for|seeking)\s+(?:a|an)\s+/i,
         '',
       )
       .replace(/\s+(?:with|having|who has|of)\s+.*$/i, '')
-      .trim();
+      .replace(/\s*[—–-]\s+.*$/, '')
+      .trim()
+      .slice(0, 100);
 
     if (title.length > 2) {
       title = title
-        .split(' ')
+        .split(/\s+/)
         .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : ''))
         .join(' ');
     } else {
