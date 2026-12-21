@@ -34,6 +34,24 @@ export function formatLocationLine(
   return parts.length > 0 ? parts.join(" · ") : "Location flexible";
 }
 
+export function buildJobsFilterKey(filters: {
+  page: number;
+  q: string;
+  location: string;
+  workModel: string;
+  department: string;
+  minReward?: number;
+}): string {
+  return JSON.stringify([
+    filters.page,
+    filters.q,
+    filters.location,
+    filters.workModel,
+    filters.department,
+    filters.minReward ?? "",
+  ]);
+}
+
 export function previewGridClass(count: number): string {
   if (count <= 1) return "grid gap-6 md:max-w-[392px]";
   if (count === 2) return "grid gap-6 md:grid-cols-2";
