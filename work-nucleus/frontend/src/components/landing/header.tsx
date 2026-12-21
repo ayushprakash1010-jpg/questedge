@@ -7,7 +7,7 @@ import { Menu, X } from "lucide-react";
 import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 
 const NAV_LINKS = [
-  { label: "Candidates", href: "/" },
+  { label: "Candidates", href: "/for-candidates" },
   { label: "Companies", href: "/companies" },
   { label: "Talent Scouts", href: "/scouts" },
   { label: "Jobs", href: "/jobs" },
@@ -17,7 +17,7 @@ function getContextualActions(pathname: string) {
   if (pathname.startsWith("/companies")) {
     return {
       signInHref: "/auth/login?returnTo=/dashboard",
-      ctaLabel: "Post a role",
+      ctaLabel: "Start hiring",
       ctaHref: "/auth/login?returnTo=/dashboard",
     };
   }
@@ -26,6 +26,13 @@ function getContextualActions(pathname: string) {
       signInHref: "/auth/login?returnTo=/recruiter/discover",
       ctaLabel: "Start referring",
       ctaHref: "/auth/login?returnTo=/recruiter/discover",
+    };
+  }
+  if (pathname.startsWith("/for-candidates")) {
+    return {
+      signInHref: "/auth/login?returnTo=/candidate/dashboard",
+      ctaLabel: "Create profile",
+      ctaHref: "/auth/login?returnTo=/candidate/dashboard",
     };
   }
   if (pathname === "/") {

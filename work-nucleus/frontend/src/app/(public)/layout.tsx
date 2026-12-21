@@ -1,13 +1,5 @@
-import { IBM_Plex_Sans } from "next/font/google";
 import { LandingHeader } from "@/components/landing/header";
 import { LandingFooter } from "@/components/landing/footer";
-
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-ibm-plex",
-  display: "swap",
-});
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -43,7 +35,7 @@ export default function PublicLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`${ibmPlexSans.variable} flex min-h-screen flex-col`}>
+    <div className="flex min-h-screen flex-col">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

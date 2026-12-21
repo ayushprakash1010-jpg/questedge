@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
 import { formatMandateRewardLabel, type Mandate } from "@/lib/marketplace-api";
-import { previewGridClass } from "@/components/landing/shared/public-mandates";
+import {
+  formatLocationLine,
+  previewGridClass,
+} from "@/components/landing/shared/public-mandates";
 
 interface PreviewMandate {
   id: string;
@@ -58,13 +61,12 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
           m.currency,
         );
         const isPct = m.referralRewardType === "PERCENTAGE";
-        const locParts = [m.location, m.workModel].filter(Boolean);
         return {
           id: m.id,
           domain: m.department || m.organization?.industry || "Role",
           isLive: true,
           title: m.title,
-          locationLine: locParts.length > 0 ? locParts.join(" · ") : "Location flexible",
+          locationLine: formatLocationLine(m.location, m.workModel),
           rewardValue: isPct && m.referralRewardAmount
             ? `${Number(m.referralRewardAmount)}%`
             : rewardLabel || "See mandate",
@@ -145,9 +147,11 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
                   >
                     {mandate.title}
                   </h3>
-                  <div className="flex items-center gap-2 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]">
+                  <div className="flex min-w-0 items-center gap-2 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]">
                     <MapPin className="h-4 w-4 shrink-0 text-[var(--qe-text-muted)]" aria-hidden="true" />
-                    <span>{mandate.locationLine}</span>
+                    <span className="truncate" title={mandate.locationLine}>
+                      {mandate.locationLine}
+                    </span>
                   </div>
                 </div>
               </div>

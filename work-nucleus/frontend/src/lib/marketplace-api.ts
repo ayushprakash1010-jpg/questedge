@@ -422,15 +422,19 @@ export async function publicDiscoverMandates(filters?: MandateFilters): Promise<
       if (v !== undefined && v !== '') params.set(k, String(v));
     });
   }
-  // Public endpoint — no token required
-  const base =
-    process.env.NEXT_PUBLIC_API_URL ||
-    (process.env.NODE_ENV === "production"
-      ? "https://questedge.onrender.com"
-      : "http://localhost:3000");
-  const res = await fetch(`${base}/api/v1/mandates/public?${params.toString()}`, {
-    cache: 'no-store',
-  });
+  // Public endpoint — use same-origin proxy in the browser so Vercel preview
+  // deployments work cleanly without widening backend CORS origins.
+  const qs = params.toString();
+  const url =
+    typeof window !== "undefined"
+      ? `/api/public/jobs${qs ? `?${qs}` : ""}`
+      : `${
+          process.env.NEXT_PUBLIC_API_URL ||
+          (process.env.NODE_ENV === "production"
+            ? "https://questedge.onrender.com"
+            : "http://localhost:3000")
+        }/api/v1/mandates/public${qs ? `?${qs}` : ""}`;
+  const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error('Failed to load mandates');
   return res.json();
 }

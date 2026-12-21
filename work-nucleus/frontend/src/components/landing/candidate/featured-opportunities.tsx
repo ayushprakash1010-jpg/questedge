@@ -3,8 +3,10 @@ import { ArrowRight, MapPin } from "lucide-react";
 import { getMandateSharePath, type Mandate } from "@/lib/marketplace-api";
 import {
   formatCompensationRange,
+  formatLocationLine,
   previewGridClass,
 } from "@/components/landing/shared/public-mandates";
+import { RoleSearchBar } from "@/components/landing/shared/role-search-bar";
 
 interface PreviewRole {
   id: string;
@@ -51,7 +53,15 @@ const EXAMPLE_ROLES: PreviewRole[] = [
   },
 ];
 
-export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[] }) {
+export function FeaturedOpportunities({
+  liveMandates,
+  id = "jobs",
+  showSearch = false,
+}: {
+  liveMandates: Mandate[];
+  id?: string;
+  showSearch?: boolean;
+}) {
   const hasLiveRoles = liveMandates.length > 0;
 
   const roles: PreviewRole[] = hasLiveRoles
@@ -61,7 +71,6 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
           m.compensationMax,
           m.currency,
         );
-        const locParts = [m.location, m.workModel].filter(Boolean);
         return {
           id: m.id,
           sourceLabel: m.organization?.name || m.department || "Company mandate",
@@ -69,7 +78,7 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
           highlighted: false,
           hasCompensation: Boolean(comp),
           title: m.title,
-          locationLine: locParts.length > 0 ? locParts.join(" · ") : "Location flexible",
+          locationLine: formatLocationLine(m.location, m.workModel),
           compensation: comp || "Compensation shared on role",
           href: getMandateSharePath(m),
         };
@@ -78,8 +87,9 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
 
   return (
     <section
+      id={id}
       aria-labelledby="featured-roles-heading"
-      className="bg-[var(--qe-bg-surface)] py-16 lg:py-[96px]"
+      className="scroll-mt-20 bg-[var(--qe-bg-surface)] py-16 lg:py-[96px]"
     >
       <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-5 sm:px-8 xl:px-0">
         {/* Section Header */}
@@ -110,6 +120,8 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
             <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </Link>
         </div>
+
+        {showSearch && <RoleSearchBar />}
 
         <div className={previewGridClass(roles.length)}>
           {roles.map((role) => (
@@ -146,9 +158,11 @@ export function FeaturedOpportunities({ liveMandates }: { liveMandates: Mandate[
                   >
                     {role.title}
                   </h3>
-                  <div className="flex items-center gap-2 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]">
+                  <div className="flex min-w-0 items-center gap-2 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]">
                     <MapPin className="h-4 w-4 shrink-0 text-[var(--qe-text-muted)]" aria-hidden="true" />
-                    <span>{role.locationLine}</span>
+                    <span className="truncate" title={role.locationLine}>
+                      {role.locationLine}
+                    </span>
                   </div>
                 </div>
               </div>

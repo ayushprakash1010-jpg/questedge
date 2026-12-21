@@ -2,7 +2,8 @@ import Link from "next/link";
 import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 
 const PLATFORM_LINKS = [
-  { label: "Candidates", href: "/" },
+  { label: "Home", href: "/" },
+  { label: "Candidates", href: "/for-candidates" },
   { label: "Companies", href: "/companies" },
   { label: "Talent Scouts", href: "/scouts" },
   { label: "Jobs", href: "/jobs" },

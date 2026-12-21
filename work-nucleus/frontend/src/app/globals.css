@@ -626,8 +626,8 @@
   --qe-text-inverse: #ffffff;
   --qe-border-subtle: #e2e8f0;
   --qe-border-strong: #cbd5e1;
-  --qe-brand-primary: #059669;
-  --qe-brand-primary-hover: #047857;
+  --qe-brand-primary: #047857;
+  --qe-brand-primary-hover: #065f46;
   --qe-brand-ink: #047857;
   --qe-brand-primary-subtle: #ecfdf5;
   --qe-border-brand-subtle: #a7f3d0;
@@ -640,7 +640,7 @@
 
   background-color: var(--qe-bg-canvas);
   color: var(--qe-text-primary);
-  font-family: var(--font-ibm-plex, var(--font-sans)), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
