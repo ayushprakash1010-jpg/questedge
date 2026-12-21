@@ -75,12 +75,12 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
           workModel: loc.workModel,
           rewardValue: isPct && m.referralRewardAmount
             ? `${Number(m.referralRewardAmount)}%`
-            : rewardLabel || "See mandate",
+            : rewardLabel || "Shared in mandate details",
           rewardUnit: isPct
             ? "of hired CTC"
             : rewardLabel
               ? "fixed"
-              : "reward terms",
+              : "",
           highlighted: false,
         };
       })
@@ -104,7 +104,7 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
               style={{ fontFamily: "var(--font-display)" }}
             >
               {hasLiveMandates
-                ? mandates.some((m) => m.rewardValue !== "See mandate")
+                ? mandates.some((m) => m.rewardUnit !== "")
                   ? "Open roles, rewards shown upfront"
                   : "Open mandates ready for referrals"
                 : "Reward structures shown upfront"}
@@ -113,7 +113,7 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
 
           <Link
             href="/jobs"
-            className="inline-flex items-center gap-1.5 pb-1 text-[15px] font-semibold leading-5 text-[var(--qe-brand-primary)] transition-colors hover:text-[var(--qe-brand-primary-hover)]"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-[15px] font-semibold leading-5 text-[var(--qe-brand-primary)] transition-colors hover:text-[var(--qe-brand-primary-hover)]"
           >
             <span>Browse all mandates</span>
             <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -182,20 +182,26 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
                   <div className="flex items-baseline gap-2">
                     <span
                       className={
-                        mandate.rewardValue === "See mandate"
-                          ? "text-[20px] font-bold leading-7 tracking-[-0.015em] text-[var(--qe-brand-primary)]"
+                        mandate.rewardUnit === ""
+                          ? "text-[15px] font-medium leading-6 text-[var(--qe-text-secondary)]"
                           : "text-[28px] font-bold leading-9 tracking-[-0.02em] text-[var(--qe-brand-primary)] sm:text-[30px] sm:leading-[38px]"
                       }
-                      style={{
-                        fontFamily: "var(--font-display)",
-                        fontVariantNumeric: "tabular-nums",
-                      }}
+                      style={
+                        mandate.rewardUnit === ""
+                          ? undefined
+                          : {
+                              fontFamily: "var(--font-display)",
+                              fontVariantNumeric: "tabular-nums",
+                            }
+                      }
                     >
                       {mandate.rewardValue}
                     </span>
-                    <span className="text-[14px] leading-5 text-[var(--qe-text-muted)]">
-                      {mandate.rewardUnit}
-                    </span>
+                    {mandate.rewardUnit && (
+                      <span className="text-[14px] leading-5 text-[var(--qe-text-muted)]">
+                        {mandate.rewardUnit}
+                      </span>
+                    )}
                   </div>
                 </div>
 

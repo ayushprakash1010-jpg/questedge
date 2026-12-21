@@ -616,7 +616,7 @@ export function ScoutInteractiveDemos() {
                     setChosenName("");
                     if (listRef.current) listRef.current.scrollTop = 0;
                   }}
-                  className="cursor-pointer rounded-[8px] border border-[#c9d8d1] bg-white px-3.5 py-2 text-[14px] text-[#0f172a]"
+                  className="w-full cursor-pointer rounded-[8px] border border-[#c9d8d1] bg-white px-3.5 py-2 text-[14px] text-[#0f172a] sm:w-auto"
                 >
                   <option value="">All roles</option>
                   {SCOUT_JOBS.map((j) => (

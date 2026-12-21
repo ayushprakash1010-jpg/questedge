@@ -100,7 +100,11 @@ export function CandidateConsentSection() {
 
           <div className="flex flex-col gap-2.5 px-6 pb-6 sm:px-7">
             <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--qe-text-muted)]">
-              Shared only if you approve
+              {consentState === "pending"
+                ? "Shared only if you approve"
+                : consentState === "approved"
+                  ? "Shared for this role"
+                  : "Kept private"}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {SHARE_ITEMS.map((item) => (

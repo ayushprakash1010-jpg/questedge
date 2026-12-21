@@ -36,6 +36,230 @@ import {
 
 type SubmitState = "idle" | "submitting" | "success" | "error" | "conflict";
 
+const JD_HEADING_KEYWORDS = new Set([
+  "about the role",
+  "about us",
+  "about the company",
+  "role overview",
+  "job overview",
+  "overview",
+  "summary",
+  "job summary",
+  "job description",
+  "key responsibilities",
+  "responsibilities",
+  "role responsibilities",
+  "what you will do",
+  "what you'll do",
+  "what you'll work on",
+  "qualifications",
+  "qualifications & skills",
+  "qualifications and skills",
+  "requirements",
+  "required qualifications",
+  "preferred qualifications",
+  "skills & qualifications",
+  "skills and qualifications",
+  "skills",
+  "must have",
+  "must-have",
+  "nice to have",
+  "good to have",
+  "education",
+  "experience",
+  "benefits",
+  "perks",
+  "perks & benefits",
+  "what we offer",
+  "why join us",
+  "compensation",
+  "how to apply",
+]);
+
+const MINOR_TITLE_WORDS = new Set([
+  "and",
+  "or",
+  "of",
+  "the",
+  "in",
+  "for",
+  "to",
+  "with",
+  "on",
+  "at",
+  "by",
+  "a",
+  "an",
+  "&",
+  "/",
+]);
+
+function isSubheadingLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.length > 42 || /[.,;?!:()]/.test(trimmed)) {
+    return false;
+  }
+  const words = trimmed.split(/\s+/);
+  if (words.length < 2 || words.length > 5) return false;
+  return words.every((word, idx) => {
+    if (idx > 0 && MINOR_TITLE_WORDS.has(word.toLowerCase())) return true;
+    return /^[A-Z]/.test(word);
+  });
+}
+
+function isHeadingLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.length > 60) return false;
+  if (trimmed.endsWith(":")) {
+    return /^[A-Za-z][A-Za-z0-9 &/()'’\-]+:$/.test(trimmed);
+  }
+  if (/[.,;?!]$/.test(trimmed)) return false;
+  if (JD_HEADING_KEYWORDS.has(trimmed.toLowerCase())) return true;
+  if (
+    trimmed.length >= 3 &&
+    trimmed.length <= 45 &&
+    /^[A-Z][A-Z0-9 &/\-]+$/.test(trimmed) &&
+    /[A-Z]{2,}/.test(trimmed)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function renderFormattedDescription(text: string): React.ReactNode {
+  const rawLines = text.replace(/\r\n?/g, "\n").split("\n");
+  const blocks: React.ReactNode[] = [];
+  let keyCounter = 0;
+  let i = 0;
+
+  while (i < rawLines.length) {
+    const line = rawLines[i].trim();
+    if (!line) {
+      i += 1;
+      continue;
+    }
+
+    // Bullet list block
+    if (/^[•\-*–—]\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < rawLines.length && /^[•\-*–—]\s+/.test(rawLines[i].trim())) {
+        items.push(rawLines[i].trim().replace(/^[•\-*–—]\s+/, ""));
+        i += 1;
+      }
+      blocks.push(
+        <ul
+          key={`ul-${keyCounter++}`}
+          className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-700 marker:text-emerald-600"
+        >
+          {items.map((item, idx) => (
+            <li key={idx} className="break-words">
+              {item}
+            </li>
+          ))}
+        </ul>,
+      );
+      continue;
+    }
+
+    // Numbered list block
+    if (/^\d+[.)]\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < rawLines.length && /^\d+[.)]\s+/.test(rawLines[i].trim())) {
+        items.push(rawLines[i].trim().replace(/^\d+[.)]\s+/, ""));
+        i += 1;
+      }
+      blocks.push(
+        <ol
+          key={`ol-${keyCounter++}`}
+          className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-slate-700 marker:font-semibold marker:text-slate-500"
+        >
+          {items.map((item, idx) => (
+            <li key={idx} className="break-words">
+              {item}
+            </li>
+          ))}
+        </ol>,
+      );
+      continue;
+    }
+
+    // Standalone heading line
+    if (isHeadingLine(line)) {
+      blocks.push(
+        <h3
+          key={`h-${keyCounter++}`}
+          className="pt-2 text-sm font-bold tracking-[-0.01em] text-slate-900 first:pt-0"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
+          {line.replace(/:$/, "")}
+        </h3>,
+      );
+      i += 1;
+      continue;
+    }
+
+    // Key-value metadata line (e.g. "Position: HR Lead", avoiding URLs)
+    const kvMatch = line.match(/^([A-Z][A-Za-z0-9 &/()'’\-]{1,36}):\s+(.+)$/);
+    if (kvMatch && !/^https?$/i.test(kvMatch[1])) {
+      blocks.push(
+        <p
+          key={`kv-${keyCounter++}`}
+          className="break-words text-sm leading-relaxed text-slate-700"
+        >
+          <span className="font-semibold text-slate-900">{kvMatch[1]}:</span>{" "}
+          {kvMatch[2]}
+        </p>,
+      );
+      i += 1;
+      continue;
+    }
+
+    // Title-Case standalone subheading (e.g. "Recruitment & Onboarding")
+    if (isSubheadingLine(line)) {
+      blocks.push(
+        <h4
+          key={`sh-${keyCounter++}`}
+          className="pt-1 text-[13px] font-semibold text-slate-900 first:pt-0"
+        >
+          {line}
+        </h4>,
+      );
+      i += 1;
+      continue;
+    }
+
+    // Paragraph block (merge consecutive ordinary lines)
+    const paraLines: string[] = [line];
+    i += 1;
+    while (i < rawLines.length) {
+      const next = rawLines[i].trim();
+      if (
+        !next ||
+        /^[•\-*–—]\s+/.test(next) ||
+        /^\d+[.)]\s+/.test(next) ||
+        isHeadingLine(next) ||
+        isSubheadingLine(next)
+      ) {
+        break;
+      }
+      const nextKv = next.match(/^([A-Z][A-Za-z0-9 &/()'’\-]{1,36}):\s+(.+)$/);
+      if (nextKv && !/^https?$/i.test(nextKv[1])) break;
+      paraLines.push(next);
+      i += 1;
+    }
+    blocks.push(
+      <p
+        key={`p-${keyCounter++}`}
+        className="break-words text-sm leading-relaxed text-slate-700"
+      >
+        {paraLines.join(" ")}
+      </p>,
+    );
+  }
+
+  return <div className="space-y-3">{blocks}</div>;
+}
+
 export function PublicJobView({
   initialJob,
 }: {
@@ -224,6 +448,11 @@ export function PublicJobView({
       })
     : null;
 
+  const showDepartment = Boolean(
+    job.department &&
+      job.department.trim().toLowerCase() !== job.title.trim().toLowerCase(),
+  );
+
   const candidateSignInHref = `/auth/login?returnTo=${encodeURIComponent(
     `/candidate/jobs?q=${encodeURIComponent(job.title)}`,
   )}`;
@@ -232,8 +461,8 @@ export function PublicJobView({
   )}`;
 
   return (
-    <div className="min-h-screen bg-[var(--qe-bg-surface)] pb-16">
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="qe-public min-h-screen bg-[var(--qe-bg-surface)] pb-16">
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Top nav bar */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -294,322 +523,343 @@ export function PublicJobView({
           </div>
         )}
 
-        {/* Header card */}
-        <div className="mb-8 rounded-2xl border border-[var(--qe-border-subtle)] bg-white p-6 sm:p-8 shadow-xs">
-          <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
-            <Building2 className="h-4 w-4 text-[var(--qe-brand-primary)]" />
-            <span>{job.organization}</span>
-            {job.department && (
-              <>
-                <span className="text-slate-300">·</span>
-                <span className="text-slate-500">{job.department}</span>
-              </>
-            )}
-          </div>
-
-          <h1
-            className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            {job.title}
-          </h1>
-
-          {/* Meta badges */}
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
-            {job.location && (
-              <Badge variant="outline" className="border-slate-200 bg-slate-50/70 text-slate-700">
-                <MapPin className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
-                {job.location}
-              </Badge>
-            )}
-            {job.workModel && (
-              <Badge variant="outline" className="border-slate-200 bg-slate-50/70 text-slate-700">
-                <Briefcase className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
-                {job.workModel}
-              </Badge>
-            )}
-            {job.employmentType && (
-              <Badge variant="outline" className="border-slate-200 bg-slate-50/70 text-slate-700">
-                {job.employmentType}
-              </Badge>
-            )}
-            {job.requiredExperience && (
-              <Badge variant="outline" className="border-slate-200 bg-slate-50/70 text-slate-700">
-                <Clock className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
-                {job.requiredExperience}
-              </Badge>
-            )}
-            {job.compensationLabel && (
-              <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800">
-                <IndianRupee className="mr-1 h-3 w-3" />
-                {job.compensationLabel}
-              </Badge>
-            )}
-            {job.numberOfOpenings && job.numberOfOpenings > 1 && (
-              <Badge variant="outline" className="border-slate-200 bg-slate-50/70 text-slate-700">
-                <Users className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
-                {job.numberOfOpenings} openings
-              </Badge>
-            )}
-            {formattedDeadline && (
-              <Badge
-                variant="outline"
-                className={
-                  job.isDeadlinePassed
-                    ? "border-red-200 bg-red-50 text-red-700"
-                    : "border-amber-200 bg-amber-50 text-amber-800"
-                }
-              >
-                <Clock className="mr-1.5 h-3.5 w-3.5" />
-                {job.isDeadlinePassed
-                  ? `Closed ${formattedDeadline}`
-                  : `Apply by ${formattedDeadline}`}
-              </Badge>
-            )}
-          </div>
-
-          {job.acceptsReferrals && job.rewardLabel && !job.isClosed && (
-            <div className="mt-5 inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-xs font-semibold text-amber-900">
-              <Award className="h-4 w-4 text-amber-600" />
-              <span>Scout Referral Bounty: {job.rewardLabel} on verified hire</span>
-            </div>
-          )}
-
-          {/* Primary CTAs */}
-          {!job.isClosed && (
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              {job.acceptsDirectApply ? (
-                <Button
-                  size="lg"
-                  onClick={handleApplyClick}
-                  className="bg-[var(--qe-brand-primary)] text-white hover:bg-[var(--qe-brand-primary-hover)]"
-                >
-                  Apply Now (Guest)
-                </Button>
-              ) : (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-600">
-                  Direct applications disabled — accepting talent scout referrals
-                </div>
-              )}
-
-              {job.acceptsReferrals && (
-                <a
-                  href={scoutReferHref}
-                  onClick={() =>
-                    trackAnalyticsEvent("public_job_refer_clicked", {
-                      jobId: job.id,
-                      slug: job.slug,
-                      ...readCurrentUtmParams(),
-                    })
-                  }
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
-                >
-                  <Users className="h-4 w-4 text-emerald-700" />
-                  Refer a Candidate
-                </a>
-              )}
-
-              {job.acceptsDirectApply && (
-                <a
-                  href={candidateSignInHref}
-                  onClick={() =>
-                    trackAnalyticsEvent("public_job_signin_clicked", {
-                      jobId: job.id,
-                      slug: job.slug,
-                      ...readCurrentUtmParams(),
-                    })
-                  }
-                  className="inline-flex h-11 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-slate-600 hover:text-[var(--qe-brand-primary)] transition-colors"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  Or sign in for AI Match
-                </a>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:items-start">
+          {/* Header card */}
+          <div className="min-w-0 rounded-2xl border border-[var(--qe-border-subtle)] bg-white p-6 shadow-xs sm:p-8 lg:col-start-1 lg:row-start-1">
+            <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-600">
+              <Building2 className="h-4 w-4 shrink-0 text-[var(--qe-brand-primary)]" />
+              <span>{job.organization}</span>
+              {showDepartment && (
+                <>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-slate-500">{job.department}</span>
+                </>
               )}
             </div>
-          )}
-        </div>
 
-        {/* Role Description */}
-        {job.kind === "mandate" ? (
-          <>
-            {job.description && (
-              <Card className="mb-6 border-[var(--qe-border-subtle)] bg-white">
-                <CardHeader>
-                  <CardTitle className="text-lg">Role Description</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                    {job.description}
+            <h1
+              className="mt-2 break-words text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl"
+              style={{ fontFamily: "var(--font-display)" }}
+            >
+              {job.title}
+            </h1>
+
+            {/* Meta badges */}
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              {job.location && (
+                <Badge variant="outline" className="border-slate-200 bg-slate-50/70 text-slate-700">
+                  <MapPin className="mr-1.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <span>{job.location}</span>
+                </Badge>
+              )}
+              {job.workModel && (
+                <Badge variant="outline" className="border-slate-200 bg-slate-50/70 text-slate-700">
+                  <Briefcase className="mr-1.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  {job.workModel}
+                </Badge>
+              )}
+              {job.employmentType && (
+                <Badge variant="outline" className="border-slate-200 bg-slate-50/70 text-slate-700">
+                  {job.employmentType}
+                </Badge>
+              )}
+              {job.requiredExperience && (
+                <Badge variant="outline" className="border-slate-200 bg-slate-50/70 text-slate-700">
+                  <Clock className="mr-1.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  {job.requiredExperience}
+                </Badge>
+              )}
+              {job.numberOfOpenings && job.numberOfOpenings > 1 && (
+                <Badge variant="outline" className="border-slate-200 bg-slate-50/70 text-slate-700">
+                  <Users className="mr-1.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  {job.numberOfOpenings} openings
+                </Badge>
+              )}
+              {formattedDeadline && (
+                <Badge
+                  variant="outline"
+                  className={
+                    job.isDeadlinePassed
+                      ? "border-red-200 bg-red-50 text-red-700"
+                      : "border-amber-200 bg-amber-50 text-amber-800"
+                  }
+                >
+                  <Clock className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                  {job.isDeadlinePassed
+                    ? `Closed ${formattedDeadline}`
+                    : `Apply by ${formattedDeadline}`}
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          {/* Sticky Right Action & Summary Rail (immediately after header on mobile) */}
+          <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            {(!job.isClosed || job.compensationLabel || (job.acceptsReferrals && job.rewardLabel)) && (
+              <div className="rounded-2xl border border-[var(--qe-border-subtle)] bg-white p-6 shadow-xs space-y-4">
+                {job.compensationLabel && (
+                  <div className="flex items-start justify-between gap-3 border-b border-[var(--qe-border-subtle)] pb-4">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                        Compensation
+                      </p>
+                      <p
+                        className="mt-1 inline-flex items-center gap-1 text-lg font-bold text-slate-900"
+                        style={{
+                          fontFamily: "var(--font-display)",
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        <IndianRupee className="h-4 w-4 text-[var(--qe-brand-primary)]" />
+                        <span>{job.compensationLabel}</span>
+                      </p>
+                    </div>
                   </div>
-                </CardContent>
-              </Card>
-            )}
+                )}
 
-            {(job.mandatorySkills.length > 0 ||
-              job.preferredSkills.length > 0 ||
-              job.educationRequirement) && (
-              <Card className="mb-6 border-[var(--qe-border-subtle)] bg-white">
-                <CardHeader>
-                  <CardTitle className="text-lg">Skills &amp; Qualifications</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-5">
-                  {job.mandatorySkills.length > 0 && (
-                    <div>
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Required Skills
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {job.mandatorySkills.map((skill) => (
-                          <Badge
-                            key={skill}
-                            variant="outline"
-                            className="border-emerald-200 bg-emerald-50/70 text-emerald-800"
-                          >
-                            {skill}
-                          </Badge>
-                        ))}
+                {job.acceptsReferrals && job.rewardLabel && !job.isClosed && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+                    <Award className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span>Scout Referral Bounty: {job.rewardLabel} on verified hire</span>
+                  </div>
+                )}
+
+                {!job.isClosed && (
+                  <div className="flex flex-col gap-2.5">
+                    {job.acceptsDirectApply ? (
+                      <Button
+                        size="lg"
+                        onClick={handleApplyClick}
+                        className="w-full bg-[var(--qe-brand-primary)] text-white hover:bg-[var(--qe-brand-primary-hover)]"
+                      >
+                        Apply directly
+                      </Button>
+                    ) : (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-600">
+                        Direct applications disabled — accepting talent scout referrals
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {job.preferredSkills.length > 0 && (
-                    <div>
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Good to Have
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {job.preferredSkills.map((skill) => (
-                          <Badge
-                            key={skill}
-                            variant="outline"
-                            className="border-slate-200 bg-slate-50 text-slate-700"
-                          >
-                            {skill}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                    {job.acceptsReferrals && (
+                      <a
+                        href={scoutReferHref}
+                        onClick={() =>
+                          trackAnalyticsEvent("public_job_refer_clicked", {
+                            jobId: job.id,
+                            slug: job.slug,
+                            ...readCurrentUtmParams(),
+                          })
+                        }
+                        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
+                      >
+                        <Users className="h-4 w-4 text-emerald-700" />
+                        Refer candidate
+                      </a>
+                    )}
 
-                  {job.educationRequirement && (
-                    <div className="flex items-start gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-sm text-slate-700">
-                      <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-                      <span>{job.educationRequirement}</span>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-          </>
-        ) : (
-          <>
-            {job.summary && (
-              <Card className="mb-6 border-slate-200 bg-white">
-                <CardHeader>
-                  <CardTitle className="text-lg">About the Role</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm leading-relaxed text-slate-600">{job.summary}</p>
-                </CardContent>
-              </Card>
-            )}
-
-            {job.responsibilities && job.responsibilities.length > 0 && (
-              <Card className="mb-6 border-slate-200 bg-white">
-                <CardHeader>
-                  <CardTitle className="text-lg">Key Responsibilities</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ol className="ml-4 list-decimal space-y-2">
-                    {job.responsibilities.map((r, i) => (
-                      <li key={i} className="text-sm text-slate-600">
-                        {r}
-                      </li>
-                    ))}
-                  </ol>
-                </CardContent>
-              </Card>
-            )}
-
-            {job.qualifications && (
-              <div className="mb-6 grid gap-6 sm:grid-cols-2">
-                <Card className="border-slate-200 bg-white">
-                  <CardHeader>
-                    <CardTitle className="text-base text-green-700">
-                      Required Qualifications
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ul className="space-y-2">
-                      {job.qualifications.required?.map((q, i) => (
-                        <li key={i} className="flex items-start gap-2 text-sm text-slate-600">
-                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
-                          {q}
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                </Card>
-                <Card className="border-slate-200 bg-white">
-                  <CardHeader>
-                    <CardTitle className="text-base text-[var(--qe-text-primary)]">
-                      Preferred Qualifications
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ul className="space-y-2">
-                      {job.qualifications.preferred?.map((q, i) => (
-                        <li key={i} className="flex items-start gap-2 text-sm text-slate-600">
-                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--qe-brand-primary)]" />
-                          {q}
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                </Card>
+                    {job.acceptsDirectApply && (
+                      <a
+                        href={candidateSignInHref}
+                        onClick={() =>
+                          trackAnalyticsEvent("public_job_signin_clicked", {
+                            jobId: job.id,
+                            slug: job.slug,
+                            ...readCurrentUtmParams(),
+                          })
+                        }
+                        className="inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-xs font-semibold text-slate-600 hover:text-[var(--qe-brand-primary)] transition-colors"
+                      >
+                        <LogIn className="h-3.5 w-3.5" />
+                        Or sign in for AI Match
+                      </a>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
-            {job.skills && job.skills.length > 0 && (
-              <Card className="mb-6 border-slate-200 bg-white">
-                <CardHeader>
-                  <CardTitle className="text-lg">Required Skills</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-wrap gap-2">
-                    {job.skills.map((s, i) => (
-                      <Badge
-                        key={i}
-                        variant="outline"
-                        className={
-                          s.priority === "MUST_HAVE"
-                            ? "border-red-200 bg-red-50 text-red-700"
-                            : "border-slate-200 bg-slate-50 text-slate-700"
-                        }
-                      >
-                        {s.name}
-                        {s.priority === "MUST_HAVE" && (
-                          <span className="ml-1 text-[10px]">(Required)</span>
-                        )}
-                      </Badge>
-                    ))}
+            {/* About Company */}
+            <OrganizationOverviewCard
+              organization={job.organizationProfile ?? { name: job.organization }}
+              fallbackDescription={job.aboutCompany || undefined}
+              variant="compact"
+            />
+          </aside>
+
+          {/* Left Main Content: Role Description, Skills, Application Form */}
+          <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">
+            {/* Role Description */}
+            {job.kind === "mandate" ? (
+              <>
+                {job.description && (
+                  <Card className="border-[var(--qe-border-subtle)] bg-white">
+                    <CardHeader>
+                      <CardTitle className="text-lg">Role Description</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {renderFormattedDescription(job.description)}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {(job.mandatorySkills.length > 0 ||
+                  job.preferredSkills.length > 0 ||
+                  job.educationRequirement) && (
+                  <Card className="border-[var(--qe-border-subtle)] bg-white">
+                    <CardHeader>
+                      <CardTitle className="text-lg">Skills &amp; Qualifications</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-5">
+                      {job.mandatorySkills.length > 0 && (
+                        <div>
+                          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            Required Skills
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {job.mandatorySkills.map((skill) => (
+                              <Badge
+                                key={skill}
+                                variant="outline"
+                                className="border-emerald-200 bg-emerald-50/70 text-emerald-800"
+                              >
+                                {skill}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {job.preferredSkills.length > 0 && (
+                        <div>
+                          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            Good to Have
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {job.preferredSkills.map((skill) => (
+                              <Badge
+                                key={skill}
+                                variant="outline"
+                                className="border-slate-200 bg-slate-50 text-slate-700"
+                              >
+                                {skill}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {job.educationRequirement && (
+                        <div className="flex items-start gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-sm text-slate-700">
+                          <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+                          <span>{job.educationRequirement}</span>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+              </>
+            ) : (
+              <>
+                {job.summary && (
+                  <Card className="border-slate-200 bg-white">
+                    <CardHeader>
+                      <CardTitle className="text-lg">About the Role</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-sm leading-relaxed text-slate-600">{job.summary}</p>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {job.responsibilities && job.responsibilities.length > 0 && (
+                  <Card className="border-slate-200 bg-white">
+                    <CardHeader>
+                      <CardTitle className="text-lg">Key Responsibilities</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <ol className="ml-4 list-decimal space-y-2">
+                        {job.responsibilities.map((r, i) => (
+                          <li key={i} className="text-sm text-slate-600">
+                            {r}
+                          </li>
+                        ))}
+                      </ol>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {job.qualifications && (
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <Card className="border-slate-200 bg-white">
+                      <CardHeader>
+                        <CardTitle className="text-base text-green-700">
+                          Required Qualifications
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <ul className="space-y-2">
+                          {job.qualifications.required?.map((q, i) => (
+                            <li key={i} className="flex items-start gap-2 text-sm text-slate-600">
+                              <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-500" />
+                              {q}
+                            </li>
+                          ))}
+                        </ul>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-slate-200 bg-white">
+                      <CardHeader>
+                        <CardTitle className="text-base text-[var(--qe-text-primary)]">
+                          Preferred Qualifications
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <ul className="space-y-2">
+                          {job.qualifications.preferred?.map((q, i) => (
+                            <li key={i} className="flex items-start gap-2 text-sm text-slate-600">
+                              <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--qe-brand-primary)]" />
+                              {q}
+                            </li>
+                          ))}
+                        </ul>
+                      </CardContent>
+                    </Card>
                   </div>
-                </CardContent>
-              </Card>
+                )}
+
+                {job.skills && job.skills.length > 0 && (
+                  <Card className="border-slate-200 bg-white">
+                    <CardHeader>
+                      <CardTitle className="text-lg">Required Skills</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="flex flex-wrap gap-2">
+                        {job.skills.map((s, i) => (
+                          <Badge
+                            key={i}
+                            variant="outline"
+                            className={
+                              s.priority === "MUST_HAVE"
+                                ? "border-red-200 bg-red-50 text-red-700"
+                                : "border-slate-200 bg-slate-50 text-slate-700"
+                            }
+                          >
+                            {s.name}
+                            {s.priority === "MUST_HAVE" && (
+                              <span className="ml-1 text-[10px]">(Required)</span>
+                            )}
+                          </Badge>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </>
             )}
-          </>
-        )}
 
-        {/* About Company */}
-        <OrganizationOverviewCard
-          organization={job.organizationProfile ?? { name: job.organization }}
-          fallbackDescription={job.aboutCompany || undefined}
-          className="mb-8"
-        />
-
-        {/* Guest Application Form */}
-        {showForm && !job.isClosed && job.acceptsDirectApply && (
-          <div ref={formRef} id="apply-form">
+            {/* Guest Application Form */}
+            {showForm && !job.isClosed && job.acceptsDirectApply && (
+              <div ref={formRef} id="apply-form">
             {submitState === "success" ? (
               <Card className="border-green-200 bg-green-50">
                 <CardContent className="flex flex-col items-center py-12 text-center">
@@ -728,7 +978,7 @@ export function PublicJobView({
                       </div>
                     </div>
 
-                    <div className="grid gap-5 sm:grid-cols-3">
+                    <div className="grid items-end gap-5 sm:grid-cols-3">
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">
                           Education <span className="font-normal text-slate-400">(Optional)</span>
@@ -756,7 +1006,7 @@ export function PublicJobView({
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                          Expected CTC (Annual) <span className="font-normal text-slate-400">(Optional)</span>
+                          Expected CTC <span className="font-normal text-slate-400">(Optional)</span>
                         </label>
                         <Input
                           type="number"
@@ -764,7 +1014,7 @@ export function PublicJobView({
                           step="10000"
                           value={expectedCtc}
                           onChange={(e) => setExpectedCtc(e.target.value)}
-                          placeholder="e.g. 1200000"
+                          placeholder="e.g. 1200000 / yr"
                         />
                       </div>
                     </div>
@@ -848,6 +1098,8 @@ export function PublicJobView({
             )}
           </div>
         )}
+          </div>
+        </div>
       </div>
     </div>
   );
