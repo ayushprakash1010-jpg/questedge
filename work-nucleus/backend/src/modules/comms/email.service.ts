@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Resend } from 'resend';
 import * as sgMail from '@sendgrid/mail';
 
 export interface SendConsentEmailParams {
@@ -28,6 +29,12 @@ function sanitizeLogText(str: unknown): string {
   return String(str).replace(/[\r\n\t]+/g, ' ').trim();
 }
 
+function formatFromHeader(displayName: string, rawFrom: string): string {
+  const trimmed = rawFrom.trim();
+  if (trimmed.includes('<')) return trimmed;
+  return `"${displayName}" <${trimmed}>`;
+}
+
 /**
  * Prevents public-form attackers from injecting URLs, phishing lines, or long messages
  * into confirmation emails sent from QuestEdge's verified sender.
@@ -48,10 +55,94 @@ function sanitizeGreetingName(raw: unknown): string {
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
+  private resend: Resend | null = null;
+  private sendGridReady = false;
 
   constructor() {
-    if (process.env.SENDGRID_API_KEY) {
-      sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    if (resendKey) {
+      this.resend = new Resend(resendKey);
+    }
+    const sendGridKey = process.env.SENDGRID_API_KEY?.trim();
+    if (!this.resend && sendGridKey) {
+      sgMail.setApiKey(sendGridKey);
+      this.sendGridReady = true;
+    }
+  }
+
+  private async dispatchEmail(params: {
+    fromName: string;
+    toEmail: string;
+    subject: string;
+    text: string;
+    html: string;
+    label: string;
+    onMock: () => void;
+  }): Promise<void> {
+    const safeTo = sanitizeLogText(params.toEmail);
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    if (resendKey) {
+      if (!this.resend) {
+        this.resend = new Resend(resendKey);
+      }
+      const rawFrom =
+        process.env.RESEND_FROM_EMAIL?.trim() ||
+        process.env.SENDGRID_FROM_EMAIL?.trim() ||
+        'noreply@questedge.in';
+      const from = formatFromHeader(params.fromName, rawFrom);
+      try {
+        const { data, error } = await this.resend.emails.send({
+          from,
+          to: [params.toEmail],
+          subject: params.subject,
+          text: params.text,
+          html: params.html,
+        });
+        if (error) {
+          this.logger.error(
+            `Failed to send ${params.label.toLowerCase()} via Resend to ${safeTo}: ${error.message}`,
+          );
+        } else {
+          this.logger.log(
+            `📧 RESEND ${params.label} SENT TO: ${safeTo} (ID: ${data?.id || 'ok'})`,
+          );
+        }
+      } catch (error: any) {
+        this.logger.error(
+          `Exception sending ${params.label.toLowerCase()} via Resend to ${safeTo}: ${error?.message || error}`,
+        );
+      }
+      return;
+    }
+
+    const sendGridKey = process.env.SENDGRID_API_KEY?.trim();
+    const fromEmail = process.env.SENDGRID_FROM_EMAIL?.trim();
+    if (!sendGridKey || !fromEmail) {
+      params.onMock();
+      return;
+    }
+
+    if (!this.sendGridReady) {
+      sgMail.setApiKey(sendGridKey);
+      this.sendGridReady = true;
+    }
+
+    try {
+      await sgMail.send({
+        from: formatFromHeader(params.fromName, fromEmail),
+        to: params.toEmail,
+        subject: params.subject,
+        text: params.text,
+        html: params.html,
+      });
+      this.logger.log(`📧 SENDGRID ${params.label} SENT TO: ${safeTo}`);
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to send ${params.label.toLowerCase()} to ${safeTo}`,
+      );
+      if (error?.response) {
+        this.logger.error(error.response.body);
+      }
     }
   }
 
@@ -71,7 +162,6 @@ export class EmailService {
     const frontendUrl = this.getFrontendUrl();
     const safeToken = encodeURIComponent(params.consentToken);
     const consentLink = `${frontendUrl}/consent/${safeToken}`;
-    const fromEmail = process.env.SENDGRID_FROM_EMAIL;
 
     // Escaped values for safe HTML rendering
     const safeCandidate = escapeHtml(params.candidateName);
@@ -79,32 +169,12 @@ export class EmailService {
     const safeCompany = escapeHtml(params.companyName);
     const safeMandate = escapeHtml(params.mandateTitle);
 
-    // Fallback to mock if credentials are not provided
-    if (!process.env.SENDGRID_API_KEY || !fromEmail) {
-      this.logger.log('----------------------------------------------------');
-      this.logger.log(`📧 MOCK EMAIL SENT TO: ${params.toEmail}`);
-      this.logger.log(
-        `Subject: ${params.recruiterName} referred you for ${params.mandateTitle} at ${params.companyName}`,
-      );
-      this.logger.log(`Hi ${safeCandidate},`);
-      this.logger.log(
-        `${safeRecruiter} thinks you'd be a great fit for the ${safeMandate} role at ${safeCompany}.`,
-      );
-      this.logger.log(`Please review and accept the referral to proceed:`);
-      // P0-11: Redact raw token in logs to prevent token leakage
-      const maskedToken = params.consentToken ? `${params.consentToken.slice(0, 6)}...[REDACTED]` : '[NONE]';
-      this.logger.log(`🔗 ${frontendUrl}/consent/${maskedToken}`);
-      this.logger.log('----------------------------------------------------');
-      return;
-    }
-
-    try {
-      await sgMail.send({
-        from: `"QuestEdge Referral" <${fromEmail}>`,
-        to: params.toEmail,
-        subject: `${params.recruiterName} referred you for ${params.mandateTitle} at ${params.companyName}`,
-        text: `Hi ${params.candidateName},\n\n${params.recruiterName} thinks you would be a great fit for the ${params.mandateTitle} role at ${params.companyName}.\n\nPlease review and accept the referral representation to proceed:\n${consentLink}\n\nIf you did not expect this referral, you can safely ignore this email.\n\n— QuestEdge Platform`,
-        html: `
+    await this.dispatchEmail({
+      fromName: 'QuestEdge Referral',
+      toEmail: params.toEmail,
+      subject: `${params.recruiterName} referred you for ${params.mandateTitle} at ${params.companyName}`,
+      text: `Hi ${params.candidateName},\n\n${params.recruiterName} thinks you would be a great fit for the ${params.mandateTitle} role at ${params.companyName}.\n\nPlease review and accept the referral representation to proceed:\n${consentLink}\n\nIf you did not expect this referral, you can safely ignore this email.\n\n— QuestEdge Platform`,
+      html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.6; color: #1e293b;">
             <div style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
               <h2 style="color: #0f172a; margin-top: 0;">You've been referred!</h2>
@@ -120,14 +190,24 @@ export class EmailService {
             </div>
           </div>
         `,
-      });
-      this.logger.log(`📧 SENDGRID EMAIL SENT TO: ${params.toEmail}`);
-    } catch (error: any) {
-      this.logger.error(`Failed to send email to ${params.toEmail}`);
-      if (error.response) {
-        this.logger.error(error.response.body);
-      }
-    }
+      label: 'EMAIL',
+      onMock: () => {
+        this.logger.log('----------------------------------------------------');
+        this.logger.log(`📧 MOCK EMAIL SENT TO: ${sanitizeLogText(params.toEmail)}`);
+        this.logger.log(
+          `Subject: ${sanitizeLogText(params.recruiterName)} referred you for ${sanitizeLogText(params.mandateTitle)} at ${sanitizeLogText(params.companyName)}`,
+        );
+        this.logger.log(`Hi ${safeCandidate},`);
+        this.logger.log(
+          `${safeRecruiter} thinks you'd be a great fit for the ${safeMandate} role at ${safeCompany}.`,
+        );
+        this.logger.log(`Please review and accept the referral to proceed:`);
+        // P0-11: Redact raw token in logs to prevent token leakage
+        const maskedToken = params.consentToken ? `${params.consentToken.slice(0, 6)}...[REDACTED]` : '[NONE]';
+        this.logger.log(`🔗 ${frontendUrl}/consent/${maskedToken}`);
+        this.logger.log('----------------------------------------------------');
+      },
+    });
   }
 
   async sendReferralStatusUpdate(params: {
@@ -137,33 +217,17 @@ export class EmailService {
     mandateTitle: string;
     newStatus: string;
   }): Promise<void> {
-    const fromEmail = process.env.SENDGRID_FROM_EMAIL;
     const safeCandidate = escapeHtml(params.candidateName);
     const safeRecruiter = escapeHtml(params.recruiterName);
     const safeMandate = escapeHtml(params.mandateTitle);
     const safeStatus = escapeHtml(params.newStatus);
 
-    if (!process.env.SENDGRID_API_KEY || !fromEmail) {
-      this.logger.log('----------------------------------------------------');
-      this.logger.log(`📧 MOCK STATUS EMAIL SENT TO: ${params.toEmail}`);
-      this.logger.log(
-        `Subject: Update on your referral for ${params.candidateName}`,
-      );
-      this.logger.log(`Hi ${safeRecruiter},`);
-      this.logger.log(
-        `The status of your referral ${safeCandidate} for the ${safeMandate} role has changed to: ${safeStatus}.`,
-      );
-      this.logger.log('----------------------------------------------------');
-      return;
-    }
-
-    try {
-      await sgMail.send({
-        from: `"QuestEdge Updates" <${fromEmail}>`,
-        to: params.toEmail,
-        subject: `Update on your referral for ${params.candidateName}`,
-        text: `Hi ${params.recruiterName},\n\nThe status of your referral ${params.candidateName} for the ${params.mandateTitle} role has changed to: ${params.newStatus}.\n\n— QuestEdge Platform`,
-        html: `
+    await this.dispatchEmail({
+      fromName: 'QuestEdge Updates',
+      toEmail: params.toEmail,
+      subject: `Update on your referral for ${params.candidateName}`,
+      text: `Hi ${params.recruiterName},\n\nThe status of your referral ${params.candidateName} for the ${params.mandateTitle} role has changed to: ${params.newStatus}.\n\n— QuestEdge Platform`,
+      html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.6; color: #1e293b;">
             <div style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
               <h2 style="color: #0f172a; margin-top: 0;">Referral Status Update</h2>
@@ -175,14 +239,20 @@ export class EmailService {
             </div>
           </div>
         `,
-      });
-      this.logger.log(`📧 SENDGRID STATUS EMAIL SENT TO: ${params.toEmail}`);
-    } catch (error: any) {
-      this.logger.error(`Failed to send status email to ${params.toEmail}`);
-      if (error.response) {
-        this.logger.error(error.response.body);
-      }
-    }
+      label: 'STATUS EMAIL',
+      onMock: () => {
+        this.logger.log('----------------------------------------------------');
+        this.logger.log(`📧 MOCK STATUS EMAIL SENT TO: ${sanitizeLogText(params.toEmail)}`);
+        this.logger.log(
+          `Subject: Update on your referral for ${sanitizeLogText(params.candidateName)}`,
+        );
+        this.logger.log(`Hi ${safeRecruiter},`);
+        this.logger.log(
+          `The status of your referral ${safeCandidate} for the ${safeMandate} role has changed to: ${safeStatus}.`,
+        );
+        this.logger.log('----------------------------------------------------');
+      },
+    });
   }
 
   async sendCandidateStatusCheckEmail(params: {
@@ -195,35 +265,17 @@ export class EmailService {
     const frontendUrl = this.getFrontendUrl();
     const safeToken = encodeURIComponent(params.checkToken);
     const checkLink = `${frontendUrl}/status-check/${safeToken}`;
-    const fromEmail = process.env.SENDGRID_FROM_EMAIL;
 
     const safeCandidate = escapeHtml(params.candidateName);
     const safeCompany = escapeHtml(params.companyName);
     const safeMandate = escapeHtml(params.mandateTitle);
 
-    if (!process.env.SENDGRID_API_KEY || !fromEmail) {
-      this.logger.log('----------------------------------------------------');
-      this.logger.log(`📧 MOCK STATUS CHECK EMAIL SENT TO: ${params.toEmail}`);
-      this.logger.log(
-        `Subject: Quick update on your application for ${params.mandateTitle}`,
-      );
-      this.logger.log(`Hi ${safeCandidate},`);
-      this.logger.log(
-        `We'd like to know the status of your application for ${safeMandate} at ${safeCompany}.`,
-      );
-      const maskedToken = params.checkToken ? `${params.checkToken.slice(0, 6)}...[REDACTED]` : '[NONE]';
-      this.logger.log(`🔗 ${frontendUrl}/status-check/${maskedToken}`);
-      this.logger.log('----------------------------------------------------');
-      return;
-    }
-
-    try {
-      await sgMail.send({
-        from: `"QuestEdge" <${fromEmail}>`,
-        to: params.toEmail,
-        subject: `Quick update on your application for ${params.mandateTitle}`,
-        text: `Hi ${params.candidateName},\n\nWe'd like to know the status of your application for the ${params.mandateTitle} role at ${params.companyName}.\n\nHave you received an offer or been hired? Please let us know:\n${checkLink}\n\nThis helps us ensure recruiters are properly rewarded for connecting you with this opportunity.\n\n— QuestEdge Platform`,
-        html: `
+    await this.dispatchEmail({
+      fromName: 'QuestEdge',
+      toEmail: params.toEmail,
+      subject: `Quick update on your application for ${params.mandateTitle}`,
+      text: `Hi ${params.candidateName},\n\nWe'd like to know the status of your application for the ${params.mandateTitle} role at ${params.companyName}.\n\nHave you received an offer or been hired? Please let us know:\n${checkLink}\n\nThis helps us ensure recruiters are properly rewarded for connecting you with this opportunity.\n\n— QuestEdge Platform`,
+      html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.6; color: #1e293b;">
             <div style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
               <h2 style="color: #0f172a; margin-top: 0;">Application Status Check</h2>
@@ -239,14 +291,22 @@ export class EmailService {
             </div>
           </div>
         `,
-      });
-      this.logger.log(`📧 SENDGRID STATUS CHECK EMAIL SENT TO: ${params.toEmail}`);
-    } catch (error: any) {
-      this.logger.error(`Failed to send status check email to ${params.toEmail}`);
-      if (error.response) {
-        this.logger.error(error.response.body);
-      }
-    }
+      label: 'STATUS CHECK EMAIL',
+      onMock: () => {
+        this.logger.log('----------------------------------------------------');
+        this.logger.log(`📧 MOCK STATUS CHECK EMAIL SENT TO: ${sanitizeLogText(params.toEmail)}`);
+        this.logger.log(
+          `Subject: Quick update on your application for ${sanitizeLogText(params.mandateTitle)}`,
+        );
+        this.logger.log(`Hi ${safeCandidate},`);
+        this.logger.log(
+          `We'd like to know the status of your application for ${safeMandate} at ${safeCompany}.`,
+        );
+        const maskedToken = params.checkToken ? `${params.checkToken.slice(0, 6)}...[REDACTED]` : '[NONE]';
+        this.logger.log(`🔗 ${frontendUrl}/status-check/${maskedToken}`);
+        this.logger.log('----------------------------------------------------');
+      },
+    });
   }
 
   async sendApplicationConfirmation(params: {
@@ -258,7 +318,6 @@ export class EmailService {
     const frontendUrl = this.getFrontendUrl();
     const returnTo = `/candidate/jobs?q=${encodeURIComponent(params.mandateTitle || '')}`;
     const trackLink = `${frontendUrl}/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
-    const fromEmail = process.env.SENDGRID_FROM_EMAIL;
 
     const greetingName = sanitizeGreetingName(params.candidateName);
     const safeCandidate = escapeHtml(greetingName);
@@ -267,25 +326,12 @@ export class EmailService {
     const logMandate = sanitizeLogText(params.mandateTitle || 'this role');
     const logCompany = sanitizeLogText(params.companyName || 'the hiring team');
 
-    if (!process.env.SENDGRID_API_KEY || !fromEmail) {
-      this.logger.log('----------------------------------------------------');
-      this.logger.log(`📧 MOCK APPLICATION CONFIRMATION SENT TO: ${sanitizeLogText(params.toEmail)}`);
-      this.logger.log(
-        `Subject: Application received: ${logMandate} at ${logCompany}`,
-      );
-      this.logger.log(`Hi ${greetingName}, we received your application for ${logMandate} at ${logCompany}.`);
-      this.logger.log(`Optional tracking link: ${trackLink}`);
-      this.logger.log('----------------------------------------------------');
-      return;
-    }
-
-    try {
-      await sgMail.send({
-        from: `"QuestEdge Careers" <${fromEmail}>`,
-        to: params.toEmail,
-        subject: `Application received: ${logMandate} at ${logCompany}`,
-        text: `Hi ${greetingName},\n\nThank you for applying for the ${logMandate} role at ${logCompany}. We have received your application and shared it with the hiring team.\n\nNo account is required for your application to be reviewed. Want to track your status and see your AI match score? Create a free account or sign in:\n${trackLink}\n\n— QuestEdge`,
-        html: `
+    await this.dispatchEmail({
+      fromName: 'QuestEdge Careers',
+      toEmail: params.toEmail,
+      subject: `Application received: ${logMandate} at ${logCompany}`,
+      text: `Hi ${greetingName},\n\nThank you for applying for the ${logMandate} role at ${logCompany}. We have received your application and shared it with the hiring team.\n\nNo account is required for your application to be reviewed. Want to track your status and see your AI match score? Create a free account or sign in:\n${trackLink}\n\n— QuestEdge`,
+      html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.6; color: #1e293b;">
             <div style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
               <h2 style="color: #064e3b; margin-top: 0;">Application received!</h2>
@@ -301,13 +347,17 @@ export class EmailService {
             </div>
           </div>
         `,
-      });
-      this.logger.log(`📧 SENDGRID APPLICATION CONFIRMATION SENT TO: ${params.toEmail}`);
-    } catch (error: any) {
-      this.logger.error(`Failed to send application confirmation to ${params.toEmail}`);
-      if (error.response) {
-        this.logger.error(error.response.body);
-      }
-    }
+      label: 'APPLICATION CONFIRMATION',
+      onMock: () => {
+        this.logger.log('----------------------------------------------------');
+        this.logger.log(`📧 MOCK APPLICATION CONFIRMATION SENT TO: ${sanitizeLogText(params.toEmail)}`);
+        this.logger.log(
+          `Subject: Application received: ${logMandate} at ${logCompany}`,
+        );
+        this.logger.log(`Hi ${greetingName}, we received your application for ${logMandate} at ${logCompany}.`);
+        this.logger.log(`Optional tracking link: ${trackLink}`);
+        this.logger.log('----------------------------------------------------');
+      },
+    });
   }
 }
