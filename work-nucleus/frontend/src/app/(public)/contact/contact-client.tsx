@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import {
+  AlertCircle,
   Building2,
   Check,
+  CheckCircle2,
   ChevronDown,
   Copy,
   Mail,
@@ -18,18 +20,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
 export function ContactClient() {
-  const [draftOpened, setDraftOpened] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [referenceId, setReferenceId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const [copied, setCopied] = useState(false);
   const [reason, setReason] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [website, setWebsite] = useState("");
 
   function getRecipientEmail(selectedReason: string) {
-    if (selectedReason === "recruiter-join") return "recruiters@questedge.com";
-    if (selectedReason === "candidate-help") return "candidates@questedge.com";
-    return "companies@questedge.com";
+    if (selectedReason === "recruiter-join") return "recruiters@questedge.in";
+    if (selectedReason === "candidate-help") return "candidates@questedge.in";
+    return "companies@questedge.in";
   }
 
   const recipient = getRecipientEmail(reason);
@@ -40,13 +46,61 @@ export function ContactClient() {
     return `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (typeof window !== "undefined") {
-      window.location.href = buildMailtoUrl();
-    }
+    setSubmitting(true);
+    setErrorMessage("");
     setCopied(false);
-    setDraftOpened(true);
+
+    try {
+      const res = await fetch("/api/public/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reason,
+          firstName,
+          lastName,
+          email,
+          message,
+          website,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = Array.isArray(data?.message)
+          ? data.message[0]
+          : data?.message || data?.error;
+        setErrorMessage(
+          msg || "Unable to send your message right now. Please try again or email us directly.",
+        );
+        return;
+      }
+
+      setReferenceId(
+        typeof data?.referenceId === "string" ? data.referenceId : null,
+      );
+      setSubmitted(true);
+    } catch {
+      setErrorMessage(
+        "Unable to send your message right now. Please check your connection or email us directly.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleReset() {
+    setSubmitted(false);
+    setReferenceId(null);
+    setErrorMessage("");
+    setCopied(false);
+    setReason("");
+    setFirstName("");
+    setLastName("");
+    setEmail("");
+    setMessage("");
+    setWebsite("");
   }
 
   async function handleCopyEmail() {
@@ -95,10 +149,10 @@ export function ContactClient() {
               Need help posting mandates, setting up billing, or managing referrals?
             </p>
             <a
-              href="mailto:companies@questedge.com"
+              href="mailto:companies@questedge.in"
               className="mt-4 inline-flex items-center text-sm font-semibold text-[var(--qe-brand-primary)] hover:underline hover:underline-offset-4"
             >
-              companies@questedge.com →
+              companies@questedge.in →
             </a>
           </div>
 
@@ -116,10 +170,10 @@ export function ContactClient() {
               Questions about KYC verification, payouts, or referral ownership?
             </p>
             <a
-              href="mailto:recruiters@questedge.com"
+              href="mailto:recruiters@questedge.in"
               className="mt-4 inline-flex items-center text-sm font-semibold text-[var(--qe-brand-primary)] hover:underline hover:underline-offset-4"
             >
-              recruiters@questedge.com →
+              recruiters@questedge.in →
             </a>
           </div>
 
@@ -137,10 +191,10 @@ export function ContactClient() {
               Need help with consent requests, profile management, or job tracking?
             </p>
             <a
-              href="mailto:candidates@questedge.com"
+              href="mailto:candidates@questedge.in"
               className="mt-4 inline-flex items-center text-sm font-semibold text-[var(--qe-brand-primary)] hover:underline hover:underline-offset-4"
             >
-              candidates@questedge.com →
+              candidates@questedge.in →
             </a>
           </div>
         </div>
@@ -148,34 +202,32 @@ export function ContactClient() {
         {/* Contact Form */}
         <div className="mx-auto mt-12 max-w-2xl sm:mt-14">
           <div className="rounded-[20px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-7 shadow-[0_6px_14px_-12px_rgba(14,63,43,0.15)] sm:p-10">
-            {draftOpened ? (
+            {submitted ? (
               <div className="flex flex-col items-center py-8 text-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--qe-brand-primary-subtle)]">
-                  <Mail className="h-7 w-7 text-[var(--qe-brand-primary)]" aria-hidden="true" />
+                  <CheckCircle2 className="h-7 w-7 text-[var(--qe-brand-primary)]" aria-hidden="true" />
                 </div>
                 <h2
                   className="mt-5 text-2xl font-extrabold tracking-[-0.02em] text-[var(--qe-text-primary)]"
                   style={{ fontFamily: "var(--font-display)" }}
                 >
-                  Email draft opened
+                  Message received
                 </h2>
-                <p className="mt-2 max-w-md text-sm leading-6 text-[var(--qe-text-secondary)]">
-                  Your mail app should open with a pre-filled message to{" "}
+                {referenceId && (
+                  <p className="mt-2 inline-flex items-center rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1 text-xs font-semibold text-[var(--qe-brand-ink)]">
+                    Reference #{referenceId}
+                  </p>
+                )}
+                <p className="mt-3 max-w-md text-sm leading-6 text-[var(--qe-text-secondary)]">
+                  Thanks, {firstName}. Your inquiry has been logged with our
+                  support team and we’ll reply to{" "}
                   <strong className="font-semibold text-[var(--qe-text-primary)]">
-                    {recipient}
+                    {email}
                   </strong>
-                  . If it didn’t open automatically, copy the address below or
-                  email us directly.
+                  .
                 </p>
 
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                  <a
-                    href={buildMailtoUrl()}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[8px] bg-[var(--qe-brand-primary)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--qe-brand-primary-hover)]"
-                  >
-                    <Mail className="h-4 w-4" aria-hidden="true" />
-                    Open mail app again
-                  </a>
                   <button
                     type="button"
                     onClick={handleCopyEmail}
@@ -193,19 +245,32 @@ export function ContactClient() {
                       </>
                     )}
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-[8px] bg-[var(--qe-brand-primary)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--qe-brand-primary-hover)]"
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    Send another message
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => setDraftOpened(false)}
-                  className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--qe-brand-primary)] hover:underline hover:underline-offset-4"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Edit or write another message
-                </button>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
+                {/* Honeypot field — hidden from users, catches automated spam */}
+                <div className="hidden" aria-hidden="true">
+                  <label htmlFor="contact-website">Website</label>
+                  <input
+                    id="contact-website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                  />
+                </div>
+
                 <div>
                   <Label htmlFor="contact-reason">What’s this about?</Label>
                   <div className="relative mt-1.5">
@@ -241,6 +306,7 @@ export function ContactClient() {
                       name="firstName"
                       type="text"
                       autoComplete="given-name"
+                      maxLength={80}
                       className="mt-1.5"
                       required
                       value={firstName}
@@ -254,6 +320,7 @@ export function ContactClient() {
                       name="lastName"
                       type="text"
                       autoComplete="family-name"
+                      maxLength={80}
                       className="mt-1.5"
                       required
                       value={lastName}
@@ -269,6 +336,7 @@ export function ContactClient() {
                     name="email"
                     type="email"
                     autoComplete="email"
+                    maxLength={200}
                     className="mt-1.5"
                     required
                     value={email}
@@ -283,6 +351,8 @@ export function ContactClient() {
                     name="message"
                     autoComplete="off"
                     rows={5}
+                    minLength={10}
+                    maxLength={3000}
                     className="mt-1.5"
                     required
                     placeholder="How can we help you?"
@@ -291,24 +361,43 @@ export function ContactClient() {
                   />
                 </div>
 
+                {errorMessage && (
+                  <div
+                    role="alert"
+                    className="flex flex-col gap-2 rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+                      <span>{errorMessage}</span>
+                    </div>
+                    <a
+                      href={buildMailtoUrl()}
+                      className="ml-6 inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 underline underline-offset-4 hover:text-red-900"
+                    >
+                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                      Email {recipient} directly instead
+                    </a>
+                  </div>
+                )}
+
                 <Button
                   type="submit"
                   size="lg"
-                  className="h-12 w-full rounded-[8px] bg-[var(--qe-brand-primary)] text-base font-semibold text-white hover:bg-[var(--qe-brand-primary-hover)]"
+                  disabled={submitting}
+                  className="h-12 w-full rounded-[8px] bg-[var(--qe-brand-primary)] text-base font-semibold text-white hover:bg-[var(--qe-brand-primary-hover)] disabled:opacity-60"
                 >
-                  Open email draft
+                  {submitting ? "Sending message..." : "Send message"}
                 </Button>
                 <p className="text-center text-xs text-[var(--qe-text-muted)]">
                   {reason ? (
                     <>
-                      Opens your default mail app addressed to{" "}
+                      Sent directly to our team · Direct email:{" "}
                       <span className="font-medium text-[var(--qe-text-secondary)]">
                         {recipient}
                       </span>
-                      .
                     </>
                   ) : (
-                    "Opens your default mail app addressed to the matching QuestEdge team."
+                    "Sent directly to the QuestEdge support team."
                   )}
                 </p>
               </form>

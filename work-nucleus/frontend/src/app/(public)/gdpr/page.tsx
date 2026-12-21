@@ -201,10 +201,10 @@ export default function GDPRPage() {
               For GDPR-related inquiries, you can contact our data protection
               team at{" "}
               <a
-                href="mailto:dpo@questedge.com"
+                href="mailto:dpo@questedge.in"
                 className="text-emerald-700 dark:text-emerald-400 hover:underline"
               >
-                dpo@questedge.com
+                dpo@questedge.in
               </a>
               .
             </p>
@@ -218,10 +218,10 @@ export default function GDPRPage() {
               Enterprise customers can request a Data Processing Agreement (DPA)
               that details our obligations as a data processor. Contact{" "}
               <a
-                href="mailto:legal@questedge.com"
+                href="mailto:legal@questedge.in"
                 className="text-emerald-700 dark:text-emerald-400 hover:underline"
               >
-                legal@questedge.com
+                legal@questedge.in
               </a>{" "}
               to request a DPA.
             </p>

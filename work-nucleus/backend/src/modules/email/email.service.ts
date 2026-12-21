@@ -42,11 +42,17 @@ export class EmailService {
     }
   }
 
-  async sendEmail(to: string, subject: string, html: string) {
+  async sendEmail(
+    to: string,
+    subject: string,
+    html: string,
+    options?: { replyTo?: string },
+  ) {
     const fromAddress =
       process.env.RESEND_FROM_EMAIL?.trim() ||
       process.env.SENDGRID_FROM_EMAIL?.trim() ||
-      'QuestEdge <hello@questedge.com>';
+      'QuestEdge <noreply@questedge.in>';
+    const replyTo = options?.replyTo?.trim();
 
     const resendKey = process.env.RESEND_API_KEY?.trim();
     if (resendKey) {
@@ -59,6 +65,7 @@ export class EmailService {
           to: [to],
           subject,
           html,
+          ...(replyTo ? { replyTo } : {}),
         });
         if (error) {
           this.logger.error(`Failed to send email via Resend to ${to}: ${error.message}`);
@@ -83,6 +90,7 @@ export class EmailService {
           from: fromAddress,
           subject,
           html,
+          ...(replyTo ? { replyTo } : {}),
         });
         this.logger.log(`Email sent via SendGrid to ${to}`);
       } catch (err: any) {
