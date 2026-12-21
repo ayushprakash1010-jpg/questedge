@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "GDPR Compliance | QuestEdge",
+  title: "GDPR Compliance",
 };
 
 export default function GDPRPage() {

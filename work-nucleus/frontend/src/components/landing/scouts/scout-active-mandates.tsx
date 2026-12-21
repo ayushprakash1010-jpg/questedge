@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
 import { formatMandateRewardLabel, type Mandate } from "@/lib/marketplace-api";
 import {
-  formatLocationLine,
+  formatLocationParts,
   previewGridClass,
 } from "@/components/landing/shared/public-mandates";
 
@@ -11,7 +11,8 @@ interface PreviewMandate {
   domain: string;
   isLive: boolean;
   title: string;
-  locationLine: string;
+  locationText: string;
+  workModel: string | null;
   rewardValue: string;
   rewardUnit: string;
   highlighted: boolean;
@@ -23,7 +24,8 @@ const EXAMPLE_MANDATES: PreviewMandate[] = [
     domain: "Engineering",
     isLive: false,
     title: "Senior Data Engineer",
-    locationLine: "Hyderabad · Hybrid",
+    locationText: "Hyderabad",
+    workModel: "Hybrid",
     rewardValue: "₹1,50,000",
     rewardUnit: "fixed example",
     highlighted: false,
@@ -33,7 +35,8 @@ const EXAMPLE_MANDATES: PreviewMandate[] = [
     domain: "Leadership",
     isLive: false,
     title: "Engineering Manager, Platform",
-    locationLine: "Bengaluru · On-site",
+    locationText: "Bengaluru",
+    workModel: "On-site",
     rewardValue: "8.33%",
     rewardUnit: "of CTC example",
     highlighted: true,
@@ -43,7 +46,8 @@ const EXAMPLE_MANDATES: PreviewMandate[] = [
     domain: "Design",
     isLive: false,
     title: "Product Designer",
-    locationLine: "Remote · India",
+    locationText: "Remote",
+    workModel: "India",
     rewardValue: "₹1,00,000",
     rewardUnit: "fixed example",
     highlighted: false,
@@ -61,12 +65,14 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
           m.currency,
         );
         const isPct = m.referralRewardType === "PERCENTAGE";
+        const loc = formatLocationParts(m.location, m.workModel);
         return {
           id: m.id,
           domain: m.department || m.organization?.industry || "Role",
           isLive: true,
           title: m.title,
-          locationLine: formatLocationLine(m.location, m.workModel),
+          locationText: loc.location,
+          workModel: loc.workModel,
           rewardValue: isPct && m.referralRewardAmount
             ? `${Number(m.referralRewardAmount)}%`
             : rewardLabel || "See mandate",
@@ -98,7 +104,9 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
               style={{ fontFamily: "var(--font-display)" }}
             >
               {hasLiveMandates
-                ? "Open roles, rewards shown upfront"
+                ? mandates.some((m) => m.rewardValue !== "See mandate")
+                  ? "Open roles, rewards shown upfront"
+                  : "Open mandates ready for referrals"
                 : "Reward structures shown upfront"}
             </h2>
           </div>
@@ -116,7 +124,7 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
           {mandates.map((mandate) => (
             <div
               key={mandate.id}
-              className={`flex flex-col justify-between gap-5 rounded-[16px] bg-[var(--qe-bg-canvas)] ${
+              className={`min-w-0 flex flex-col justify-between gap-5 rounded-[16px] bg-[var(--qe-bg-canvas)] ${
                 mandate.highlighted
                   ? "border-2 border-[var(--qe-brand-accent)] p-[27px] shadow-[0_24px_48px_-20px_rgba(5,150,105,0.28)]"
                   : "border border-[var(--qe-border-subtle)] p-7"
@@ -147,11 +155,21 @@ export function ScoutActiveMandates({ liveMandates }: { liveMandates: Mandate[] 
                   >
                     {mandate.title}
                   </h3>
-                  <div className="flex min-w-0 items-center gap-2 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]">
+                  <div
+                    className="flex min-w-0 items-center gap-1.5 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]"
+                    title={
+                      mandate.workModel
+                        ? `${mandate.locationText} · ${mandate.workModel}`
+                        : mandate.locationText
+                    }
+                  >
                     <MapPin className="h-4 w-4 shrink-0 text-[var(--qe-text-muted)]" aria-hidden="true" />
-                    <span className="truncate" title={mandate.locationLine}>
-                      {mandate.locationLine}
-                    </span>
+                    <span className="truncate">{mandate.locationText}</span>
+                    {mandate.workModel && (
+                      <span className="shrink-0 whitespace-nowrap">
+                        · {mandate.workModel}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

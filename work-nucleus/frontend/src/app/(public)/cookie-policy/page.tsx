@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Cookie Policy | QuestEdge",
+  title: "Cookie Policy",
 };
 
 export default function CookiePolicyPage() {

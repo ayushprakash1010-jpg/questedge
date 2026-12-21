@@ -3,7 +3,7 @@ import { ArrowRight, MapPin } from "lucide-react";
 import { getMandateSharePath, type Mandate } from "@/lib/marketplace-api";
 import {
   formatCompensationRange,
-  formatLocationLine,
+  formatLocationParts,
   previewGridClass,
 } from "@/components/landing/shared/public-mandates";
 import { RoleSearchBar } from "@/components/landing/shared/role-search-bar";
@@ -15,7 +15,8 @@ interface PreviewRole {
   highlighted: boolean;
   hasCompensation?: boolean;
   title: string;
-  locationLine: string;
+  locationText: string;
+  workModel: string | null;
   compensation: string;
   href: string;
 }
@@ -27,7 +28,8 @@ const EXAMPLE_ROLES: PreviewRole[] = [
     isLive: false,
     highlighted: false,
     title: "Senior Frontend Engineer",
-    locationLine: "Pune · Hybrid",
+    locationText: "Pune",
+    workModel: "Hybrid",
     compensation: "₹28L–₹38L",
     href: "/jobs?q=Frontend",
   },
@@ -37,7 +39,8 @@ const EXAMPLE_ROLES: PreviewRole[] = [
     isLive: false,
     highlighted: true,
     title: "Product Manager, Payments",
-    locationLine: "Bengaluru · On-site",
+    locationText: "Bengaluru",
+    workModel: "On-site",
     compensation: "₹38L–₹52L",
     href: "/jobs?q=Product+Manager",
   },
@@ -47,7 +50,8 @@ const EXAMPLE_ROLES: PreviewRole[] = [
     isLive: false,
     highlighted: false,
     title: "Data Scientist",
-    locationLine: "Remote · India",
+    locationText: "Remote",
+    workModel: "India",
     compensation: "₹24L–₹34L",
     href: "/jobs?q=Data+Scientist",
   },
@@ -71,6 +75,7 @@ export function FeaturedOpportunities({
           m.compensationMax,
           m.currency,
         );
+        const loc = formatLocationParts(m.location, m.workModel);
         return {
           id: m.id,
           sourceLabel: m.organization?.name || m.department || "Company mandate",
@@ -78,7 +83,8 @@ export function FeaturedOpportunities({
           highlighted: false,
           hasCompensation: Boolean(comp),
           title: m.title,
-          locationLine: formatLocationLine(m.location, m.workModel),
+          locationText: loc.location,
+          workModel: loc.workModel,
           compensation: comp || "Compensation shared on role",
           href: getMandateSharePath(m),
         };
@@ -127,7 +133,7 @@ export function FeaturedOpportunities({
           {roles.map((role) => (
             <div
               key={role.id}
-              className={`flex flex-col justify-between gap-5 rounded-[16px] bg-[var(--qe-bg-canvas)] ${
+              className={`min-w-0 flex flex-col justify-between gap-5 rounded-[16px] bg-[var(--qe-bg-canvas)] ${
                 role.highlighted
                   ? "border-2 border-[var(--qe-brand-accent)] p-[27px] shadow-[0_24px_48px_-20px_rgba(5,150,105,0.28)]"
                   : "border border-[var(--qe-border-subtle)] p-7"
@@ -158,11 +164,21 @@ export function FeaturedOpportunities({
                   >
                     {role.title}
                   </h3>
-                  <div className="flex min-w-0 items-center gap-2 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]">
+                  <div
+                    className="flex min-w-0 items-center gap-1.5 text-[15px] leading-[22px] text-[var(--qe-text-secondary)]"
+                    title={
+                      role.workModel
+                        ? `${role.locationText} · ${role.workModel}`
+                        : role.locationText
+                    }
+                  >
                     <MapPin className="h-4 w-4 shrink-0 text-[var(--qe-text-muted)]" aria-hidden="true" />
-                    <span className="truncate" title={role.locationLine}>
-                      {role.locationLine}
-                    </span>
+                    <span className="truncate">{role.locationText}</span>
+                    {role.workModel && (
+                      <span className="shrink-0 whitespace-nowrap">
+                        · {role.workModel}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

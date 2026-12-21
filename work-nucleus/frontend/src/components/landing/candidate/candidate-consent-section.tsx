@@ -151,7 +151,11 @@ export function CandidateConsentSection() {
               </div>
             )}
             <p className="text-[13px] leading-[18px] text-[var(--qe-text-muted)]">
-              Nothing is shared until you approve · Expires in 7 days
+              {consentState === "pending"
+                ? "Nothing is shared until you approve · Expires in 7 days"
+                : consentState === "approved"
+                  ? "Shared for this role only · Recorded in your consent log"
+                  : "No details were shared · Invitation closed"}
             </p>
           </div>
         </div>
