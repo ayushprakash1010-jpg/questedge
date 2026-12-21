@@ -1011,10 +1011,10 @@ export class AiScreeningService {
       /(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/,
     );
     const linkedinMatch = resumeText.match(
-      /https?:\/\/(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_\-\/]+/i,
+      /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_\-\/]+/i,
     );
     const githubMatch = resumeText.match(
-      /https?:\/\/(?:www\.)?github\.com\/[a-zA-Z0-9_\-\/]+/i,
+      /(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9_\-\/]+/i,
     );
     const portfolioMatch = resumeText.match(
       /https?:\/\/(?!www\.linkedin|linkedin|www\.github|github)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i,
@@ -1025,14 +1025,114 @@ export class AiScreeningService {
       .map((l) => l.trim())
       .filter(Boolean);
 
+    const SECTION_BOUNDARY_RE =
+      /^(?:education|academic background|work experience|professional experience|experience|employment(?: history)?|skills|technical skills|core competencies|projects|(?:selected|academic|personal|professional|key)\s+projects|certifications?(?:\s*(?:&|and)\s*licenses?)?|professional certifications?|summary|professional summary|profile|objective|languages|awards|achievements|references|interests)\s*:?\s*$/i;
+
     let candidateName = '';
-    for (const line of lines.slice(0, 5)) {
+    let candidateNameIdx = -1;
+    for (let i = 0; i < Math.min(lines.length, 5); i++) {
+      const line = lines[i];
       if (line.includes('@') || /https?:\/\//i.test(line) || /^\+?\d/.test(line)) {
         continue;
       }
       if (line.length > 2 && line.length < 50 && !line.includes(':')) {
         candidateName = line.replace(/[|•—–].*$/, '').trim();
+        candidateNameIdx = i;
         break;
+      }
+    }
+
+    const locationMatch = resumeText.match(
+      /\blocation\s*[:\-]\s*([^|•\r\n]{2,80})/i,
+    );
+    const currentLocation = locationMatch
+      ? locationMatch[1].replace(/[.,;\s]+$/, '').trim()
+      : '';
+
+    let currentDesignation = '';
+    let currentCompany = '';
+    let experienceYears = 0;
+
+    const expHeadingIndex = lines.findIndex((line) =>
+      /^(?:work experience|professional experience|experience|employment(?: history)?)\s*:?$/i.test(
+        line,
+      ),
+    );
+    const expSectionLines: string[] = [];
+    if (expHeadingIndex !== -1) {
+      for (const line of lines.slice(expHeadingIndex + 1)) {
+        if (SECTION_BOUNDARY_RE.test(line)) break;
+        expSectionLines.push(line);
+      }
+
+      const firstRoleLine = expSectionLines.find(
+        (line) =>
+          !/^[-*•\u2022]/.test(line) &&
+          line.length >= 4 &&
+          line.length <= 140 &&
+          !/^\d{4}\s*[-–—]/.test(line),
+      );
+      if (firstRoleLine) {
+        const withoutDates = firstRoleLine
+          .replace(/\([^)]*(?:\d{4}|present|current)[^)]*\)\s*$/i, '')
+          .replace(
+            /\s+(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?\d{4}\s*[-–—to]+\s*(?:present|current|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?\d{0,4}\s*$/i,
+            '',
+          )
+          .trim();
+        const roleCompanySplit = withoutDates
+          .replace(/\s*[—–\-|]\s*$/, '')
+          .split(/\s*(?:[—–|]|\s+at\s+|\s+-\s+)\s*/i);
+        if (roleCompanySplit.length >= 2) {
+          currentDesignation = roleCompanySplit[0].trim().slice(0, 120);
+          currentCompany = roleCompanySplit[1].trim().slice(0, 120);
+        } else {
+          currentDesignation = withoutDates.slice(0, 120);
+        }
+      }
+    }
+
+    if (!currentDesignation && candidateNameIdx !== -1) {
+      const subtitle = lines[candidateNameIdx + 1] || '';
+      if (
+        subtitle &&
+        subtitle.length >= 3 &&
+        subtitle.length <= 80 &&
+        !subtitle.includes('@') &&
+        !subtitle.includes(':') &&
+        !/https?:\/\//i.test(subtitle) &&
+        !SECTION_BOUNDARY_RE.test(subtitle)
+      ) {
+        currentDesignation = subtitle.replace(/[|•].*$/, '').trim();
+      }
+    }
+
+    const explicitExpMatch = resumeText.match(
+      /\b(\d{1,2}(?:\.\d)?)\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:experience|exp)\b/i,
+    );
+    if (explicitExpMatch) {
+      const parsedExp = Number(explicitExpMatch[1]);
+      if (Number.isFinite(parsedExp) && parsedExp >= 0 && parsedExp <= 50) {
+        experienceYears = Math.round(parsedExp * 10) / 10;
+      }
+    } else if (expSectionLines.length > 0) {
+      const nowYear = new Date().getFullYear();
+      const yearsFound: number[] = [];
+      for (const line of expSectionLines) {
+        const matches = line.matchAll(/\b(19\d{2}|20\d{2})\b/g);
+        for (const m of matches) {
+          const y = Number(m[1]);
+          if (y >= 1980 && y <= nowYear + 1) yearsFound.push(y);
+        }
+        if (/\b(?:present|current)\b/i.test(line)) {
+          yearsFound.push(nowYear);
+        }
+      }
+      if (yearsFound.length >= 2) {
+        const span = Math.max(...yearsFound) - Math.min(...yearsFound);
+        if (span > 0 && span <= 50) {
+          experienceYears = span;
+        }
       }
     }
 
@@ -1055,13 +1155,26 @@ export class AiScreeningService {
     }
 
     const educationLines: string[] = [];
-    for (const line of lines) {
-      if (
-        /(?:Bachelor|Master|B\.?Tech|M\.?Tech|B\.?S|M\.?S|Degree|University|Institute|College|School|CGPA|GPA)/i.test(line) &&
-        line.length > 10 &&
-        line.length < 120
-      ) {
-        if (!educationLines.includes(line)) educationLines.push(line);
+    const eduHeadingIndex = lines.findIndex((line) =>
+      /^(?:education|academic background)\s*:?$/i.test(line),
+    );
+    if (eduHeadingIndex !== -1) {
+      for (const line of lines.slice(eduHeadingIndex + 1)) {
+        if (SECTION_BOUNDARY_RE.test(line)) break;
+        const cleaned = line.replace(/^[-*•\u2022\s]+/, '').trim();
+        if (cleaned.length > 6 && cleaned.length < 180 && !educationLines.includes(cleaned)) {
+          educationLines.push(cleaned);
+        }
+        if (educationLines.length >= 5) break;
+      }
+    } else {
+      const strictEducationRe =
+        /\b(?:bachelor(?:'s)?|master(?:'s)?|b\.?\s?tech|m\.?\s?tech|b\.?\s?sc\.?|m\.?\s?sc\.?|mba|bca|mca|ph\.?d|degree|university|institute|college|school|cgpa|gpa)\b|\b(?:B\.E\.|M\.E\.|B\.S\.|M\.S\.)(?=\s|$|,)/i;
+      for (const line of lines) {
+        if (strictEducationRe.test(line) && line.length > 10 && line.length < 140) {
+          if (!educationLines.includes(line)) educationLines.push(line);
+        }
+        if (educationLines.length >= 3) break;
       }
     }
 
@@ -1154,9 +1267,35 @@ export class AiScreeningService {
 
         const url = cleaned.match(/https?:\/\/\S+/i)?.[0]?.replace(/[),.;]+$/, '') ?? '';
         const textWithoutUrl = cleaned.replace(/https?:\/\/\S+/ig, '').replace(/[|–—-]+\s*$/, '').trim();
+        const bulletProjectMatch = isBullet
+          ? textWithoutUrl.match(/^([^:]{2,80}):\s+(.+)$/)
+          : null;
+        if (
+          bulletProjectMatch &&
+          !/^(?:note|notes|result|results|impact|outcome|role|responsibilities|highlights?|key features?|features?)$/i.test(
+            bulletProjectMatch[1].trim(),
+          )
+        ) {
+          saveCurrentProject();
+          if (projects.length >= 10) {
+            currentProject = null;
+            break;
+          }
+          currentProject = {
+            name: bulletProjectMatch[1].trim(),
+            description: bulletProjectMatch[2].trim().slice(0, 1000),
+            technologies: [],
+            projectUrl: url,
+          };
+          continue;
+        }
         const isShortHeading = !isBullet && textWithoutUrl.length > 2 && textWithoutUrl.length <= 100 && !/[.!?]$/.test(textWithoutUrl);
         if (!currentProject || (isShortHeading && (currentProject.description || currentProject.technologies.length || currentProject.projectUrl))) {
           saveCurrentProject();
+          if (projects.length >= 10) {
+            currentProject = null;
+            break;
+          }
           currentProject = {
             name: textWithoutUrl,
             description: '',
@@ -1186,15 +1325,21 @@ export class AiScreeningService {
       summary = lines.slice(summaryIdx + 1, summaryIdx + 5).join(' ');
     }
 
+    const normalizeProfileUrl = (match: RegExpMatchArray | null): string => {
+      if (!match) return '';
+      const raw = match[0].replace(/[.,;)]+$/, '');
+      return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    };
+
     return {
       name: candidateName,
       email: emailMatch ? emailMatch[0] : '',
       phone: phoneMatch ? phoneMatch[0] : '',
       headline,
       summary,
-      currentDesignation: '',
-      currentCompany: '',
-      experienceYears: 0,
+      currentDesignation,
+      currentCompany,
+      experienceYears,
       skills: detectedSkills,
       education: educationLines.slice(0, 3),
       certifications: certificationLines.map((line) => {
@@ -1205,9 +1350,9 @@ export class AiScreeningService {
         };
       }).filter((certification) => certification.name),
       projects: projects.slice(0, 10),
-      currentLocation: '',
-      linkedin: linkedinMatch ? linkedinMatch[0] : '',
-      github: githubMatch ? githubMatch[0] : '',
+      currentLocation,
+      linkedin: normalizeProfileUrl(linkedinMatch),
+      github: normalizeProfileUrl(githubMatch),
       portfolio: portfolioMatch ? portfolioMatch[0] : '',
     };
   }
