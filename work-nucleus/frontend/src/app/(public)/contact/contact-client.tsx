@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertCircle,
   Building2,
@@ -19,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
+const SUPPORT_EMAIL = "admin@questedge.in";
+
 export function ContactClient() {
   const [submitted, setSubmitted] = useState(false);
   const [referenceId, setReferenceId] = useState<string | null>(null);
@@ -32,18 +34,26 @@ export function ContactClient() {
   const [message, setMessage] = useState("");
   const [website, setWebsite] = useState("");
 
-  function getRecipientEmail(selectedReason: string) {
-    if (selectedReason === "recruiter-join") return "recruiters@questedge.in";
-    if (selectedReason === "candidate-help") return "candidates@questedge.in";
-    return "companies@questedge.in";
-  }
+  const formCardRef = useRef<HTMLDivElement>(null);
+  const firstNameRef = useRef<HTMLInputElement>(null);
 
-  const recipient = getRecipientEmail(reason);
+  function selectTopicAndScroll(selectedReason: string) {
+    setSubmitted(false);
+    setReferenceId(null);
+    setErrorMessage("");
+    setReason(selectedReason);
+    requestAnimationFrame(() => {
+      formCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => {
+        firstNameRef.current?.focus({ preventScroll: true });
+      }, 250);
+    });
+  }
 
   function buildMailtoUrl() {
     const subject = `[QuestEdge Contact] ${reason || "Inquiry"} - ${firstName} ${lastName}`.trim();
     const body = `Name: ${firstName} ${lastName}\nEmail: ${email}\nTopic: ${reason}\n\n${message}`;
-    return `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -105,13 +115,16 @@ export function ContactClient() {
 
   async function handleCopyEmail() {
     try {
-      await navigator.clipboard.writeText(recipient);
+      await navigator.clipboard.writeText(SUPPORT_EMAIL);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
     }
   }
+
+  const cardBaseClass =
+    "group flex flex-col items-center rounded-[16px] border bg-[var(--qe-bg-canvas)] p-6 text-center shadow-[0_6px_14px_-12px_rgba(14,63,43,0.15)] transition-all hover:border-[var(--qe-brand-primary)] hover:shadow-[0_12px_28px_-18px_rgba(4,120,87,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--qe-brand-primary)] focus-visible:ring-offset-2";
 
   return (
     <section className="qe-public min-h-screen bg-[var(--qe-bg-surface)] py-16 sm:py-24">
@@ -128,14 +141,29 @@ export function ContactClient() {
           >
             We’re here to help
           </h1>
-          <p className="mt-4 text-base leading-7 text-[var(--qe-text-secondary)] sm:text-lg">
-            Reach the right QuestEdge team — Companies, Talent Scouts, and Candidates.
+          <p className="mt-4 text-balance text-base leading-7 text-[var(--qe-text-secondary)] sm:text-lg">
+            Choose a topic below to pre-fill the form — or email{" "}
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="font-semibold text-[var(--qe-brand-primary)] hover:underline hover:underline-offset-4"
+            >
+              {SUPPORT_EMAIL}
+            </a>{" "}
+            directly.
           </p>
         </div>
 
-        {/* Quick Contact Cards */}
+        {/* Quick Topic Cards */}
         <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 sm:mt-14 sm:grid-cols-3">
-          <div className="rounded-[16px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-6 text-center shadow-[0_6px_14px_-12px_rgba(14,63,43,0.15)]">
+          <button
+            type="button"
+            onClick={() => selectTopicAndScroll("company-setup")}
+            className={`${cardBaseClass} ${
+              reason === "company-setup" && !submitted
+                ? "border-[var(--qe-brand-primary)] ring-1 ring-[var(--qe-brand-primary)]/20"
+                : "border-[var(--qe-border-subtle)]"
+            }`}
+          >
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[10px] bg-[var(--qe-brand-secondary-subtle)]">
               <Building2 className="h-6 w-6 text-[var(--qe-brand-secondary)]" aria-hidden="true" />
             </div>
@@ -148,15 +176,20 @@ export function ContactClient() {
             <p className="mt-2 text-sm leading-6 text-[var(--qe-text-secondary)]">
               Need help posting mandates, setting up billing, or managing referrals?
             </p>
-            <a
-              href="mailto:companies@questedge.in"
-              className="mt-4 inline-flex items-center text-sm font-semibold text-[var(--qe-brand-primary)] hover:underline hover:underline-offset-4"
-            >
-              companies@questedge.in →
-            </a>
-          </div>
+            <span className="mt-4 inline-flex items-center text-sm font-semibold text-[var(--qe-brand-primary)] group-hover:underline group-hover:underline-offset-4">
+              Message company team →
+            </span>
+          </button>
 
-          <div className="rounded-[16px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-6 text-center shadow-[0_6px_14px_-12px_rgba(14,63,43,0.15)]">
+          <button
+            type="button"
+            onClick={() => selectTopicAndScroll("recruiter-join")}
+            className={`${cardBaseClass} ${
+              reason === "recruiter-join" && !submitted
+                ? "border-[var(--qe-brand-primary)] ring-1 ring-[var(--qe-brand-primary)]/20"
+                : "border-[var(--qe-border-subtle)]"
+            }`}
+          >
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[10px] bg-[#ecfdf5]">
               <Target className="h-6 w-6 text-[#0f766e]" aria-hidden="true" />
             </div>
@@ -169,15 +202,20 @@ export function ContactClient() {
             <p className="mt-2 text-sm leading-6 text-[var(--qe-text-secondary)]">
               Questions about KYC verification, payouts, or referral ownership?
             </p>
-            <a
-              href="mailto:recruiters@questedge.in"
-              className="mt-4 inline-flex items-center text-sm font-semibold text-[var(--qe-brand-primary)] hover:underline hover:underline-offset-4"
-            >
-              recruiters@questedge.in →
-            </a>
-          </div>
+            <span className="mt-4 inline-flex items-center text-sm font-semibold text-[var(--qe-brand-primary)] group-hover:underline group-hover:underline-offset-4">
+              Message scout team →
+            </span>
+          </button>
 
-          <div className="rounded-[16px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-6 text-center shadow-[0_6px_14px_-12px_rgba(14,63,43,0.15)]">
+          <button
+            type="button"
+            onClick={() => selectTopicAndScroll("candidate-help")}
+            className={`${cardBaseClass} ${
+              reason === "candidate-help" && !submitted
+                ? "border-[var(--qe-brand-primary)] ring-1 ring-[var(--qe-brand-primary)]/20"
+                : "border-[var(--qe-border-subtle)]"
+            }`}
+          >
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[10px] bg-[var(--qe-brand-primary-subtle)]">
               <UserCircle className="h-6 w-6 text-[var(--qe-brand-primary)]" aria-hidden="true" />
             </div>
@@ -190,17 +228,14 @@ export function ContactClient() {
             <p className="mt-2 text-sm leading-6 text-[var(--qe-text-secondary)]">
               Need help with consent requests, profile management, or job tracking?
             </p>
-            <a
-              href="mailto:candidates@questedge.in"
-              className="mt-4 inline-flex items-center text-sm font-semibold text-[var(--qe-brand-primary)] hover:underline hover:underline-offset-4"
-            >
-              candidates@questedge.in →
-            </a>
-          </div>
+            <span className="mt-4 inline-flex items-center text-sm font-semibold text-[var(--qe-brand-primary)] group-hover:underline group-hover:underline-offset-4">
+              Message candidate team →
+            </span>
+          </button>
         </div>
 
         {/* Contact Form */}
-        <div className="mx-auto mt-12 max-w-2xl sm:mt-14">
+        <div ref={formCardRef} id="contact-form" className="mx-auto mt-12 max-w-2xl scroll-mt-24 sm:mt-14">
           <div className="rounded-[20px] border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)] p-7 shadow-[0_6px_14px_-12px_rgba(14,63,43,0.15)] sm:p-10">
             {submitted ? (
               <div className="flex flex-col items-center py-8 text-center">
@@ -241,7 +276,7 @@ export function ContactClient() {
                     ) : (
                       <>
                         <Copy className="h-4 w-4" aria-hidden="true" />
-                        Copy {recipient}
+                        Copy {SUPPORT_EMAIL}
                       </>
                     )}
                   </button>
@@ -302,6 +337,7 @@ export function ContactClient() {
                   <div>
                     <Label htmlFor="contact-first">First name</Label>
                     <Input
+                      ref={firstNameRef}
                       id="contact-first"
                       name="firstName"
                       type="text"
@@ -375,7 +411,7 @@ export function ContactClient() {
                       className="ml-6 inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 underline underline-offset-4 hover:text-red-900"
                     >
                       <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                      Email {recipient} directly instead
+                      Email {SUPPORT_EMAIL} directly instead
                     </a>
                   </div>
                 )}
@@ -388,17 +424,32 @@ export function ContactClient() {
                 >
                   {submitting ? "Sending message..." : "Send message"}
                 </Button>
-                <p className="text-center text-xs text-[var(--qe-text-muted)]">
-                  {reason ? (
-                    <>
-                      Sent directly to our team · Direct email:{" "}
-                      <span className="font-medium text-[var(--qe-text-secondary)]">
-                        {recipient}
-                      </span>
-                    </>
-                  ) : (
-                    "Sent directly to the QuestEdge support team."
-                  )}
+                <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-xs text-[var(--qe-text-muted)]">
+                  <span>Sent directly to the QuestEdge team · Direct email:</span>
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}`}
+                    className="font-medium text-[var(--qe-text-secondary)] hover:text-[var(--qe-brand-primary)] hover:underline"
+                  >
+                    {SUPPORT_EMAIL}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    aria-label={`Copy ${SUPPORT_EMAIL}`}
+                    className="inline-flex items-center gap-1 rounded border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--qe-text-secondary)] transition-colors hover:border-[var(--qe-border-strong)] hover:text-[var(--qe-text-primary)]"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="h-3 w-3 text-[var(--qe-brand-primary)]" aria-hidden="true" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        Copy
+                      </>
+                    )}
+                  </button>
                 </p>
               </form>
             )}
