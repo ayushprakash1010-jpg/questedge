@@ -269,7 +269,7 @@ function StepVisual({ kind }: { kind: JourneyStepKind }) {
             <Users className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
-            <b className={styles.paperTitle}>Ayush Rao</b>
+            <b className={styles.paperTitle}>Ayush Prakash</b>
             <small className={styles.paperSub}>Mobile app designer</small>
           </div>
         </div>

@@ -91,7 +91,7 @@ interface SamplePerson {
 
 const INITIAL_PEOPLE: SamplePerson[] = [
   { name: "Maya Shah", roleIndex: 0, stageIndex: 1, source: "Direct application" },
-  { name: "Ayush Rao", roleIndex: 0, stageIndex: 1, source: "Scout referral" },
+  { name: "Ayush Prakash", roleIndex: 0, stageIndex: 1, source: "Scout referral" },
   { name: "Leena Das", roleIndex: 0, stageIndex: 1, source: "Direct application" },
   {
     name: "Zoya Khan",

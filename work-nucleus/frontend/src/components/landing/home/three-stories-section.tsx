@@ -298,7 +298,7 @@ function ProblemsSvg({ index }: { index: 0 | 1 | 2 }) {
   if (index === 1) {
     return (
       <>
-        <NoteBubble x={42} y={58} rotate={-5} title="Ayush Rao" sub="Product designer" letter="AR" color="#047857" />
+        <NoteBubble x={42} y={58} rotate={-5} title="Ayush Prakash" sub="Product designer" letter="AP" color="#047857" />
         <NoteBubble x={97} y={150} rotate={3} title="“Know any teams" sub="hiring in Mumbai?”" letter="…" color="#4565ac" width={264} />
         <NoteBubble x={38} y={238} rotate={-5} title="New message" sub="To whom?" letter="?" color="#ba573b" width={224} />
       </>
@@ -318,12 +318,12 @@ function OutcomeSvg({ index, step }: { index: 0 | 1 | 2; step: number }) {
   const rows: [string, string, string, string][] = last
     ? [
         ["Maya Shah", "Application submitted", "MS", "Track application"],
-        ["Ayush Rao", "Invitation accepted", "AR", "Track referral"],
+        ["Ayush Prakash", "Invitation accepted", "AP", "Track referral"],
         ["Maya Shah", "Direct application", "MS", "Review applications"],
       ]
     : [
         ["Mumbai · Hybrid", "2–4 years of experience", "⌕", "Apply directly"],
-        ["Ayush Rao", "Mobile app designer", "AR", "Send private invite"],
+        ["Ayush Prakash", "Mobile app designer", "AP", "Send private invite"],
         ["Applications", "Direct and Scout referrals", "+", "Publish opening"],
       ];
   const activeRow = rows[index];
@@ -353,7 +353,7 @@ function OutcomeSvg({ index, step }: { index: 0 | 1 | 2; step: number }) {
                 </text>
               </g>
               <g data-anim="pop">
-                <text x="22" y="184">Ayush Rao</text>
+                <text x="22" y="184">Ayush Prakash</text>
                 <text x="310" y="184" textAnchor="end" className={styles.fine}>
                   Scout referral
                 </text>
