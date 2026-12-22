@@ -48,6 +48,56 @@ export function buildUtmShareUrl(baseUrl: string, channel: ShareChannel): string
   }
 }
 
+const REFERRER_SOURCE_RULES: Array<{
+  hosts: string[];
+  utm_source: string;
+  utm_medium: string;
+}> = [
+  {
+    hosts: ["linkedin.com", "lnkd.in"],
+    utm_source: "linkedin",
+    utm_medium: "social",
+  },
+  {
+    hosts: ["x.com", "twitter.com", "t.co"],
+    utm_source: "x",
+    utm_medium: "social",
+  },
+  {
+    hosts: ["whatsapp.com", "wa.me"],
+    utm_source: "whatsapp",
+    utm_medium: "social",
+  },
+  {
+    hosts: ["facebook.com", "fb.com", "fb.me"],
+    utm_source: "facebook",
+    utm_medium: "social",
+  },
+  {
+    hosts: ["instagram.com"],
+    utm_source: "instagram",
+    utm_medium: "social",
+  },
+];
+
+function inferUtmFromReferrer(): {
+  utm_source?: string;
+  utm_medium?: string;
+} {
+  if (typeof document === "undefined" || !document.referrer) return {};
+  try {
+    const host = new URL(document.referrer).hostname.toLowerCase();
+    for (const rule of REFERRER_SOURCE_RULES) {
+      if (rule.hosts.some((h) => host === h || host.endsWith(`.${h}`))) {
+        return { utm_source: rule.utm_source, utm_medium: rule.utm_medium };
+      }
+    }
+  } catch {
+    // Ignore malformed referrer strings
+  }
+  return {};
+}
+
 export function readCurrentUtmParams(scopeKey?: string): {
   utm_source?: string;
   utm_medium?: string;
@@ -96,7 +146,20 @@ export function readCurrentUtmParams(scopeKey?: string): {
       }
     }
 
-    return current;
+    if (Object.keys(current).length > 0) {
+      return current;
+    }
+
+    // Fallback when platforms like LinkedIn strip query params from link preview cards
+    const fromReferrer = inferUtmFromReferrer();
+    if (storageKey && Object.keys(fromReferrer).length > 0) {
+      try {
+        window.sessionStorage.setItem(storageKey, JSON.stringify(fromReferrer));
+      } catch {
+        // Ignore storage quota/privacy restrictions
+      }
+    }
+    return fromReferrer;
   } catch {
     return {};
   }
