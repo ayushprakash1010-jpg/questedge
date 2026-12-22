@@ -132,4 +132,82 @@ describe('Comms EmailService (Resend-first with SendGrid fallback)', () => {
     expect(sent.subject).toBe('Referral withdrawn: AI Engineer at Ignova');
     expect(sent.html).toContain('no longer active');
   });
+
+  it('fails over to Brevo on Resend quota exceeded and cools down Resend on subsequent sends', async () => {
+    const origFetch = global.fetch;
+    try {
+      process.env.RESEND_API_KEY = 're_test_key';
+      process.env.RESEND_FROM_EMAIL = 'QuestEdge <noreply@questedge.in>';
+      process.env.BREVO_API_KEY = 'xkeysib_test';
+      mockResendSend.mockResolvedValue({
+        data: null,
+        error: {
+          statusCode: 429,
+          name: 'daily_quota_exceeded',
+          message: 'You have reached your daily email sending quota.',
+        },
+      });
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 201,
+        text: jest.fn().mockResolvedValue(JSON.stringify({ messageId: '<brevo-1>' })),
+      });
+      global.fetch = fetchMock as any;
+
+      const service = new EmailService();
+      await service.sendApplicationConfirmation({
+        toEmail: 'first@example.com',
+        candidateName: 'Priya',
+        companyName: 'Ignova',
+        mandateTitle: 'AI Engineer',
+      });
+      await service.sendApplicationConfirmation({
+        toEmail: 'second@example.com',
+        candidateName: 'Arjun',
+        companyName: 'Ignova',
+        mandateTitle: 'AI Engineer',
+      });
+
+      expect(mockResendSend).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const firstBody = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(firstBody.to).toEqual([{ email: 'first@example.com' }]);
+      expect(firstBody.sender.email).toBe('noreply@questedge.in');
+    } finally {
+      global.fetch = origFetch;
+      delete process.env.BREVO_API_KEY;
+    }
+  });
+
+  it('does NOT fail over to Brevo on Resend 422 validation error', async () => {
+    const origFetch = global.fetch;
+    try {
+      process.env.RESEND_API_KEY = 're_test_key';
+      process.env.BREVO_API_KEY = 'xkeysib_test';
+      mockResendSend.mockResolvedValue({
+        data: null,
+        error: {
+          statusCode: 422,
+          name: 'validation_error',
+          message: 'Invalid `to` field',
+        },
+      });
+      const fetchMock = jest.fn();
+      global.fetch = fetchMock as any;
+
+      const service = new EmailService();
+      await service.sendApplicationConfirmation({
+        toEmail: 'bad-recipient@example.com',
+        candidateName: 'Test',
+        companyName: 'Ignova',
+        mandateTitle: 'AI Engineer',
+      });
+
+      expect(mockResendSend).toHaveBeenCalledTimes(1);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      global.fetch = origFetch;
+      delete process.env.BREVO_API_KEY;
+    }
+  });
 });

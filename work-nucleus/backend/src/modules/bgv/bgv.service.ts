@@ -322,6 +322,7 @@ export class BgvService {
     const hasEmailChannel =
       Boolean(
         process.env.RESEND_API_KEY?.trim() ||
+          process.env.BREVO_API_KEY?.trim() ||
           process.env.SENDGRID_API_KEY?.trim(),
       ) && Boolean(this.email);
     const isProd = process.env.NODE_ENV === 'production';
@@ -347,7 +348,7 @@ export class BgvService {
 
     if (isProd) {
       throw new BadRequestException(
-        'BGV consent OTP delivery is not configured for production (missing SENDGRID_API_KEY or RESEND_API_KEY).',
+        'BGV consent OTP delivery is not configured for production (missing RESEND_API_KEY, BREVO_API_KEY, or SENDGRID_API_KEY).',
       );
     }
 

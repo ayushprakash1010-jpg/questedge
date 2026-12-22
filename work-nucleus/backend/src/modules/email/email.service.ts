@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 import sgMail = require('@sendgrid/mail');
+import {
+  isResendQuotaExceeded,
+  RESEND_QUOTA_COOLDOWN_MS,
+  sendViaBrevo,
+  shouldFailoverFromResend,
+} from './brevo-transport.util';
 
 function escapeHtml(str: unknown): string {
   if (str === null || str === undefined) return '';
@@ -41,6 +47,7 @@ function sanitizeUrl(url?: string): string | null {
 export class EmailService {
   private resend: Resend | null = null;
   private sendGridReady = false;
+  private resendCooldownUntil = 0;
   private readonly logger = new Logger(EmailService.name);
 
   constructor() {
@@ -67,15 +74,19 @@ export class EmailService {
     }
     const fromAddress =
       process.env.RESEND_FROM_EMAIL?.trim() ||
+      process.env.BREVO_FROM_EMAIL?.trim() ||
       process.env.SENDGRID_FROM_EMAIL?.trim() ||
       'QuestEdge <noreply@questedge.in>';
     const replyTo = options?.replyTo?.trim();
 
     const resendKey = process.env.RESEND_API_KEY?.trim();
-    if (resendKey) {
+    const brevoKey = process.env.BREVO_API_KEY?.trim();
+
+    if (resendKey && Date.now() >= this.resendCooldownUntil) {
       if (!this.resend) {
         this.resend = new Resend(resendKey);
       }
+      let failoverToBrevo = false;
       try {
         const { data, error } = await this.resend.emails.send({
           from: fromAddress,
@@ -84,13 +95,65 @@ export class EmailService {
           html,
           ...(replyTo ? { replyTo } : {}),
         });
-        if (error) {
-          this.logger.error(`Failed to send email via Resend to ${to}: ${error.message}`);
-        } else {
+        if (!error) {
           this.logger.log(`Email sent via Resend to ${to} (ID: ${data?.id})`);
+          return;
+        }
+
+        if (isResendQuotaExceeded(error)) {
+          this.resendCooldownUntil = Date.now() + RESEND_QUOTA_COOLDOWN_MS;
+        }
+        if (brevoKey && shouldFailoverFromResend(error)) {
+          this.logger.warn(
+            `Resend send failed for ${to} (${error.message}); failing over to Brevo.`,
+          );
+          failoverToBrevo = true;
+        } else {
+          this.logger.error(
+            `Failed to send email via Resend to ${to}: ${error.message}`,
+          );
         }
       } catch (err: any) {
-        this.logger.error(`Exception sending email via Resend: ${err.message}`);
+        if (isResendQuotaExceeded(err)) {
+          this.resendCooldownUntil = Date.now() + RESEND_QUOTA_COOLDOWN_MS;
+        }
+        if (brevoKey && shouldFailoverFromResend(err)) {
+          this.logger.warn(
+            `Resend send threw for ${to} (${err?.message || err}); failing over to Brevo.`,
+          );
+          failoverToBrevo = true;
+        } else {
+          this.logger.error(`Exception sending email via Resend: ${err.message}`);
+        }
+      }
+      if (!failoverToBrevo) {
+        return;
+      }
+    }
+
+    if (brevoKey) {
+      const brevoFrom =
+        process.env.BREVO_FROM_EMAIL?.trim() ||
+        process.env.RESEND_FROM_EMAIL?.trim() ||
+        process.env.SENDGRID_FROM_EMAIL?.trim() ||
+        'QuestEdge <noreply@questedge.in>';
+      const result = await sendViaBrevo({
+        apiKey: brevoKey,
+        fromRaw: brevoFrom,
+        fromDisplayName: 'QuestEdge',
+        toEmail: to,
+        subject,
+        html,
+        replyTo,
+      });
+      if (result.ok) {
+        this.logger.log(
+          `Email sent via Brevo to ${to} (ID: ${result.messageId || 'ok'})`,
+        );
+      } else {
+        this.logger.error(
+          `Failed to send email via Brevo to ${to}: ${result.error}`,
+        );
       }
       return;
     }
