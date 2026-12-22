@@ -96,4 +96,45 @@ describe('OfferESignService hire sync', () => {
       }),
     );
   });
+
+  it('prevents duplicate finalization and logs error on late SIGNED after EXPIRED via atomic updateMany', async () => {
+    const queue = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    const mockPrisma: any = {
+      offer: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'offer-2', status: OfferStatus.EXPIRED }),
+      },
+      orgSettings: { findUnique: jest.fn() },
+    };
+
+    const service = new OfferESignService(
+      mockPrisma,
+      {} as any,
+      {} as any,
+      {} as any,
+      queue as any,
+      { initiate: jest.fn() } as any,
+      undefined,
+    );
+    const errorSpy = jest.spyOn((service as any).logger, 'error').mockImplementation(() => undefined);
+
+    const result = await (service as any).finalizeAcceptedOffer(
+      { id: 'offer-2', orgId: 'org-1', application: { candidateId: 'cand-1' } },
+      new Date('2026-12-22T10:00:00Z'),
+    );
+
+    expect(mockPrisma.offer.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'offer-2',
+          status: { in: [OfferStatus.SENT, OfferStatus.VIEWED] },
+        },
+      }),
+    );
+    expect(queue.enqueue).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('EXPIRED'));
+    expect(result?.status).toBe(OfferStatus.EXPIRED);
+  });
 });

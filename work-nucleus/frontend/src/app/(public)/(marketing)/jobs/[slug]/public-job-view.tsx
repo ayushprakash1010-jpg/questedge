@@ -324,7 +324,7 @@ export function PublicJobView({
         jobId: job.id,
         slug: job.slug,
         kind: job.kind,
-        ...readCurrentUtmParams(),
+        ...readCurrentUtmParams(job.slug),
       });
     }
     setShowForm(true);
@@ -446,7 +446,7 @@ export function PublicJobView({
         kind: job.kind,
         title: job.title,
         organization: job.organization,
-        ...readCurrentUtmParams(),
+        ...readCurrentUtmParams(job.slug),
       });
       setSubmitState("success");
     } catch {
@@ -684,7 +684,7 @@ export function PublicJobView({
                           trackAnalyticsEvent("public_job_refer_clicked", {
                             jobId: job.id,
                             slug: job.slug,
-                            ...readCurrentUtmParams(),
+                            ...readCurrentUtmParams(job.slug),
                           })
                         }
                         className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
@@ -701,7 +701,7 @@ export function PublicJobView({
                           trackAnalyticsEvent("public_job_signin_clicked", {
                             jobId: job.id,
                             slug: job.slug,
-                            ...readCurrentUtmParams(),
+                            ...readCurrentUtmParams(job.slug),
                           })
                         }
                         className="inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-xs font-semibold text-slate-600 hover:text-[var(--qe-brand-primary)] transition-colors"

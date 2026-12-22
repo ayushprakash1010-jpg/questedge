@@ -112,4 +112,10 @@ export class SubmitApplicationDto {
   @IsString()
   @MaxLength(100)
   utmCampaign?: string;
+
+  /** Hidden honeypot field — bots fill this, real candidates leave it empty. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  website?: string;
 }

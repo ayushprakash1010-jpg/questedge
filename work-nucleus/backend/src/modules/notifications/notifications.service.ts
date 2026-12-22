@@ -42,18 +42,33 @@ export class NotificationsService {
     entityId?: string;
     actionUrl?: string;
     toEmail?: string;
+    email?: boolean;
   }) {
     let notification: any = null;
+    const shouldEmail = data.email !== false;
 
     // Finding F-12 fix: Check if userId is a valid User in the users table
     const user = await this.prisma.user
       .findUnique({
         where: { id: data.userId },
-        select: { id: true, email: true },
+        select: { id: true, email: true, isActive: true },
       })
       .catch(() => null);
 
     if (user) {
+      // H3: never notify or email deactivated org staff
+      if (user.isActive === false) {
+        this.logger.debug(
+          `Skipping notification for deactivated user ${user.id}: [${data.type}]`,
+        );
+        return {
+          id: `skipped-${Date.now()}`,
+          read: true,
+          createdAt: new Date(),
+          ...data,
+        };
+      }
+
       try {
         notification = await this.prisma.notification.create({
           data: {
@@ -72,7 +87,7 @@ export class NotificationsService {
       }
 
       const emailToSend = user.email || data.toEmail;
-      if (emailToSend) {
+      if (shouldEmail && emailToSend) {
         this.emailService
           .sendNotificationEmail(
             emailToSend,
@@ -90,7 +105,7 @@ export class NotificationsService {
       this.logger.log(
         `Principal-agnostic event for ${data.userId}: [${data.type}] ${data.title}`,
       );
-      if (data.toEmail) {
+      if (shouldEmail && data.toEmail) {
         this.emailService
           .sendNotificationEmail(
             data.toEmail,

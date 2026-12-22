@@ -81,6 +81,14 @@ export class PublicApplyService {
     dto: SubmitApplicationDto,
     file?: Express.Multer.File,
   ) {
+    if (dto.website && dto.website.trim().length > 0) {
+      this.logger.debug('Ignored public-apply submission (honeypot filled)');
+      return {
+        message: 'Application submitted successfully',
+        applicationId: '',
+      };
+    }
+
     if (!file) {
       throw new BadRequestException('Resume file is required');
     }

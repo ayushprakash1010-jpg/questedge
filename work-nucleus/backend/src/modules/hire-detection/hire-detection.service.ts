@@ -381,7 +381,11 @@ export class HireDetectionService {
 
       // Send notification to company admins
       const admins = await this.prisma.user.findMany({
-        where: { orgId: referral.mandate.orgId, role: { in: ['ADMIN', 'HR'] } },
+        where: {
+          orgId: referral.mandate.orgId,
+          isActive: true,
+          role: { in: ['ADMIN', 'HR'] },
+        },
         select: { id: true, email: true },
         take: 5,
       });
@@ -655,6 +659,7 @@ export class HireDetectionService {
     const admins = await this.prisma.user.findMany({
       where: {
         orgId: referral.mandate.orgId,
+        isActive: true,
         role: { in: ['ADMIN', 'HR'] },
       },
       select: { id: true },
@@ -742,6 +747,7 @@ export class HireDetectionService {
     if (!referral) throw new NotFoundException('Referral not found for this mandate.');
 
     if (status === 'HIRED') {
+      const wasAlreadyHired = referral.status === 'HIRED';
       const now = new Date();
       // Company confirms the hire — update referral and trigger reward
       await this.prisma.referral.update({
@@ -834,8 +840,8 @@ export class HireDetectionService {
         }
       }
 
-      // Notify recruiter
-      if (referral.recruiter.auth0Sub) {
+      // Notify recruiter only on first transition to HIRED
+      if (!wasAlreadyHired && referral.recruiter.auth0Sub) {
         const recruiterEmail =
           typeof referral.recruiter.email === 'string' &&
           !referral.recruiter.email.toLowerCase().endsWith('@placeholder.com') &&

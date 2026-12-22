@@ -1153,6 +1153,14 @@ export class MandatesService {
     dto: SubmitApplicationDto,
     file?: Express.Multer.File,
   ): Promise<{ message: string; applicationId: string }> {
+    if (dto.website && dto.website.trim().length > 0) {
+      this.logger.debug('Ignored mandate guest apply (honeypot filled)');
+      return {
+        message: 'Application submitted successfully',
+        applicationId: '',
+      };
+    }
+
     if (!file) {
       throw new BadRequestException('Resume file is required');
     }

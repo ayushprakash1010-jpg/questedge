@@ -1004,35 +1004,55 @@ export class AiScreeningService {
   }
 
   private extractResumeHeuristics(resumeText: string): any {
-    const emailMatch = resumeText.match(
-      /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
+    // H1: bound input length & collapse horizontal whitespace to prevent quadratic regex stalls
+    const boundedText = String(resumeText || '')
+      .slice(0, 20_000)
+      .replace(/[^\S\r\n]+/g, ' ');
+
+    const emailMatch = boundedText.match(
+      /[a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{1,120}\.[a-zA-Z]{2,24}/,
     );
-    const phoneMatch = resumeText.match(
+    const phoneMatch = boundedText.match(
       /(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/,
     );
-    const linkedinMatch = resumeText.match(
-      /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_\-\/]+/i,
+    const linkedinMatch = boundedText.match(
+      /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_\-\/]{1,120}/i,
     );
-    const githubMatch = resumeText.match(
-      /(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9_\-\/]+/i,
+    const githubMatch = boundedText.match(
+      /(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9_\-\/]{1,120}/i,
     );
-    const portfolioMatch = resumeText.match(
-      /https?:\/\/(?!www\.linkedin|linkedin|www\.github|github)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i,
+    const portfolioMatch = boundedText.match(
+      /https?:\/\/(?!www\.linkedin|linkedin|www\.github|github)[a-zA-Z0-9.-]{1,120}\.[a-zA-Z]{2,24}(?:\/[^\s]{0,200})?/i,
     );
 
-    const lines = resumeText
+    const lines = boundedText
       .split(/\r?\n/)
       .map((l) => l.trim())
-      .filter(Boolean);
+      .filter(Boolean)
+      .slice(0, 500);
 
     const SECTION_BOUNDARY_RE =
       /^(?:education|academic background|work experience|professional experience|experience|employment(?: history)?|skills|technical skills|core competencies|projects|(?:selected|academic|personal|professional|key)\s+projects|certifications?(?:\s*(?:&|and)\s*licenses?)?|professional certifications?|summary|professional summary|profile|objective|languages|awards|achievements|references|interests)\s*:?\s*$/i;
+    const RESUME_HEADER_NOISE_RE =
+      /^(?:resume|curriculum vitae|cv|bio[\s-]?data|profile|portfolio|summary|contact(?: info(?:rmation)?)?|personal details?)$/i;
+    const DATE_RANGE_LINE_RE =
+      /(?:(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]{0,9}\.?\s+)|(?:(?:0?[1-9]|1[0-2])\/))?(19[89]\d|20\d{2})\s*(?:[-–—]|\bto\b)\s*(present|current|now|(?:(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]{0,9}\.?\s+)|(?:(?:0?[1-9]|1[0-2])\/))?(19[89]\d|20\d{2}))/gi;
+    const STANDALONE_DATE_LINE_RE =
+      /^(?:(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]{0,9}\.?\s+)|(?:(?:0?[1-9]|1[0-2])\/))?(?:19|20)\d{2}\s*(?:[-–—]|\bto\b)\s*(?:present|current|now|(?:(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]{0,9}\.?\s+)|(?:(?:0?[1-9]|1[0-2])\/))?(?:19|20)\d{2})\s*$/i;
+    const ROLE_KEYWORD_RE =
+      /\b(?:engineer|developer|architect|manager|lead|director|analyst|designer|consultant|specialist|scientist|administrator|admin|officer|coordinator|executive|associate|intern|founder|cto|ceo|coo|vp|head|qa|tester|sre|sde|swe|sdet|devops|programmer|strategist|secretary|accountant|recruiter)\b/i;
 
     let candidateName = '';
     let candidateNameIdx = -1;
-    for (let i = 0; i < Math.min(lines.length, 5); i++) {
+    for (let i = 0; i < Math.min(lines.length, 6); i++) {
       const line = lines[i];
-      if (line.includes('@') || /https?:\/\//i.test(line) || /^\+?\d/.test(line)) {
+      if (
+        line.includes('@') ||
+        /https?:\/\//i.test(line) ||
+        /^\+?\d/.test(line) ||
+        RESUME_HEADER_NOISE_RE.test(line) ||
+        SECTION_BOUNDARY_RE.test(line)
+      ) {
         continue;
       }
       if (line.length > 2 && line.length < 50 && !line.includes(':')) {
@@ -1042,7 +1062,7 @@ export class AiScreeningService {
       }
     }
 
-    const locationMatch = resumeText.match(
+    const locationMatch = boundedText.match(
       /\blocation\s*[:\-]\s*([^|•\r\n]{2,80})/i,
     );
     const currentLocation = locationMatch
@@ -1070,45 +1090,71 @@ export class AiScreeningService {
           !/^[-*•\u2022]/.test(line) &&
           line.length >= 4 &&
           line.length <= 140 &&
+          !STANDALONE_DATE_LINE_RE.test(line) &&
           !/^\d{4}\s*[-–—]/.test(line),
       );
       if (firstRoleLine) {
         const withoutDates = firstRoleLine
-          .replace(/\([^)]*(?:\d{4}|present|current)[^)]*\)\s*$/i, '')
+          .replace(/\([^)]{0,60}(?:\d{4}|present|current)[^)]{0,60}\)\s*$/i, '')
           .replace(
-            /\s+(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?\d{4}\s*[-–—to]+\s*(?:present|current|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?\d{0,4}\s*$/i,
+            /\s+(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]{0,9}\.?\s+)?\d{4}\s*[-–—to]{1,4}\s*(?:present|current|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]{0,9}\.?\s+)?\d{0,4}\s*$/i,
             '',
           )
-          .trim();
-        const roleCompanySplit = withoutDates
           .replace(/\s*[—–\-|]\s*$/, '')
-          .split(/\s*(?:[—–|]|\s+at\s+|\s+-\s+)\s*/i);
+          .trim();
+        const roleCompanySplit = withoutDates.split(
+          /\s*(?:[—–|]|\s+at\s+|\s+-\s+)\s*/i,
+        );
         if (roleCompanySplit.length >= 2) {
-          currentDesignation = roleCompanySplit[0].trim().slice(0, 120);
-          currentCompany = roleCompanySplit[1].trim().slice(0, 120);
-        } else {
+          const left = roleCompanySplit[0].trim().slice(0, 120);
+          const right = roleCompanySplit[1].trim().slice(0, 120);
+          const leftLooksLikeRole = ROLE_KEYWORD_RE.test(left);
+          const rightLooksLikeRole = ROLE_KEYWORD_RE.test(right);
+          // Avoid swapping "Company — Role" when only the right side matches a job title
+          if (!leftLooksLikeRole && rightLooksLikeRole) {
+            currentDesignation = right;
+            currentCompany = left;
+          } else {
+            currentDesignation = left;
+            currentCompany = right;
+          }
+        } else if (!STANDALONE_DATE_LINE_RE.test(withoutDates) && withoutDates.length >= 3) {
           currentDesignation = withoutDates.slice(0, 120);
         }
       }
     }
 
     if (!currentDesignation && candidateNameIdx !== -1) {
-      const subtitle = lines[candidateNameIdx + 1] || '';
+      const subtitle = (lines[candidateNameIdx + 1] || '')
+        .replace(/[|•].*$/, '')
+        .trim();
+      const hasPhoneDigits =
+        /\d{5,}/.test(subtitle) || subtitle.replace(/\D/g, '').length >= 7;
+      const looksLikeLocation =
+        !ROLE_KEYWORD_RE.test(subtitle) &&
+        /(?:,\s*(?:india|usa|united states|uk|canada|singapore|germany|australia|remote|karnataka|maharashtra|delhi|uttar pradesh|tamil nadu|telangana|haryana|gujarat|kerala|rajasthan|punjab|west bengal)\b|^(?:bengaluru|bangalore|mumbai|delhi|new delhi|pune|hyderabad|chennai|noida|greater noida|gurugram|gurgaon|kolkata|ahmedabad|jaipur|remote)(?:\s*,\s*[a-z\s]+)?$)/i.test(
+          subtitle,
+        );
       if (
         subtitle &&
         subtitle.length >= 3 &&
         subtitle.length <= 80 &&
         !subtitle.includes('@') &&
         !subtitle.includes(':') &&
+        !hasPhoneDigits &&
+        !looksLikeLocation &&
+        !STANDALONE_DATE_LINE_RE.test(subtitle) &&
+        !/\b(?:19|20)\d{2}\b/.test(subtitle) &&
         !/https?:\/\//i.test(subtitle) &&
-        !SECTION_BOUNDARY_RE.test(subtitle)
+        !SECTION_BOUNDARY_RE.test(subtitle) &&
+        !RESUME_HEADER_NOISE_RE.test(subtitle)
       ) {
-        currentDesignation = subtitle.replace(/[|•].*$/, '').trim();
+        currentDesignation = subtitle;
       }
     }
 
-    const explicitExpMatch = resumeText.match(
-      /\b(\d{1,2}(?:\.\d)?)\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:experience|exp)\b/i,
+    const explicitExpMatch = boundedText.match(
+      /\b(\d{1,2}(?:\.\d)?)\s{0,4}\+?\s{0,4}(?:years?|yrs?)\s+(?:of\s+)?(?:experience|exp)\b/i,
     );
     if (explicitExpMatch) {
       const parsedExp = Number(explicitExpMatch[1]);
@@ -1117,21 +1163,47 @@ export class AiScreeningService {
       }
     } else if (expSectionLines.length > 0) {
       const nowYear = new Date().getFullYear();
-      const yearsFound: number[] = [];
+      const intervals: Array<[number, number]> = [];
       for (const line of expSectionLines) {
-        const matches = line.matchAll(/\b(19\d{2}|20\d{2})\b/g);
-        for (const m of matches) {
-          const y = Number(m[1]);
-          if (y >= 1980 && y <= nowYear + 1) yearsFound.push(y);
-        }
-        if (/\b(?:present|current)\b/i.test(line)) {
-          yearsFound.push(nowYear);
+        if (/^[-*•\u2022]/.test(line)) continue;
+        DATE_RANGE_LINE_RE.lastIndex = 0;
+        let match: RegExpExecArray | null;
+        while ((match = DATE_RANGE_LINE_RE.exec(line)) !== null) {
+          const startYear = Number(match[1]);
+          const endRaw = (match[2] || '').toLowerCase();
+          const endYear =
+            endRaw === 'present' || endRaw === 'current' || endRaw === 'now'
+              ? nowYear
+              : Number(match[3]);
+          if (
+            Number.isFinite(startYear) &&
+            Number.isFinite(endYear) &&
+            startYear >= 1980 &&
+            endYear >= startYear &&
+            endYear <= nowYear + 1
+          ) {
+            intervals.push([startYear, endYear]);
+          }
         }
       }
-      if (yearsFound.length >= 2) {
-        const span = Math.max(...yearsFound) - Math.min(...yearsFound);
-        if (span > 0 && span <= 50) {
-          experienceYears = span;
+      if (intervals.length > 0) {
+        intervals.sort((a, b) => a[0] - b[0]);
+        const merged: Array<[number, number]> = [intervals[0]];
+        for (let i = 1; i < intervals.length; i++) {
+          const last = merged[merged.length - 1];
+          const [start, end] = intervals[i];
+          if (start <= last[1]) {
+            last[1] = Math.max(last[1], end);
+          } else {
+            merged.push([start, end]);
+          }
+        }
+        const totalSpan = merged.reduce(
+          (sum, [start, end]) => sum + Math.max(1, end - start),
+          0,
+        );
+        if (totalSpan > 0 && totalSpan <= 50) {
+          experienceYears = totalSpan;
         }
       }
     }
@@ -1145,7 +1217,7 @@ export class AiScreeningService {
       'Data Structures', 'Algorithms', 'DBMS', 'Machine Learning', 'Deep Learning', 'PyTorch', 'TensorFlow'
     ];
     const detectedSkills: string[] = [];
-    const textUpper = resumeText.toLowerCase();
+    const textUpper = boundedText.toLowerCase();
     for (const skill of commonSkills) {
       const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(`\\b${escaped}\\b`, 'i');
@@ -1265,14 +1337,18 @@ export class AiScreeningService {
           continue;
         }
 
-        const url = cleaned.match(/https?:\/\/\S+/i)?.[0]?.replace(/[),.;]+$/, '') ?? '';
-        const textWithoutUrl = cleaned.replace(/https?:\/\/\S+/ig, '').replace(/[|–—-]+\s*$/, '').trim();
+        const url = cleaned.match(/https?:\/\/\S{1,300}/i)?.[0]?.replace(/[),.;]+$/, '') ?? '';
+        const textWithoutUrl = cleaned
+          .replace(/https?:\/\/\S{1,300}/ig, '')
+          .trimEnd()
+          .replace(/[|–—-]{1,10}$/, '')
+          .trim();
         const bulletProjectMatch = isBullet
           ? textWithoutUrl.match(/^([^:]{2,80}):\s+(.+)$/)
           : null;
         if (
           bulletProjectMatch &&
-          !/^(?:note|notes|result|results|impact|outcome|role|responsibilities|highlights?|key features?|features?)$/i.test(
+          !/^(?:note|notes|result|results|impact|outcome|role|responsibilities|highlights?|key features?|features?|frontend|backend|fullstack|full-stack|api|database|db|infra|infrastructure|deployment|devops|testing|architecture|stack|overview|challenge|solution|problem|approach|summary|metrics|duration|team|client|status)$/i.test(
             bulletProjectMatch[1].trim(),
           )
         ) {

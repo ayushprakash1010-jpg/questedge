@@ -434,10 +434,14 @@ export class ReferralsService {
       });
     }
 
-    // 9. Create in-app Notification for Company Admins
+    // 9. Create in-app Notification for Company Admins (M2: no per-referral email spam)
     this.prisma.user
       .findMany({
-        where: { orgId: mandate.orgId, role: { in: ['ADMIN', 'HR'] } },
+        where: {
+          orgId: mandate.orgId,
+          isActive: true,
+          role: { in: ['ADMIN', 'HR'] },
+        },
         select: { id: true, email: true },
         take: 5,
       })
@@ -452,6 +456,7 @@ export class ReferralsService {
             entityType: 'REFERRAL',
             entityId: result.id,
             actionUrl: `/mandates/${mandate.id}/referrals`,
+            email: false,
           });
         }
       })
@@ -555,7 +560,7 @@ export class ReferralsService {
       }
     });
 
-    await this.emailService
+    const sent = await this.emailService
       .sendConsentRequest({
         toEmail: referral.candidateProfile.email,
         candidateName: referral.candidateProfile.name,
@@ -564,7 +569,22 @@ export class ReferralsService {
         mandateTitle: referral.mandate.title,
         consentToken,
       })
-      .catch((e) => console.error('Resend consent email failed:', e));
+      .catch((e) => {
+        console.error('Resend consent email failed:', e);
+        return false;
+      });
+
+    if (sent === false) {
+      await this.prisma.referral
+        .update({
+          where: { id: referral.id },
+          data: { consentRequestedAt: referral.consentRequestedAt },
+        })
+        .catch(() => null);
+      throw new ServiceUnavailableException(
+        'Could not resend the consent email right now. Please try again in a moment.',
+      );
+    }
 
     return {
       success: true,

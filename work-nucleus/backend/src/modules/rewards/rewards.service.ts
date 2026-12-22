@@ -123,7 +123,7 @@ export class RewardsService {
     const excluded = new Set(excludeEmails.map((e) => e.toLowerCase().trim()));
     const admins = await this.prisma.user
       .findMany({
-        where: { orgId, role: { in: ['ADMIN', 'HR'] } },
+        where: { orgId, isActive: true, role: { in: ['ADMIN', 'HR'] } },
         select: { email: true },
         take: 5,
       })

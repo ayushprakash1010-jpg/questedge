@@ -1860,8 +1860,10 @@ export class CandidatePortalService {
       const admins = await this.prisma.user.findMany({
         where: {
           orgId: consent.referral.mandate.orgId,
+          isActive: true,
           OR: [{ role: Role.ADMIN }, { userType: 'COMPANY_ADMIN' }],
         },
+        take: 5,
       });
       for (const admin of admins) {
         await this.notifications

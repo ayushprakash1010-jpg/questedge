@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getApiUrl } from "@/lib/api-url";
 import type { PublicOrganizationProfile } from "@/lib/organization-utils";
 import {
@@ -151,17 +152,15 @@ function createTimeoutSignal(ms: number): AbortSignal | undefined {
   return undefined;
 }
 
-export async function fetchUnifiedPublicJob(
-  slug: string,
-): Promise<UnifiedPublicJob | null> {
-  if (!SAFE_SLUG_PATTERN.test(slug)) {
-    return null;
-  }
+export const fetchUnifiedPublicJob = cache(
+  async (slug: string): Promise<UnifiedPublicJob | null> => {
+    if (!SAFE_SLUG_PATTERN.test(slug)) {
+      return null;
+    }
 
-  const base = getApiUrl();
-  const encoded = encodeURIComponent(slug);
+    const base = getApiUrl();
+    const encoded = encodeURIComponent(slug);
 
-  try {
     const mandateRes = await fetch(`${base}/api/v1/mandates/public/${encoded}`, {
       cache: "no-store",
       signal: createTimeoutSignal(5000),
@@ -171,22 +170,30 @@ export async function fetchUnifiedPublicJob(
       return normalizeMandateToPublicJob(mandate);
     }
 
-    if (mandateRes.status === 404) {
-      const legacyRes = await fetch(`${base}/api/v1/public/jobs/${encoded}`, {
-        cache: "no-store",
-        signal: createTimeoutSignal(5000),
-      });
-      if (legacyRes.ok) {
-        const legacyData = await legacyRes.json();
-        return normalizeLegacyPublishingToPublicJob(legacyData);
-      }
+    if (mandateRes.status !== 404) {
+      throw new Error(
+        `Public job lookup temporarily unavailable (HTTP ${mandateRes.status})`,
+      );
     }
-  } catch {
-    return null;
-  }
 
-  return null;
-}
+    const legacyRes = await fetch(`${base}/api/v1/public/jobs/${encoded}`, {
+      cache: "no-store",
+      signal: createTimeoutSignal(5000),
+    });
+    if (legacyRes.ok) {
+      const legacyData = await legacyRes.json();
+      return normalizeLegacyPublishingToPublicJob(legacyData);
+    }
+
+    if (legacyRes.status === 404) {
+      return null;
+    }
+
+    throw new Error(
+      `Legacy public job lookup temporarily unavailable (HTTP ${legacyRes.status})`,
+    );
+  },
+);
 
 export function buildPublicJobExcerpt(job: UnifiedPublicJob): string {
   const metaParts = [

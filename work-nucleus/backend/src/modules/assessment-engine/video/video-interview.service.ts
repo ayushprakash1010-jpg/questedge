@@ -19,6 +19,24 @@ export class VideoInterviewService {
     @Optional() private readonly emailService?: EmailService,
   ) {}
 
+  private formatIstDateTime(value: Date | string): string {
+    try {
+      const formatted = new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      }).format(new Date(value));
+      return `${formatted} IST`;
+    } catch {
+      return new Date(value).toUTCString();
+    }
+  }
+
   getRoomIdentifier(rawName: string): string {
     return rawName.toLowerCase().replace(/[^a-z0-9_-]/g, '-');
   }
@@ -70,7 +88,7 @@ export class VideoInterviewService {
       },
       include: {
         candidateProfile: { select: { id: true, name: true, email: true } },
-        interviewer: { select: { id: true, name: true, email: true } },
+        interviewer: { select: { id: true, name: true, email: true, isActive: true } },
         pipelineStage: { select: { id: true, name: true } },
         mandate: { select: { id: true, title: true } },
       },
@@ -81,7 +99,7 @@ export class VideoInterviewService {
       const stageLabel = interview.pipelineStage?.name
         ? ` (${interview.pipelineStage.name})`
         : '';
-      const whenText = `${new Date(interview.scheduledAt).toUTCString()}`;
+      const whenText = this.formatIstDateTime(interview.scheduledAt);
 
       if (isDeliverableEmail(interview.candidateProfile?.email)) {
         Promise.resolve(
@@ -98,7 +116,10 @@ export class VideoInterviewService {
         );
       }
 
-      if (isDeliverableEmail(interview.interviewer?.email)) {
+      if (
+        interview.interviewer?.isActive !== false &&
+        isDeliverableEmail(interview.interviewer?.email)
+      ) {
         Promise.resolve(
           this.emailService.sendNotificationEmail(
             interview.interviewer.email,
@@ -131,7 +152,7 @@ export class VideoInterviewService {
       },
       include: {
         candidateProfile: { select: { id: true, name: true, email: true } },
-        interviewer: { select: { id: true, name: true, email: true } },
+        interviewer: { select: { id: true, name: true, email: true, isActive: true } },
         pipelineStage: { select: { id: true, name: true } },
       },
       orderBy: { scheduledAt: 'desc' },
@@ -204,7 +225,7 @@ export class VideoInterviewService {
 
     const durationSeconds = interview.startedAt
       ? Math.round((Date.now() - interview.startedAt.getTime()) / 1000)
-      : 0;
+      : null;
 
     return this.prisma.videoInterview.update({
       where: { id },
@@ -251,13 +272,16 @@ export class VideoInterviewService {
       where: { id, orgId },
       include: {
         candidateProfile: { select: { name: true, email: true } },
-        interviewer: { select: { name: true, email: true } },
+        interviewer: { select: { name: true, email: true, isActive: true } },
         mandate: { select: { title: true } },
       },
     });
     if (!interview) throw new NotFoundException('Interview not found');
     if (interview.status === 'COMPLETED') {
       throw new BadRequestException('Cannot cancel a completed interview');
+    }
+    if (interview.status === 'CANCELLED') {
+      return interview;
     }
 
     const updated = await this.prisma.videoInterview.update({
@@ -267,7 +291,7 @@ export class VideoInterviewService {
 
     if (this.emailService) {
       const roleLabel = interview.mandate?.title || 'your scheduled role';
-      const whenText = new Date(interview.scheduledAt).toUTCString();
+      const whenText = this.formatIstDateTime(interview.scheduledAt);
 
       if (isDeliverableEmail(interview.candidateProfile?.email)) {
         Promise.resolve(
@@ -283,7 +307,10 @@ export class VideoInterviewService {
         );
       }
 
-      if (isDeliverableEmail(interview.interviewer?.email)) {
+      if (
+        interview.interviewer?.isActive !== false &&
+        isDeliverableEmail(interview.interviewer?.email)
+      ) {
         Promise.resolve(
           this.emailService.sendNotificationEmail(
             interview.interviewer.email,
