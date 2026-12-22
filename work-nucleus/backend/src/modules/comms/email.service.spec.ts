@@ -98,4 +98,38 @@ describe('Comms EmailService (Resend-first with SendGrid fallback)', () => {
       '"QuestEdge Updates" <noreply@questedge.in>',
     );
   });
+
+  it('sends referral withdrawn notice and skips placeholder/internal recipients', async () => {
+    process.env.RESEND_API_KEY = 're_test_key';
+    process.env.RESEND_FROM_EMAIL = 'QuestEdge <noreply@questedge.in>';
+    mockResendSend.mockResolvedValue({ data: { id: 'email_456' }, error: null });
+
+    const service = new EmailService();
+    await service.sendReferralWithdrawn({
+      toEmail: 'candidate@example.com',
+      candidateName: 'Priya',
+      recruiterName: 'Amit',
+      companyName: 'Ignova',
+      mandateTitle: 'AI Engineer',
+    });
+    await service.sendReferralWithdrawn({
+      toEmail: 'dummy@placeholder.com',
+      candidateName: 'Dummy',
+      recruiterName: 'Amit',
+      companyName: 'Ignova',
+      mandateTitle: 'AI Engineer',
+    });
+    await service.sendReferralWithdrawn({
+      toEmail: 'system@questedge.internal',
+      candidateName: 'Sys',
+      recruiterName: 'Amit',
+      companyName: 'Ignova',
+      mandateTitle: 'AI Engineer',
+    });
+
+    expect(mockResendSend).toHaveBeenCalledTimes(1);
+    const sent = mockResendSend.mock.calls[0][0];
+    expect(sent.subject).toBe('Referral withdrawn: AI Engineer at Ignova');
+    expect(sent.html).toContain('no longer active');
+  });
 });

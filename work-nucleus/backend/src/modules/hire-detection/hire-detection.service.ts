@@ -627,6 +627,12 @@ export class HireDetectionService {
 
     // Notify the recruiter
     if (referral.recruiter?.auth0Sub) {
+      const recruiterEmail =
+        typeof referral.recruiter.email === 'string' &&
+        !referral.recruiter.email.toLowerCase().endsWith('@placeholder.com') &&
+        !referral.recruiter.email.toLowerCase().endsWith('@questedge.internal')
+          ? referral.recruiter.email
+          : undefined;
       this.notifications
         .create({
           userId: referral.recruiter.auth0Sub,
@@ -637,6 +643,7 @@ export class HireDetectionService {
           entityType: 'REFERRAL',
           entityId: referral.id,
           actionUrl: '/recruiter/dashboard',
+          ...(recruiterEmail ? { toEmail: recruiterEmail } : {}),
         })
         .catch(() => null);
     }
@@ -829,6 +836,12 @@ export class HireDetectionService {
 
       // Notify recruiter
       if (referral.recruiter.auth0Sub) {
+        const recruiterEmail =
+          typeof referral.recruiter.email === 'string' &&
+          !referral.recruiter.email.toLowerCase().endsWith('@placeholder.com') &&
+          !referral.recruiter.email.toLowerCase().endsWith('@questedge.internal')
+            ? referral.recruiter.email
+            : undefined;
         this.notifications
           .create({
             userId: referral.recruiter.auth0Sub,
@@ -839,6 +852,7 @@ export class HireDetectionService {
             entityType: 'REFERRAL',
             entityId: referralId,
             actionUrl: '/recruiter/dashboard',
+            ...(recruiterEmail ? { toEmail: recruiterEmail } : {}),
           })
           .catch(() => null);
       }

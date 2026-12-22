@@ -3,16 +3,21 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { randomUUID, createHash } from 'crypto';
 import { computeVideoInterviewerToken } from './webrtc-signaling.service';
+import { EmailService, isDeliverableEmail } from '../../email/email.service';
 
 @Injectable()
 export class VideoInterviewService {
   private readonly logger = new Logger(VideoInterviewService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly emailService?: EmailService,
+  ) {}
 
   getRoomIdentifier(rawName: string): string {
     return rawName.toLowerCase().replace(/[^a-z0-9_-]/g, '-');
@@ -70,6 +75,44 @@ export class VideoInterviewService {
         mandate: { select: { id: true, title: true } },
       },
     });
+
+    if (this.emailService) {
+      const roleLabel = interview.mandate?.title || 'your upcoming interview';
+      const stageLabel = interview.pipelineStage?.name
+        ? ` (${interview.pipelineStage.name})`
+        : '';
+      const whenText = `${new Date(interview.scheduledAt).toUTCString()}`;
+
+      if (isDeliverableEmail(interview.candidateProfile?.email)) {
+        Promise.resolve(
+          this.emailService.sendNotificationEmail(
+            interview.candidateProfile.email,
+            `Video Interview Scheduled: ${roleLabel}`,
+            `Hi ${interview.candidateProfile.name || 'there'}, your video interview for ${roleLabel}${stageLabel} is scheduled for ${whenText}. Use the link below to join when it starts.`,
+            `/interview/${encodeURIComponent(interview.candidateAccessToken)}`,
+          ),
+        ).catch((err) =>
+          this.logger.warn(
+            `Failed to email candidate for video interview ${interview.id}: ${err?.message || err}`,
+          ),
+        );
+      }
+
+      if (isDeliverableEmail(interview.interviewer?.email)) {
+        Promise.resolve(
+          this.emailService.sendNotificationEmail(
+            interview.interviewer.email,
+            `Interview Assigned: ${interview.candidateProfile?.name || 'Candidate'} — ${roleLabel}`,
+            `Hi ${interview.interviewer.name || 'there'}, you are scheduled to interview ${interview.candidateProfile?.name || 'a candidate'} for ${roleLabel}${stageLabel} on ${whenText}. Use the link below to open the interview room.`,
+            `/assessments/video/${encodeURIComponent(interview.id)}`,
+          ),
+        ).catch((err) =>
+          this.logger.warn(
+            `Failed to email interviewer for video interview ${interview.id}: ${err?.message || err}`,
+          ),
+        );
+      }
+    }
 
     return {
       ...interview,
@@ -206,16 +249,56 @@ export class VideoInterviewService {
   async cancel(id: string, orgId: string) {
     const interview = await this.prisma.videoInterview.findFirst({
       where: { id, orgId },
+      include: {
+        candidateProfile: { select: { name: true, email: true } },
+        interviewer: { select: { name: true, email: true } },
+        mandate: { select: { title: true } },
+      },
     });
     if (!interview) throw new NotFoundException('Interview not found');
     if (interview.status === 'COMPLETED') {
       throw new BadRequestException('Cannot cancel a completed interview');
     }
 
-    return this.prisma.videoInterview.update({
+    const updated = await this.prisma.videoInterview.update({
       where: { id },
       data: { status: 'CANCELLED' },
     });
+
+    if (this.emailService) {
+      const roleLabel = interview.mandate?.title || 'your scheduled role';
+      const whenText = new Date(interview.scheduledAt).toUTCString();
+
+      if (isDeliverableEmail(interview.candidateProfile?.email)) {
+        Promise.resolve(
+          this.emailService.sendNotificationEmail(
+            interview.candidateProfile.email,
+            `Video Interview Cancelled: ${roleLabel}`,
+            `Hi ${interview.candidateProfile.name || 'there'}, the video interview for ${roleLabel} scheduled for ${whenText} has been cancelled. The hiring team will reach out if it needs to be rescheduled.`,
+          ),
+        ).catch((err) =>
+          this.logger.warn(
+            `Failed to send cancellation email to candidate for ${id}: ${err?.message || err}`,
+          ),
+        );
+      }
+
+      if (isDeliverableEmail(interview.interviewer?.email)) {
+        Promise.resolve(
+          this.emailService.sendNotificationEmail(
+            interview.interviewer.email,
+            `Interview Cancelled: ${interview.candidateProfile?.name || 'Candidate'} — ${roleLabel}`,
+            `Hi ${interview.interviewer.name || 'there'}, the video interview with ${interview.candidateProfile?.name || 'the candidate'} for ${roleLabel} scheduled for ${whenText} has been cancelled.`,
+          ),
+        ).catch((err) =>
+          this.logger.warn(
+            `Failed to send cancellation email to interviewer for ${id}: ${err?.message || err}`,
+          ),
+        );
+      }
+    }
+
+    return updated;
   }
 }
 

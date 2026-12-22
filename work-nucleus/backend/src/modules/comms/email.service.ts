@@ -70,6 +70,16 @@ export class EmailService {
     }
   }
 
+  private isDeliverableEmail(email?: string | null): boolean {
+    if (typeof email !== 'string') return false;
+    const trimmed = email.trim().toLowerCase();
+    return (
+      trimmed.includes('@') &&
+      !trimmed.endsWith('@placeholder.com') &&
+      !trimmed.endsWith('@questedge.internal')
+    );
+  }
+
   private async dispatchEmail(params: {
     fromName: string;
     toEmail: string;
@@ -79,6 +89,12 @@ export class EmailService {
     label: string;
     onMock: () => void;
   }): Promise<void> {
+    if (!this.isDeliverableEmail(params.toEmail)) {
+      this.logger.debug(
+        `Skipping non-deliverable email recipient: ${sanitizeLogText(params.toEmail)}`,
+      );
+      return;
+    }
     const safeTo = sanitizeLogText(params.toEmail);
     const resendKey = process.env.RESEND_API_KEY?.trim();
     if (resendKey) {
@@ -356,6 +372,47 @@ export class EmailService {
         this.logger.log(`Hi ${greetingName}, we received your application for ${logMandate} at ${logCompany}.`);
         this.logger.log(`Optional tracking link: ${trackLink}`);
         this.logger.log('----------------------------------------------------');
+      },
+    });
+  }
+
+  async sendReferralWithdrawn(params: {
+    toEmail: string;
+    candidateName: string;
+    recruiterName: string;
+    companyName: string;
+    mandateTitle: string;
+  }): Promise<void> {
+    const safeCandidate = escapeHtml(params.candidateName || 'there');
+    const safeRecruiter = escapeHtml(params.recruiterName || 'A talent scout');
+    const safeCompany = escapeHtml(params.companyName || 'the company');
+    const safeMandate = escapeHtml(params.mandateTitle || 'the role');
+    const logMandate = sanitizeLogText(params.mandateTitle || 'the role');
+    const logCompany = sanitizeLogText(params.companyName || 'the company');
+
+    await this.dispatchEmail({
+      fromName: 'QuestEdge Updates',
+      toEmail: params.toEmail,
+      subject: `Referral withdrawn: ${logMandate} at ${logCompany}`,
+      text: `Hi ${sanitizeLogText(params.candidateName || 'there')},\n\n${sanitizeLogText(params.recruiterName || 'A talent scout')} has withdrawn the pending referral request for ${logMandate} at ${logCompany}. No action is needed from you, and the earlier consent link is no longer active.\n\n— QuestEdge`,
+      html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.6; color: #1e293b;">
+            <div style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
+              <h2 style="color: #0f172a; margin-top: 0;">Referral request withdrawn</h2>
+              <p>Hi ${safeCandidate},</p>
+              <p><strong>${safeRecruiter}</strong> has withdrawn the pending referral request for the <strong>${safeMandate}</strong> role at <strong>${safeCompany}</strong>.</p>
+              <p>No action is needed from you, and the earlier consent link is no longer active.</p>
+              <p style="font-size: 13px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 16px;">
+                QuestEdge Platform Notification
+              </p>
+            </div>
+          </div>
+        `,
+      label: 'REFERRAL WITHDRAWN EMAIL',
+      onMock: () => {
+        this.logger.log(
+          `📧 MOCK REFERRAL WITHDRAWN EMAIL TO: ${sanitizeLogText(params.toEmail)} (${logMandate} at ${logCompany})`,
+        );
       },
     });
   }

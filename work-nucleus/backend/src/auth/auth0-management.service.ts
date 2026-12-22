@@ -67,7 +67,10 @@ export class Auth0ManagementService implements OnModuleInit {
     this.logger.log(`Created Auth0 user for ${email} (${auth0Sub})`);
 
     const frontendUrl =
-      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3001';
+      this.configService.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') ||
+      (process.env.NODE_ENV === 'production'
+        ? 'https://questedge.in'
+        : 'http://localhost:3001');
 
     // Generate password setup ticket and dispatch invite email
     const ticketRes = await this.management.tickets.changePassword({

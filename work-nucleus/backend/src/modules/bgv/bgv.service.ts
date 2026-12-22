@@ -132,6 +132,26 @@ export class BgvService {
       include: { checks: true, candidate: true },
     });
 
+    if (
+      this.email?.sendNotificationEmail &&
+      candidate.email &&
+      !candidate.email.toLowerCase().endsWith('@placeholder.com') &&
+      !candidate.email.toLowerCase().endsWith('@questedge.internal')
+    ) {
+      Promise.resolve(
+        this.email.sendNotificationEmail(
+          candidate.email,
+          'Action Required: Background Verification Consent',
+          `Hi ${candidate.name || 'there'}, please review and authorize your background verification checks using the secure link below. You will verify your consent with a one-time email code.`,
+          `/bgv/consent/${encodeURIComponent(consentToken)}`,
+        ),
+      ).catch((err) =>
+        this.logger.warn(
+          `Failed to send BGV consent link email for profile ${profile.id}: ${err?.message || err}`,
+        ),
+      );
+    }
+
     return profile;
   }
 

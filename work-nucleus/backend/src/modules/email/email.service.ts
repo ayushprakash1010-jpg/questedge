@@ -12,10 +12,23 @@ function escapeHtml(str: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
+export function isDeliverableEmail(email?: string | null): email is string {
+  if (typeof email !== 'string') return false;
+  const trimmed = email.trim().toLowerCase();
+  return (
+    trimmed.includes('@') &&
+    !trimmed.endsWith('@placeholder.com') &&
+    !trimmed.endsWith('@questedge.internal')
+  );
+}
+
 function sanitizeUrl(url?: string): string | null {
   if (!url) return null;
   if (url.startsWith('/') && !url.startsWith('//')) {
-    const baseUrl = (process.env.FRONTEND_URL || '').trim().replace(/\/$/, '');
+    const envBase = (process.env.FRONTEND_URL || '').trim().replace(/\/+$/, '');
+    const baseUrl =
+      envBase ||
+      (process.env.NODE_ENV === 'production' ? 'https://questedge.in' : '');
     return baseUrl ? encodeURI(`${baseUrl}${url}`) : null;
   }
   if (url.startsWith('http://') || url.startsWith('https://')) {
@@ -48,6 +61,10 @@ export class EmailService {
     html: string,
     options?: { replyTo?: string },
   ) {
+    if (!isDeliverableEmail(to)) {
+      this.logger.debug(`Skipping non-deliverable email recipient: ${to}`);
+      return;
+    }
     const fromAddress =
       process.env.RESEND_FROM_EMAIL?.trim() ||
       process.env.SENDGRID_FROM_EMAIL?.trim() ||

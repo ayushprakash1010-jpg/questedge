@@ -11,6 +11,7 @@ import { RewardStatus, SecurityEventType } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { AuditService } from '../audit/audit.service';
 import { SecurityService } from '../security/security.service';
+import { EmailService, isDeliverableEmail } from '../email/email.service';
 import {
   hasSupportAdminPrivilege,
   hasSupportStaffPrivilege,
@@ -92,7 +93,49 @@ export class RewardsService {
     private prisma: PrismaService,
     @Optional() private auditService?: AuditService,
     @Optional() private securityService?: SecurityService,
+    @Optional() private emailService?: EmailService,
   ) {}
+
+  private notifyEmail(
+    to: string | null | undefined,
+    title: string,
+    body: string,
+    actionUrl?: string,
+  ) {
+    if (!this.emailService?.sendNotificationEmail || !isDeliverableEmail(to)) {
+      return;
+    }
+    Promise.resolve(
+      this.emailService.sendNotificationEmail(to, title, body, actionUrl),
+    ).catch(() => null);
+  }
+
+  private async notifyOrgAdminsEmail(
+    orgId: string,
+    title: string,
+    body: string,
+    actionUrl: string,
+    excludeEmails: string[] = [],
+  ) {
+    if (!this.emailService?.sendNotificationEmail || !this.prisma.user?.findMany) {
+      return;
+    }
+    const excluded = new Set(excludeEmails.map((e) => e.toLowerCase().trim()));
+    const admins = await this.prisma.user
+      .findMany({
+        where: { orgId, role: { in: ['ADMIN', 'HR'] } },
+        select: { email: true },
+        take: 5,
+      })
+      .catch(() => []);
+    for (const admin of admins || []) {
+      const email = admin?.email?.trim();
+      if (!isDeliverableEmail(email) || excluded.has(email.toLowerCase())) {
+        continue;
+      }
+      this.notifyEmail(email, title, body, actionUrl);
+    }
+  }
 
 
   /**
@@ -244,6 +287,10 @@ export class RewardsService {
   async approveReward(orgId: string, rewardId: string) {
     const reward = await this.prisma.rewardTracking.findUnique({
       where: { id: rewardId },
+      include: {
+        recruiter: { select: { name: true, email: true } },
+        referral: { select: { mandate: { select: { title: true } } } },
+      },
     });
 
     if (!reward) throw new NotFoundException('Reward not found');
@@ -255,13 +302,24 @@ export class RewardsService {
       throw new BadRequestException('Reward is not pending approval');
     }
 
-    return this.prisma.rewardTracking.update({
+    const updated = await this.prisma.rewardTracking.update({
       where: { id: rewardId },
       data: {
         status: RewardStatus.APPROVED,
         approvedAt: new Date(),
       },
     });
+
+    const mandateTitle = reward.referral?.mandate?.title || 'your referred role';
+    const amountText = `${reward.currency || 'INR'} ${Number(reward.rewardAmount || 0).toLocaleString('en-IN')}`;
+    this.notifyEmail(
+      reward.recruiter?.email,
+      `Referral Reward Approved: ${amountText}`,
+      `Hi ${reward.recruiter?.name || 'there'}, your referral reward of ${amountText} for ${mandateTitle} has been approved for payout.`,
+      '/recruiter/dashboard',
+    );
+
+    return updated;
   }
 
   async fixMissingRewards() {
@@ -311,6 +369,9 @@ export class RewardsService {
 
     const reward = await this.prisma.rewardTracking.findUnique({
       where: { id: rewardId },
+      include: {
+        referral: { select: { mandate: { select: { title: true } } } },
+      },
     });
 
     if (!reward) throw new NotFoundException('Reward not found');
@@ -326,14 +387,26 @@ export class RewardsService {
       );
     }
 
-    return this.prisma.rewardTracking.update({
+    const paymentRef = `PAY-${Date.now().toString().slice(-6)}`;
+    const updated = await this.prisma.rewardTracking.update({
       where: { id: rewardId },
       data: {
         status: RewardStatus.PAID,
         paidAt: new Date(),
-        paymentRef: `PAY-${Date.now().toString().slice(-6)}`,
+        paymentRef,
       },
     });
+
+    const mandateTitle = reward.referral?.mandate?.title || 'your referred role';
+    const amountText = `${reward.currency || 'INR'} ${Number(reward.rewardAmount || 0).toLocaleString('en-IN')}`;
+    this.notifyEmail(
+      recruiter.email,
+      `Referral Reward Paid: ${amountText}`,
+      `Hi ${recruiter.name || 'there'}, your payout of ${amountText} for ${mandateTitle} has been processed (Ref: ${paymentRef}).`,
+      '/recruiter/dashboard',
+    );
+
+    return updated;
   }
 
   // ── P4-05: Reward Disputes & Immutable Audit Trail ──────────────
@@ -503,6 +576,51 @@ export class RewardsService {
       }
     }
 
+    const mandateTitle = reward.referral?.mandate?.title || 'a referred role';
+    const disputeTitle = `Reward Dispute Raised: ${mandateTitle}`;
+    const disputeBody = `A dispute was raised on a ${reward.currency || 'INR'} ${Number(reward.rewardAmount || 0).toLocaleString('en-IN')} referral reward for ${mandateTitle}. Reason: ${dto.reason}.`;
+    if (isCompanyActor) {
+      this.notifyEmail(
+        reward.recruiter?.email,
+        disputeTitle,
+        disputeBody,
+        '/recruiter/dashboard',
+      );
+    } else if (isRecruiterActor) {
+      void this.notifyOrgAdminsEmail(
+        reward.orgId,
+        disputeTitle,
+        disputeBody,
+        '/mandates/rewards',
+      ).catch(() => null);
+    } else {
+      this.notifyEmail(
+        reward.recruiter?.email,
+        disputeTitle,
+        disputeBody,
+        '/recruiter/dashboard',
+      );
+      void this.notifyOrgAdminsEmail(
+        reward.orgId,
+        disputeTitle,
+        disputeBody,
+        '/mandates/rewards',
+      ).catch(() => null);
+    }
+
+    const supportEmails = (process.env.SUPPORT_ADMIN_EMAILS || '')
+      .split(',')
+      .map((e) => e.trim())
+      .filter(Boolean);
+    for (const supportEmail of supportEmails) {
+      this.notifyEmail(
+        supportEmail,
+        `[Support] ${disputeTitle}`,
+        disputeBody,
+        '/admin/reports',
+      );
+    }
+
     return {
       ...updated,
       dispute: disputeRecord,
@@ -649,6 +767,23 @@ export class RewardsService {
         });
       } catch (e) {}
     }
+
+    const resolvedTitle = reward.referral?.mandate?.title || 'a referred role';
+    const resolvedAmount = `${reward.currency || 'INR'} ${Number(newAmount || 0).toLocaleString('en-IN')}`;
+    const resolvedBody = `The dispute for ${resolvedTitle} has been resolved (${dto.decision}). Final status: ${newStatus} (${resolvedAmount}).${dto.resolutionNotes ? ` Notes: ${dto.resolutionNotes}` : ''}`;
+    this.notifyEmail(
+      reward.recruiter?.email,
+      `Reward Dispute Resolved: ${resolvedTitle}`,
+      resolvedBody,
+      '/recruiter/dashboard',
+    );
+    void this.notifyOrgAdminsEmail(
+      reward.orgId,
+      `Reward Dispute Resolved: ${resolvedTitle}`,
+      resolvedBody,
+      '/mandates/rewards',
+      reward.recruiter?.email ? [reward.recruiter.email] : [],
+    ).catch(() => null);
 
     return {
       ...updated,
