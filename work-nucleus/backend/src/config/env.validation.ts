@@ -134,10 +134,11 @@ export function validateEnvironment(): void {
 
   if (
     !process.env.RESEND_API_KEY?.trim() &&
+    !process.env.BREVO_API_KEY?.trim() &&
     !process.env.SENDGRID_API_KEY?.trim()
   ) {
     logger.warn(
-      'Neither RESEND_API_KEY nor SENDGRID_API_KEY is set in production. Transactional emails and BGV Email OTPs will fail.',
+      'None of RESEND_API_KEY, BREVO_API_KEY, or SENDGRID_API_KEY is set in production. Transactional emails and BGV Email OTPs will fail.',
     );
   }
 

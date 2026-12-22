@@ -81,4 +81,41 @@ describe('EmailService SendGrid fallback', () => {
       else process.env.FRONTEND_URL = prevFrontend;
     }
   });
+
+  it('sends via Brevo directly when RESEND_API_KEY is unset and preserves replyTo', async () => {
+    const origFetch = global.fetch;
+    const prevBrevo = process.env.BREVO_API_KEY;
+    const prevBrevoFrom = process.env.BREVO_FROM_EMAIL;
+    try {
+      delete process.env.RESEND_API_KEY;
+      process.env.BREVO_API_KEY = 'xkeysib_test';
+      process.env.BREVO_FROM_EMAIL = 'QuestEdge <noreply@questedge.in>';
+
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 201,
+        text: jest.fn().mockResolvedValue(JSON.stringify({ messageId: '<brevo-2>' })),
+      });
+      global.fetch = fetchMock as any;
+
+      const svc = new EmailService();
+      await svc.sendEmail(
+        'team@example.com',
+        'Contact inquiry',
+        '<p>Hi team</p>',
+        { replyTo: 'visitor@example.com' },
+      );
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(body.replyTo).toEqual({ email: 'visitor@example.com' });
+      expect(body.to).toEqual([{ email: 'team@example.com' }]);
+    } finally {
+      global.fetch = origFetch;
+      if (prevBrevo === undefined) delete process.env.BREVO_API_KEY;
+      else process.env.BREVO_API_KEY = prevBrevo;
+      if (prevBrevoFrom === undefined) delete process.env.BREVO_FROM_EMAIL;
+      else process.env.BREVO_FROM_EMAIL = prevBrevoFrom;
+    }
+  });
 });

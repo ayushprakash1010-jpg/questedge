@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 import * as sgMail from '@sendgrid/mail';
+import {
+  isResendQuotaExceeded,
+  RESEND_QUOTA_COOLDOWN_MS,
+  sendViaBrevo,
+  shouldFailoverFromResend,
+} from '../email/brevo-transport.util';
 
 export interface SendConsentEmailParams {
   toEmail: string;
@@ -57,6 +63,7 @@ export class EmailService {
   private readonly logger = new Logger(EmailService.name);
   private resend: Resend | null = null;
   private sendGridReady = false;
+  private resendCooldownUntil = 0;
 
   constructor() {
     const resendKey = process.env.RESEND_API_KEY?.trim();
@@ -97,15 +104,19 @@ export class EmailService {
     }
     const safeTo = sanitizeLogText(params.toEmail);
     const resendKey = process.env.RESEND_API_KEY?.trim();
-    if (resendKey) {
+    const brevoKey = process.env.BREVO_API_KEY?.trim();
+    const rawFrom =
+      process.env.RESEND_FROM_EMAIL?.trim() ||
+      process.env.BREVO_FROM_EMAIL?.trim() ||
+      process.env.SENDGRID_FROM_EMAIL?.trim() ||
+      'noreply@questedge.in';
+
+    if (resendKey && Date.now() >= this.resendCooldownUntil) {
       if (!this.resend) {
         this.resend = new Resend(resendKey);
       }
-      const rawFrom =
-        process.env.RESEND_FROM_EMAIL?.trim() ||
-        process.env.SENDGRID_FROM_EMAIL?.trim() ||
-        'noreply@questedge.in';
       const from = formatFromHeader(params.fromName, rawFrom);
+      let failoverToBrevo = false;
       try {
         const { data, error } = await this.resend.emails.send({
           from,
@@ -114,18 +125,68 @@ export class EmailService {
           text: params.text,
           html: params.html,
         });
-        if (error) {
-          this.logger.error(
-            `Failed to send ${params.label.toLowerCase()} via Resend to ${safeTo}: ${error.message}`,
-          );
-        } else {
+        if (!error) {
           this.logger.log(
             `📧 RESEND ${params.label} SENT TO: ${safeTo} (ID: ${data?.id || 'ok'})`,
           );
+          return;
+        }
+
+        if (isResendQuotaExceeded(error)) {
+          this.resendCooldownUntil = Date.now() + RESEND_QUOTA_COOLDOWN_MS;
+        }
+        if (brevoKey && shouldFailoverFromResend(error)) {
+          this.logger.warn(
+            `Resend ${params.label.toLowerCase()} failed for ${safeTo} (${error.message}); failing over to Brevo.`,
+          );
+          failoverToBrevo = true;
+        } else {
+          this.logger.error(
+            `Failed to send ${params.label.toLowerCase()} via Resend to ${safeTo}: ${error.message}`,
+          );
         }
       } catch (error: any) {
+        if (isResendQuotaExceeded(error)) {
+          this.resendCooldownUntil = Date.now() + RESEND_QUOTA_COOLDOWN_MS;
+        }
+        if (brevoKey && shouldFailoverFromResend(error)) {
+          this.logger.warn(
+            `Resend ${params.label.toLowerCase()} threw for ${safeTo} (${error?.message || error}); failing over to Brevo.`,
+          );
+          failoverToBrevo = true;
+        } else {
+          this.logger.error(
+            `Exception sending ${params.label.toLowerCase()} via Resend to ${safeTo}: ${error?.message || error}`,
+          );
+        }
+      }
+      if (!failoverToBrevo) {
+        return;
+      }
+    }
+
+    if (brevoKey) {
+      const brevoFrom =
+        process.env.BREVO_FROM_EMAIL?.trim() ||
+        process.env.RESEND_FROM_EMAIL?.trim() ||
+        process.env.SENDGRID_FROM_EMAIL?.trim() ||
+        'noreply@questedge.in';
+      const result = await sendViaBrevo({
+        apiKey: brevoKey,
+        fromRaw: brevoFrom,
+        fromDisplayName: params.fromName,
+        toEmail: params.toEmail,
+        subject: params.subject,
+        text: params.text,
+        html: params.html,
+      });
+      if (result.ok) {
+        this.logger.log(
+          `📧 BREVO ${params.label} SENT TO: ${safeTo} (ID: ${result.messageId || 'ok'})`,
+        );
+      } else {
         this.logger.error(
-          `Exception sending ${params.label.toLowerCase()} via Resend to ${safeTo}: ${error?.message || error}`,
+          `Failed to send ${params.label.toLowerCase()} via Brevo to ${safeTo}: ${result.error}`,
         );
       }
       return;
