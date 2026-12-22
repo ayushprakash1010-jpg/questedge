@@ -420,7 +420,7 @@ export class ReferralsService {
       })
       .catch((e) => console.error('Email sending failed:', e));
 
-    // 8. Create Notification for Candidate (if registered or demo)
+    // 8. In-app notification event for Candidate (email already sent via sendConsentRequest above)
     if (candidate.auth0Sub || candidate.isDemoAccount || isDemoEmail) {
       this.notificationsService.create({
         userId: candidate.id,
@@ -431,7 +431,6 @@ export class ReferralsService {
         entityType: 'REFERRAL',
         entityId: result.id,
         actionUrl: `/candidate/referrals`,
-        toEmail: dto.candidateEmail || candidate.email,
       });
     }
 
@@ -581,7 +580,13 @@ export class ReferralsService {
 
     const referral = await this.prisma.referral.findFirst({
       where: { id: referralId, recruiterId: recruiter.id },
-      include: { consent: true },
+      include: {
+        consent: true,
+        candidateProfile: { select: { name: true, email: true } },
+        mandate: {
+          select: { title: true, organization: { select: { name: true } } },
+        },
+      },
     });
     if (!referral) {
       throw new NotFoundException('Referral not found');
@@ -619,6 +624,18 @@ export class ReferralsService {
         });
       }
     });
+
+    if (referral.candidateProfile?.email && this.emailService?.sendReferralWithdrawn) {
+      void this.emailService
+        .sendReferralWithdrawn({
+          toEmail: referral.candidateProfile.email,
+          candidateName: referral.candidateProfile.name || 'there',
+          recruiterName: recruiter.name || 'A talent scout',
+          companyName: referral.mandate?.organization?.name || 'the company',
+          mandateTitle: referral.mandate?.title || 'the role',
+        })
+        ?.catch((e) => console.error('Withdrawal email failed:', e));
+    }
 
     return {
       success: true,

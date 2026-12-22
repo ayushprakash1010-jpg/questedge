@@ -2,11 +2,13 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { OfferStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CompensationService } from '../compensation/compensation.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateOfferDto } from './dto/create-offer.dto';
 import {
   assertOfferCanRespond,
@@ -20,7 +22,39 @@ export class OffersService {
     private readonly prisma: PrismaService,
     private readonly compensation: CompensationService,
     private readonly approval: OfferApprovalService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
+
+  private async notifyOfferResponse(
+    orgId: string,
+    offerId: string,
+    type: 'OFFER_DECLINED' | 'OFFER_NEGOTIATION',
+    title: string,
+    body: string,
+  ) {
+    if (!this.notifications || !this.prisma.user?.findMany) return;
+    const admins = await this.prisma.user
+      .findMany({
+        where: { orgId, role: { in: ['ADMIN', 'HR'] } },
+        select: { id: true },
+        take: 5,
+      })
+      .catch(() => []);
+    for (const admin of admins || []) {
+      Promise.resolve(
+        this.notifications.create({
+          userId: admin.id,
+          orgId,
+          type,
+          title,
+          body,
+          entityType: 'OFFER',
+          entityId: offerId,
+          actionUrl: `/offers/${offerId}`,
+        }),
+      ).catch(() => null);
+    }
+  }
 
   async create(orgId: string, userId: string, dto: CreateOfferDto) {
     const application = await this.prisma.candidateApplication.findFirst({
@@ -244,6 +278,15 @@ export class OffersService {
   async candidateDecline(token: string, reason: string, comment?: string) {
     const offer = await this.prisma.offer.findFirst({
       where: { candidateToken: token },
+      include: {
+        application: {
+          include: {
+            candidate: { select: { name: true } },
+            mandate: { select: { title: true } },
+            hiringPlan: { select: { title: true, designation: true } },
+          },
+        },
+      },
     });
     if (!offer) throw new NotFoundException('Offer not found');
     const current = await assertOfferCanRespond(
@@ -251,7 +294,7 @@ export class OffersService {
       offer,
       'declined',
     );
-    return this.prisma.offer.update({
+    const updated = await this.prisma.offer.update({
       where: { id: current.id },
       data: {
         status: OfferStatus.DECLINED,
@@ -263,6 +306,22 @@ export class OffersService {
         ] as any,
       },
     });
+
+    const candidateName = (offer as any).application?.candidate?.name || 'The candidate';
+    const roleTitle =
+      (offer as any).application?.mandate?.title ||
+      (offer as any).application?.hiringPlan?.designation ||
+      (offer as any).application?.hiringPlan?.title ||
+      'the role';
+    void this.notifyOfferResponse(
+      current.orgId,
+      current.id,
+      'OFFER_DECLINED',
+      `Offer Declined: ${candidateName} — ${roleTitle}`,
+      `${candidateName} declined the offer for ${roleTitle}. Reason: ${reason}${comment ? ` — ${comment}` : ''}`,
+    ).catch(() => null);
+
+    return updated;
   }
 
   async candidateNegotiate(
@@ -272,6 +331,15 @@ export class OffersService {
   ) {
     const offer = await this.prisma.offer.findFirst({
       where: { candidateToken: token },
+      include: {
+        application: {
+          include: {
+            candidate: { select: { name: true } },
+            mandate: { select: { title: true } },
+            hiringPlan: { select: { title: true, designation: true } },
+          },
+        },
+      },
     });
     if (!offer) throw new NotFoundException('Offer not found');
     const current = await assertOfferCanRespond(
@@ -286,9 +354,25 @@ export class OffersService {
       counter,
       at: new Date().toISOString(),
     });
-    return this.prisma.offer.update({
+    const updated = await this.prisma.offer.update({
       where: { id: current.id },
       data: { negotiationLog: log as any },
     });
+
+    const candidateName = (offer as any).application?.candidate?.name || 'The candidate';
+    const roleTitle =
+      (offer as any).application?.mandate?.title ||
+      (offer as any).application?.hiringPlan?.designation ||
+      (offer as any).application?.hiringPlan?.title ||
+      'the role';
+    void this.notifyOfferResponse(
+      current.orgId,
+      current.id,
+      'OFFER_NEGOTIATION',
+      `Offer Counter / Question: ${candidateName} — ${roleTitle}`,
+      `${candidateName} submitted a negotiation note for ${roleTitle}: ${comment}`,
+    ).catch(() => null);
+
+    return updated;
   }
 }

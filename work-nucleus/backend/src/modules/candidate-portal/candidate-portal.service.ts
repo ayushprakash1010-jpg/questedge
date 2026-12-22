@@ -1405,6 +1405,26 @@ export class CandidatePortalService {
         );
     }
 
+    if (
+      this.emailService?.sendApplicationConfirmation &&
+      candidateProfile.email &&
+      !candidateProfile.email.toLowerCase().endsWith('@placeholder.com') &&
+      !candidateProfile.email.toLowerCase().endsWith('@questedge.internal')
+    ) {
+      void this.emailService
+        .sendApplicationConfirmation({
+          toEmail: candidateProfile.email,
+          candidateName: candidateProfile.name || 'there',
+          companyName: mandate.organization?.name || 'the hiring team',
+          mandateTitle: mandate.title || 'this role',
+        })
+        ?.catch((err) =>
+          this.logger.warn(
+            `Failed to send direct application confirmation email: ${err?.message || err}`,
+          ),
+        );
+    }
+
     return createdApp;
   }
 

@@ -299,12 +299,61 @@ export class OfferESignService {
         where: { id: offerId },
         include: {
           compensation: true,
-          application: true,
+          application: {
+            include: {
+              candidate: { select: { name: true, email: true } },
+              mandate: {
+                select: { title: true, organization: { select: { name: true } } },
+              },
+              hiringPlan: {
+                select: {
+                  title: true,
+                  designation: true,
+                  organization: { select: { name: true } },
+                },
+              },
+            },
+          },
         },
       });
 
       const app = fullOffer?.application;
       if (!app) return;
+
+      const roleTitle =
+        app.mandate?.title ||
+        app.hiringPlan?.designation ||
+        app.hiringPlan?.title ||
+        'the role';
+      const candidateName = app.candidate?.name || 'The candidate';
+
+      // Notify Company Admins/HR when an offer is accepted/signed (high-signal event)
+      if (this.notifications && this.prisma.user?.findMany) {
+        const admins = await this.prisma.user
+          .findMany({
+            where: {
+              orgId,
+              role: { in: ['ADMIN', 'HR'] },
+            },
+            select: { id: true },
+            take: 5,
+          })
+          .catch(() => []);
+        for (const admin of admins || []) {
+          Promise.resolve(
+            this.notifications.create({
+              userId: admin.id,
+              orgId,
+              type: 'OFFER_ACCEPTED',
+              title: `Offer Accepted: ${candidateName} — ${roleTitle}`,
+              body: `${candidateName} has accepted the offer for ${roleTitle}. Open the offer to review next steps and onboarding.`,
+              entityType: 'OFFER',
+              entityId: offerId,
+              actionUrl: `/offers/${offerId}`,
+            }),
+          ).catch(() => null);
+        }
+      }
 
       if (app.status !== 'SELECTED') {
         await this.prisma.candidateApplication.update({
@@ -319,9 +368,34 @@ export class OfferESignService {
       if (!app.referralId) return;
       const ref = await this.prisma.referral.findUnique({
         where: { id: app.referralId },
-        include: { mandate: true },
+        include: {
+          mandate: true,
+          recruiter: { select: { name: true, email: true, auth0Sub: true } },
+        },
       });
       if (!ref) return;
+
+      if (this.notifications && ref.recruiter?.auth0Sub) {
+        const recruiterEmail =
+          typeof ref.recruiter.email === 'string' &&
+          !ref.recruiter.email.toLowerCase().endsWith('@placeholder.com') &&
+          !ref.recruiter.email.toLowerCase().endsWith('@questedge.internal')
+            ? ref.recruiter.email
+            : undefined;
+        Promise.resolve(
+          this.notifications.create({
+            userId: ref.recruiter.auth0Sub,
+            orgId,
+            type: 'OFFER_ACCEPTED',
+            title: `Offer Accepted: ${roleTitle}`,
+            body: `Great news! ${candidateName} has accepted the offer for ${roleTitle}. Your referral reward is now pending approval.`,
+            entityType: 'REFERRAL',
+            entityId: ref.id,
+            actionUrl: '/recruiter/dashboard',
+            ...(recruiterEmail ? { toEmail: recruiterEmail } : {}),
+          }),
+        ).catch(() => null);
+      }
 
       if (ref.status !== 'HIRED') {
         await this.prisma.referral.update({
