@@ -332,7 +332,7 @@ export class BgvService {
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
-      await this.email.sendEmail(
+      const sent = await this.email.sendEmail(
         p.candidate.email,
         'Your Background Verification Consent OTP',
         `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:10px;">
@@ -343,6 +343,14 @@ export class BgvService {
           <p style="color:#64748b;font-size:12px;">If you did not initiate this request${ipAddress ? ` (IP: ${ipAddress})` : ''}, you can ignore this email.</p>
         </div>`,
       );
+      if (sent === false) {
+        if (isProd) {
+          throw new BadRequestException(
+            'Could not deliver BGV consent OTP email right now. Please try again in a few minutes.',
+          );
+        }
+        return { sent: false, channel: 'email-failed', expiresInSec: 600 };
+      }
       return { sent: true, channel: 'email', expiresInSec: 600 };
     }
 

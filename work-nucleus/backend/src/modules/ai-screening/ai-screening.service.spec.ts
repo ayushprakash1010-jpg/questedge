@@ -219,4 +219,61 @@ describe('AiScreeningService inline JD drafting', () => {
     expect(res.currentCompany).toBe('');
     expect(res.currentLocation).toBe('Pune, India');
   });
+
+  it('handles messy resume headers, swapped company/role, bullet years, career gaps, and large inputs safely', async () => {
+    const service = createService();
+    const res = await service.parseResumeToProfile(
+      [
+        'RESUME',
+        'Ankit Verma',
+        '+91 9876543210',
+        'EXPERIENCE',
+        'Swiggy — Senior Software Engineer (2020 – 2022)',
+        '• Migrated 1998 COBOL mainframe module to Node.js',
+        'Backend Developer — Freshworks (2010 – 2012)',
+        'PROJECTS',
+        'Smart Tracker',
+        '• Frontend: React and Tailwind dashboard',
+        '• Backend: NestJS and PostgreSQL API',
+        '0'.repeat(180_000),
+      ].join('\n'),
+    );
+
+    expect(res.name).toBe('Ankit Verma');
+    expect(res.currentDesignation).toBe('Senior Software Engineer');
+    expect(res.currentCompany).toBe('Swiggy');
+    expect(res.experienceYears).toBe(4);
+    expect(res.projects).toHaveLength(1);
+  });
+
+  it('supports MM/YYYY spans, strips trailing project separators, handles SDE II, and rejects city/phone subtitles while keeping role titles', async () => {
+    const service = createService();
+
+    const mmYyyy = await service.parseResumeToProfile(
+      [
+        'Ritu Jain',
+        'Gurugram, Haryana',
+        'EXPERIENCE',
+        'Amazon — SDE II (01/2018 - 05/2021)',
+        'Software Engineer — Zoho (06/2021 - 08/2023)',
+        'PROJECTS',
+        'Smart Tracker | https://github.com/ritu/smart-tracker',
+      ].join('\n'),
+    );
+    expect(mmYyyy.currentDesignation).toBe('SDE II');
+    expect(mmYyyy.currentCompany).toBe('Amazon');
+    expect(mmYyyy.experienceYears).toBe(5);
+    expect(mmYyyy.projects[0].name).toBe('Smart Tracker');
+    expect(mmYyyy.projects[0].projectUrl).toBe('https://github.com/ritu/smart-tracker');
+
+    const regionalMgr = await service.parseResumeToProfile(
+      ['Neha Kapoor', 'Regional Manager, India', 'neha@example.com'].join('\n'),
+    );
+    expect(regionalMgr.currentDesignation).toBe('Regional Manager, India');
+
+    const dashedPhone = await service.parseResumeToProfile(
+      ['Dev Patel', '987-654-3210', 'dev@example.com'].join('\n'),
+    );
+    expect(dashedPhone.currentDesignation).toBe('');
+  });
 });

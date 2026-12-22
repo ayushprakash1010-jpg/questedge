@@ -4,6 +4,7 @@ import { ManagementClient } from 'auth0';
 import { randomBytes } from 'crypto';
 import { normalizeAuth0Domain } from './auth0-domain.util';
 import { EmailService } from '../modules/email/email.service';
+import { maskEmail } from '../modules/email/brevo-transport.util';
 
 @Injectable()
 export class Auth0ManagementService implements OnModuleInit {
@@ -64,7 +65,8 @@ export class Auth0ManagementService implements OnModuleInit {
     });
 
     const auth0Sub = response.data.user_id;
-    this.logger.log(`Created Auth0 user for ${email} (${auth0Sub})`);
+    const safeEmail = maskEmail(email);
+    this.logger.log(`Created Auth0 user for ${safeEmail} (${auth0Sub})`);
 
     const frontendUrl =
       this.configService.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') ||
@@ -80,16 +82,22 @@ export class Auth0ManagementService implements OnModuleInit {
     const inviteUrl = (ticketRes as any)?.data?.ticket || frontendUrl;
 
     try {
-      await this.emailService?.sendNotificationEmail(
+      const sent = await this.emailService?.sendNotificationEmail(
         email,
         'You have been invited to QuestEdge',
         `Hi ${name}, you have been invited to join your organization on QuestEdge. Use the link below to set your password and sign in.`,
         inviteUrl,
       );
-      this.logger.log(`Dispatched invite setup email to ${email}`);
+      if (sent === false) {
+        this.logger.error(
+          `Auth0 ticket generated for ${safeEmail}, but invite email delivery failed across providers.`,
+        );
+      } else {
+        this.logger.log(`Dispatched invite setup email to ${safeEmail}`);
+      }
     } catch (err: any) {
       this.logger.warn(
-        `Auth0 ticket generated for ${email}, but invite email delivery failed: ${err?.message || err}`,
+        `Auth0 ticket generated for ${safeEmail}, but invite email delivery failed: ${err?.message || err}`,
       );
     }
 

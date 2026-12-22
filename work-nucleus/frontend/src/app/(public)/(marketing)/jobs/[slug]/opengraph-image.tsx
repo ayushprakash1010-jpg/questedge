@@ -14,7 +14,7 @@ export default async function Image({
 }: {
   params: { slug: string };
 }) {
-  const job = await fetchUnifiedPublicJob(params.slug);
+  const job = await fetchUnifiedPublicJob(params.slug).catch(() => null);
 
   const title = job?.title || "Open Role on QuestEdge";
   const org = job?.organization || "QuestEdge";

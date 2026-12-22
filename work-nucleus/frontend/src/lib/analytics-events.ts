@@ -80,13 +80,33 @@ const REFERRER_SOURCE_RULES: Array<{
   },
 ];
 
+const ANDROID_APP_SOURCE_RULES: Record<
+  string,
+  { utm_source: string; utm_medium: string }
+> = {
+  "com.linkedin.android": { utm_source: "linkedin", utm_medium: "social" },
+  "com.twitter.android": { utm_source: "x", utm_medium: "social" },
+  "com.whatsapp": { utm_source: "whatsapp", utm_medium: "social" },
+  "com.whatsapp.w4b": { utm_source: "whatsapp", utm_medium: "social" },
+  "com.facebook.katana": { utm_source: "facebook", utm_medium: "social" },
+  "com.facebook.orca": { utm_source: "facebook", utm_medium: "social" },
+  "com.instagram.android": { utm_source: "instagram", utm_medium: "social" },
+};
+
 function inferUtmFromReferrer(): {
   utm_source?: string;
   utm_medium?: string;
 } {
   if (typeof document === "undefined" || !document.referrer) return {};
   try {
-    const host = new URL(document.referrer).hostname.toLowerCase();
+    const parsed = new URL(document.referrer);
+    if (parsed.protocol === "android-app:") {
+      const pkg = parsed.hostname.toLowerCase();
+      return ANDROID_APP_SOURCE_RULES[pkg]
+        ? { ...ANDROID_APP_SOURCE_RULES[pkg] }
+        : {};
+    }
+    const host = parsed.hostname.toLowerCase();
     for (const rule of REFERRER_SOURCE_RULES) {
       if (rule.hosts.some((h) => host === h || host.endsWith(`.${h}`))) {
         return { utm_source: rule.utm_source, utm_medium: rule.utm_medium };

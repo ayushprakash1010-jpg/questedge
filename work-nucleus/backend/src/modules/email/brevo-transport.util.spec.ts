@@ -1,7 +1,10 @@
 import {
   isResendQuotaExceeded,
+  maskEmail,
   parseFromAddress,
+  pingBrevoKeepAlive,
   sendViaBrevo,
+  shouldCooldownResend,
   shouldFailoverFromResend,
 } from './brevo-transport.util';
 
@@ -64,6 +67,50 @@ describe('brevo-transport.util', () => {
         message: 'Bad request',
       }),
     ).toBe(false);
+    // H2: 401/403 must fail over and trigger cooldown
+    expect(
+      shouldFailoverFromResend({
+        statusCode: 401,
+        name: 'invalid_api_key',
+        message: 'API key is invalid',
+      }),
+    ).toBe(true);
+    expect(
+      shouldFailoverFromResend({
+        statusCode: 403,
+        name: 'restricted_api_key',
+        message: 'Forbidden',
+      }),
+    ).toBe(true);
+    expect(
+      shouldCooldownResend({
+        statusCode: 401,
+        name: 'invalid_api_key',
+      }),
+    ).toBe(true);
+    expect(maskEmail('candidate@example.com')).toBe('c***@example.com');
+  });
+
+  it('pings Brevo transactional aggregatedReport keep-alive endpoint', async () => {
+    const prevKey = process.env.BREVO_API_KEY;
+    try {
+      process.env.BREVO_API_KEY = 'xkeysib_test';
+      const fetchMock = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+      global.fetch = fetchMock as any;
+      const logger: any = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
+
+      const ok = await pingBrevoKeepAlive(logger);
+
+      expect(ok).toBe(true);
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1',
+        expect.objectContaining({ method: 'GET' }),
+      );
+      expect(logger.log).toHaveBeenCalled();
+    } finally {
+      if (prevKey === undefined) delete process.env.BREVO_API_KEY;
+      else process.env.BREVO_API_KEY = prevKey;
+    }
   });
 
   it('sends transactional email through Brevo REST API with replyTo', async () => {

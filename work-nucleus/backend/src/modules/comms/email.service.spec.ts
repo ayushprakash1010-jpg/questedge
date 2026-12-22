@@ -71,7 +71,7 @@ describe('Comms EmailService (Resend-first with SendGrid fallback)', () => {
         mandateTitle: 'AI Engineer',
         consentToken: 'tok_secret_12345',
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
 
     expect(mockResendSend.mock.calls[0][0].from).toBe(
       '"QuestEdge Referral" <noreply@questedge.in>',

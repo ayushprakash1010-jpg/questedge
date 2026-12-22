@@ -31,11 +31,12 @@ export class OffersService {
     type: 'OFFER_DECLINED' | 'OFFER_NEGOTIATION',
     title: string,
     body: string,
+    email = true,
   ) {
     if (!this.notifications || !this.prisma.user?.findMany) return;
     const admins = await this.prisma.user
       .findMany({
-        where: { orgId, role: { in: ['ADMIN', 'HR'] } },
+        where: { orgId, isActive: true, role: { in: ['ADMIN', 'HR'] } },
         select: { id: true },
         take: 5,
       })
@@ -51,6 +52,7 @@ export class OffersService {
           entityType: 'OFFER',
           entityId: offerId,
           actionUrl: `/offers/${offerId}`,
+          email,
         }),
       ).catch(() => null);
     }
@@ -347,7 +349,15 @@ export class OffersService {
       offer,
       'negotiated',
     );
-    const log = (current.negotiationLog as unknown as any[]) ?? [];
+    const existingLog = (current.negotiationLog as unknown as any[]) ?? [];
+    const lastNegotiation = [...existingLog]
+      .reverse()
+      .find((entry) => entry?.type === 'NEGOTIATE' && entry?.at);
+    const recentlyNegotiated =
+      lastNegotiation &&
+      Date.now() - new Date(lastNegotiation.at).getTime() < 5 * 60 * 1000;
+
+    const log = [...existingLog];
     log.push({
       type: 'NEGOTIATE',
       comment,
@@ -371,6 +381,7 @@ export class OffersService {
       'OFFER_NEGOTIATION',
       `Offer Counter / Question: ${candidateName} — ${roleTitle}`,
       `${candidateName} submitted a negotiation note for ${roleTitle}: ${comment}`,
+      !recentlyNegotiated,
     ).catch(() => null);
 
     return updated;

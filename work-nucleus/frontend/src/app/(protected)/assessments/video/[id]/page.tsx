@@ -59,10 +59,6 @@ export default function InterviewerVideoRoomPage() {
       if (data.notes) setNotes(data.notes);
       if (data.strengths) setStrengths(data.strengths);
       if (data.weaknesses) setWeaknesses(data.weaknesses);
-
-      if (data.status === "SCHEDULED") {
-        await startVideoInterview(id);
-      }
     } catch (err) {
       console.error("Failed to load video interview:", err);
     } finally {
@@ -165,6 +161,26 @@ export default function InterviewerVideoRoomPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {interview.status === "SCHEDULED" && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const updated = await startVideoInterview(id);
+                  setInterview((prev) =>
+                    prev ? { ...prev, status: updated?.status || "IN_PROGRESS" } : prev,
+                  );
+                  toast.success("Interview started.");
+                } catch (err: any) {
+                  toast.error(err?.message || "Failed to start interview.");
+                }
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition-colors"
+            >
+              <Video className="h-3.5 w-3.5" />
+              Start Interview
+            </button>
+          )}
           <button
             onClick={copyCandidateLink}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 border border-teal-200 dark:border-teal-800 transition-colors"

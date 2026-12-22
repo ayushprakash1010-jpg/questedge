@@ -245,13 +245,46 @@ export class OfferESignService {
     acceptedAt: Date,
     negotiationLog?: any[],
   ) {
-    const updated = await this.prisma.offer.update({
+    // M3: atomically transition only from SENT/VIEWED so duplicate Digio webhooks cannot double-finalize or double-email
+    if (typeof this.prisma.offer.updateMany === 'function') {
+      const claim = await this.prisma.offer.updateMany({
+        where: {
+          id: offer.id,
+          status: { in: [OfferStatus.SENT, OfferStatus.VIEWED] },
+        },
+        data: {
+          status: OfferStatus.ACCEPTED,
+          acceptedAt,
+          ...(negotiationLog ? { negotiationLog: negotiationLog as any } : {}),
+        },
+      });
+      if (claim.count !== 1) {
+        const existing = await this.prisma.offer.findUnique({
+          where: { id: offer.id },
+        });
+        if (existing?.status === OfferStatus.ACCEPTED) {
+          this.logger.log(
+            `Skipping duplicate offer acceptance finalization for offer ${offer.id} (already ACCEPTED).`,
+          );
+        } else {
+          this.logger.error(
+            `Offer ${offer.id} could not transition to ACCEPTED from status ${existing?.status ?? 'UNKNOWN'} — manual review required.`,
+          );
+        }
+        return existing;
+      }
+    } else {
+      await this.prisma.offer.update({
+        where: { id: offer.id },
+        data: {
+          status: OfferStatus.ACCEPTED,
+          acceptedAt,
+          ...(negotiationLog ? { negotiationLog: negotiationLog as any } : {}),
+        },
+      });
+    }
+    const updated = await this.prisma.offer.findUnique({
       where: { id: offer.id },
-      data: {
-        status: OfferStatus.ACCEPTED,
-        acceptedAt,
-        ...(negotiationLog ? { negotiationLog: negotiationLog as any } : {}),
-      },
     });
 
     try {
@@ -333,6 +366,7 @@ export class OfferESignService {
           .findMany({
             where: {
               orgId,
+              isActive: true,
               role: { in: ['ADMIN', 'HR'] },
             },
             select: { id: true },
@@ -517,10 +551,20 @@ export class OfferESignService {
     if (newStatus === ESignStatus.SIGNED) {
       await this.finalizeAcceptedOffer(req.offer, signedAt ?? new Date());
     } else if (newStatus === ESignStatus.EXPIRED) {
-      await this.prisma.offer.update({
-        where: { id: req.offerId },
-        data: { status: OfferStatus.EXPIRED },
-      });
+      if (typeof this.prisma.offer.updateMany === 'function') {
+        await this.prisma.offer.updateMany({
+          where: {
+            id: req.offerId,
+            status: { in: [OfferStatus.SENT, OfferStatus.VIEWED] },
+          },
+          data: { status: OfferStatus.EXPIRED },
+        });
+      } else {
+        await this.prisma.offer.update({
+          where: { id: req.offerId },
+          data: { status: OfferStatus.EXPIRED },
+        });
+      }
     }
 
     return this.prisma.eSignRequest.findUnique({ where: { id: requestId } });

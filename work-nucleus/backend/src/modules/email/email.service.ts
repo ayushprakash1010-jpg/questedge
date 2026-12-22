@@ -1,12 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Resend } from 'resend';
 import sgMail = require('@sendgrid/mail');
 import {
-  isResendQuotaExceeded,
-  RESEND_QUOTA_COOLDOWN_MS,
-  sendViaBrevo,
-  shouldFailoverFromResend,
+  BREVO_KEEPALIVE_INTERVAL_MS,
+  deliverEmail,
+  EmailDeliveryState,
+  isDeliverableEmail,
+  pingBrevoKeepAlive,
 } from './brevo-transport.util';
+
+export { isDeliverableEmail };
 
 function escapeHtml(str: unknown): string {
   if (str === null || str === undefined) return '';
@@ -16,16 +19,6 @@ function escapeHtml(str: unknown): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-}
-
-export function isDeliverableEmail(email?: string | null): email is string {
-  if (typeof email !== 'string') return false;
-  const trimmed = email.trim().toLowerCase();
-  return (
-    trimmed.includes('@') &&
-    !trimmed.endsWith('@placeholder.com') &&
-    !trimmed.endsWith('@questedge.internal')
-  );
 }
 
 function sanitizeUrl(url?: string): string | null {
@@ -44,21 +37,46 @@ function sanitizeUrl(url?: string): string | null {
 }
 
 @Injectable()
-export class EmailService {
-  private resend: Resend | null = null;
-  private sendGridReady = false;
-  private resendCooldownUntil = 0;
+export class EmailService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(EmailService.name);
+  private readonly deliveryState: EmailDeliveryState = {
+    resend: null,
+    sendGridReady: false,
+    resendCooldownUntil: 0,
+  };
+  private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
     const resendKey = process.env.RESEND_API_KEY?.trim();
     if (resendKey) {
-      this.resend = new Resend(resendKey);
+      this.deliveryState.resend = new Resend(resendKey);
     }
     const sendGridKey = process.env.SENDGRID_API_KEY?.trim();
-    if (!this.resend && sendGridKey) {
+    if (!this.deliveryState.resend && sendGridKey) {
       sgMail.setApiKey(sendGridKey);
-      this.sendGridReady = true;
+      this.deliveryState.sendGridReady = true;
+    }
+  }
+
+  onModuleInit() {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.BREVO_API_KEY?.trim()
+    ) {
+      void pingBrevoKeepAlive(this.logger);
+      this.keepAliveTimer = setInterval(() => {
+        void pingBrevoKeepAlive(this.logger);
+      }, BREVO_KEEPALIVE_INTERVAL_MS);
+      if (typeof this.keepAliveTimer.unref === 'function') {
+        this.keepAliveTimer.unref();
+      }
+    }
+  }
+
+  onModuleDestroy() {
+    if (this.keepAliveTimer) {
+      clearInterval(this.keepAliveTimer);
+      this.keepAliveTimer = null;
     }
   }
 
@@ -67,122 +85,19 @@ export class EmailService {
     subject: string,
     html: string,
     options?: { replyTo?: string },
-  ) {
-    if (!isDeliverableEmail(to)) {
-      this.logger.debug(`Skipping non-deliverable email recipient: ${to}`);
-      return;
-    }
-    const fromAddress =
-      process.env.RESEND_FROM_EMAIL?.trim() ||
-      process.env.BREVO_FROM_EMAIL?.trim() ||
-      process.env.SENDGRID_FROM_EMAIL?.trim() ||
-      'QuestEdge <noreply@questedge.in>';
-    const replyTo = options?.replyTo?.trim();
-
-    const resendKey = process.env.RESEND_API_KEY?.trim();
-    const brevoKey = process.env.BREVO_API_KEY?.trim();
-
-    if (resendKey && Date.now() >= this.resendCooldownUntil) {
-      if (!this.resend) {
-        this.resend = new Resend(resendKey);
-      }
-      let failoverToBrevo = false;
-      try {
-        const { data, error } = await this.resend.emails.send({
-          from: fromAddress,
-          to: [to],
-          subject,
-          html,
-          ...(replyTo ? { replyTo } : {}),
-        });
-        if (!error) {
-          this.logger.log(`Email sent via Resend to ${to} (ID: ${data?.id})`);
-          return;
-        }
-
-        if (isResendQuotaExceeded(error)) {
-          this.resendCooldownUntil = Date.now() + RESEND_QUOTA_COOLDOWN_MS;
-        }
-        if (brevoKey && shouldFailoverFromResend(error)) {
-          this.logger.warn(
-            `Resend send failed for ${to} (${error.message}); failing over to Brevo.`,
-          );
-          failoverToBrevo = true;
-        } else {
-          this.logger.error(
-            `Failed to send email via Resend to ${to}: ${error.message}`,
-          );
-        }
-      } catch (err: any) {
-        if (isResendQuotaExceeded(err)) {
-          this.resendCooldownUntil = Date.now() + RESEND_QUOTA_COOLDOWN_MS;
-        }
-        if (brevoKey && shouldFailoverFromResend(err)) {
-          this.logger.warn(
-            `Resend send threw for ${to} (${err?.message || err}); failing over to Brevo.`,
-          );
-          failoverToBrevo = true;
-        } else {
-          this.logger.error(`Exception sending email via Resend: ${err.message}`);
-        }
-      }
-      if (!failoverToBrevo) {
-        return;
-      }
-    }
-
-    if (brevoKey) {
-      const brevoFrom =
-        process.env.BREVO_FROM_EMAIL?.trim() ||
-        process.env.RESEND_FROM_EMAIL?.trim() ||
-        process.env.SENDGRID_FROM_EMAIL?.trim() ||
-        'QuestEdge <noreply@questedge.in>';
-      const result = await sendViaBrevo({
-        apiKey: brevoKey,
-        fromRaw: brevoFrom,
+  ): Promise<boolean> {
+    return deliverEmail(
+      {
+        label: 'EMAIL',
         fromDisplayName: 'QuestEdge',
         toEmail: to,
         subject,
         html,
-        replyTo,
-      });
-      if (result.ok) {
-        this.logger.log(
-          `Email sent via Brevo to ${to} (ID: ${result.messageId || 'ok'})`,
-        );
-      } else {
-        this.logger.error(
-          `Failed to send email via Brevo to ${to}: ${result.error}`,
-        );
-      }
-      return;
-    }
-
-    const sendGridKey = process.env.SENDGRID_API_KEY?.trim();
-    if (sendGridKey) {
-      if (!this.sendGridReady) {
-        sgMail.setApiKey(sendGridKey);
-        this.sendGridReady = true;
-      }
-      try {
-        await sgMail.send({
-          to,
-          from: fromAddress,
-          subject,
-          html,
-          ...(replyTo ? { replyTo } : {}),
-        });
-        this.logger.log(`Email sent via SendGrid to ${to}`);
-      } catch (err: any) {
-        const detail = err?.response?.body
-          ? JSON.stringify(err.response.body)
-          : err.message;
-        this.logger.error(`Failed to send email via SendGrid to ${to}: ${detail}`);
-      }
-      return;
-    }
-
-    this.logger.log(`[MOCK EMAIL to ${to}] Subject: ${subject}`);
+        replyTo: options?.replyTo,
+      },
+      this.deliveryState,
+      this.logger,
+    );
   }
 
   async sendNotificationEmail(
@@ -190,7 +105,7 @@ export class EmailService {
     title: string,
     body: string,
     actionUrl?: string,
-  ) {
+  ): Promise<boolean> {
     const safeTitle = escapeHtml(title);
     const safeBody = escapeHtml(body);
     const safeActionUrl = sanitizeUrl(actionUrl);

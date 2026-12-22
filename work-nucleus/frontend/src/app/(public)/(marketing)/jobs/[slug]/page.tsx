@@ -9,7 +9,16 @@ export async function generateMetadata({
 }: {
   params: { slug: string };
 }): Promise<Metadata> {
-  const job = await fetchUnifiedPublicJob(params.slug);
+  let job: Awaited<ReturnType<typeof fetchUnifiedPublicJob>>;
+  try {
+    job = await fetchUnifiedPublicJob(params.slug);
+  } catch {
+    return {
+      title: "Open Role",
+      description:
+        "View role details and apply or refer directly on QuestEdge.",
+    };
+  }
   const baseUrl = (process.env.APP_BASE_URL || "https://questedge.in").replace(
     /\/+$/,
     "",
