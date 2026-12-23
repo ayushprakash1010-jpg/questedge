@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-url";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 const ALLOWED_ANALYTICS_TYPES = new Set([
   "overview",

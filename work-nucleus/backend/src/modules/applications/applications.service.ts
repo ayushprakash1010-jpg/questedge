@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Logger,
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -17,9 +18,15 @@ import { RewardsService } from '../rewards/rewards.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { formatEducationSummary } from '../../common/candidate-profile.util';
+import {
+  generateWithFailover,
+  MAX_SOURCE_CHARS,
+} from '../../common/ai/llm-transport.util';
 
 @Injectable()
 export class ApplicationsService {
+  private readonly logger = new Logger(ApplicationsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly rewardsService: RewardsService,
@@ -698,27 +705,16 @@ export class ApplicationsService {
       ? (app as any).mandate.mandatorySkills.slice(0, 12).join(', ')
       : '';
 
-    const rawKey = this.config.get<string>('GEMINI_API_KEY');
-    const trimmedKey = rawKey ? rawKey.trim() : null;
-
-    if (trimmedKey) {
-      const candidateModels = [
-        'gemini-flash-lite-latest',
-        this.config.get<string>('GEMINI_MODEL'),
-        'gemini-3.1-flash-lite',
-        'gemini-flash-latest',
-      ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
-
-      const { GoogleGenAI } = require('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: trimmedKey });
-      const prompt = `You are a Principal Technical Interviewer and Hiring Lead.
+    const buildPrompt = (
+      maxSummaryChars: number,
+    ) => `You are a Principal Technical Interviewer and Hiring Lead.
 Role: ${roleTitle} (${department})
 Required Skills: ${roleSkills || 'Core engineering & problem solving'}
 Candidate: ${candidateName}
 Current Role: ${currentRole} at ${currentCompany} (${expYears} years experience)
 Candidate Skills: ${candidateSkills || 'See role context'}
 Interview Stage: ${stageName} (${stageType})
-AI Match Summary: ${matchSummary}
+AI Match Summary: ${matchSummary.slice(0, Math.min(MAX_SOURCE_CHARS, maxSummaryChars))}
 
 Generate exactly 5 highly relevant, role-specific interview questions for this specific round.
 3 questions should test technical/architectural depth and hands-on decision making based on their background and any skill gaps vs the role.
@@ -736,60 +732,35 @@ Return a JSON array of 5 objects strictly matching this structure:
   }
 ]`;
 
-      for (const model of candidateModels.slice(0, 2)) {
-        const startedAtMs = Date.now();
-        try {
-          let timer: NodeJS.Timeout | undefined;
-          const response: any = await Promise.race([
-            ai.models.generateContent({
-              model,
-              contents: [{ role: 'user', parts: [{ text: prompt }] }],
-              config: { responseMimeType: 'application/json', temperature: 0.6 },
-            }),
-            new Promise<never>((_, reject) => {
-              timer = setTimeout(
-                () => reject(new Error(`Gemini timeout on ${model} after 12s`)),
-                12_000,
-              );
-            }),
-          ]).finally(() => {
-            if (timer) clearTimeout(timer);
-          });
-
-          await this.aiCost?.logGeminiCall({
-            orgId: app.hiringPlan.orgId,
-            agentName: 'applications.interview_questions',
-            modelUsed: model,
-            startedAtMs,
-            response,
-          });
-
-          const parsed = JSON.parse(
-            (response.text || '[]')
-              .replace(/```json/gi, '')
-              .replace(/```/g, '')
-              .trim(),
-          );
-
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return {
-              source: 'gemini-ai',
-              candidateName,
-              roleTitle,
-              stageName,
-              questions: parsed,
-            };
-          }
-        } catch (err) {
-          await this.aiCost?.logGeminiCall({
-            orgId: app.hiringPlan.orgId,
-            agentName: 'applications.interview_questions',
-            modelUsed: model,
-            startedAtMs,
-            error: err,
-          });
-        }
-      }
+    try {
+      const { text } = await generateWithFailover(
+        {
+          agentName: 'applications.interview_questions',
+          orgId: app.hiringPlan.orgId,
+          prompt: buildPrompt(MAX_SOURCE_CHARS),
+          output: 'array',
+          accept: (questions) =>
+            questions.length > 0 &&
+            questions.every((q: any) => typeof q?.question === 'string'),
+          temperature: 0.6,
+          models: ['fast', 'override'],
+          timeoutMs: 12_000,
+          // The frontend's proxy gives up after 30s.
+          deadlineMs: 24_000,
+          groq: { prompt: buildPrompt, maxOutputTokens: 2_500 },
+        },
+        { config: this.config, aiCost: this.aiCost },
+      );
+      return {
+        // The frontend shows this as "QuestEdge AI", whichever provider answered.
+        source: 'gemini-ai',
+        candidateName,
+        roleTitle,
+        stageName,
+        questions: JSON.parse(text),
+      };
+    } catch (err: any) {
+      this.logger.warn(err?.message || String(err));
     }
 
     // Role-tailored intelligent fallback

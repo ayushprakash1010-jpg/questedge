@@ -111,11 +111,14 @@ export class MandatesController {
   @UserTypes(UserType.COMPANY_ADMIN, UserType.COMPANY_USER)
   @Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER)
   @ApiOperation({ summary: 'Company: Generate a mandate using AI' })
-  async generateMandate(@Body() body: GenerateMandateDto) {
+  async generateMandate(
+    @CurrentUser('orgId') orgId: string,
+    @Body() body: GenerateMandateDto,
+  ) {
     if (typeof body?.prompt !== 'string' || body.prompt.trim().length === 0) {
       throw new BadRequestException('Prompt is required');
     }
-    return this.aiScreening.generateMandate(body.prompt);
+    return this.aiScreening.generateMandate(body.prompt, orgId);
   }
 
   // ── Company: Create ──────────────────────────────────────────

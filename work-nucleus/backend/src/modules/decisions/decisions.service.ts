@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  Logger,
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -16,9 +17,12 @@ import { AiCostService } from '../ai-cost/ai-cost.service';
 import { AuditService } from '../audit/audit.service';
 import { RewardsService } from '../rewards/rewards.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { generateWithFailover } from '../../common/ai/llm-transport.util';
 
 @Injectable()
 export class DecisionsService {
+  private readonly logger = new Logger(DecisionsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
@@ -232,19 +236,8 @@ export class DecisionsService {
             body: `Dear ${candidateName},\n\nThank you for taking the time to interview for the ${roleLabel} position at ${companyName}. After careful review with our hiring team, we will not be moving forward at this stage.\n\nWe sincerely appreciate your interest in ${companyName} and wish you every success ahead.\n\nBest regards,\n${companyName} Hiring Team`,
           };
 
-    const candidateModels = [
-      'gemini-flash-lite-latest',
-      this.config.get<string>('GEMINI_MODEL'),
-      'gemini-flash-latest',
-    ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
-
-    const rawKey = this.config.get<string>('GEMINI_API_KEY');
-    const trimmedKey = rawKey ? rawKey.trim() : null;
     let draft: { subject: string; body: string } | null = null;
-
-    if (trimmedKey) {
-      const { GoogleGenAI } = require('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: trimmedKey });
+    try {
       const prompt = [
         'Draft a concise, professional candidate decision email based ONLY on the JSON context below.',
         'Strict rules:',
@@ -257,54 +250,27 @@ export class DecisionsService {
         `Context: ${JSON.stringify(payload)}`,
       ].join('\n');
 
-      for (const model of candidateModels.slice(0, 2)) {
-        const startedAtMs = Date.now();
-        try {
-          let timer: NodeJS.Timeout | undefined;
-          const response: any = await Promise.race([
-            ai.models.generateContent({
-              model,
-              contents: [{ role: 'user', parts: [{ text: prompt }] }],
-              config: { responseMimeType: 'application/json', temperature: 0.4 },
-            }),
-            new Promise<never>((_, reject) => {
-              timer = setTimeout(
-                () => reject(new Error(`Gemini timeout on ${model} after 10s`)),
-                10_000,
-              );
-            }),
-          ]).finally(() => {
-            if (timer) clearTimeout(timer);
-          });
-
-          await this.aiCost?.logGeminiCall({
-            orgId: resolvedOrgId,
-            agentName: 'decisions.draft_communication',
-            modelUsed: model,
-            startedAtMs,
-            response,
-          });
-
-          const parsed = JSON.parse(
-            (response.text || '{}')
-              .replace(/```json/gi, '')
-              .replace(/```/g, '')
-              .trim(),
-          );
-          if (parsed?.subject && parsed?.body) {
-            draft = parsed;
-            break;
-          }
-        } catch (err) {
-          await this.aiCost?.logGeminiCall({
-            orgId: resolvedOrgId,
-            agentName: 'decisions.draft_communication',
-            modelUsed: model,
-            startedAtMs,
-            error: err,
-          });
-        }
-      }
+      // Offer and pay details only go to Gemini, so there is no backup provider.
+      const { text } = await generateWithFailover(
+        {
+          agentName: 'decisions.draft_communication',
+          orgId: resolvedOrgId,
+          prompt,
+          output: 'object',
+          accept: ({ subject, body }) =>
+            [subject, body].every(
+              (field) => typeof field === 'string' && field.trim() !== '',
+            ),
+          temperature: 0.4,
+          models: ['fast', 'override', 'heavy'],
+          timeoutMs: 10_000,
+          deadlineMs: 20_000,
+        },
+        { config: this.config, aiCost: this.aiCost },
+      );
+      draft = JSON.parse(text);
+    } catch (err: any) {
+      this.logger.warn(err?.message || String(err));
     }
 
     await this.prisma.selectionDecision

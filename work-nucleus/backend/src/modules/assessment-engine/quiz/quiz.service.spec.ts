@@ -94,6 +94,7 @@ describe('QuizService', () => {
         questionType: QuestionType.MCQ,
         pointsPerQuestion: 5,
         context: undefined,
+        orgId: 'org-1',
       });
     });
   });

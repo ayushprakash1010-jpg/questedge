@@ -16,13 +16,15 @@ import {
   extractDocxTextFromBuffer,
 } from '../../common/candidate-profile.util';
 
+const DEFAULT_NIGHTLY_CAP = 100;
+
 /**
  * Worker that processes AI resume scoring.
  *
  * Two modes:
- *  1. Nightly cron job ("resume-scoring-nightly") — finds ALL applications
- *     that have a resume but no AI match score yet, and enqueues individual
- *     scoring jobs for each.
+ *  1. Nightly cron job ("resume-scoring-nightly") — finds the newest
+ *     applications that have a resume but no AI match score yet, up to
+ *     RESUME_SCORING_NIGHTLY_CAP, and enqueues individual scoring jobs for each.
  *  2. Individual scoring job ("resume-score-one") — scores a single
  *     application against its hiring plan's JD + skills.
  */
@@ -54,8 +56,8 @@ export class ResumeScoringWorker implements OnModuleInit {
     await this.queue.ensureQueue('resume-scoring-nightly');
     await this.queue.ensureQueue('resume-score-one');
 
-    // Schedule nightly run at 2 AM
-    await this.queue.scheduleCron('resume-scoring-nightly', '0 2 * * *');
+    // 06:30 UTC (12:00 IST) uses what is left of Gemini's daily quota, which resets at 07:00 or 08:00 UTC
+    await this.queue.scheduleCron('resume-scoring-nightly', '30 6 * * *');
 
     // Register workers
     await this.queue.registerWorker<{ orgId?: string }>(
@@ -98,6 +100,7 @@ export class ResumeScoringWorker implements OnModuleInit {
       `Starting resume scoring run${orgId ? ` for org ${orgId}` : ''}`,
     );
 
+    const cap = Number(this.config.get('RESUME_SCORING_NIGHTLY_CAP'));
     const unscored = await this.prisma.candidateApplication.findMany({
       where: {
         aiMatchScore: null,
@@ -113,7 +116,7 @@ export class ResumeScoringWorker implements OnModuleInit {
         candidate: { select: { name: true, resumeUrl: true } },
       },
       orderBy: { appliedAt: 'desc' },
-      take: 500, // safety limit per run
+      take: Number.isInteger(cap) && cap > 0 ? cap : DEFAULT_NIGHTLY_CAP,
     });
 
     this.logger.log(`Found ${unscored.length} unscored applications`);

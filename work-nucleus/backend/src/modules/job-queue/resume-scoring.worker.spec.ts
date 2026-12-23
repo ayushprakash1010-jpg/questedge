@@ -424,3 +424,53 @@ describe('ResumeScoringWorker org scoping & no-mock guarantee', () => {
     },
   );
 });
+
+describe('ResumeScoringWorker nightly run', () => {
+  const start = async (cap?: string) => {
+    const handlers = new Map<string, (jobs: any[]) => Promise<void>>();
+    const queue = {
+      ensureQueue: jest.fn(),
+      scheduleCron: jest.fn(),
+      registerWorker: jest.fn(async (name, handler) => {
+        handlers.set(name, handler);
+      }),
+      enqueue: jest.fn(),
+    };
+    const findMany = jest.fn().mockResolvedValue([]);
+    const worker = new ResumeScoringWorker(
+      queue as any,
+      { candidateApplication: { findMany } } as any,
+      {} as any,
+      {
+        get: (key: string) =>
+          key === 'RESUME_SCORING_NIGHTLY_CAP' ? cap : undefined,
+      } as any,
+    );
+    await worker.onModuleInit();
+    await handlers.get('resume-scoring-nightly')!([{ data: {} }]);
+    return { queue, query: findMany.mock.calls[0][0] };
+  };
+
+  it('starts at 06:30 UTC, just before the Gemini quota resets', async () => {
+    const { queue } = await start();
+    expect(queue.scheduleCron.mock.calls).toEqual([
+      ['resume-scoring-nightly', '30 6 * * *'],
+    ]);
+  });
+
+  it.each([
+    [undefined, 100],
+    ['', 100],
+    ['250', 250],
+    ['0', 100],
+    ['-5', 100],
+    ['2.5', 100],
+    ['lots', 100],
+  ])(
+    'with RESUME_SCORING_NIGHTLY_CAP=%p picks up at most %p resumes',
+    async (cap, expected) => {
+      const { query } = await start(cap);
+      expect(query.take).toBe(expected);
+    },
+  );
+});

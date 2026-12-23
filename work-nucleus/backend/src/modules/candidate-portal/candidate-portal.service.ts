@@ -604,8 +604,8 @@ export class CandidatePortalService {
   }
 
 
-  async parseResumeText(text: string): Promise<any> {
-    return this.aiScreening.parseResumeToProfile(text);
+  async parseResumeText(text: string, orgId?: string): Promise<any> {
+    return this.aiScreening.parseResumeToProfile(text, orgId);
   }
 
   async updateResume(

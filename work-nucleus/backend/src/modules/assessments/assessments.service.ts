@@ -17,6 +17,10 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import {
+  generateWithFailover,
+  MAX_SOURCE_CHARS,
+} from '../../common/ai/llm-transport.util';
+import {
   AutosaveAssessmentDto,
   FinaliseAssessmentDto,
   StartAssessmentDto,
@@ -307,10 +311,8 @@ export class AssessmentsService {
   }
 
   /**
-   * AI-assisted appraisal summary for managers. Uses the existing
-   * communication_drafter agent endpoint with intent=APPRAISAL_SUMMARY (the
-   * AI service routes to feedback_summariser if available; this client just
-   * proxies whatever shape comes back).
+   * AI-assisted appraisal summary for managers. Appraisal data only goes to
+   * Gemini, so there is no backup provider.
    */
   async aiSuggest(
     orgId: string,
@@ -352,49 +354,34 @@ export class AssessmentsService {
       userId,
       userRole,
     );
-    const model =
-      this.config.get<string>('GEMINI_MODEL') || 'gemini-flash-latest';
-    let startedAtMs = 0;
-    let aiAttempted = false;
     try {
-      const rawKey = this.config.get<string>('GEMINI_API_KEY');
-      const trimmedKey = rawKey ? rawKey.trim() : null;
-      if (!trimmedKey) throw new Error('No API key');
-      const { GoogleGenAI } = require('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: trimmedKey });
-      const prompt = `Provide an appraisal summary based on self and manager reviews. Return exactly JSON with "strengths" (string array), "growth_areas" (string array), "suggested_rating_range" (number array like [3, 4]), and "suggested_comment". Context: ${JSON.stringify({ self: data.self, manager: data.manager, goals: data.goals, peerFeedbackCount: data.peerFeedbackCount })}`;
-      aiAttempted = true;
-      startedAtMs = Date.now();
-      const response = await ai.models.generateContent({
-        model,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: { responseMimeType: 'application/json', temperature: 0.2 },
-      });
-      await this.aiCost?.logGeminiCall({
-        orgId,
-        agentName: 'appraisal.ai_suggest',
-        modelUsed: model,
-        startedAtMs,
-        response,
-      });
-      return JSON.parse(
-        (response.text || '{}')
-          .replace(/```json/g, '')
-          .replace(/```/g, '')
-          .trim(),
-      );
-    } catch (err) {
-      if (aiAttempted) {
-        await this.aiCost?.logGeminiCall({
-          orgId,
+      const context = JSON.stringify({
+        self: data.self,
+        manager: data.manager,
+        goals: data.goals,
+        peerFeedbackCount: data.peerFeedbackCount,
+      }).slice(0, MAX_SOURCE_CHARS);
+      const { text } = await generateWithFailover(
+        {
           agentName: 'appraisal.ai_suggest',
-          modelUsed: model,
-          startedAtMs,
-          error: err,
-        });
-      }
+          orgId,
+          prompt: `Provide an appraisal summary based on self and manager reviews. Return exactly JSON with "strengths" (string array), "growth_areas" (string array), "suggested_rating_range" (number array like [3, 4]), and "suggested_comment". Context: ${context}`,
+          output: 'object',
+          accept: (answer) =>
+            Array.isArray(answer.strengths) &&
+            Array.isArray(answer.growth_areas),
+          temperature: 0.2,
+          models: ['override', 'heavy', 'fast'],
+          timeoutMs: 12_000,
+          // The frontend's proxy gives up after 30s.
+          deadlineMs: 24_000,
+        },
+        { config: this.config, aiCost: this.aiCost },
+      );
+      return JSON.parse(text);
+    } catch (err: any) {
       this.logger.warn(
-        `Appraisal AI suggest failed (${err}); returning rule-based summary`,
+        `Appraisal AI suggest failed (${err?.message || err}); returning rule-based summary`,
       );
       return this.fallbackSummary(data);
     }
