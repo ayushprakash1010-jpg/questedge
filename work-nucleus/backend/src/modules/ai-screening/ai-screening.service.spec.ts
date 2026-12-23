@@ -1,3 +1,14 @@
+const mockGenerateContent = jest.fn();
+jest.mock('@google/genai', () => ({
+  GoogleGenAI: jest.fn(() => ({
+    models: { generateContent: mockGenerateContent },
+  })),
+}));
+
+import * as zlib from 'zlib';
+import { Logger } from '@nestjs/common';
+import { sharedGeminiLimiter } from '../../common/ai/gemini-rate-limiter';
+import { resetLlmTransportForTests } from '../../common/ai/llm-transport.util';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
@@ -275,5 +286,264 @@ describe('AiScreeningService inline JD drafting', () => {
       ['Dev Patel', '987-654-3210', 'dev@example.com'].join('\n'),
     );
     expect(dashedPhone.currentDesignation).toBe('');
+  });
+});
+
+/** The smallest zip that the DOCX reader accepts. */
+function buildDocx(text: string): Buffer {
+  const xml = Buffer.from(
+    `<w:document><w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`,
+  );
+  const data = zlib.deflateRawSync(xml);
+  const name = Buffer.from('word/document.xml');
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(xml.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(xml.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + name.length, 12);
+  end.writeUInt32LE(local.length + name.length + data.length, 16);
+  return Buffer.concat([local, name, data, central, name, end]);
+}
+
+describe('AiScreeningService with AI providers', () => {
+  const originalFetch = global.fetch;
+  const mockFetch = jest.fn();
+  const getFileBuffer = jest.fn();
+  const update = jest.fn();
+  let logged: string[];
+
+  const createService = (resumeUrl: string | null = null) =>
+    new AiScreeningService(
+      {
+        referral: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'ref-1',
+            mandate: {
+              orgId: 'org-1',
+              title: 'Backend Engineer',
+              description: 'Build APIs.',
+              mandatorySkills: ['Node.js'],
+            },
+            candidateProfile: { id: 'cand-1', name: 'Asha', resumeUrl },
+          }),
+          update,
+        },
+      } as any,
+      {
+        get: (key: string) =>
+          ({ GEMINI_API_KEY: 'gemini-key', GROQ_API_KEY: 'groq-key' })[key],
+      } as any,
+      { getFileBuffer } as any,
+    );
+  const groqReplies = (answer: unknown) =>
+    mockFetch.mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                finish_reason: 'stop',
+                message: { content: JSON.stringify(answer) },
+              },
+            ],
+          }),
+        ),
+    );
+  const geminiReplies = (answer: unknown) =>
+    mockGenerateContent.mockResolvedValue({ text: JSON.stringify(answer) });
+  const geminiParts = () =>
+    mockGenerateContent.mock.calls[0][0].contents[0].parts;
+  const groqPrompt = () => {
+    const { messages } = JSON.parse(mockFetch.mock.calls[0][1].body);
+    return messages[messages.length - 1].content as string;
+  };
+  const savedData = () => update.mock.calls[0][0].data;
+
+  beforeEach(() => {
+    resetLlmTransportForTests();
+    sharedGeminiLimiter.resetForTests();
+    mockGenerateContent.mockReset().mockRejectedValue(new Error('503'));
+    mockFetch.mockReset();
+    getFileBuffer.mockReset();
+    update.mockReset().mockResolvedValue({});
+    global.fetch = mockFetch;
+    logged = [];
+    for (const level of ['log', 'warn', 'error'] as const) {
+      jest
+        .spyOn(Logger.prototype, level)
+        .mockImplementation(
+          (message: unknown) => void logged.push(String(message)),
+        );
+    }
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  describe('evaluateReferralFit', () => {
+    it('attaches a PDF for Gemini and saves the clamped score', async () => {
+      getFileBuffer.mockResolvedValue(Buffer.from('%PDF-1.7 resume'));
+      geminiReplies({
+        matchScore: 104.6,
+        matchSummary: 'Great fit.',
+        strengths: 'none',
+      });
+      await createService('resumes/cand-1/cv.pdf').evaluateReferralFit('ref-1');
+
+      expect(geminiParts()[0].inlineData.mimeType).toBe('application/pdf');
+      expect(geminiParts()[1].text).toContain(
+        'resume is attached as a document',
+      );
+      expect(savedData()).toEqual({
+        aiMatchScore: 100,
+        aiMatchSummary: 'Great fit.',
+        aiSummary: JSON.stringify({ strengths: [], missingSkills: [] }),
+      });
+    });
+
+    it('leaves a PDF referral for manual review when Gemini is down, without asking Groq', async () => {
+      getFileBuffer.mockResolvedValue(Buffer.from('%PDF-1.7 resume'));
+      await createService('resumes/cand-1/cv.pdf').evaluateReferralFit('ref-1');
+
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(savedData()).toEqual({
+        aiMatchScore: null,
+        aiMatchSummary: expect.stringContaining('Manual review required'),
+      });
+    });
+
+    it('sends DOCX text to either provider and never calls it an attachment', async () => {
+      getFileBuffer.mockResolvedValue(
+        buildDocx('Asha built Node.js payment services'),
+      );
+      groqReplies({ matchScore: 82, matchSummary: 'Solid.' });
+      await createService('resumes/cand-1/cv.docx').evaluateReferralFit(
+        'ref-1',
+      );
+
+      expect(geminiParts()).toHaveLength(1);
+      for (const prompt of [geminiParts()[0].text, groqPrompt()]) {
+        expect(prompt).toMatch(
+          /<candidate_resume>\s*Asha built Node\.js payment services\s*<\/candidate_resume>/,
+        );
+        expect(prompt).not.toContain('is attached as a document');
+      }
+      expect(savedData().aiMatchScore).toBe(82);
+    });
+
+    it('says so when there is no resume', async () => {
+      groqReplies({ matchScore: 0 });
+      await createService().evaluateReferralFit('ref-1');
+
+      expect(getFileBuffer).not.toHaveBeenCalled();
+      expect(groqPrompt()).toContain('No resume was uploaded');
+      expect(savedData()).toMatchObject({
+        aiMatchScore: 0,
+        aiMatchSummary: null,
+      });
+    });
+
+    it.each([
+      ['the download fails', () => Promise.reject(new Error('NoSuchKey'))],
+      [
+        'the file is an old .doc',
+        () => Promise.resolve(Buffer.from([0xd0, 0xcf, 0x11, 0xe0])),
+      ],
+      ['the DOCX has no text', () => Promise.resolve(buildDocx(''))],
+    ])('gives no score when %s', async (_name, download) => {
+      getFileBuffer.mockImplementation(download);
+      await createService('resumes/cand-1/cv.doc').evaluateReferralFit('ref-1');
+
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(savedData()).toEqual({
+        aiMatchScore: null,
+        aiMatchSummary: expect.stringContaining('could not be read'),
+      });
+    });
+
+    it.each([undefined, null, '', 'high'])(
+      'never turns a matchScore of %p into 0',
+      async (matchScore) => {
+        geminiReplies({ matchScore, matchSummary: 'x' });
+        groqReplies({ matchScore, matchSummary: 'x' });
+        await createService().evaluateReferralFit('ref-1');
+        expect(savedData().aiMatchScore).toBeNull();
+      },
+    );
+  });
+
+  it.each([{ options: [] }, { options: [null] }])(
+    'unwraps assessment questions from Groq when Gemini sends $options as options',
+    async ({ options }) => {
+      geminiReplies([{ text: 'Broken', options }]);
+      groqReplies({
+        items: [
+          {
+            text: 'Q1',
+            options: [{ text: 'A' }, { text: 'B', isCorrect: true }],
+          },
+        ],
+      });
+      const questions = await createService().generateAssessmentQuestions({
+        topic: 'Node.js',
+        count: 1,
+      });
+      expect(questions).toHaveLength(1);
+      expect(questions[0]).toMatchObject({
+        text: 'Q1',
+        type: 'MCQ',
+        points: 10,
+      });
+    },
+  );
+
+  it('shortens only the job description for Groq and keeps its closing tag', async () => {
+    groqReplies({ title: 'Data Engineer', requiredExperience: '3 to 5 years' });
+    const res = await createService().generateMandate(
+      `Extract the details.\n<job_description_source>\n${'Own data pipelines. '.repeat(2_000)}\n</job_description_source>`,
+    );
+    expect(res).toMatchObject({
+      title: 'Data Engineer',
+      requiredExperience: '3-5 years',
+    });
+    expect(groqPrompt()).toMatch(
+      /^Extract the details\.\n<job_description_source>/,
+    );
+    expect(groqPrompt()).toMatch(/<\/job_description_source>$/);
+    expect(groqPrompt().length).toBeLessThan(20_000);
+  });
+
+  it('falls back to text heuristics without logging the resume or the answer', async () => {
+    mockGenerateContent.mockResolvedValue({
+      text: '{"name":"Priya Nair","phone":"98765',
+    });
+    mockFetch.mockImplementation(
+      async () => new Response('{}', { status: 503 }),
+    );
+    const profile = await createService().parseResumeToProfile(
+      'Priya Nair\npriya.nair@example.com\nSkills: Python',
+    );
+
+    expect(profile).toMatchObject({
+      name: 'Priya Nair',
+      email: 'priya.nair@example.com',
+    });
+    expect(logged.join('\n')).toContain('ai_screening.parse_resume');
+    expect(logged.join('\n')).not.toMatch(/priya|98765/i);
   });
 });

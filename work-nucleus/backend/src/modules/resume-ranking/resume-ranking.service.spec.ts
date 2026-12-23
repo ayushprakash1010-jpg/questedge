@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import * as zlib from 'zlib';
+import { sharedGeminiLimiter } from '../../common/ai/gemini-rate-limiter';
+import { resetLlmTransportForTests } from '../../common/ai/llm-transport.util';
 import { ResumeRankingService } from './resume-ranking.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -32,6 +34,8 @@ describe('ResumeRankingService', () => {
   };
 
   beforeEach(async () => {
+    resetLlmTransportForTests();
+    sharedGeminiLimiter.resetForTests();
     prisma = {
       mandate: {
         findFirst: jest.fn(),
@@ -351,19 +355,42 @@ describe('ResumeRankingService', () => {
   });
 
   describe('Multi-Model Fallback & Resilience', () => {
-    it('should fall back to next model when attempt 1 hits a 503 high demand error', async () => {
-      const modelsAttempted: string[] = [];
+    const generateContent = jest.fn();
+    const modelsAttempted = () =>
+      generateContent.mock.calls.map(([request]) => request.model);
+    const dto = {
+      jdText: 'Looking for a Senior React Engineer.',
+      jobTitle: 'Senior React Engineer',
+      resumes: [
+        {
+          candidateId: 'cand-1',
+          candidateName: 'Alice',
+          resumeText:
+            'Alice Smith, 8 years Senior React and Full Stack engineer with scalable cloud architectures.',
+        },
+      ],
+    };
 
+    beforeEach(() => {
+      generateContent.mockReset();
       jest
-        .spyOn(service as any, 'callAiRankingService')
-        .mockImplementation(async (payload: any, overrideModel?: string) => {
-          modelsAttempted.push(overrideModel || 'default');
-          if (modelsAttempted.length === 1) {
-            throw new Error(
-              '{"error":{"code":503,"message":"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.","status":"UNAVAILABLE"}}',
-            );
-          }
-          return {
+        .spyOn(require('@google/genai'), 'GoogleGenAI')
+        .mockImplementation(() => ({ models: { generateContent } }));
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('should fall back to next model when attempt 1 hits a 503 high demand error', async () => {
+      generateContent
+        .mockRejectedValueOnce(
+          new Error(
+            '{"error":{"code":503,"message":"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.","status":"UNAVAILABLE"}}',
+          ),
+        )
+        .mockResolvedValueOnce({
+          text: JSON.stringify({
             summary: 'Pool evaluated successfully via fallback',
             rankings: [
               {
@@ -371,51 +398,135 @@ describe('ResumeRankingService', () => {
                 candidateName: 'Alice',
                 totalScore: 90,
                 verdict: 'EXCELLENT_FIT',
-                scoreBreakdown: {
-                  skillsMatch: { score: 25, maxScore: 25 },
-                  experienceRelevance: { score: 20, maxScore: 20 },
-                  projectRelevance: { score: 15, maxScore: 15 },
-                  educationCertifications: { score: 10, maxScore: 10 },
-                  domainIndustryFit: { score: 10, maxScore: 10 },
-                  roleSeniorityFit: { score: 10, maxScore: 10 },
-                  culturalSoftSignals: { score: 5, maxScore: 5 },
-                  logisticsAvailability: { score: 5, maxScore: 5 },
-                },
+                scoreBreakdown: {},
                 strengths: ['Expert in React'],
-                gaps: [],
-                standoutFactors: ['Proven track record'],
-                comparisonNote: 'Top candidate',
-                recommendation: 'Fast track',
               },
             ],
-            jdCoverage: {
-              poolStrength: 'EXCELLENT',
-              strongFitCount: 1,
-              avgMustHaveCoverage: 1.0,
-            },
-          };
+          }),
         });
-
-      const dto = {
-        jdText: 'Looking for a Senior React Engineer.',
-        jobTitle: 'Senior React Engineer',
-        resumes: [
-          {
-            candidateId: 'cand-1',
-            candidateName: 'Alice',
-            resumeText:
-              'Alice Smith, 8 years Senior React and Full Stack engineer with scalable cloud architectures.',
-          },
-        ],
-      };
 
       const result = await service.quickRank('org-123', dto);
 
-      expect(result).toBeDefined();
       expect(result.rankings[0].candidateName).toBe('Alice');
-      expect(modelsAttempted.length).toBe(2);
-      expect(modelsAttempted[0]).toBe('gemini-flash-lite-latest');
-      expect(modelsAttempted[1]).toBe('gemini-3.1-flash-lite');
+      expect(result.rankings[0].totalScore).toBe(90);
+      expect(modelsAttempted()).toEqual([
+        'gemini-flash-lite-latest',
+        'gemini-3.5-flash-lite',
+      ]);
+    });
+
+    it('ranks by rule, without calling Groq, when no Gemini model answers', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch');
+      const keys: Record<string, string> = {
+        GEMINI_API_KEY: 'test-gemini-key',
+        GROQ_API_KEY: 'test-groq-key',
+      };
+      config.get.mockImplementation(
+        (key: string, defaultValue?: any) => keys[key] ?? defaultValue,
+      );
+      generateContent.mockRejectedValue(new Error('503 UNAVAILABLE'));
+
+      const result = await service.quickRank('org-123', dto);
+
+      expect(modelsAttempted()).toEqual([
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-3.8-flash',
+      ]);
+      expect(result.rankings[0].candidateId).toBe('cand-1');
+      expect(result.rankings[0].totalScore).toBeGreaterThan(0);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('scores a candidate by rule when the AI lists them without a score', async () => {
+      const unscored = {
+        candidateId: 'cand-1',
+        candidateName: 'Alice',
+        totalScore: null,
+      };
+      const scored = {
+        candidateId: 'cand-2',
+        candidateName: 'Bob',
+        totalScore: 41,
+      };
+      generateContent
+        .mockResolvedValueOnce({
+          text: JSON.stringify({ rankings: [unscored] }),
+        })
+        .mockResolvedValueOnce({
+          text: JSON.stringify({ rankings: [unscored, scored] }),
+        });
+
+      const result = await service.quickRank('org-123', {
+        ...dto,
+        resumes: [
+          ...dto.resumes,
+          {
+            candidateId: 'cand-2',
+            candidateName: 'Bob',
+            resumeText: 'Bob Jones, 2 years support engineer with basic React.',
+          },
+        ],
+      });
+
+      expect(generateContent).toHaveBeenCalledTimes(2);
+      const scoreOf = (id: string) =>
+        result.rankings.find((r: any) => r.candidateId === id)?.totalScore;
+      expect(scoreOf('cand-1')).toBeGreaterThan(0);
+      expect(scoreOf('cand-2')).toBe(41);
+    });
+
+    it('logs candidate IDs rather than names or resume text', async () => {
+      const lines: string[] = [];
+      for (const level of ['log', 'warn', 'error', 'debug'] as const) {
+        jest.spyOn(Logger.prototype, level).mockImplementation((line: any) => {
+          lines.push(String(line));
+        });
+      }
+      generateContent.mockResolvedValue({ text: 'Ananya Iyer' });
+      const withStorage: any = new ResumeRankingService(
+        prisma,
+        config,
+        undefined,
+        {
+          getFileBuffer: jest
+            .fn()
+            .mockResolvedValue(Buffer.from('%PDF-1.4'.padEnd(200))),
+        } as any,
+      );
+      const candidate = {
+        name: 'Ananya Iyer',
+        email: 'ananya@example.com',
+        resumeUrl: 'resumes/cand/cv.pdf',
+      };
+      const ready = await withStorage.extractResumeTexts(
+        [
+          {
+            ...candidate,
+            id: 'has-profile',
+            profileText: `Ananya Iyer, frontend lead. ${'React. '.repeat(10)}`,
+          },
+          { ...candidate, id: 'no-profile', profileText: null },
+        ],
+        'org-123',
+      );
+      prisma.candidate.findMany.mockResolvedValue([
+        { ...candidate, id: 'empty', resumeUrl: null, applications: [] },
+      ]);
+      prisma.candidateProfile.findMany.mockResolvedValue([]);
+      prisma.referral.findMany.mockResolvedValue([]);
+      await withStorage.gatherCandidateData(
+        'org-123',
+        ['empty'],
+        'mandate-123',
+      );
+
+      expect(ready.map((c: any) => c.id)).toEqual(['has-profile']);
+      const logged = lines.join('\n');
+      for (const id of ['has-profile', 'no-profile', 'empty']) {
+        expect(logged).toContain(id);
+      }
+      expect(logged).not.toMatch(/ananya/i);
     });
   });
 
@@ -1761,7 +1872,7 @@ Skills: React, Node.js, PostgreSQL, TypeScript, AWS, Docker.`,
       expect(legacySavedRows[0].scoreBreakdown.isDisqualified).toBe(true);
       expect(legacySavedRows[0].verdict).toBe('DISQUALIFIED');
 
-      // 5. callAiRankingService preserves Self-Declared Intake label before 10k CV slice on >12k CVs
+      // 5. callAiWithRetry preserves Self-Declared Intake label before 10k CV slice on >12k CVs
       let capturedPrompt = '';
       const genaiPkg = require('@google/genai');
       const genaiSpy = jest.spyOn(genaiPkg, 'GoogleGenAI').mockImplementation(() => ({
@@ -1781,7 +1892,7 @@ Skills: React, Node.js, PostgreSQL, TypeScript, AWS, Docker.`,
         },
       }));
       try {
-        await (service as any).callAiRankingService({
+        await (service as any).callAiWithRetry({
           orgId: 'org-123',
           jobDescription: { title: 'Engineer', summary: 'React role' },
           skills: [{ name: 'React', priority: 'MANDATORY' }],

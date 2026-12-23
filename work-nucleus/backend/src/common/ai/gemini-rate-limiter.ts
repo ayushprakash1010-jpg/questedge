@@ -24,6 +24,8 @@ export interface GeminiDispatchOptions {
   priority?: 'high' | 'normal' | 'low';
   /** Maximum time (ms) a queued request waits for a concurrency slot before executing/failing. */
   maxQueueWaitMs?: number;
+  /** Set to false when the caller pauses only the affected model; quotas are per model. */
+  pauseAllOnRateLimit?: boolean;
 }
 
 /**
@@ -54,7 +56,10 @@ export function isGeminiDailyQuotaExhausted(err: unknown): boolean {
     msg.includes('perday') ||
     msg.includes('per_day') ||
     msg.includes('requestsperday') ||
-    msg.includes('daily limit')
+    msg.includes('daily limit') ||
+    msg.includes('daily quota') ||
+    // The free tier reports a model it doesn't include as "limit: 0".
+    /limit: 0\b/.test(msg)
   );
 }
 
@@ -104,7 +109,10 @@ export class GeminiRateLimiter {
       this.consecutive429s = 0;
       return result;
     } catch (err) {
-      if (isGeminiRateLimitError(err)) {
+      if (
+        options.pauseAllOnRateLimit !== false &&
+        isGeminiRateLimitError(err)
+      ) {
         this.recordRateLimit(err);
       }
       throw err;
@@ -283,7 +291,7 @@ export class GeminiRateLimiter {
 }
 
 export const sharedGeminiLimiter = new GeminiRateLimiter({
-  maxConcurrent: 2,
+  maxConcurrent: 4,
   minSpacingMs: 280,
   baseCooldownMs: 4_000,
   maxCooldownMs: 12_000,

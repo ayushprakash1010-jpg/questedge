@@ -37,10 +37,73 @@ describe('AiCostService.logGeminiCall', () => {
         modelUsed: 'gemini-flash-latest',
         tokensInput: 2000,
         tokensOutput: 500,
-        costInPaise: 4,
+        costInPaise: 62,
         cacheHit: false,
         status: 'SUCCESS',
       }),
+    });
+  });
+
+  it.each([
+    // USD for 1M tokens in and 1M out, at 9,200 paise per dollar
+    ['gemini-3.8-flash', 82_800], // 1.50 + 7.50
+    ['gemini-3-flash-preview', 32_200], // 0.50 + 3.00
+    ['gemini-3.5-flash-lite', 25_760], // 0.30 + 2.50
+    ['gemini-flash-lite-latest', 25_760],
+    ['gemini-3.1-flash-lite', 16_100], // 0.25 + 1.50
+    ['groq:openai/gpt-oss-120b', 9_568], // 0.33 + 0.71
+    ['groq:openai/gpt-oss-20b', 4_876], // 0.17 + 0.36
+    ['some-future-model', 82_800],
+  ])('prices %s from its own list price', async (modelUsed, paise) => {
+    await service.logGeminiCall({
+      agentName: 'test',
+      modelUsed,
+      startedAtMs: Date.now(),
+      response: {
+        usageMetadata: {
+          promptTokenCount: 1_000_000,
+          candidatesTokenCount: 1_000_000,
+        },
+      },
+    });
+
+    expect(mockPrisma.aiCallLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ modelUsed, costInPaise: paise }),
+    });
+  });
+
+  it('counts thinking tokens as output', async () => {
+    await service.logGeminiCall({
+      agentName: 'test',
+      modelUsed: 'gemini-3.8-flash',
+      startedAtMs: Date.now(),
+      response: {
+        usageMetadata: {
+          promptTokenCount: 1000,
+          candidatesTokenCount: 200,
+          thoughtsTokenCount: 800,
+        },
+      },
+    });
+
+    expect(mockPrisma.aiCallLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ tokensOutput: 1000, costInPaise: 83 }),
+    });
+  });
+
+  it('keeps the cost of a failed attempt that still used tokens', async () => {
+    await service.logGeminiCall({
+      agentName: 'test',
+      modelUsed: 'gemini-3.5-flash-lite',
+      startedAtMs: Date.now(),
+      response: {
+        usageMetadata: { promptTokenCount: 3000, candidatesTokenCount: 1000 },
+      },
+      error: new Error('invalid JSON'),
+    });
+
+    expect(mockPrisma.aiCallLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ status: 'ERROR', costInPaise: 31 }),
     });
   });
 

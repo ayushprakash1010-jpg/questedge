@@ -5,9 +5,10 @@ import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from './job-queue.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import {
-  withGeminiRateLimit,
-  isGeminiRateLimitError,
-} from '../../common/ai/gemini-rate-limiter';
+  configuredLlmProviders,
+  generateWithFailover,
+} from '../../common/ai/llm-transport.util';
+import { isStrictFiniteNumber } from '../ai-matching/ai-matching.helpers';
 import { sanitizeUntrustedPromptText } from '../resume-ranking/resume-ranking.helpers';
 
 import {
@@ -228,31 +229,14 @@ export class ResumeScoringWorker implements OnModuleInit {
       return;
     }
 
-    const rawKey = this.config.get<string>('GEMINI_API_KEY');
-    const trimmedKey = rawKey ? rawKey.trim() : null;
-    if (!trimmedKey) {
+    if (!configuredLlmProviders(this.config).includes('gemini')) {
       this.logger.warn(
-        `Skipping AI resume scoring for ${applicationId}: GEMINI_API_KEY is not configured`,
+        `Skipping AI resume scoring for ${applicationId}: Gemini is not configured`,
       );
       return;
     }
 
-    const primaryModel =
-      this.config.get<string>('GEMINI_MODEL') || 'gemini-flash-latest';
-    const fallbackModels = [
-      primaryModel,
-      'gemini-flash-latest',
-      'gemini-flash-lite-latest',
-      'gemini-3.1-flash-lite',
-    ].filter((m, i, arr) => m && arr.indexOf(m) === i);
-
-    let lastModelUsed = primaryModel;
-    const startedAtMs = Date.now();
-    let timer: NodeJS.Timeout | undefined;
     try {
-      const { GoogleGenAI } = require('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: trimmedKey });
-
       const jdText = sanitizeUntrustedPromptText(
         this.buildScoringContext(jd, mandate),
         6000,
@@ -293,101 +277,35 @@ export class ResumeScoringWorker implements OnModuleInit {
         `Preferred Skills: ${JSON.stringify(preferredSkillsList)}`,
       ].join('\n');
 
-      const parts: any[] = isPdf
-        ? [
-            {
-              inlineData: {
-                data: Buffer.from(fileBuffer).toString('base64'),
+      const { text } = await generateWithFailover(
+        {
+          agentName: 'job_queue.resume_score',
+          orgId: plan.orgId,
+          prompt: isPdf
+            ? prompt
+            : `${prompt}\n\n<candidate_resume>\n${safeDocxText}\n</candidate_resume>`,
+          file: isPdf
+            ? {
                 mimeType: 'application/pdf',
-              },
-            },
-            { text: prompt },
-          ]
-        : [
-            {
-              text: `${prompt}\n\n<candidate_resume>\n${safeDocxText}\n</candidate_resume>`,
-            },
-          ];
-
-      let response: any = null;
-      let lastErr: unknown = null;
-      for (const candidateModel of fallbackModels) {
-        lastModelUsed = candidateModel;
-        try {
-          response = await withGeminiRateLimit(
-            async () => {
-              const callPromise = ai.models.generateContent({
-                model: candidateModel,
-                contents: [
-                  {
-                    role: 'user',
-                    parts,
-                  },
-                ],
-                config: { responseMimeType: 'application/json', temperature: 0.1 },
-              });
-              const timeoutPromise = new Promise<never>((_, reject) => {
-                timer = setTimeout(
-                  () => reject(new Error('Gemini resume scoring timed out after 30s')),
-                  30_000,
-                );
-              });
-              return Promise.race([callPromise, timeoutPromise]);
-            },
-            { tag: 'job-queue.resume-score', priority: 'low', maxQueueWaitMs: 60_000 },
-          );
-          if (timer) {
-            clearTimeout(timer);
-            timer = undefined;
-          }
-          break;
-        } catch (modelErr: any) {
-          if (timer) {
-            clearTimeout(timer);
-            timer = undefined;
-          }
-          lastErr = modelErr;
-          const msg = String(modelErr?.message || '');
-          const canFailover =
-            isGeminiRateLimitError(modelErr) ||
-            msg.includes('timed out') ||
-            msg.includes('timeout') ||
-            msg.includes('503') ||
-            msg.includes('404') ||
-            msg.includes('not found');
-          if (!canFailover) {
-            throw modelErr;
-          }
-          this.logger.warn(
-            `Resume scoring model ${candidateModel} failed for ${applicationId} (${msg}); trying next model`,
-          );
-        }
-      }
-
-      if (!response) {
-        throw lastErr instanceof Error
-          ? lastErr
-          : new Error('All Gemini models failed for resume scoring');
-      }
-
-      await this.aiCost?.logGeminiCall({
-        orgId: plan.orgId,
-        agentName: 'job_queue.resume_score',
-        modelUsed: lastModelUsed,
-        startedAtMs,
-        response,
-      });
-
-      const parsed = JSON.parse(
-        (response.text || '{}')
-          .replace(/```json/g, '')
-          .replace(/```/g, '')
-          .trim(),
+                data: Buffer.from(fileBuffer).toString('base64'),
+              }
+            : undefined,
+          output: 'object',
+          // Without a score the application stays unscored, and the next nightly run retries it.
+          accept: (answer) => isStrictFiniteNumber(answer.matchScore),
+          temperature: 0.1,
+          models: ['override', 'heavy'],
+          timeoutMs: 30_000,
+          deadlineMs: 150_000,
+          priority: 'low',
+        },
+        { config: this.config, aiCost: this.aiCost },
       );
-      const rawScore = Number(parsed.matchScore);
-      const matchScore = Number.isFinite(rawScore)
-        ? Math.max(0, Math.min(100, Math.round(rawScore)))
-        : 0;
+      const parsed = JSON.parse(text);
+      const matchScore = Math.max(
+        0,
+        Math.min(100, Math.round(Number(parsed.matchScore))),
+      );
       const summary =
         typeof parsed.summary === 'string' ? parsed.summary.trim() : '';
 
@@ -434,16 +352,7 @@ export class ResumeScoringWorker implements OnModuleInit {
 
       this.logger.log(`Scored application ${applicationId}: ${matchScore}`);
     } catch (err) {
-      await this.aiCost?.logGeminiCall({
-        orgId: plan.orgId,
-        agentName: 'job_queue.resume_score',
-        modelUsed: lastModelUsed,
-        startedAtMs,
-        error: err,
-      });
       this.logger.error(`Resume scoring failed for ${applicationId}: ${err}`);
-    } finally {
-      if (timer) clearTimeout(timer);
     }
   }
 

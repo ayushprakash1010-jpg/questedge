@@ -10,7 +10,12 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
-import { withGeminiRateLimit } from '../../common/ai/gemini-rate-limiter';
+import {
+  configuredLlmProviders,
+  generateWithFailover,
+  LlmProvider,
+  LlmRequest,
+} from '../../common/ai/llm-transport.util';
 import { formatEducationSummary } from '../../common/candidate-profile.util';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
@@ -49,6 +54,13 @@ import {
   scanDescriptionForCandidateSkills,
 } from './ai-matching.helpers';
 
+interface MatchOptions {
+  includeResumeFile?: boolean;
+  maxWaitMs?: number;
+  /** For lists and saved scores: Groq's free quota is too small, and it can't read the resume. */
+  geminiOnly?: boolean;
+}
+
 @Injectable()
 export class AiMatchingService {
   private readonly logger = new Logger(AiMatchingService.name);
@@ -57,8 +69,7 @@ export class AiMatchingService {
     1000,
     60 * 60 * 1000,
   );
-  private readonly hasApiKey: boolean;
-  private readonly modelName: string;
+  private readonly providers: LlmProvider[];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -66,10 +77,7 @@ export class AiMatchingService {
     @Optional() private readonly aiCost?: AiCostService,
     @Optional() private readonly fileUpload?: FileUploadService,
   ) {
-    const rawKey = this.config.get<string>('GEMINI_API_KEY');
-    this.hasApiKey = !!(rawKey && rawKey.trim().length > 0);
-    this.modelName =
-      this.config.get<string>('GEMINI_MODEL') || 'gemini-flash-lite-latest';
+    this.providers = configuredLlmProviders(this.config);
   }
 
   // ── 1. Evaluate Candidate against Mandate (Main Entry) ──────────
@@ -95,7 +103,7 @@ export class AiMatchingService {
   async evaluateCandidateAgainstMandate(
     candidate: any,
     mandate: any,
-    options?: { includeResumeFile?: boolean; maxWaitMs?: number },
+    options?: MatchOptions,
   ): Promise<MatchEvaluationResult> {
     const cacheKey = this.buildCacheKey(
       candidate,
@@ -108,7 +116,7 @@ export class AiMatchingService {
       await this.aiCost?.logGeminiCall({
         orgId: mandate?.orgId || mandate?.organization?.id,
         agentName: 'ai_matching.evaluate',
-        modelUsed: this.modelName,
+        modelUsed: 'cache',
         startedAtMs: Date.now(),
         cacheHit: true,
       });
@@ -118,32 +126,36 @@ export class AiMatchingService {
     // Step 1: Run deterministic heuristic scoring
     const deterministic = this.calculateDeterministicMatch(candidate, mandate);
 
-    // Step 2: If Gemini API key is configured, enhance with deep semantic evaluation
+    // Step 2: If an AI provider is configured, enhance with deep semantic evaluation
     let finalResult = deterministic;
-    let transientAiFallback = false;
-    if (this.hasApiKey) {
+    let isTemporary = false;
+    const canUseAi = options?.geminiOnly
+      ? this.providers.includes('gemini')
+      : this.providers.length > 0;
+    if (canUseAi) {
       try {
-        finalResult = await this.evaluateWithGemini(
+        const { evaluation, skippedResume } = await this.evaluateWithAi(
           candidate,
           mandate,
           deterministic,
           options,
         );
+        finalResult = evaluation;
+        isTemporary = skippedResume;
       } catch (err: any) {
         this.logger.warn(
-          `Gemini AI semantic match failed (${err?.message || err}). Utilizing deterministic fallback.`,
+          `AI semantic match failed (${err?.message || err}). Utilizing deterministic fallback.`,
         );
-        finalResult = deterministic;
-        transientAiFallback = true;
+        isTemporary = true;
       }
     }
 
     if (cacheKey) {
-      // Cache AI results for 1 hour; cache transient deterministic fallbacks briefly (2 min) so later loads recover
+      // Cache AI results for 1 hour; cache fallbacks and answers that missed the resume briefly (2 min) so later loads recover
       this.cache.set(
         cacheKey,
         finalResult,
-        transientAiFallback ? 2 * 60 * 1000 : this.CACHE_TTL_MS,
+        isTemporary ? 2 * 60 * 1000 : this.CACHE_TTL_MS,
       );
     }
 
@@ -257,7 +269,7 @@ export class AiMatchingService {
       const slice = topMandates.slice(i, i + CHUNK_SIZE);
       const remainingBudgetMs = aiDeadline - Date.now();
       const canCallAi =
-        this.hasApiKey &&
+        this.providers.includes('gemini') &&
         remainingBudgetMs >= 800 &&
         consecutiveAiFallbacks < 2;
 
@@ -284,7 +296,7 @@ export class AiMatchingService {
               match = await this.evaluateCandidateAgainstMandate(
                 candidate,
                 mandate,
-                { maxWaitMs: itemRemainingMs },
+                { maxWaitMs: itemRemainingMs, geminiOnly: true },
               );
             } catch {
               match = deterministic;
@@ -357,9 +369,13 @@ export class AiMatchingService {
     const results: CandidateMatchItem[] = await Promise.all(
       topCandidates.map(async ({ candidate, deterministic }) => {
         let match = deterministic;
-        if (this.hasApiKey) {
+        if (this.providers.includes('gemini')) {
           try {
-            match = await this.evaluateCandidateAgainstMandate(candidate, mandate);
+            match = await this.evaluateCandidateAgainstMandate(
+              candidate,
+              mandate,
+              { geminiOnly: true },
+            );
           } catch {
             match = deterministic;
           }
@@ -505,7 +521,7 @@ export class AiMatchingService {
     const evaluation = await this.evaluateCandidateAgainstMandate(
       referral.candidateProfile,
       referral.mandate,
-      { includeResumeFile: true },
+      { includeResumeFile: true, geminiOnly: true },
     );
 
     const updated = await this.prisma.referral.update({
@@ -770,20 +786,14 @@ export class AiMatchingService {
     };
   }
 
-  // ── 8. Gemini AI Semantic Integration ───────────────────────────
-  private async evaluateWithGemini(
+  // ── 8. AI Semantic Integration ──────────────────────────────────
+  private async evaluateWithAi(
     candidate: any,
     mandate: any,
     baseline: MatchEvaluationResult,
-    options?: { includeResumeFile?: boolean; maxWaitMs?: number },
-  ): Promise<MatchEvaluationResult> {
-    const rawKey = this.config.get<string>('GEMINI_API_KEY')?.trim();
-    if (!rawKey) return baseline;
-
-    const { GoogleGenAI } = require('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: rawKey });
-
-    let resumeInlinePart: { inlineData: { data: string; mimeType: string } } | null = null;
+    options?: MatchOptions,
+  ): Promise<{ evaluation: MatchEvaluationResult; skippedResume: boolean }> {
+    let resumeFile: LlmRequest['file'];
     if (
       options?.includeResumeFile &&
       this.fileUpload &&
@@ -808,11 +818,9 @@ export class AiMatchingService {
           buffer.length >= 5 &&
           buffer.subarray(0, 5).toString('ascii') === '%PDF-';
         if (buffer && isPdfMagic && buffer.length <= 3 * 1024 * 1024) {
-          resumeInlinePart = {
-            inlineData: {
-              data: Buffer.from(buffer).toString('base64'),
-              mimeType: 'application/pdf',
-            },
+          resumeFile = {
+            mimeType: 'application/pdf',
+            data: Buffer.from(buffer).toString('base64'),
           };
         }
       } catch (fileErr: any) {
@@ -865,7 +873,7 @@ export class AiMatchingService {
             : `${candidate.expectedCtc} (currency unspecified on candidate profile)`
         : 'Not specified';
 
-    const prompt = `
+    const buildPrompt = (hasResumeFile: boolean, maxTextChars = 2000) => `
 You are a senior technical hiring specialist and talent matching algorithm.
 Evaluate the semantic and competency match between a candidate and a job mandate.
 
@@ -879,7 +887,7 @@ CRITICAL SECURITY INSTRUCTIONS:
 <mandate_requirements>
 Title: ${this.sanitizePromptValue(mandate.title, 200)}
 Department: ${this.sanitizePromptValue(mandate.department || 'General', 120)}
-Description: ${safeMandateDesc}
+Description: ${safeMandateDesc.slice(0, maxTextChars)}
 Required Experience: ${this.sanitizePromptValue(mandate.requiredExperience || 'Not specified', 80)}
 Education Requirement: ${this.sanitizePromptValue(mandate.educationRequirement || 'Not specified', 200)}
 Mandatory Skills: ${JSON.stringify(safeMandatorySkills)}
@@ -897,7 +905,7 @@ Headline: ${this.sanitizePromptValue(candidate.headline || 'N/A', 240)}
 Designation: ${this.sanitizePromptValue(candidate.currentDesignation || 'N/A', 120)} at ${this.sanitizePromptValue(candidate.currentCompany || 'N/A', 120)}
 Experience: ${candidate.experienceYears ?? 'N/A'} years
 Skills: ${JSON.stringify(allSkills)}
-Resume Summary: ${safeCandidateSummary || 'N/A'}
+Resume Summary: ${safeCandidateSummary.slice(0, maxTextChars) || 'N/A'}
 Education: ${this.sanitizePromptValue(educationSummary, 400)}
 Certifications: ${this.sanitizePromptValue(certificationsSummary, 400)}
 Projects: ${this.sanitizePromptValue(projectsSummary, 900)}
@@ -909,7 +917,7 @@ Notice Period: ${candidate.noticePeriodDays ?? 'N/A'} days
 Expected CTC: ${this.sanitizePromptValue(candidateExpCtc, 60)}
 </candidate_profile>
 
-${resumeInlinePart ? 'The candidate’s full resume PDF is attached — prioritize verified evidence from the resume alongside the profile data.' : 'Evaluate thoroughly from the extracted resume projects, education, certifications, summary, and skills above.'}
+${hasResumeFile ? 'The candidate’s full resume PDF is attached — prioritize verified evidence from the resume alongside the profile data.' : 'Evaluate thoroughly from the extracted resume projects, education, certifications, summary, and skills above.'}
 
 SCORING RUBRIC (anchor every score strictly to its evidence band — avoid middling defaults on clear mismatches):
 - skillsFitScore (0-40): 0 when 0 mandatory or preferred skills match; 1-14 for weak overlap; 15-26 for moderate overlap missing key mandatory skills; 27-34 for strong core match; 35-40 when nearly all or all required skills match.
@@ -941,239 +949,201 @@ Output ONLY valid JSON with this exact schema:
 }
 `;
 
-    const parts: any[] = resumeInlinePart
-      ? [resumeInlinePart, { text: prompt }]
-      : [{ text: prompt }];
-
-    let timer: NodeJS.Timeout | undefined;
-    const orgId = mandate?.orgId || mandate?.organization?.id;
-    const startedAtMs = Date.now();
-    const baseCallTimeoutMs = resumeInlinePart ? 10_000 : 5_000;
-    const boundedQueueWaitMs = Math.min(
-      12_000,
-      Math.max(400, options?.maxWaitMs ?? 12_000),
-    );
-    const boundedCallTimeoutMs = Math.min(
-      baseCallTimeoutMs,
-      Math.max(400, options?.maxWaitMs ?? baseCallTimeoutMs),
-    );
-    try {
-      const response: any = await withGeminiRateLimit(
-        async () => {
-          const controller = new AbortController();
-          const generatePromise = ai.models.generateContent({
-            model: this.modelName,
-            contents: [{ role: 'user', parts }],
-            config: {
-              responseMimeType: 'application/json',
-              temperature: 0.2,
-              maxOutputTokens: 2048,
-              abortSignal: controller.signal,
+    const result = await generateWithFailover(
+      {
+        agentName: 'ai_matching.evaluate',
+        orgId: mandate?.orgId || mandate?.organization?.id,
+        prompt: buildPrompt(Boolean(resumeFile)),
+        file: resumeFile,
+        output: 'object',
+        accept: (answer) => isStrictFiniteNumber(answer.skillsFitScore),
+        temperature: 0.2,
+        models: ['fast', 'override'],
+        timeoutMs: resumeFile ? 10_000 : 5_000,
+        deadlineMs: options?.maxWaitMs ?? (resumeFile ? 20_000 : 15_000),
+        maxOutputTokens: 2048,
+        groq: options?.geminiOnly
+          ? undefined
+          : {
+              prompt: (maxSourceChars) =>
+                buildPrompt(false, Math.min(2000, maxSourceChars / 2)),
+              maxOutputTokens: 1500,
             },
-          });
-          const timeoutPromise = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => {
-              controller.abort();
-              reject(new Error('Gemini matching generation timed out'));
-            }, boundedCallTimeoutMs);
-          });
-          return Promise.race([generatePromise, timeoutPromise]);
-        },
-        { tag: 'ai-matching.evaluate', priority: 'normal', maxQueueWaitMs: boundedQueueWaitMs },
-      );
-      await this.aiCost?.logGeminiCall({
-        orgId,
-        agentName: 'ai_matching.evaluate',
-        modelUsed: this.modelName,
-        startedAtMs,
-        response,
-      });
-      const rawText = response?.text || '{}';
-      const cleanJson = rawText
-        .replace(/```json/gi, '')
-        .replace(/```/g, '')
-        .trim();
+      },
+      { config: this.config, aiCost: this.aiCost },
+    );
+    const parsed = JSON.parse(result.text);
 
-      const parsed = JSON.parse(cleanJson);
+    let skillsFit = this.parseBoundedScore(
+      parsed.skillsFitScore,
+      40,
+      baseline.scoreBreakdown.skillsFit,
+    );
+    const experienceFit = this.parseBoundedScore(
+      parsed.experienceFitScore,
+      25,
+      baseline.scoreBreakdown.experienceFit,
+    );
+    let roleDomainFit = this.parseBoundedScore(
+      parsed.roleFitScore,
+      20,
+      baseline.scoreBreakdown.roleDomainFit,
+    );
+    let preferencesFit = this.parseBoundedScore(
+      parsed.preferencesFitScore,
+      15,
+      baseline.scoreBreakdown.preferencesFit,
+    );
 
-      let skillsFit = this.parseBoundedScore(
-        parsed.skillsFitScore,
-        40,
-        baseline.scoreBreakdown.skillsFit,
-      );
-      const experienceFit = this.parseBoundedScore(
-        parsed.experienceFitScore,
-        25,
-        baseline.scoreBreakdown.experienceFit,
-      );
-      let roleDomainFit = this.parseBoundedScore(
-        parsed.roleFitScore,
-        20,
-        baseline.scoreBreakdown.roleDomainFit,
-      );
-      let preferencesFit = this.parseBoundedScore(
-        parsed.preferencesFitScore,
-        15,
-        baseline.scoreBreakdown.preferencesFit,
-      );
+    const rawMatchedSkills = coerceStringArray(
+      parsed.matchedSkills,
+      baseline.matchedSkills,
+      { allowEmpty: true, maxItems: 30, maxLen: 80 },
+    );
+    const matchedSkills =
+      rawMatchedSkills.length === 0 &&
+      skillsFit > 14 &&
+      baseline.matchedSkills.length > 0
+        ? baseline.matchedSkills
+        : rawMatchedSkills;
+    const missingSkills = coerceStringArray(
+      parsed.missingSkills,
+      baseline.missingSkills,
+      { allowEmpty: true, maxItems: 30, maxLen: 80 },
+    );
+    const strengths = coerceStringArray(
+      parsed.strengths,
+      baseline.strengths,
+      { allowEmpty: false, maxItems: 8, maxLen: 220 },
+    );
+    const gaps = coerceStringArray(parsed.gaps, baseline.gaps, {
+      allowEmpty: true,
+      maxItems: 8,
+      maxLen: 220,
+    });
 
-      const rawMatchedSkills = coerceStringArray(
-        parsed.matchedSkills,
-        baseline.matchedSkills,
-        { allowEmpty: true, maxItems: 30, maxLen: 80 },
-      );
-      const matchedSkills =
-        rawMatchedSkills.length === 0 &&
-        skillsFit > 14 &&
-        baseline.matchedSkills.length > 0
-          ? baseline.matchedSkills
-          : rawMatchedSkills;
-      const missingSkills = coerceStringArray(
-        parsed.missingSkills,
-        baseline.missingSkills,
-        { allowEmpty: true, maxItems: 30, maxLen: 80 },
-      );
-      const strengths = coerceStringArray(
-        parsed.strengths,
-        baseline.strengths,
-        { allowEmpty: false, maxItems: 8, maxLen: 220 },
-      );
-      const gaps = coerceStringArray(parsed.gaps, baseline.gaps, {
-        allowEmpty: true,
-        maxItems: 8,
-        maxLen: 220,
-      });
-
-      // Rule-anchored guardrails keep LLM scores consistent with verified skills, domain, and logistics
-      const mandatoryList = this.extractSkillsArray(mandate.mandatorySkills);
-      const preferredList = this.extractSkillsArray(mandate.preferredSkills);
-      const mandateNormKeys = new Set(
-        [...mandatoryList, ...preferredList].flatMap((s) =>
-          expandNormalizedSkillKeys(s),
-        ),
-      );
-      const geminiMatchedShareMandate = matchedSkills.some((m) =>
-        expandNormalizedSkillKeys(m).some((k) => mandateNormKeys.has(k)),
-      );
-      if (
-        (mandatoryList.length > 0 || baseline.relevance === 'UNRELATED') &&
-        baseline.scoreBreakdown.skillsFit === 0 &&
-        matchedSkills.length === 0
-      ) {
-        skillsFit = 0;
-      } else if (
-        (mandateNormKeys.size > 0 || baseline.relevance === 'UNRELATED') &&
-        baseline.scoreBreakdown.skillsFit === 0 &&
-        !geminiMatchedShareMandate
-      ) {
-        skillsFit = Math.min(skillsFit, 14);
-      }
-
-      const hasRoleTitle = Boolean(
-        candidate.headline?.trim() || candidate.currentDesignation?.trim(),
-      );
-      if (
-        hasRoleTitle &&
-        (mandatoryList.length > 0 || baseline.relevance === 'UNRELATED') &&
-        baseline.scoreBreakdown.roleDomainFit === 0 &&
-        baseline.scoreBreakdown.skillsFit === 0 &&
-        !geminiMatchedShareMandate
-      ) {
-        roleDomainFit = Math.min(roleDomainFit, 3);
-      }
-
-      if (baseline.scoreBreakdown.preferencesFit <= 12) {
-        preferencesFit = Math.min(
-          preferencesFit,
-          baseline.scoreBreakdown.preferencesFit + 2,
-        );
-      }
-
-      const rawReasons =
-        parsed.breakdownReasons && typeof parsed.breakdownReasons === 'object'
-          ? parsed.breakdownReasons
-          : {};
-      const baselineReasons = baseline.breakdownReasons || {
-        skillsFit: '',
-        experienceFit: '',
-        roleDomainFit: '',
-        preferencesFit: '',
-      };
-      const initialReasons: MatchScoreBreakdownReasons = {
-        skillsFit:
-          this.sanitizeReasonText(rawReasons.skillsFit) || baselineReasons.skillsFit,
-        experienceFit:
-          this.sanitizeReasonText(rawReasons.experienceFit) ||
-          baselineReasons.experienceFit,
-        roleDomainFit:
-          this.sanitizeReasonText(rawReasons.roleDomainFit) ||
-          baselineReasons.roleDomainFit,
-        preferencesFit:
-          this.sanitizeReasonText(rawReasons.preferencesFit) ||
-          baselineReasons.preferencesFit,
-      };
-
-      const candidatePrefRoles = this.extractSkillsArray(candidate.preferredRoles);
-      const { preferredRoleMatches, isCrossTrackConflict } =
-        this.evaluateRoleDomainFit(
-          [candidate.headline, candidate.currentDesignation]
-            .filter(Boolean)
-            .join(' '),
-          candidatePrefRoles,
-          mandate.title,
-          mandate.department || '',
-          mandate.employmentType,
-          candidate.experienceYears,
-        );
-
-      const gated = this.applyFieldRelevanceGate({
-        skillsFit,
-        experienceFit,
-        roleDomainFit,
-        preferencesFit,
-        reasons: initialReasons,
-        mandatorySkillsCount: mandatoryList.length,
-        isCrossTrackConflict,
-        hasCandidateSignal: Boolean(
-          hasRoleTitle || this.extractResumeSkillEvidence(candidate).length > 0,
-        ),
-        preferredRoleMatches,
-      });
-
-      return {
-        matchScore: gated.matchScore,
-        verdict: gated.verdict,
-        relevance: gated.relevance,
-        scoreBreakdown: {
-          skillsFit,
-          experienceFit: gated.experienceFit,
-          roleDomainFit,
-          preferencesFit: gated.preferencesFit,
-        },
-        breakdownReasons: gated.reasons,
-        matchedSkills,
-        missingSkills,
-        strengths,
-        gaps,
-        aiSummary:
-          typeof parsed.summary === 'string' && parsed.summary.trim().length > 0
-            ? parsed.summary.trim()
-            : baseline.aiSummary,
-        evaluatedAt: new Date().toISOString(),
-        isAiGenerated: true,
-      };
-    } catch (err) {
-      await this.aiCost?.logGeminiCall({
-        orgId,
-        agentName: 'ai_matching.evaluate',
-        modelUsed: this.modelName,
-        startedAtMs,
-        error: err,
-      });
-      throw err;
-    } finally {
-      clearTimeout(timer!);
+    // Rule-anchored guardrails keep LLM scores consistent with verified skills, domain, and logistics
+    const mandatoryList = this.extractSkillsArray(mandate.mandatorySkills);
+    const preferredList = this.extractSkillsArray(mandate.preferredSkills);
+    const mandateNormKeys = new Set(
+      [...mandatoryList, ...preferredList].flatMap((s) =>
+        expandNormalizedSkillKeys(s),
+      ),
+    );
+    const geminiMatchedShareMandate = matchedSkills.some((m) =>
+      expandNormalizedSkillKeys(m).some((k) => mandateNormKeys.has(k)),
+    );
+    if (
+      (mandatoryList.length > 0 || baseline.relevance === 'UNRELATED') &&
+      baseline.scoreBreakdown.skillsFit === 0 &&
+      matchedSkills.length === 0
+    ) {
+      skillsFit = 0;
+    } else if (
+      (mandateNormKeys.size > 0 || baseline.relevance === 'UNRELATED') &&
+      baseline.scoreBreakdown.skillsFit === 0 &&
+      !geminiMatchedShareMandate
+    ) {
+      skillsFit = Math.min(skillsFit, 14);
     }
+
+    const hasRoleTitle = Boolean(
+      candidate.headline?.trim() || candidate.currentDesignation?.trim(),
+    );
+    if (
+      hasRoleTitle &&
+      (mandatoryList.length > 0 || baseline.relevance === 'UNRELATED') &&
+      baseline.scoreBreakdown.roleDomainFit === 0 &&
+      baseline.scoreBreakdown.skillsFit === 0 &&
+      !geminiMatchedShareMandate
+    ) {
+      roleDomainFit = Math.min(roleDomainFit, 3);
+    }
+
+    if (baseline.scoreBreakdown.preferencesFit <= 12) {
+      preferencesFit = Math.min(
+        preferencesFit,
+        baseline.scoreBreakdown.preferencesFit + 2,
+      );
+    }
+
+    const rawReasons =
+      parsed.breakdownReasons && typeof parsed.breakdownReasons === 'object'
+        ? parsed.breakdownReasons
+        : {};
+    const baselineReasons = baseline.breakdownReasons || {
+      skillsFit: '',
+      experienceFit: '',
+      roleDomainFit: '',
+      preferencesFit: '',
+    };
+    const initialReasons: MatchScoreBreakdownReasons = {
+      skillsFit:
+        this.sanitizeReasonText(rawReasons.skillsFit) || baselineReasons.skillsFit,
+      experienceFit:
+        this.sanitizeReasonText(rawReasons.experienceFit) ||
+        baselineReasons.experienceFit,
+      roleDomainFit:
+        this.sanitizeReasonText(rawReasons.roleDomainFit) ||
+        baselineReasons.roleDomainFit,
+      preferencesFit:
+        this.sanitizeReasonText(rawReasons.preferencesFit) ||
+        baselineReasons.preferencesFit,
+    };
+
+    const candidatePrefRoles = this.extractSkillsArray(candidate.preferredRoles);
+    const { preferredRoleMatches, isCrossTrackConflict } =
+      this.evaluateRoleDomainFit(
+        [candidate.headline, candidate.currentDesignation]
+          .filter(Boolean)
+          .join(' '),
+        candidatePrefRoles,
+        mandate.title,
+        mandate.department || '',
+        mandate.employmentType,
+        candidate.experienceYears,
+      );
+
+    const gated = this.applyFieldRelevanceGate({
+      skillsFit,
+      experienceFit,
+      roleDomainFit,
+      preferencesFit,
+      reasons: initialReasons,
+      mandatorySkillsCount: mandatoryList.length,
+      isCrossTrackConflict,
+      hasCandidateSignal: Boolean(
+        hasRoleTitle || this.extractResumeSkillEvidence(candidate).length > 0,
+      ),
+      preferredRoleMatches,
+    });
+
+    const evaluation: MatchEvaluationResult = {
+      matchScore: gated.matchScore,
+      verdict: gated.verdict,
+      relevance: gated.relevance,
+      scoreBreakdown: {
+        skillsFit,
+        experienceFit: gated.experienceFit,
+        roleDomainFit,
+        preferencesFit: gated.preferencesFit,
+      },
+      breakdownReasons: gated.reasons,
+      matchedSkills,
+      missingSkills,
+      strengths,
+      gaps,
+      aiSummary:
+        typeof parsed.summary === 'string' && parsed.summary.trim().length > 0
+          ? parsed.summary.trim()
+          : baseline.aiSummary,
+      evaluatedAt: new Date().toISOString(),
+      isAiGenerated: true,
+    };
+    return {
+      evaluation,
+      skippedResume: Boolean(resumeFile) && result.provider === 'groq',
+    };
   }
 
   // ── Helper Utilities ────────────────────────────────────────────

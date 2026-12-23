@@ -176,7 +176,7 @@ Output ONLY valid JSON with this exact structure:
         data = JSON.parse(cleanJson);
       } catch (parseErr) {
         this.logger.warn(
-          `Failed to parse BGV AI response as JSON. Falling back to rule-based summary. Raw: ${rawResponse}`,
+          `Failed to parse BGV AI response as JSON (${rawResponse.length} chars). Falling back to rule-based summary.`,
         );
         return this.fallback(payload.checks);
       }
