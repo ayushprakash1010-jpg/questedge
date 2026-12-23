@@ -4,7 +4,6 @@ import {
   NotFoundException,
   BadRequestException,
   InternalServerErrorException,
-  ServiceUnavailableException,
   Optional,
   OnModuleInit,
 } from '@nestjs/common';
@@ -21,10 +20,8 @@ import {
   extractDocxTextFromBuffer,
   formatEducationSummary,
 } from '../../common/candidate-profile.util';
-import {
-  withGeminiRateLimit,
-  isGeminiDailyQuotaExhausted,
-} from '../../common/ai/gemini-rate-limiter';
+import { generateWithFailover } from '../../common/ai/llm-transport.util';
+import { isStrictFiniteNumber } from '../ai-matching/ai-matching.helpers';
 import {
   DEFAULT_DIMENSION_WEIGHTS,
   DIMENSION_KEYS,
@@ -61,8 +58,6 @@ interface AsyncRankingJobData {
 @Injectable()
 export class ResumeRankingService implements OnModuleInit {
   private readonly logger = new Logger(ResumeRankingService.name);
-  private readonly geminiApiKey: string;
-  private readonly modelName: string;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -70,11 +65,7 @@ export class ResumeRankingService implements OnModuleInit {
     @Optional() private readonly aiCost?: AiCostService,
     @Optional() private readonly fileUpload?: FileUploadService,
     @Optional() private readonly queue?: JobQueueService,
-  ) {
-    this.geminiApiKey = this.config.get<string>('GEMINI_API_KEY', '');
-    this.modelName =
-      this.config.get<string>('GEMINI_MODEL') || 'gemini-3.1-flash-lite';
-  }
+  ) {}
 
   async onModuleInit() {
     if (!this.queue) return;
@@ -1370,7 +1361,7 @@ export class ResumeRankingService implements OnModuleInit {
     const unusable = candidates.filter((c) => !c.resumeUrl && !c.profileText);
     if (unusable.length > 0) {
       this.logger.warn(
-        `${unusable.length} candidate(s) skipped (no resume and no profile data): ${unusable.map((c) => c.name).join(', ')}`,
+        `${unusable.length} candidate(s) skipped (no resume and no profile data): ${unusable.map((c) => c.id).join(', ')}`,
       );
     }
     return usable;
@@ -1471,7 +1462,7 @@ export class ResumeRankingService implements OnModuleInit {
               }
             } catch (err: any) {
               this.logger.warn(
-                `Failed to extract resume file for ${candidate.name}: ${err.message}. Falling back to profile data.`,
+                `Failed to extract resume file for candidate ${candidate.id}: ${err.message}. Falling back to profile data.`,
               );
             }
           }
@@ -1483,7 +1474,7 @@ export class ResumeRankingService implements OnModuleInit {
           candidate.profileText
         ) {
           this.logger.log(
-            `Using profile-based text for candidate ${candidate.name} (no resume file)`,
+            `Using profile-based text for candidate ${candidate.id} (no resume file)`,
           );
           resumeText = candidate.profileText;
           usedSource = null;
@@ -1520,13 +1511,13 @@ export class ResumeRankingService implements OnModuleInit {
           });
         } else {
           this.logger.warn(
-            `No usable resume data for candidate ${candidate.id} (${candidate.name})`,
+            `No usable resume data for candidate ${candidate.id}`,
           );
         }
       } catch (err: any) {
         // Feature 5: Better error logging with candidate context
         this.logger.warn(
-          `Failed to process resume for ${candidate.name} (${candidate.id}): ${err.message}`,
+          `Failed to process resume for candidate ${candidate.id}: ${err.message}`,
         );
       }
     }
@@ -1840,108 +1831,27 @@ export class ResumeRankingService implements OnModuleInit {
       );
     }
 
-    const base64Data = buffer.toString('base64');
-    const contentType = 'application/pdf';
-
-    // Use Gemini to extract text from PDF resume (with multi-model failover)
-    const rawKey = this.geminiApiKey?.trim();
-    if (!rawKey) {
-      throw new Error('GEMINI_API_KEY not configured');
-    }
-
-    const { GoogleGenAI } = require('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: rawKey });
-
-    const extractionPrompt = `Extract ALL text content from this resume document.
+    const { text } = await generateWithFailover(
+      {
+        agentName: 'resume_ranking.extract_resume',
+        orgId,
+        prompt: `Extract ALL text content from this resume document.
 Return ONLY the raw text content - no formatting, no commentary, no markdown.
 Include all sections: contact info, summary, experience, education, skills, projects, certifications, etc.
 Preserve the original structure with line breaks between sections.
-If the document appears to be a scanned image with no selectable text, extract whatever text you can see in the image.`;
-
-    const extractModels = [
-      this.modelName,
-      'gemini-3.1-flash-lite',
-      'gemini-flash-lite-latest',
-      'gemini-flash-latest',
-    ].filter((m, i, arr) => m && arr.indexOf(m) === i);
-
-    let lastExtractErr: any = null;
-    for (const extractModel of extractModels) {
-      const startedAtMs = Date.now();
-      let extractTimer: NodeJS.Timeout | undefined;
-      try {
-        const response: any = await withGeminiRateLimit(
-          async () => {
-            const extractPromise = ai.models.generateContent({
-              model: extractModel,
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    {
-                      inlineData: {
-                        mimeType: contentType,
-                        data: base64Data,
-                      },
-                    },
-                    { text: extractionPrompt },
-                  ],
-                },
-              ],
-              config: {
-                temperature: 0.1,
-              },
-            });
-            const timeoutPromise = new Promise<never>((_, reject) => {
-              extractTimer = setTimeout(
-                () => reject(new Error('Resume extraction timed out after 25s')),
-                25_000,
-              );
-            });
-            return Promise.race([extractPromise, timeoutPromise]);
-          },
-          { tag: 'resume-ranking.extract-pdf', priority: 'high' },
-        );
-        if (extractTimer) clearTimeout(extractTimer);
-        await this.aiCost?.logGeminiCall({
-          orgId,
-          agentName: 'resume_ranking.extract_resume',
-          modelUsed: extractModel,
-          startedAtMs,
-          response,
-        });
-        const text = response?.text || '';
-        if (text && text.trim().length >= 20) {
-          return text.trim();
-        }
-        throw new Error(
-          'Could not extract meaningful text from resume (possibly scanned image without OCR)',
-        );
-      } catch (err: any) {
-        if (extractTimer) clearTimeout(extractTimer);
-        lastExtractErr = err;
-        await this.aiCost?.logGeminiCall({
-          orgId,
-          agentName: 'resume_ranking.extract_resume',
-          modelUsed: extractModel,
-          startedAtMs,
-          error: err,
-        });
-        const msg = err?.message || String(err);
-        if (
-          isGeminiDailyQuotaExhausted(err) ||
-          msg.includes('503') ||
-          msg.includes('429') ||
-          msg.includes('RESOURCE_EXHAUSTED') ||
-          msg.includes('UNAVAILABLE') ||
-          msg.includes('timed out')
-        ) {
-          continue;
-        }
-        throw err;
-      }
-    }
-    throw lastExtractErr || new Error('Resume extraction failed');
+If the document appears to be a scanned image with no selectable text, extract whatever text you can see in the image.`,
+        file: { mimeType: 'application/pdf', data: buffer.toString('base64') },
+        output: 'text',
+        accept: (extracted) => extracted.length >= 20,
+        temperature: 0.1,
+        models: ['override', 'fast', 'heavy'],
+        timeoutMs: 25_000,
+        deadlineMs: 50_000,
+        priority: 'high',
+      },
+      { config: this.config, aiCost: this.aiCost },
+    );
+    return text;
   }
 
   private buildJdPayload(mandate: any): Record<string, any> {
@@ -2049,10 +1959,10 @@ If the document appears to be a scanned image with no selectable text, extract w
       slicePayload: any,
     ): Promise<RankingResponse & { modelUsed?: string }> => {
       try {
-        return await this.callAiWithRetry(slicePayload, 2);
+        return await this.callAiWithRetry(slicePayload);
       } catch (err: any) {
         this.logger.warn(
-          `All Gemini models unavailable for ranking slice (${err?.message || err}); falling back to deterministic JD-evidence rubric.`,
+          `Falling back to the deterministic JD-evidence rubric for a ranking slice: ${err?.message || err}`,
         );
         return {
           ...scoreCandidatesDeterministically(slicePayload),
@@ -2148,84 +2058,6 @@ If the document appears to be a scanned image with no selectable text, extract w
       },
       modelUsed: lastModelUsed,
     };
-  }
-
-  private async callAiWithRetry(
-    payload: any,
-    maxRetries: number,
-  ): Promise<RankingResponse & { modelUsed?: string }> {
-    // Multi-model Gemini failover chain: keeps ranking resilient when any model hits quota/demand limits
-    const fallbackModels = [
-      this.modelName,
-      'gemini-3.1-flash-lite',
-      'gemini-3-flash-preview',
-      'gemini-3.5-flash-lite',
-      'gemini-flash-lite-latest',
-      'gemini-flash-latest',
-    ].filter((m, i, arr) => m && arr.indexOf(m) === i);
-
-    let lastError: Error | null = null;
-    const totalAttempts = Math.max(maxRetries + 1, fallbackModels.length);
-
-    for (let attempt = 1; attempt <= totalAttempts; attempt++) {
-      const currentModel =
-        fallbackModels[(attempt - 1) % fallbackModels.length];
-      try {
-        this.logger.log(
-          `AI ranking attempt ${attempt}/${totalAttempts} for ${payload.candidates.length} candidates using ${currentModel}`,
-        );
-        const result = await this.callAiRankingService(payload, currentModel);
-        return { ...result, modelUsed: currentModel };
-      } catch (err: any) {
-        lastError = err;
-        const errMsg = err?.message || String(err);
-        const isRetryable =
-          errMsg.includes('timed out') ||
-          errMsg.includes('429') ||
-          errMsg.includes('500') ||
-          errMsg.includes('503') ||
-          errMsg.includes('RESOURCE_EXHAUSTED') ||
-          errMsg.includes('UNAVAILABLE') ||
-          errMsg.includes('high demand') ||
-          errMsg.includes('malformed JSON') ||
-          errMsg.includes('missing rankings') ||
-          errMsg.includes('empty rankings') ||
-          errMsg.includes('404') ||
-          errMsg.includes('not found');
-
-        if (attempt < totalAttempts && isRetryable) {
-          const backoffMs = Math.min(800 * attempt, 3000);
-          this.logger.warn(
-            `AI ranking attempt ${attempt} with ${currentModel} failed (${errMsg}), switching to next model in ${backoffMs}ms...`,
-          );
-          await new Promise((resolve) => setTimeout(resolve, backoffMs));
-        } else {
-          break;
-        }
-      }
-    }
-
-    let userFriendlyMessage =
-      'AI ranking service is temporarily unavailable. Please try again in a few moments.';
-    const rawErrMsg = lastError?.message || String(lastError || '');
-    if (
-      rawErrMsg.includes('503') ||
-      rawErrMsg.includes('high demand') ||
-      rawErrMsg.includes('UNAVAILABLE')
-    ) {
-      userFriendlyMessage =
-        'The AI model is currently experiencing high demand from Google. Please wait a moment and click "Rank Resumes" again.';
-    } else if (
-      rawErrMsg.includes('429') ||
-      rawErrMsg.includes('RESOURCE_EXHAUSTED')
-    ) {
-      userFriendlyMessage =
-        'AI rate limit reached. Please wait a moment before trying again.';
-    } else if (lastError?.message) {
-      userFriendlyMessage = lastError.message;
-    }
-
-    throw new ServiceUnavailableException(userFriendlyMessage);
   }
 
   // ── Feature 5: Result Sanitization ───────────────────────────────
@@ -2416,25 +2248,9 @@ If the document appears to be a scanned image with no selectable text, extract w
 
   // ── Gemini Ranking Call ────────────────────────────────────────────
 
-  private async callAiRankingService(
+  private async callAiWithRetry(
     payload: any,
-    overrideModel?: string,
-  ): Promise<RankingResponse> {
-    const modelToUse = overrideModel || this.modelName;
-    this.logger.log(
-      `Ranking ${payload.candidates.length} candidates using Gemini (${modelToUse})`,
-    );
-
-    const rawKey = this.geminiApiKey?.trim();
-    if (!rawKey) {
-      throw new Error(
-        'GEMINI_API_KEY not configured. Resume ranking requires a valid API key.',
-      );
-    }
-
-    const { GoogleGenAI } = require('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: rawKey });
-
+  ): Promise<RankingResponse & { modelUsed?: string }> {
     // Build sanitized JD & weights
     const jd = payload.jobDescription || {};
     const skillsList = (payload.skills || [])
@@ -2564,103 +2380,38 @@ Output ONLY valid JSON with this exact schema:
     // Bound per-call timeout sensibly (45s–90s) per chunk
     const timeoutMs = Math.min(90_000, Math.max(45_000, payload.candidates.length * 10_000));
 
-    let timer: NodeJS.Timeout | undefined;
-    const startedAtMs = Date.now();
-    let response: any;
-    try {
-      response = await withGeminiRateLimit(
-        async () => {
-          const generatePromise = ai.models.generateContent({
-            model: modelToUse,
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            config: {
-              responseMimeType: 'application/json',
-              temperature: 0.1,
-            },
-          });
+    // An entry without any score would be saved as 0. Dropped entries are scored by rule in reconcileAiRankings.
+    const isScored = (entry: any) =>
+      entry?.isDisqualified === true ||
+      [
+        entry?.totalScore,
+        ...DIMENSION_KEYS.map((key) => entry?.scoreBreakdown?.[key]?.score),
+      ].some(isStrictFiniteNumber);
 
-          const timeoutPromise = new Promise<never>((_, reject) => {
-            timer = setTimeout(
-              () => reject(new Error('Gemini ranking generation timed out')),
-              timeoutMs,
-            );
-          });
-          return Promise.race([generatePromise, timeoutPromise]);
-        },
-        { tag: 'resume-ranking.rank', priority: 'high' },
-      );
-      if (timer) {
-        clearTimeout(timer);
-        timer = undefined;
-      }
-      await this.aiCost?.logGeminiCall({
-        orgId: payload.orgId,
+    const { text, modelUsed } = await generateWithFailover(
+      {
         agentName: 'resume_ranking.rank',
-        modelUsed: modelToUse,
-        startedAtMs,
-        response,
-      });
-    } catch (err) {
-      if (timer) {
-        clearTimeout(timer);
-        timer = undefined;
-      }
-      await this.aiCost?.logGeminiCall({
         orgId: payload.orgId,
-        agentName: 'resume_ranking.rank',
-        modelUsed: modelToUse,
-        startedAtMs,
-        error: err,
-      });
-      throw err;
-    }
+        prompt,
+        output: 'object',
+        accept: (answer) =>
+          Array.isArray(answer.rankings) && answer.rankings.some(isScored),
+        temperature: 0.1,
+        models: ['override', 'fast', 'heavy'],
+        timeoutMs,
+        deadlineMs: timeoutMs * 2,
+        priority: 'high',
+      },
+      { config: this.config, aiCost: this.aiCost },
+    );
+    const parsed = JSON.parse(text) as RankingResponse;
+    const rankings = parsed.rankings
+      .filter(isScored)
+      .sort((a, b) => (a.rank || 999) - (b.rank || 999));
 
-    try {
-      const rawText = response?.text || '{}';
-      const cleanJson = rawText
-        .replace(/```json/gi, '')
-        .replace(/```/g, '')
-        .trim();
-
-      let parsed: RankingResponse;
-      try {
-        parsed = JSON.parse(cleanJson) as RankingResponse;
-      } catch (parseErr: any) {
-        // Feature 5: Try to salvage partial JSON
-        this.logger.error(
-          `Failed to parse AI response JSON: ${parseErr.message}`,
-        );
-        this.logger.debug(
-          `Raw response (first 500 chars): ${cleanJson.substring(0, 500)}`,
-        );
-        throw new Error(
-          'AI returned malformed JSON response. Please try again.',
-        );
-      }
-
-      // Validate the response structure
-      if (!parsed.rankings || !Array.isArray(parsed.rankings)) {
-        throw new Error('Invalid AI response: missing rankings array');
-      }
-
-      if (parsed.rankings.length === 0) {
-        throw new Error('AI returned empty rankings');
-      }
-
-      // Ensure rankings are sorted by rank
-      parsed.rankings.sort(
-        (a: any, b: any) => (a.rank || 999) - (b.rank || 999),
-      );
-
-      this.logger.log(
-        `Gemini ranked ${parsed.rankings.length} candidates successfully`,
-      );
-
-      return parsed;
-    } catch (err: any) {
-      clearTimeout(timer!);
-      this.logger.error(`Gemini ranking failed: ${err.message}`);
-      throw err;
-    }
+    this.logger.log(
+      `${modelUsed} ranked ${rankings.length} of ${payload.candidates.length} candidates`,
+    );
+    return { ...parsed, rankings, modelUsed };
   }
 }

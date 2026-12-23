@@ -2,6 +2,7 @@ import {
   GeminiRateLimiter,
   isGeminiDailyQuotaExhausted,
   isGeminiRateLimitError,
+  sharedGeminiLimiter,
 } from './gemini-rate-limiter';
 
 describe('GeminiRateLimiter', () => {
@@ -41,16 +42,30 @@ describe('GeminiRateLimiter', () => {
       maxCooldownMs: 800,
     });
 
-    const rpmErr = Object.assign(new Error('429 Too Many Requests'), { status: 429 });
+    const rpmErr = Object.assign(new Error('429 Too Many Requests'), {
+      status: 429,
+    });
     const rpmFreeTierMsgErr = new Error(
       'RESOURCE_EXHAUSTED: Quota exceeded for quota metric GenerateRequestsPerMinutePerProjectPerModel-free_tier_requests',
     );
-    const dailyErr = new Error('RESOURCE_EXHAUSTED: GenerateRequestsPerDayPerProjectPerModel limit reached');
+    const dailyErr = new Error(
+      'RESOURCE_EXHAUSTED: GenerateRequestsPerDayPerProjectPerModel limit reached',
+    );
 
     expect(isGeminiRateLimitError(rpmErr)).toBe(true);
     expect(isGeminiDailyQuotaExhausted(rpmErr)).toBe(false);
     expect(isGeminiDailyQuotaExhausted(rpmFreeTierMsgErr)).toBe(false);
     expect(isGeminiDailyQuotaExhausted(dailyErr)).toBe(true);
+    expect(
+      isGeminiDailyQuotaExhausted(new Error('429 daily quota exceeded')),
+    ).toBe(true);
+    expect(
+      isGeminiDailyQuotaExhausted(
+        new Error(
+          'Quota exceeded for metric: generate_content_free_tier_requests, limit: 0, model: gemini-x',
+        ),
+      ),
+    ).toBe(true);
 
     await expect(
       limiter.run(async () => {
@@ -118,5 +133,53 @@ describe('GeminiRateLimiter', () => {
     releaseBg();
     await Promise.all([bg1, bg2]);
     expect(events).toContain('bg2-start');
+  });
+
+  it('leaves other calls running after a 429 when the caller pauses the model itself', async () => {
+    const limiter = new GeminiRateLimiter({ minSpacingMs: 0 });
+    const throttled = () => Promise.reject(new Error('429 RESOURCE_EXHAUSTED'));
+
+    await expect(
+      limiter.run(throttled, { pauseAllOnRateLimit: false }),
+    ).rejects.toThrow('429');
+    expect(limiter.getSnapshot().cooldownRemainingMs).toBe(0);
+
+    await expect(limiter.run(throttled)).rejects.toThrow('429');
+    expect(limiter.getSnapshot().cooldownRemainingMs).toBeGreaterThan(0);
+  });
+
+  it('runs four shared calls at once, with the fourth slot kept for high priority', async () => {
+    jest.useFakeTimers();
+    try {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const calls = Array.from({ length: 5 }, () =>
+        sharedGeminiLimiter.run(() => gate, { priority: 'normal' }),
+      );
+      await jest.advanceTimersByTimeAsync(3_000);
+      expect(sharedGeminiLimiter.getSnapshot()).toMatchObject({
+        activeCount: 3,
+        queuedCount: 2,
+      });
+
+      const high = sharedGeminiLimiter.run(() => gate, { priority: 'high' });
+      await jest.advanceTimersByTimeAsync(300);
+      expect(sharedGeminiLimiter.getSnapshot()).toMatchObject({
+        activeCount: 4,
+        queuedCount: 2,
+      });
+
+      release();
+      await jest.advanceTimersByTimeAsync(3_000);
+      await Promise.all([...calls, high]);
+      expect(sharedGeminiLimiter.getSnapshot()).toMatchObject({
+        activeCount: 0,
+        queuedCount: 0,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

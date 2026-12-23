@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { parseProviderOrder } from '../common/ai/llm-transport.util';
 
 const logger = new Logger('EnvValidation');
 
@@ -142,9 +143,29 @@ export function validateEnvironment(): void {
     );
   }
 
-  if (!process.env.GEMINI_API_KEY?.trim()) {
+  const { providers, unknown } = parseProviderOrder(
+    process.env.AI_PROVIDER_ORDER,
+  );
+  const hasGemini =
+    providers.includes('gemini') && Boolean(process.env.GEMINI_API_KEY?.trim());
+  const hasGroq =
+    providers.includes('groq') && Boolean(process.env.GROQ_API_KEY?.trim());
+  if (unknown.length > 0) {
     logger.warn(
-      'GEMINI_API_KEY is not set in production. AI JD/scoring/summary endpoints will return unavailable errors.',
+      `AI_PROVIDER_ORDER has unknown names (${unknown.join(', ')}). Using: ${providers.join(', ')}.`,
+    );
+  }
+  if (!hasGemini && !hasGroq) {
+    logger.warn(
+      'No AI provider is set up in production (check GEMINI_API_KEY, GROQ_API_KEY and AI_PROVIDER_ORDER). AI features will use rule-based fallbacks or return unavailable errors.',
+    );
+  } else if (!hasGemini) {
+    logger.warn(
+      'Gemini is not set up in production (check GEMINI_API_KEY and AI_PROVIDER_ORDER). Only candidate matching and screening can use Groq, without PDF resumes; nightly scoring and resume ranking will not use AI.',
+    );
+  } else if (!hasGroq && providers.includes('groq')) {
+    logger.warn(
+      'GROQ_API_KEY is not set in production, so there is no backup when Gemini is unavailable. Set AI_PROVIDER_ORDER=gemini if that is intended.',
     );
   }
 

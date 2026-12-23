@@ -3,6 +3,34 @@ import { PrismaService } from '../../prisma/prisma.service';
 
 const ANOMALY_MULTIPLIER = 2;
 
+const PAISE_PER_USD = 9_200;
+// List prices in USD per 1M tokens, input then output. The first match wins; unknown models cost as full Flash.
+const MODEL_PRICES: Array<[RegExp, number, number]> = [
+  [/gpt-oss-20b/, 0.17, 0.36],
+  [/^groq:/, 0.33, 0.71],
+  [/3\.1-flash-lite/, 0.25, 1.5],
+  [/flash-lite/, 0.3, 2.5],
+  [/^gemini-3-flash/, 0.5, 3],
+  [/./, 1.5, 7.5],
+];
+
+function estimatePaise(
+  model: string,
+  tokensInput: number,
+  tokensOutput: number,
+): number {
+  const [, inputPrice, outputPrice] =
+    MODEL_PRICES.find(([pattern]) => pattern.test(model)) ??
+    MODEL_PRICES[MODEL_PRICES.length - 1];
+  const usd =
+    (tokensInput * inputPrice + tokensOutput * outputPrice) / 1_000_000;
+  return Math.max(1, Math.round(usd * PAISE_PER_USD));
+}
+
+function readTokenCount(value: unknown): number | undefined {
+  return typeof value === 'number' ? value : undefined;
+}
+
 @Injectable()
 export class AiCostService {
   constructor(private readonly prisma: PrismaService) {}
@@ -22,8 +50,8 @@ export class AiCostService {
   }
 
   /**
-   * Non-throwing telemetry helper for Gemini / AI SDK responses.
-   * Converts token usage into integer paise (approx ₹0.01/1K in, ₹0.03/1K out -> min 1 paise per successful call).
+   * Non-throwing telemetry helper for Gemini and Groq responses (Groq models are named "groq:<model>").
+   * Estimates cost in paise at list price, even when a free tier covers the call.
    */
   async logGeminiCall(params: {
     orgId?: string;
@@ -36,22 +64,17 @@ export class AiCostService {
   }) {
     try {
       const usage = params.response?.usageMetadata;
-      const tokensInput =
-        typeof usage?.promptTokenCount === 'number'
-          ? usage.promptTokenCount
-          : undefined;
+      const tokensInput = readTokenCount(usage?.promptTokenCount);
+      const answerTokens = readTokenCount(usage?.candidatesTokenCount);
+      const thinkingTokens = readTokenCount(usage?.thoughtsTokenCount);
+      // Thinking is billed at the output price.
       const tokensOutput =
-        typeof usage?.candidatesTokenCount === 'number'
-          ? usage.candidatesTokenCount
+        answerTokens !== undefined || thinkingTokens !== undefined
+          ? (answerTokens ?? 0) + (thinkingTokens ?? 0)
           : undefined;
       const estimatedPaise =
         tokensInput !== undefined || tokensOutput !== undefined
-          ? Math.max(
-              1,
-              Math.round(
-                ((tokensInput ?? 0) * 0.001 + (tokensOutput ?? 0) * 0.004),
-              ),
-            )
+          ? estimatePaise(params.modelUsed, tokensInput ?? 0, tokensOutput ?? 0)
           : params.error
             ? 0
             : 2;

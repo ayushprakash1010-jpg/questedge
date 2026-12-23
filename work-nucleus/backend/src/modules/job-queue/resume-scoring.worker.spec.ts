@@ -8,9 +8,16 @@ jest.mock('@google/genai', () => ({
 }));
 
 import * as zlib from 'zlib';
+import { sharedGeminiLimiter } from '../../common/ai/gemini-rate-limiter';
+import { resetLlmTransportForTests } from '../../common/ai/llm-transport.util';
 import { ResumeScoringWorker } from './resume-scoring.worker';
 
 describe('ResumeScoringWorker org scoping & no-mock guarantee', () => {
+  beforeEach(() => {
+    resetLlmTransportForTests();
+    sharedGeminiLimiter.resetForTests();
+  });
+
   it('filters nightly run by job orgId when supplied', async () => {
     const workers = new Map<string, (jobs: any[]) => Promise<void>>();
     const queue: any = {
@@ -339,7 +346,10 @@ describe('ResumeScoringWorker org scoping & no-mock guarantee', () => {
     });
 
     expect(mockGenerateContent).toHaveBeenCalledTimes(2);
-    expect(mockGenerateContent.mock.calls[1][0].model).toBe('gemini-flash-lite-latest');
+    expect(mockGenerateContent.mock.calls.map(([args]) => args.model)).toEqual([
+      'gemini-3.8-flash',
+      'gemini-3.1-flash-lite',
+    ]);
     expect(mockGenerateContent.mock.calls[1][0].contents[0].parts[1].text).toContain(
       'Skills Match (35%)',
     );
@@ -351,4 +361,66 @@ describe('ResumeScoringWorker org scoping & no-mock guarantee', () => {
       },
     });
   });
+
+  it.each([
+    ['is missing', { summary: 'Looks fine.' }],
+    ['is null', { matchScore: null, summary: 'Looks fine.' }],
+    ['is not a number', { matchScore: 'high', summary: 'Looks fine.' }],
+  ])(
+    'leaves the application unscored, and off Groq, when matchScore %s',
+    async (_name, answer) => {
+      const fetchSpy = jest.spyOn(global, 'fetch');
+      mockGenerateContent.mockReset().mockResolvedValue({
+        text: JSON.stringify(answer),
+      });
+      const prisma: any = {
+        candidateApplication: {
+          findUnique: jest.fn().mockResolvedValue({
+            aiMatchScore: null,
+            candidateId: 'cand-1',
+            candidate: { id: 'cand-1' },
+            mandate: { id: 'm-1', title: 'Backend Engineer' },
+          }),
+          update: jest.fn(),
+        },
+        hiringPlan: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'plan-1',
+            orgId: 'org-1',
+            skills: [],
+            jobDescriptions: [],
+          }),
+        },
+        candidate: { update: jest.fn() },
+      };
+      const keys: Record<string, string> = {
+        GEMINI_API_KEY: 'test-gemini-key',
+        GROQ_API_KEY: 'test-groq-key',
+        GEMINI_MODEL: 'my-model',
+      };
+      const worker = new ResumeScoringWorker(
+        {} as any,
+        prisma,
+        {
+          getFileBuffer: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4')),
+        } as any,
+        { get: (key: string, def?: string) => keys[key] ?? def } as any,
+      );
+      await (worker as any).handleScoreOne({
+        applicationId: 'app-1',
+        candidateId: 'cand-1',
+        hiringPlanId: 'plan-1',
+        candidateName: 'Test Candidate',
+        resumeKey: 'resumes/cand-1/cv.pdf',
+      });
+
+      expect(
+        mockGenerateContent.mock.calls.map(([args]) => args.model),
+      ).toEqual(['my-model', 'gemini-3.8-flash']);
+      expect(prisma.candidateApplication.update).not.toHaveBeenCalled();
+      expect(prisma.candidate.update).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      fetchSpy.mockRestore();
+    },
+  );
 });

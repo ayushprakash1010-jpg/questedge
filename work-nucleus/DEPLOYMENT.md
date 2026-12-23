@@ -50,6 +50,8 @@ Migration history is stored in `backend/prisma/migrations/0001_baseline`.
    - `EXTRA_CORS_ORIGINS` *(optional comma-separated additional origins)*
    - `SENDGRID_API_KEY` + `SENDGRID_FROM_EMAIL` *(or `RESEND_API_KEY` + `RESEND_FROM_EMAIL`)*
    - `GEMINI_API_KEY` *(AI JD generation, match scoring, feedback & BGV summaries)*
+   - `GROQ_API_KEY` *(optional backup for candidate matching and screening when Gemini is rate-limited or down; turn on Zero Data Retention in the Groq console first. Set `AI_PROVIDER_ORDER=gemini` to switch Groq off)*
+   - `GEMINI_MODEL`, `GEMINI_FAST_MODELS`, `GEMINI_HEAVY_MODELS`, `GROQ_MODEL`, `GROQ_TPM_LIMIT` *(optional; defaults and usage in `backend/.env.example`)*
    - `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_OFFERS_BUCKET`
    - Vendor webhook secrets (unique strong secrets; required if corresponding vendor API key is configured):
      - `DIGIO_WEBHOOK_SECRET` *(when `DIGIO_CLIENT_ID` / `DIGIO_CLIENT_SECRET` are set)*
