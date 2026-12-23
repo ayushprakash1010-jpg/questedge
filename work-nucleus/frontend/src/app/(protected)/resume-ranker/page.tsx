@@ -335,6 +335,7 @@ export default function ResumeRankerPage() {
       : "questedge_quick_ranker_session";
   };
   const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours retention limit
+  const MAX_QUICK_RANK_RESUMES = 15;
 
   // JD state
   const [jdText, setJdText] = useState("");
@@ -599,17 +600,25 @@ export default function ResumeRankerPage() {
 
   // Handle Resume files upload (multiple PDFs, DOCX, or TXTs) with full field extraction
   const processResumeFileList = async (files: FileList | File[]) => {
-    if (!files || files.length === 0) return;
+    if (!files || files.length === 0 || resumesUploading) return;
 
     setResumesUploading(true);
     setError(null);
 
-    const availableSlots = 10 - resumes.length;
+    const availableSlots = MAX_QUICK_RANK_RESUMES - resumes.length;
+    if (availableSlots <= 0) {
+      setError(
+        `Limit is ${MAX_QUICK_RANK_RESUMES} resumes. Remove one to add another.`
+      );
+      setResumesUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
     const maxFiles = Math.min(files.length, availableSlots);
 
     if (files.length > availableSlots) {
       setError(
-        `Limit is 10 resumes. Processing the first ${maxFiles} of ${files.length} selected files.`
+        `Limit is ${MAX_QUICK_RANK_RESUMES} resumes. Processing the first ${maxFiles} of ${files.length} selected files.`
       );
     }
 
@@ -715,7 +724,14 @@ export default function ResumeRankerPage() {
   };
 
   const addPastedResume = () => {
+    if (resumesUploading) return;
     if (pasteText.trim().length < 30) return;
+    if (resumes.length >= MAX_QUICK_RANK_RESUMES) {
+      setError(
+        `Limit is ${MAX_QUICK_RANK_RESUMES} resumes. Remove one to add another.`
+      );
+      return;
+    }
     const heuristic = heuristicExtractResume(pasteText, pasteName || "Candidate");
     setResumes((prev) => [
       ...prev,
@@ -1014,7 +1030,7 @@ export default function ResumeRankerPage() {
       const isMock = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
       let data: any = null;
 
-      // Call Render directly with Auth0 token so 10-resume LLM evaluation never hits Vercel proxy timeouts
+      // Call Render directly with Auth0 token so 15-resume LLM evaluation never hits Vercel proxy timeouts
       if (!isMock) {
         const tokenRes = await fetch("/api/auth/token").catch(() => null);
         if (tokenRes && tokenRes.ok) {
@@ -1376,13 +1392,14 @@ export default function ResumeRankerPage() {
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <Upload className="w-4 h-4 text-emerald-500" />
-                Resumes ({resumes.length}/10)
+                Resumes ({resumes.length}/{MAX_QUICK_RANK_RESUMES})
               </h3>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setPasteMode(!pasteMode)}
-                  className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 px-2 py-1 rounded border border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 cursor-pointer"
+                  disabled={resumesUploading || resumes.length >= MAX_QUICK_RANK_RESUMES}
+                  className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 px-2 py-1 rounded border border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Clipboard className="w-3 h-3" />
                   Paste Text
@@ -1390,7 +1407,7 @@ export default function ResumeRankerPage() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={resumesUploading || resumes.length >= 10}
+                  disabled={resumesUploading || resumes.length >= MAX_QUICK_RANK_RESUMES}
                   className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 font-medium transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {resumesUploading ? (
@@ -1444,8 +1461,8 @@ export default function ResumeRankerPage() {
                   <div className="flex gap-2">
                     <button
                       onClick={addPastedResume}
-                      disabled={pasteText.trim().length < 30}
-                      className={`text-xs px-3 py-1.5 rounded-lg font-medium ${pasteText.trim().length >= 30
+                      disabled={resumesUploading || pasteText.trim().length < 30}
+                      className={`text-xs px-3 py-1.5 rounded-lg font-medium ${!resumesUploading && pasteText.trim().length >= 30
                         ? "bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer"
                         : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed"
                         }`}
@@ -1667,7 +1684,7 @@ export default function ResumeRankerPage() {
                   </p>
                   <div className="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 shadow-2xs">
                     <Upload className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                    Browse Files (up to 10)
+                    Browse Files (up to {MAX_QUICK_RANK_RESUMES})
                   </div>
                 </div>
               )}

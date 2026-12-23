@@ -258,7 +258,7 @@ export class QuickRankDto {
   })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(10)
+  @ArrayMaxSize(15)
   @ValidateNested({ each: true })
   @Type(() => QuickRankResumeDto)
   resumes: QuickRankResumeDto[];
