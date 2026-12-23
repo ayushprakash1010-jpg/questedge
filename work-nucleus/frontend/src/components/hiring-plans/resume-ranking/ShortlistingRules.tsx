@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ShieldCheck, Lock, SlidersHorizontal, AlertTriangle } from "lucide-react";
+import { Lock, SlidersHorizontal, AlertTriangle } from "lucide-react";
 
 export interface ShortlistingRules {
   locationCompatibility: "REQUIRED" | "RELAXED";
@@ -84,94 +84,90 @@ export default function ShortlistingRulesComponent({
   const requiredCount = Object.values(rules).filter((v) => v === "REQUIRED").length;
 
   return (
-    <div className="space-y-3.5 pt-1">
-      {/* Header with Title, Subtitle, and Legend */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-slate-200/80 dark:border-slate-800 pt-4">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-              Shortlisting Rules (Knockout Criteria)
-            </h4>
-            {requiredCount > 0 && (
-              <span className="text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-300 dark:border-emerald-800">
-                {requiredCount} {requiredCount === 1 ? "knockout gate" : "knockout gates"} active
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Choose how strictly each JD requirement should affect candidate shortlisting.
-          </p>
-        </div>
-
-        {/* Legend */}
-        <div className="flex items-center gap-3 text-xs shrink-0 self-start sm:self-auto bg-slate-100/70 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200/60 dark:border-slate-800">
-          <div className="flex items-center gap-1.5">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-700 shadow-2xs" />
-            <span className="text-slate-700 dark:text-slate-300 font-medium text-[11px]">
-              <span className="font-bold text-emerald-700 dark:text-emerald-400">Required</span> — must match (Knockout)
+    // Sized by its container, not the screen: it sits in columns of very different widths.
+    <div className="@container space-y-3 border-t border-slate-200 dark:border-slate-800 pt-5">
+      {/* Header with Title and Subtitle */}
+      <div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Shortlisting rules (knockout criteria)
+          </h4>
+          {requiredCount > 0 && (
+            <span className="text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900/60">
+              {requiredCount} {requiredCount === 1 ? "knockout gate" : "knockout gates"} active
             </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-teal-700 shadow-2xs" />
-            <span className="text-slate-700 dark:text-slate-300 font-medium text-[11px]">
-              <span className="font-bold text-teal-700 dark:text-teal-300">Relaxed</span> — ranking preference
-            </span>
-          </div>
+          )}
         </div>
+        <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-1">
+          Choose how strictly each JD requirement should affect shortlisting.{" "}
+          <span className="font-medium text-slate-700 dark:text-slate-300">Required</span> must match,
+          or the candidate is knocked out.{" "}
+          <span className="font-medium text-slate-700 dark:text-slate-300">Relaxed</span> is only a
+          ranking preference.
+        </p>
       </div>
 
-      {/* Grid of Rules */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50/70 dark:bg-slate-800/50 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-        {RULE_CONFIG.map(({ key, label, description }, idx) => {
+      {/* List of Rules */}
+      <div className="grid grid-cols-1 @4xl:grid-cols-2 gap-2">
+        {RULE_CONFIG.map(({ key, label, description }) => {
           const isRequired = rules[key] === "REQUIRED";
 
           return (
             <div
               key={key}
-              className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
-                idx === 6 ? "sm:col-span-2 sm:max-w-none" : ""
-              } ${
+              className={`flex flex-col @sm:flex-row @sm:items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 rounded-lg border transition-colors ${
                 isRequired
-                  ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 shadow-xs ring-1 ring-emerald-200/60"
-                  : "bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 shadow-2xs"
+                  ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800"
+                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
               }`}
             >
-              <div className="min-w-0 pr-3">
-                <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+              <div className="min-w-0">
+                <p className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
                   {label}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug line-clamp-1 sm:line-clamp-2 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
                   {description}
                 </p>
               </div>
 
-              {/* Segmented Pill Toggle matching Aditya's mockup */}
-              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 p-0.5 shrink-0 shadow-2xs">
+              {/* Segmented toggle: only Required is filled, so active knockouts stand out */}
+              <div
+                role="group"
+                aria-label={label}
+                className="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 shrink-0"
+              >
                 <button
                   type="button"
                   onClick={() => handleToggle(key, "REQUIRED")}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
+                  aria-pressed={isRequired}
+                  className={`flex flex-1 items-center justify-center gap-1.5 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors cursor-pointer ${
                     isRequired
                       ? "bg-emerald-700 text-white shadow-xs"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/60 dark:hover:bg-slate-700"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                   }`}
                   title="Candidate is rejected outright if this criteria is not met"
                 >
-                  <Lock className={`w-3 h-3 ${isRequired ? "text-white" : "text-slate-400 dark:text-slate-500"}`} />
+                  <Lock
+                    className={`w-3.5 h-3.5 ${isRequired ? "text-white" : "text-slate-400 dark:text-slate-500"}`}
+                    aria-hidden="true"
+                  />
                   <span>Required</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleToggle(key, "RELAXED")}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-md transition-all cursor-pointer ${
+                  aria-pressed={!isRequired}
+                  className={`flex flex-1 items-center justify-center gap-1.5 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors cursor-pointer ${
                     !isRequired
-                      ? "bg-teal-700 text-white shadow-xs"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/60 dark:hover:bg-slate-700"
+                      ? "bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 shadow-sm"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                   }`}
                   title="Soft criteria: factored into score breakdown without disqualifying candidate"
                 >
-                  <SlidersHorizontal className={`w-3 h-3 ${!isRequired ? "text-white" : "text-slate-400 dark:text-slate-500"}`} />
+                  <SlidersHorizontal
+                    className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500"
+                    aria-hidden="true"
+                  />
                   <span>Relaxed</span>
                 </button>
               </div>
@@ -181,8 +177,11 @@ export default function ShortlistingRulesComponent({
       </div>
 
       {requiredCount > 0 && (
-        <div className="bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-900/60 rounded-xl p-3 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2.5 shadow-2xs">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <div className="bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-lg px-3.5 py-3 text-[13px] leading-relaxed text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+            aria-hidden="true"
+          />
           <span>
             <strong>Gatekeeper Active:</strong> {requiredCount}{" "}
             {requiredCount === 1 ? "rule is" : "rules are"} set to <strong>Required</strong>.

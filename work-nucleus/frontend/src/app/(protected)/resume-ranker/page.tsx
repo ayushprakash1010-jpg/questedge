@@ -1,13 +1,11 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@auth0/nextjs-auth0/client";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 import {
-  Trophy,
   Upload,
-  FileText,
   Loader2,
   X,
   Sparkles,
@@ -17,27 +15,13 @@ import {
   Trash2,
   FileCheck,
   Briefcase,
-  GraduationCap,
-  Clock,
-  Wrench,
-  Building2,
-  MapPin,
-  Plus,
   ChevronDown,
   ChevronUp,
   Download,
   Printer,
-  UploadCloud,
   Check,
-  Mail,
-  Phone,
-  Globe,
-  ExternalLink,
   Search,
   Copy,
-  Target,
-  Zap,
-  Ban,
 } from "lucide-react";
 import RankedCandidateCard, {
   formatCandidateName,
@@ -52,7 +36,25 @@ import ShortlistingRulesComponent, {
   type ShortlistingRules,
 } from "@/components/hiring-plans/resume-ranking/ShortlistingRules";
 import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import {
+  Field,
+  ResumeDropZone,
+  RunBar,
+  SectionHeader,
+  SectionToggle,
+  StatusBanner,
+  toolButtonClass,
+  type RunCheck,
+} from "./ranker-ui";
+import { FitFilterBar, ResultsOverview, type FitFilter } from "./results-overview";
+import { ResumeRow } from "./resume-row";
 
 interface ResumeFile {
   id: string;
@@ -352,6 +354,7 @@ export default function ResumeRankerPage() {
   const [jdFileName, setJdFileName] = useState("");
   const [jdUploading, setJdUploading] = useState(false);
   const [jdUploadStatus, setJdUploadStatus] = useState("");
+  const [jdAutofilling, setJdAutofilling] = useState(false);
   const jdFileInputRef = useRef<HTMLInputElement>(null);
 
   // Resume state
@@ -382,10 +385,48 @@ export default function ResumeRankerPage() {
   const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>([]);
   const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null);
-  const [fitFilter, setFitFilter] = useState<"ALL" | "TOP" | "GOOD" | "REVIEW" | "KNOCKED_OUT">("ALL");
+  const [fitFilter, setFitFilter] = useState<FitFilter>("ALL");
   const [viewingResume, setViewingResume] = useState<ResumeFile | null>(null);
   const [resumeSearchTerm, setResumeSearchTerm] = useState("");
+  const firstResumeMatchRef = useRef<HTMLElement | null>(null);
   const [copiedResumeText, setCopiedResumeText] = useState(false);
+  const trimmedResumeSearch = resumeSearchTerm.trim();
+
+  const resumeSearch = useMemo(() => {
+    const text = viewingResume?.text || "";
+    if (!trimmedResumeSearch || !text) {
+      return { nodes: text as React.ReactNode, count: 0 };
+    }
+    const escaped = trimmedResumeSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const parts = text.split(new RegExp(`(${escaped})`, "gi"));
+    let count = 0;
+    const nodes: React.ReactNode[] = parts.map((part, idx) => {
+      if (idx % 2 === 1) {
+        const isFirst = count === 0;
+        count += 1;
+        return (
+          <mark
+            key={idx}
+            ref={isFirst ? firstResumeMatchRef : undefined}
+            className="rounded-sm bg-emerald-200/80 px-0.5 text-emerald-950 dark:bg-emerald-700/60 dark:text-emerald-50"
+          >
+            {part}
+          </mark>
+        );
+      }
+      return part;
+    });
+    return { nodes, count };
+  }, [viewingResume?.text, trimmedResumeSearch]);
+
+  useEffect(() => {
+    if (viewingResume && trimmedResumeSearch && resumeSearch.count > 0) {
+      firstResumeMatchRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [viewingResume, trimmedResumeSearch, resumeSearch.count]);
   const candidateList: any[] = results?.rankings || results?.candidates || [];
 
   useEffect(() => {
@@ -400,6 +441,12 @@ export default function ResumeRankerPage() {
       setSelectedCandidateIds([]);
     }
   }, [results]);
+
+  // Setup and results swap in place, so start each view from the top
+  const hasResults = Boolean(results);
+  useEffect(() => {
+    document.getElementById("main-content")?.scrollTo({ top: 0 });
+  }, [hasResults]);
 
   const toggleCompareCandidate = (candId: string) => {
     const idStr = String(candId);
@@ -496,11 +543,11 @@ export default function ResumeRankerPage() {
             key={index}
             type="button"
             onClick={() => handleJumpToCandidate(match.id)}
-            className="inline-flex items-center gap-1 font-bold text-emerald-800 dark:text-emerald-300 hover:text-emerald-950 dark:hover:text-emerald-200 bg-white/95 dark:bg-slate-900/95 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900/60 hover:border-emerald-400 rounded-md px-1.5 py-0.5 mx-0.5 shadow-2xs transition-all hover:scale-105 cursor-pointer underline decoration-emerald-300 hover:decoration-emerald-700 decoration-1 underline-offset-2 align-baseline"
+            className="inline-flex items-baseline gap-1 rounded-md px-0.5 align-baseline font-semibold text-emerald-800 underline decoration-emerald-300 decoration-1 underline-offset-4 transition-colors hover:bg-emerald-50 hover:decoration-emerald-700 dark:text-emerald-300 dark:decoration-emerald-800 dark:hover:bg-emerald-950/60"
             title={`Jump to ${match.name} (${match.score}/100)`}
           >
             <span>{part}</span>
-            <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold opacity-90">({match.score})</span>
+            <span className="text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-400">({match.score})</span>
           </button>
         );
       }
@@ -561,6 +608,17 @@ export default function ResumeRankerPage() {
     if (!requiredExperience && h.requiredExperience) setRequiredExperience(h.requiredExperience);
     if (!educationRequirement && h.educationRequirement) setEducationRequirement(h.educationRequirement);
     if (mandatorySkills.length === 0 && h.mandatorySkills.length > 0) setMandatorySkills(h.mandatorySkills);
+  };
+
+  // Run the same extraction on pasted text, with visible progress
+  const handleAutofillFromText = async () => {
+    setJdAutofilling(true);
+    try {
+      await extractJdFieldsWithAi(jdText);
+    } finally {
+      setJdAutofilling(false);
+      setJdUploadStatus("");
+    }
   };
 
   // Handle JD file upload (PDF or TXT) + AI auto-fill
@@ -982,14 +1040,18 @@ export default function ResumeRankerPage() {
     router.push("/mandates/create");
   };
 
+  // The step badges, the run bar and canRank all read these, so they cannot disagree.
   const weightsTotal = Object.values(weights).reduce((s, v) => s + v, 0);
+  const hasJobDescription = jdText.trim().length >= 20;
+  const hasResumes = resumes.length >= 1;
+  const weightsValid = weightsTotal === 100;
   const canRank =
-    jdText.trim().length >= 20 &&
-    resumes.length >= 1 &&
+    hasJobDescription &&
+    hasResumes &&
     !loading &&
     !jdUploading &&
     !resumesUploading &&
-    weightsTotal === 100;
+    weightsValid;
 
   const handleRank = async () => {
     setLoading(true);
@@ -1090,657 +1152,626 @@ export default function ResumeRankerPage() {
     }
   };
 
+  const requiredRuleCount = Object.values(shortlistingRules).filter((v) => v === "REQUIRED").length;
+  const usesDefaultWeights = (Object.keys(DEFAULT_WEIGHTS) as Array<keyof ScoringWeights>).every(
+    (key) => weights[key] === DEFAULT_WEIGHTS[key]
+  );
+  const scoringSummary = weightsValid
+    ? `${usesDefaultWeights ? "Default" : "Custom"} weights, ${
+        requiredRuleCount === 0
+          ? "no knockout rules"
+          : `${requiredRuleCount} knockout rule${requiredRuleCount !== 1 ? "s" : ""}`
+      }`
+    : `Weights add up to ${weightsTotal}%. They must total 100%.`;
+
+  const scrollToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const runChecks: RunCheck[] = [
+    {
+      id: "jd",
+      done: hasJobDescription,
+      label: hasJobDescription ? "Job description added" : "Add a job description",
+      onSelect: () => scrollToSection("ranker-jd"),
+    },
+    {
+      id: "resumes",
+      done: hasResumes,
+      label: hasResumes
+        ? `${resumes.length} resume${resumes.length !== 1 ? "s" : ""} added`
+        : "Add at least one resume",
+      onSelect: () => scrollToSection("ranker-resumes"),
+    },
+    {
+      id: "scoring",
+      done: weightsValid,
+      label: weightsValid ? "Scoring weights set" : `Weights total ${weightsTotal}%, not 100%`,
+      onSelect: () => {
+        setShowWeights(true);
+        scrollToSection("ranker-scoring");
+      },
+    },
+  ];
+
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    // The extra padding clears the bottom navigation where <main> has none for it (640-767px).
+    <div className="mx-auto max-w-7xl space-y-6 sm:max-md:pb-12 print:max-w-none">
       <PageHeader
-        className="print:hidden mb-2"
-        title="Quick Resume Ranker"
-        eyebrow={
-          sessionRestored ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 normal-case tracking-normal">
-              <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-              Session restored
-            </span>
-          ) : undefined
-        }
+        className={cn("print:hidden", results && "max-sm:[&>div:last-child]:w-full")}
+        title={results ? "Ranking Results" : "Quick Resume Ranker"}
         subtitle={
-          results ? (
-            <>
-              AI-powered 8-dimension fit analysis and ranked candidate shortlist for{" "}
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {results?.jobTitle || jobTitle || "Target Role"}
-              </span>.
-            </>
-          ) : (
-            "Upload a Job Description (PDF/DOCX/TXT) and multiple candidate resumes (PDF/DOCX/TXT) for instant AI-powered 8-dimension fit analysis."
-          )
+          <>
+            {results ? (
+              <>
+                {candidateList.length} candidate{candidateList.length !== 1 ? "s" : ""} scored against{" "}
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {results?.jobTitle || jobTitle || "Target Role"}
+                </span>
+              </>
+            ) : (
+              `Score up to ${MAX_QUICK_RANK_RESUMES} resumes against one job description, across 8 dimensions.`
+            )}
+            {sessionRestored && (
+              <span className="ml-2 inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <Check className="h-3 w-3" aria-hidden="true" />
+                Session restored
+              </span>
+            )}
+          </>
         }
         actions={
-          !results && (jdText || resumes.length > 0) ? (
-            <button
+          results ? (
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setResults(null)}
+                className={toolButtonClass}
+                title="Modify inputs and re-rank candidates"
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Adjust Inputs
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleExportCSV}
+                className={toolButtonClass}
+                title="Export ranking table to CSV file"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Export CSV
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handlePrint}
+                className={toolButtonClass}
+                title="Print or save as PDF report"
+              >
+                <Printer className="h-4 w-4" aria-hidden="true" />
+                Print
+              </Button>
+              {candidateList.length >= 2 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowComparison(true)}
+                  className={toolButtonClass}
+                  title={
+                    selectedCandidateIds.length >= 2
+                      ? `Compare ${selectedCandidateIds.length} candidates side-by-side`
+                      : selectedCandidateIds.length === 1
+                      ? "Select at least 1 more candidate to compare (or click to compare with top match)"
+                      : "Compare candidates side-by-side"
+                  }
+                >
+                  <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                  {selectedCandidateIds.length >= 2
+                    ? `Compare (${selectedCandidateIds.length})`
+                    : selectedCandidateIds.length === 1
+                    ? "Compare (1/2)"
+                    : "Compare"}
+                </Button>
+              )}
+              <Button
+                type="button"
+                onClick={handleCreateMandate}
+                className={cn(toolButtonClass, "max-sm:last:odd:col-span-2")}
+                title="Convert this JD and ranking into a live QuestEdge hiring mandate"
+              >
+                <Briefcase className="h-4 w-4" aria-hidden="true" />
+                Save as Mandate
+              </Button>
+            </div>
+          ) : jdText || resumes.length > 0 ? (
+            <Button
               type="button"
+              variant="outline"
               onClick={handleClearAll}
-              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-red-600 dark:hover:text-red-400 px-3 py-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/60 border border-slate-200 dark:border-slate-700 dark:text-slate-400 hover:border-red-200 transition-colors cursor-pointer"
+              className={cn(
+                toolButtonClass,
+                "hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:hover:border-red-900/60 dark:hover:bg-red-950/50 dark:hover:text-red-300"
+              )}
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
               Clear All
-            </button>
+            </Button>
           ) : undefined
         }
       />
 
       {!results ? (
-        <div className="space-y-5">
-          {/* JD Input */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                Job Description & Role Requirements
-              </h3>
-              <div className="flex flex-wrap items-center gap-2">
-                {jdFileName && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs font-medium border border-emerald-200 dark:border-emerald-900/60">
-                    <FileCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                    <span className="max-w-[140px] truncate">{jdFileName}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setJdFileName("");
-                        setJdText("");
-                        setJobTitle("");
-                        setDepartment("");
-                        setLocation("");
-                        setWorkModel("");
-                        setRequiredExperience("");
-                        setEducationRequirement("");
-                        setMandatorySkills([]);
-                        setPreferredSkills([]);
-                      }}
-                      className="hover:text-red-600 dark:hover:text-red-400 ml-1"
-                      title="Remove file"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                )}
-                {/* 1-Click Save as Mandate */}
-                {jdText.trim().length >= 30 && (
-                  <button
-                    type="button"
-                    onClick={handleCreateMandate}
-                    className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 font-medium transition-colors cursor-pointer"
-                    title="Create a live QuestEdge mandate from this Job Description"
-                  >
-                    <Briefcase className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                    Save as Mandate
-                  </button>
-                )}
-                {jdText.length >= 50 && (
-                  <button
-                    type="button"
-                    disabled={jdUploading}
-                    onClick={() => extractJdFieldsWithAi(jdText)}
-                    className="flex items-center gap-1 text-xs text-purple-700 dark:text-purple-300 hover:text-purple-900 dark:hover:text-purple-200 px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-900/60 hover:bg-purple-50 dark:hover:bg-purple-950/60 font-medium transition-colors cursor-pointer disabled:opacity-50"
-                    title="Auto-fill role fields from pasted text"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
-                    Auto-fill with AI
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={jdUploading}
-                  onClick={() => jdFileInputRef.current?.click()}
-                  className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 font-medium transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {jdUploading ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Reading Document...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="w-3.5 h-3.5" />
-                      Upload JD (PDF / DOCX / TXT)
-                    </>
-                  )}
-                </button>
-                <input
-                  ref={jdFileInputRef}
-                  type="file"
-                  accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-                  onChange={handleJdFileUpload}
-                  className="hidden"
-                />
-              </div>
-            </div>
-
-            <div className="p-5 space-y-4">
-              {jdUploading && (
-                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 animate-pulse">
-                  <Loader2 className="w-4 h-4 animate-spin text-emerald-700 dark:text-emerald-400 shrink-0" />
-                  <span>{jdUploadStatus || "Processing job description..."}</span>
-                </div>
-              )}
-
-              {/* Core JD Fields */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Job Title <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., Senior Full Stack Developer"
-                    value={jobTitle}
-                    onChange={(e) => setJobTitle(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Department
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., Engineering / Technology"
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Location
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., Bengaluru, India"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Experience, Education & Work Model */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Experience Required
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., 4–7 years"
-                    value={requiredExperience}
-                    onChange={(e) => setRequiredExperience(e.target.value.slice(0, 40))}
-                    maxLength={40}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Education Requirement
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., B.Tech / B.E. in CS"
-                    value={educationRequirement}
-                    onChange={(e) => setEducationRequirement(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Work Model
-                  </label>
-                  <select
-                    value={workModel}
-                    onChange={(e) => setWorkModel(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900"
-                  >
-                    <option value="">Select Work Model</option>
-                    <option value="Remote">Remote</option>
-                    <option value="Hybrid">Hybrid</option>
-                    <option value="On-site">On-site</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Mandatory Skills */}
-              <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                  Mandatory Skills (Extracted from JD)
-                </label>
-                <SkillComboboxInput
-                  values={mandatorySkills}
-                  onChange={setMandatorySkills}
-                  accent="blue"
-                  compact
-                  placeholder="Search skills or type mandatory skill..."
-                  ariaLabel="Mandatory Skills"
-                />
-              </div>
-
-              {/* Preferred Skills */}
-              <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                  Preferred / Nice-to-Have Skills
-                </label>
-                <SkillComboboxInput
-                  values={preferredSkills}
-                  onChange={setPreferredSkills}
-                  accent="purple"
-                  compact
-                  placeholder="Search skills or type preferred skill..."
-                  ariaLabel="Preferred Skills"
-                />
-              </div>
-
-              {/* Full JD Text Area */}
-              <div className="space-y-1">
-                <div className="flex justify-between items-center">
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                    Full Job Description Text
-                  </label>
-                  <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                    {jdText.length.toLocaleString()} characters
-                    {jdText.length < 20 && jdText.length > 0 && (
-                      <span className="text-amber-500 ml-2">
-                        Minimum 20 characters required
+        // The scroll margin keeps focused fields clear of the sticky run bar.
+        <div className="space-y-6 [&_:is(a,button,input,select,textarea)]:scroll-mb-44">
+          {/* From xl up, resumes sit beside the JD. The card matches the left column's height,
+              except when open scoring settings make that column much longer than the list. */}
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,4fr)_minmax(0,3fr)]">
+            {/* 1. Job description */}
+            <Card
+              id="ranker-jd"
+              role="region"
+              aria-labelledby="ranker-jd-title"
+              className="min-w-0 scroll-mt-4"
+            >
+              <SectionHeader
+                step={1}
+                done={hasJobDescription}
+                titleId="ranker-jd-title"
+                title="Job description"
+                description={
+                  jdFileName ? (
+                    <span className="flex items-center gap-1.5">
+                      <FileCheck
+                        className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate" title={jdFileName}>
+                        {jdFileName}
                       </span>
-                    )}
-                  </span>
-                </div>
-                <textarea
-                  placeholder="Paste the full job description here, or click 'Upload JD (PDF / TXT)' above to upload a document directly..."
-                  value={jdText}
-                  onChange={(e) => setJdText(e.target.value)}
-                  rows={6}
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none resize-y"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Resume Upload */}
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setIsDragging(true);
-            }}
-            onDragLeave={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setIsDragging(false);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setIsDragging(false);
-              if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                processResumeFileList(e.dataTransfer.files);
-              }
-            }}
-            className={`bg-white dark:bg-slate-900 rounded-xl border transition-all shadow-sm ${isDragging
-              ? "border-emerald-600 ring-2 ring-emerald-300 bg-emerald-50/20 dark:bg-emerald-950/40"
-              : "border-slate-200 dark:border-slate-800"
-              }`}
-          >
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Upload className="w-4 h-4 text-emerald-500" />
-                Resumes ({resumes.length}/{MAX_QUICK_RANK_RESUMES})
-              </h3>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPasteMode(!pasteMode)}
-                  disabled={resumesUploading || resumes.length >= MAX_QUICK_RANK_RESUMES}
-                  className="flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 px-2 py-1 rounded border border-emerald-200 dark:border-emerald-900/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <Clipboard className="w-3 h-3" />
-                  Paste Text
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={resumesUploading || resumes.length >= MAX_QUICK_RANK_RESUMES}
-                  className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 font-medium transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {resumesUploading ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Parsing Documents...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="w-3.5 h-3.5" />
-                      Upload Resumes (PDF / DOCX / TXT)
-                    </>
-                  )}
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-                  multiple
-                  onChange={handleResumeFileUpload}
-                  className="hidden"
-                />
-              </div>
-            </div>
-
-            <div className="p-5 space-y-3">
-              {resumesUploading && (
-                <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 animate-pulse">
-                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{resumesUploadStatus || "Extracting resumes..."}</span>
-                </div>
-              )}
-
-              {/* Paste mode */}
-              {pasteMode && (
-                <div className="border border-emerald-200 dark:border-emerald-900/60 rounded-lg p-4 bg-emerald-50/50 dark:bg-emerald-950/40 space-y-3">
-                  <input
-                    type="text"
-                    placeholder="Candidate name (optional)"
-                    value={pasteName}
-                    onChange={(e) => setPasteName(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none bg-white dark:bg-slate-900"
-                  />
-                  <textarea
-                    placeholder="Paste resume content here...&#10;&#10;Include work experience, skills, education, projects, certifications, etc."
-                    value={pasteText}
-                    onChange={(e) => setPasteText(e.target.value)}
-                    rows={6}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none resize-y bg-white dark:bg-slate-900"
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      onClick={addPastedResume}
-                      disabled={resumesUploading || pasteText.trim().length < 30}
-                      className={`text-xs px-3 py-1.5 rounded-lg font-medium ${!resumesUploading && pasteText.trim().length >= 30
-                        ? "bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed"
-                        }`}
-                    >
-                      Add Resume
-                    </button>
-                    <button
-                      onClick={() => {
-                        setPasteMode(false);
-                        setPasteText("");
-                        setPasteName("");
-                      }}
-                      className="text-xs px-3 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Resume list with extracted fields */}
-              {resumes.length > 0 ? (
-                <div className="space-y-3">
-                  {resumes.map((r) => {
-                    const isExpanded = expandedResumeId === r.id;
-                    return (
-                      <div
-                        key={r.id}
-                        className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300 transition-all p-4 space-y-2.5"
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setJdFileName("");
+                          setJdText("");
+                          setJobTitle("");
+                          setDepartment("");
+                          setLocation("");
+                          setWorkModel("");
+                          setRequiredExperience("");
+                          setEducationRequirement("");
+                          setMandatorySkills([]);
+                          setPreferredSkills([]);
+                        }}
+                        className="shrink-0 rounded-sm p-0.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                        title="Remove file and clear the job details"
+                        aria-label="Remove file and clear the job details"
                       >
-                        {/* Candidate Header Row */}
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-2.5 min-w-0">
-                            {r.fileType === "pdf" ? (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 shrink-0 mt-0.5">
-                                PDF
-                              </span>
-                            ) : r.fileType === "docx" ? (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60 shrink-0 mt-0.5">
-                                DOCX
-                              </span>
-                            ) : (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 shrink-0 mt-0.5">
-                                TXT
-                              </span>
-                            )}
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm text-slate-900 dark:text-slate-100 font-bold truncate">
-                                  {r.name}
-                                </span>
-                                {r.fileName && r.fileName !== r.name && (
-                                  <span className="text-xs text-slate-400 dark:text-slate-500 truncate">
-                                    ({r.fileName})
-                                  </span>
-                                )}
-                              </div>
-                              {(r.currentRole || r.currentCompany) && (
-                                <p className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
-                                  <Briefcase className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
-                                  <span className="truncate">
-                                    {r.currentRole || "Role"}
-                                    {r.currentCompany && (
-                                      <span className="font-medium text-slate-800 dark:text-slate-200">
-                                        {" "}
-                                        @ {r.currentCompany}
-                                      </span>
-                                    )}
-                                  </span>
-                                </p>
-                              )}
-                              {/* Contact chips */}
-                              {(r.email || r.phone || r.linkedin || r.github) && (
-                                <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                                  {r.email && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-800">
-                                      <Mail className="w-3 h-3 text-slate-400 dark:text-slate-500" />
-                                      {r.email}
-                                    </span>
-                                  )}
-                                  {r.phone && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-800">
-                                      <Phone className="w-3 h-3 text-slate-400 dark:text-slate-500" />
-                                      {r.phone}
-                                    </span>
-                                  )}
-                                  {r.linkedin && (
-                                    <a
-                                      href={r.linkedin}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-900/60"
-                                    >
-                                      <Globe className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
-                                      LinkedIn
-                                    </a>
-                                  )}
-                                  {r.github && (
-                                    <a
-                                      href={r.github}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 text-[11px] text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700"
-                                    >
-                                      <ExternalLink className="w-3 h-3 text-slate-700 dark:text-slate-300" />
-                                      GitHub
-                                    </a>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </span>
+                  ) : (
+                    "Upload a PDF, DOCX or TXT file, or paste the text"
+                  )
+                }
+                actions={
+                  <>
+                    {jdText.trim().length >= 30 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleCreateMandate}
+                        className={toolButtonClass}
+                        title="Create a live QuestEdge mandate from this Job Description"
+                      >
+                        <Briefcase className="h-4 w-4" aria-hidden="true" />
+                        Save as Mandate
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant={hasJobDescription ? "outline" : "default"}
+                      disabled={jdUploading}
+                      onClick={() => jdFileInputRef.current?.click()}
+                      className={toolButtonClass}
+                    >
+                      {jdUploading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          Reading file...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="h-4 w-4" aria-hidden="true" />
+                          {hasJobDescription ? "Replace JD" : "Upload JD"}
+                        </>
+                      )}
+                    </Button>
+                    <input
+                      ref={jdFileInputRef}
+                      type="file"
+                      accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                      onChange={handleJdFileUpload}
+                      className="hidden"
+                      aria-label="Job description file"
+                    />
+                  </>
+                }
+              />
 
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedResumeId(isExpanded ? null : r.id)
-                              }
-                              className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 flex items-center gap-1 px-2 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/60"
-                            >
-                              {isExpanded ? (
-                                <>
-                                  <ChevronUp className="w-3.5 h-3.5" />
-                                  Hide Text
-                                </>
-                              ) : (
-                                <>
-                                  <ChevronDown className="w-3.5 h-3.5" />
-                                  View Text
-                                </>
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeResume(r.id)}
-                              className="text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/60 transition-colors"
-                              title="Remove candidate"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
+              <div className="space-y-5 p-5 sm:p-6">
+                {(jdUploading || jdAutofilling) && (
+                  <StatusBanner>{jdUploadStatus || "Processing job description..."}</StatusBanner>
+                )}
 
-                        {/* Extracted Badges: Experience, Education, Skills */}
-                        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-                          {r.experienceYears !== undefined && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900/60 shrink-0">
-                              <Clock className="w-3 h-3 shrink-0" />
-                              {r.experienceYears} {Number(r.experienceYears) === 1 ? "yr" : "yrs"} experience
-                            </span>
-                          )}
-
-                          {r.education && (
-                            <span
-                              title={r.education}
-                              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-800 max-w-full min-w-0"
-                            >
-                              <GraduationCap className="w-3 h-3 shrink-0 text-slate-500 dark:text-slate-400" />
-                              <span className="truncate">{r.education}</span>
-                            </span>
-                          )}
-
-                          <span className="text-[11px] text-slate-400 dark:text-slate-500 ml-auto shrink-0 whitespace-nowrap">
-                            {r.text.length.toLocaleString()} chars
-                          </span>
-                        </div>
-
-                        {/* Skills chips */}
-                        {r.skills && r.skills.length > 0 && (
-                          <div className="flex flex-wrap gap-1 pt-1">
-                            {r.skills.slice(0, 8).map((sk) => (
-                              <span
-                                key={sk}
-                                className="text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-full"
-                              >
-                                {sk}
-                              </span>
-                            ))}
-                            {r.skills.length > 8 && (
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 px-1 py-0.5">
-                                +{r.skills.length - 8} more
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Expanded resume text viewer */}
-                        {isExpanded && (
-                          <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                            <pre className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-lg p-3 max-h-56 overflow-y-auto whitespace-pre-wrap font-mono">
-                              {r.text}
-                            </pre>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`text-center py-9 px-4 rounded-xl border-2 border-dashed transition-all cursor-pointer ${isDragging
-                    ? "border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/40 scale-[1.01]"
-                    : "border-slate-300 dark:border-slate-700 hover:border-slate-400 bg-slate-50/50 dark:bg-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    }`}
+                <Field
+                  label="Job description text"
+                  htmlFor="ranker-jd-text"
+                  required
+                  meta={
+                    jdText.length > 0 && jdText.length < 20 ? (
+                      <span className="font-medium text-amber-700 dark:text-amber-400">
+                        {jdText.length} of 20 characters minimum
+                      </span>
+                    ) : (
+                      `${jdText.length.toLocaleString()} characters`
+                    )
+                  }
                 >
-                  <UploadCloud
-                    className={`w-10 h-10 mx-auto mb-2.5 transition-colors ${isDragging ? "text-emerald-700 dark:text-emerald-400 animate-bounce" : "text-slate-400 dark:text-slate-500"
-                      }`}
+                  <Textarea
+                    id="ranker-jd-text"
+                    placeholder="Paste the full job description here, or upload a PDF, DOCX or TXT file above."
+                    value={jdText}
+                    onChange={(e) => setJdText(e.target.value)}
+                    rows={7}
+                    className="resize-y leading-relaxed"
                   />
-                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                    {isDragging
-                      ? "Drop candidate resumes here..."
-                      : "Drag & drop candidate resumes here, or click to browse"}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                    Supports <strong>PDF</strong>, <strong>Word (.docx)</strong>, and <strong>TXT</strong> files. Automatically extracts candidate role, experience, contact details, and technical skills.
-                  </p>
-                  <div className="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 shadow-2xs">
-                    <Upload className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                    Browse Files (up to {MAX_QUICK_RANK_RESUMES})
+                </Field>
+
+                <div className="space-y-4 border-t border-slate-200 pt-5 dark:border-slate-800">
+                  <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        Role details
+                      </h3>
+                      <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
+                        Filled in from an uploaded file. You can edit every field.
+                      </p>
+                    </div>
+                    {jdText.length >= 50 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={jdUploading || jdAutofilling}
+                        onClick={handleAutofillFromText}
+                        className={toolButtonClass}
+                        title="Auto-fill role fields from pasted text"
+                      >
+                        {jdAutofilling ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Sparkles
+                            className="h-4 w-4 text-emerald-700 dark:text-emerald-400"
+                            aria-hidden="true"
+                          />
+                        )}
+                        Auto-fill with AI
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <Field label="Job title" htmlFor="ranker-job-title">
+                      <Input
+                        id="ranker-job-title"
+                        type="text"
+                        placeholder="e.g. Backend Engineer"
+                        value={jobTitle}
+                        onChange={(e) => setJobTitle(e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Department" htmlFor="ranker-department">
+                      <Input
+                        id="ranker-department"
+                        type="text"
+                        placeholder="e.g. Engineering"
+                        value={department}
+                        onChange={(e) => setDepartment(e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Location" htmlFor="ranker-location">
+                      <Input
+                        id="ranker-location"
+                        type="text"
+                        placeholder="e.g. Bengaluru, India"
+                        value={location}
+                        onChange={(e) => setLocation(e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Experience required" htmlFor="ranker-experience">
+                      <Input
+                        id="ranker-experience"
+                        type="text"
+                        placeholder="e.g. 4–7 years"
+                        value={requiredExperience}
+                        onChange={(e) => setRequiredExperience(e.target.value.slice(0, 40))}
+                        maxLength={40}
+                      />
+                    </Field>
+                    <Field label="Education requirement" htmlFor="ranker-education">
+                      <Input
+                        id="ranker-education"
+                        type="text"
+                        placeholder="e.g. B.Tech / B.E. in CS"
+                        value={educationRequirement}
+                        onChange={(e) => setEducationRequirement(e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Work model" htmlFor="ranker-work-model">
+                      <Select
+                        id="ranker-work-model"
+                        value={workModel}
+                        onChange={(e) => setWorkModel(e.target.value)}
+                        className={cn(!workModel && "text-slate-400 dark:text-slate-500")}
+                      >
+                        <option value="">Select work model</option>
+                        <option value="Remote" className="text-slate-900 dark:text-slate-100">
+                          Remote
+                        </option>
+                        <option value="Hybrid" className="text-slate-900 dark:text-slate-100">
+                          Hybrid
+                        </option>
+                        <option value="On-site" className="text-slate-900 dark:text-slate-100">
+                          On-site
+                        </option>
+                      </Select>
+                    </Field>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <Field label="Mandatory skills">
+                      <SkillComboboxInput
+                        values={mandatorySkills}
+                        onChange={setMandatorySkills}
+                        accent="emerald"
+                        placeholder="Search or type a skill"
+                        ariaLabel="Mandatory Skills"
+                      />
+                    </Field>
+                    <Field label="Preferred skills">
+                      <SkillComboboxInput
+                        values={preferredSkills}
+                        onChange={setPreferredSkills}
+                        accent="emerald"
+                        placeholder="Search or type a skill"
+                        ariaLabel="Preferred Skills"
+                      />
+                    </Field>
                   </div>
                 </div>
-              )}
-            </div>
-          </div>
-
-          {/* Scoring Weights & Knockout Rules */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-            <button
-              onClick={() => setShowWeights(!showWeights)}
-              className={`flex items-center gap-2 px-5 py-3.5 text-xs text-slate-700 dark:text-slate-300 font-semibold hover:text-slate-900 dark:hover:text-slate-100 w-full hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer ${
-                showWeights ? "border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50" : ""
-              }`}
-            >
-              <BarChart3 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-              <span>Customize Scoring Weights & Knockout Rules</span>
-              <span className="ml-auto text-slate-400 dark:text-slate-500 font-mono text-[11px]">
-                {showWeights ? "▲ Hide" : "▼ Configure"}
-              </span>
-            </button>
-            {showWeights && (
-              <div className="p-5 space-y-6">
-                <WeightCustomizer weights={weights} onChange={setWeights} />
-                <ShortlistingRulesComponent
-                  rules={shortlistingRules}
-                  onChange={setShortlistingRules}
-                />
               </div>
-            )}
+            </Card>
+
+            {/* 2. Resumes */}
+            <div className="min-w-0 xl:relative xl:col-start-2 xl:row-span-2 xl:row-start-1">
+              <Card
+                id="ranker-resumes"
+                role="region"
+                aria-labelledby="ranker-resumes-title"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDragging(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDragging(false);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDragging(false);
+                  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    processResumeFileList(e.dataTransfer.files);
+                  }
+                }}
+                className={cn(
+                  "flex scroll-mt-4 flex-col xl:absolute xl:inset-x-0 xl:top-0 xl:max-h-full xl:min-h-[min(100%,58rem)]",
+                  isDragging && "border-emerald-600 ring-2 ring-emerald-600/20 dark:border-emerald-500"
+                )}
+              >
+                <SectionHeader
+                  step={2}
+                  done={hasResumes}
+                  titleId="ranker-resumes-title"
+                  title="Resumes"
+                  description={
+                    <span className="tabular-nums">
+                      {resumes.length} of {MAX_QUICK_RANK_RESUMES} added
+                    </span>
+                  }
+                  actions={
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setPasteMode(!pasteMode)}
+                        disabled={resumesUploading || resumes.length >= MAX_QUICK_RANK_RESUMES}
+                        aria-expanded={pasteMode}
+                        className={toolButtonClass}
+                      >
+                        <Clipboard className="h-4 w-4" aria-hidden="true" />
+                        Paste Text
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={hasResumes ? "outline" : "default"}
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={resumesUploading || resumes.length >= MAX_QUICK_RANK_RESUMES}
+                        className={toolButtonClass}
+                      >
+                        {resumesUploading ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            Reading files...
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="h-4 w-4" aria-hidden="true" />
+                            Upload Resumes
+                          </>
+                        )}
+                      </Button>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                        multiple
+                        onChange={handleResumeFileUpload}
+                        className="hidden"
+                        aria-label="Resume files"
+                      />
+                    </>
+                  }
+                />
+
+                {resumesUploading && (
+                  <div className="shrink-0 border-b border-slate-200 px-5 py-4 sm:px-6 dark:border-slate-800">
+                    <StatusBanner>{resumesUploadStatus || "Extracting resumes..."}</StatusBanner>
+                  </div>
+                )}
+
+                {pasteMode && (
+                  <div className="shrink-0 space-y-4 border-b border-slate-200 bg-slate-50/70 px-5 py-5 sm:px-6 dark:border-slate-800 dark:bg-slate-800/30">
+                    <Field label="Candidate name" htmlFor="ranker-paste-name" meta="Optional">
+                      <Input
+                        id="ranker-paste-name"
+                        type="text"
+                        placeholder="Taken from the resume if left blank"
+                        value={pasteName}
+                        onChange={(e) => setPasteName(e.target.value)}
+                      />
+                    </Field>
+                    <Field
+                      label="Resume text"
+                      htmlFor="ranker-paste-text"
+                      meta={
+                        pasteText.trim().length > 0 && pasteText.trim().length < 30 ? (
+                          <span className="font-medium text-amber-700 dark:text-amber-400">
+                            {pasteText.trim().length} of 30 characters minimum
+                          </span>
+                        ) : undefined
+                      }
+                    >
+                      <Textarea
+                        id="ranker-paste-text"
+                        placeholder="Paste the full resume: work experience, skills, education, projects and certifications."
+                        value={pasteText}
+                        onChange={(e) => setPasteText(e.target.value)}
+                        rows={5}
+                        className="resize-y leading-relaxed"
+                      />
+                    </Field>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        onClick={addPastedResume}
+                        disabled={resumesUploading || pasteText.trim().length < 30}
+                        className={toolButtonClass}
+                      >
+                        Add Resume
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          setPasteMode(false);
+                          setPasteText("");
+                          setPasteName("");
+                        }}
+                        className={toolButtonClass}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {resumes.length > 0 && (
+                  <ul className="divide-y divide-slate-200 scrollbar-thin xl:min-h-0 xl:overflow-y-auto dark:divide-slate-800">
+                    {resumes.map((r) => (
+                      <ResumeRow
+                        key={r.id}
+                        resume={r}
+                        expanded={expandedResumeId === r.id}
+                        onToggle={() =>
+                          setExpandedResumeId(expandedResumeId === r.id ? null : r.id)
+                        }
+                        onRemove={() => removeResume(r.id)}
+                      />
+                    ))}
+                  </ul>
+                )}
+
+                <div
+                  className={cn(
+                    "flex flex-1 flex-col p-5 sm:p-6",
+                    resumes.length > 0 && "border-t border-slate-200 dark:border-slate-800"
+                  )}
+                >
+                  <ResumeDropZone
+                    count={resumes.length}
+                    max={MAX_QUICK_RANK_RESUMES}
+                    dragging={isDragging}
+                    disabled={resumesUploading}
+                    onBrowse={() => fileInputRef.current?.click()}
+                  />
+                </div>
+              </Card>
+            </div>
+
+            {/* 3. Scoring */}
+            <Card id="ranker-scoring" className="min-w-0 scroll-mt-4 xl:col-start-1 xl:row-start-2">
+              <SectionToggle
+                step={3}
+                done={weightsValid}
+                title="Scoring weights & knockout rules"
+                description={scoringSummary}
+                open={showWeights}
+                panelId="ranker-scoring-panel"
+                onToggle={() => setShowWeights(!showWeights)}
+              />
+              {showWeights && (
+                <div id="ranker-scoring-panel" className="space-y-6 p-5 sm:p-6">
+                  <WeightCustomizer weights={weights} onChange={setWeights} />
+                  <ShortlistingRulesComponent
+                    rules={shortlistingRules}
+                    onChange={setShortlistingRules}
+                  />
+                </div>
+              )}
+            </Card>
           </div>
 
-          {/* Action */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleRank}
-              disabled={!canRank}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${canRank
-                ? "bg-gradient-to-r from-purple-600 to-purple-700 hover:brightness-110 text-white shadow-[var(--shadow-ai)] cursor-pointer"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed"
-                }`}
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Analyzing {resumes.length} resume
-                  {resumes.length !== 1 ? "s" : ""} across 8 dimensions...
-                </>
-              ) : (
-                <>
-                  <Trophy className="w-4 h-4" />
-                  Rank {resumes.length} Resume{resumes.length !== 1 ? "s" : ""}
-                </>
-              )}
-            </button>
-            {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
-          </div>
+          <RunBar
+            checks={runChecks}
+            busyMessage={
+              loading
+                ? `Analyzing ${resumes.length} resume${resumes.length !== 1 ? "s" : ""} across 8 dimensions. Keep this page open.`
+                : jdUploading
+                  ? "Reading the job description..."
+                  : resumesUploading
+                    ? "Reading resumes..."
+                    : null
+            }
+            error={error}
+            onDismissError={() => setError(null)}
+            resumeCount={resumes.length}
+            canRank={canRank}
+            loading={loading}
+            onRank={handleRank}
+          />
         </div>
       ) : (
         /* Results View */
@@ -1946,10 +1977,6 @@ export default function ResumeRankerPage() {
                   ? Math.round(qualifiedList.reduce((acc: number, c: any) => acc + (Number(c.totalScore) || 0), 0) / qualifiedList.length)
                   : 0;
 
-                const processingSec = results?.processingTimeMs
-                  ? (results.processingTimeMs / 1000).toFixed(1)
-                  : "10.7";
-
                 const filteredList = candidateList.filter((c: any) => {
                   if (fitFilter === "KNOCKED_OUT") return Boolean(c.isDisqualified);
                   if (fitFilter === "ALL") return true;
@@ -1980,263 +2007,80 @@ export default function ResumeRankerPage() {
 
                 return (
                   <>
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pb-1 print:hidden">
-                      {/* Left: Heading, evaluated role, and quick Expand/Collapse toggle */}
-                      <div className="flex items-start sm:items-center gap-3 flex-wrap">
-                        <div>
-                          <div className="flex items-center gap-2.5">
-                            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                              <Trophy className="w-5 h-5 text-amber-500" />
-                              Ranking Results
-                            </h2>
-                            {/* Compact Expand / Collapse Pill */}
-                            <button
-                              type="button"
-                              onClick={handleToggleExpandAll}
-                              className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 px-2 py-0.5 rounded-md font-medium border border-slate-200 dark:border-slate-800 transition-colors cursor-pointer"
-                              title={allExpanded ? "Collapse all candidate cards" : "Expand all candidate cards"}
-                            >
-                              {allExpanded ? (
-                                <>
-                                  <ChevronUp className="w-3 h-3 text-slate-500 dark:text-slate-400" />
-                                  <span>Collapse All</span>
-                                </>
-                              ) : (
-                                <>
-                                  <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
-                                  <span>Expand All</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {candidateList.length} candidate{candidateList.length !== 1 ? "s" : ""} evaluated against{" "}
-                            <span className="font-semibold text-slate-800 dark:text-slate-200">
-                              {results?.jobTitle || jobTitle || "Job Description"}
-                            </span>
-                            {results?.processingTimeMs && (
-                              <span className="text-slate-400 dark:text-slate-500">
-                                {" "}• {(results.processingTimeMs / 1000).toFixed(1)}s
+                    <ResultsOverview
+                      stats={[
+                        {
+                          label: "Candidates scored",
+                          value: candidateList.length,
+                          hint: results?.processingTimeMs
+                            ? `Analyzed in ${(results.processingTimeMs / 1000).toFixed(1)}s`
+                            : "Across 8 dimensions",
+                        },
+                        {
+                          label: "Top contenders",
+                          value: topFitCount,
+                          hint: "Scored 70 or higher",
+                        },
+                        {
+                          label: "Pool average",
+                          value: (
+                            <>
+                              {poolAverage}
+                              <span className="text-base font-semibold text-slate-500 dark:text-slate-400">
+                                /100
                               </span>
-                            )}
-                          </p>
-                        </div>
-                      </div>
+                            </>
+                          ),
+                          hint:
+                            disqualifiedCount > 0
+                              ? "Leaves out knocked-out candidates"
+                              : "All candidates",
+                        },
+                        {
+                          label: "Knocked out",
+                          value: disqualifiedCount,
+                          hint: disqualifiedCount > 0 ? "Reason shown on each card" : "No one was ruled out",
+                          tone: disqualifiedCount > 0 ? "danger" : "default",
+                        },
+                      ]}
+                      summary={
+                        results?.summary || results?.poolSummary
+                          ? renderInteractiveSummary(results.summary || results.poolSummary, candidateList)
+                          : undefined
+                      }
+                    />
 
-                      {/* Right: Streamlined Action Hierarchy */}
-                      <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                        {/* Secondary Utility Group: Re-rank, Export CSV, Print */}
-                        <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-800/50 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                          <button
-                            type="button"
-                            onClick={() => setResults(null)}
-                            className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 px-2.5 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
-                            title="Modify inputs and re-rank candidates"
-                          >
-                            <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                            <span className="hidden sm:inline">Modify</span>
-                            <span className="sm:hidden">Edit</span>
-                          </button>
-
-                          <div className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
-
-                          <button
-                            type="button"
-                            onClick={handleExportCSV}
-                            className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 px-2.5 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
-                            title="Export ranking table to CSV file"
-                          >
-                            <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                            <span>Export</span>
-                          </button>
-
-                          <div className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
-
-                          <button
-                            type="button"
-                            onClick={handlePrint}
-                            className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 px-2.5 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
-                            title="Print or save as PDF report"
-                          >
-                            <Printer className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                            <span>Print</span>
-                          </button>
-                        </div>
-
-                        {/* Primary Decision Group: Compare Candidates & Hero 'Save as Mandate' */}
-                        <div className="flex items-center gap-2">
-                          {/* Compare Candidates */}
-                          {candidateList.length >= 2 && (
-                            <button
-                              type="button"
-                              onClick={() => setShowComparison(true)}
-                              className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border font-semibold transition-all cursor-pointer shadow-2xs ${
-                                selectedCandidateIds.length >= 2
-                                  ? "bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800"
-                                  : selectedCandidateIds.length === 1
-                                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-emerald-300 dark:border-emerald-800 ring-1 ring-emerald-400/20"
-                                  : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-emerald-200 dark:border-emerald-900/60"
-                              }`}
-                              title={
-                                selectedCandidateIds.length >= 2
-                                  ? `Compare ${selectedCandidateIds.length} candidates side-by-side`
-                                  : selectedCandidateIds.length === 1
-                                  ? "Select at least 1 more candidate to compare (or click to compare with top match)"
-                                  : "Compare candidates side-by-side"
-                              }
-                            >
-                              <BarChart3 className="w-3.5 h-3.5" />
-                              <span>
-                                {selectedCandidateIds.length >= 2
-                                  ? `Compare (${selectedCandidateIds.length})`
-                                  : selectedCandidateIds.length === 1
-                                  ? "Compare (1/2)"
-                                  : "Compare"}
-                              </span>
-                            </button>
-                          )}
-
-                          {/* Hero Action: Save as Mandate */}
-                          <button
-                            type="button"
-                            onClick={handleCreateMandate}
-                            className="flex items-center gap-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 px-3.5 py-1.5 rounded-lg shadow-xs hover:shadow transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
-                            title="Convert this JD and ranking into a live QuestEdge hiring mandate"
-                          >
-                            <Briefcase className="w-3.5 h-3.5 text-emerald-100" />
-                            <span>Save as Mandate</span>
-                          </button>
-                        </div>
-                      </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+                      {candidateList.length > 1 ? (
+                        <FitFilterBar
+                          value={fitFilter}
+                          onChange={setFitFilter}
+                          options={[
+                            { value: "ALL" as const, label: "All", count: candidateList.length },
+                            { value: "TOP" as const, label: "Top Fits", count: topFitCount },
+                            { value: "GOOD" as const, label: "Moderate Fit", count: goodFitCount },
+                            { value: "REVIEW" as const, label: "Needs Review", count: reviewFitCount },
+                            { value: "KNOCKED_OUT" as const, label: "Knocked Out", count: disqualifiedCount },
+                          ].filter((option) => option.value === "ALL" || option.count > 0)}
+                        />
+                      ) : (
+                        <span />
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={handleToggleExpandAll}
+                        className={toolButtonClass}
+                        title={allExpanded ? "Collapse all candidate cards" : "Expand all candidate cards"}
+                      >
+                        {allExpanded ? (
+                          <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        {allExpanded ? "Collapse All" : "Expand All"}
+                      </Button>
                     </div>
-
-                    {/* AI Pool Summary Banner if available (Screen Only) */}
-                    {(results?.summary || results?.poolSummary) && (
-                      <div className="bg-gradient-to-r from-emerald-50/90 dark:from-emerald-950/40 via-emerald-50/50 to-slate-50/80 dark:to-slate-900 border border-emerald-200/90 dark:border-emerald-900/60 rounded-2xl p-4.5 text-xs text-emerald-950 dark:text-emerald-100 leading-relaxed shadow-xs space-y-3 print:hidden">
-                        {/* Header & KPI Metric Strip */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-emerald-100 dark:border-emerald-900/60">
-                          <span className="font-bold text-emerald-950 dark:text-emerald-100 flex items-center gap-1.5 text-xs tracking-tight">
-                            <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
-                            AI Candidate Pool Assessment
-                          </span>
-
-                          {/* 3-Stat KPI Strip */}
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-emerald-200/80 dark:border-emerald-900/60 shadow-2xs text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                              <Target className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-                              <span className="text-slate-500 dark:text-slate-400 font-medium">Top Contenders:</span>
-                              <span className="text-emerald-700 dark:text-emerald-400 font-bold">{topFitCount} Candidate{topFitCount === 1 ? "" : "s"}</span>
-                            </div>
-
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-emerald-200/80 dark:border-emerald-900/60 shadow-2xs text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                              <BarChart3 className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
-                              <span className="text-slate-500 dark:text-slate-400 font-medium">Pool Average:</span>
-                              <span className="text-emerald-800 dark:text-emerald-300 font-bold">{poolAverage}/100</span>
-                            </div>
-
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-emerald-200/80 dark:border-emerald-900/60 shadow-2xs text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                              <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                              <span className="text-slate-500 dark:text-slate-400 font-medium">Analysis Speed:</span>
-                              <span className="text-slate-700 dark:text-slate-300 font-bold">{candidateList.length} resumes in {processingSec}s</span>
-                            </div>
-
-                            {disqualifiedCount > 0 && (
-                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 shadow-2xs text-[11px] font-semibold text-rose-900 dark:text-rose-200">
-                                <Ban className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-                                <span className="text-rose-600 dark:text-rose-400 font-medium">Knocked Out:</span>
-                                <span className="text-rose-700 dark:text-rose-400 font-bold">{disqualifiedCount} Candidate{disqualifiedCount === 1 ? "" : "s"}</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Interactive Summary with clickable candidate tags */}
-                        <div className="text-slate-700 dark:text-slate-300 text-xs leading-relaxed font-normal">
-                          {renderInteractiveSummary(results.summary || results.poolSummary, candidateList)}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Quick Fit Filter Pills */}
-                    {candidateList.length > 1 && (
-                      <div className="flex items-center gap-2 flex-wrap pt-1 print:hidden">
-                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Filter by Fit:</span>
-                        <button
-                          type="button"
-                          onClick={() => setFitFilter("ALL")}
-                          className={`px-3 py-1 text-xs rounded-full font-medium transition-colors cursor-pointer ${fitFilter === "ALL"
-                            ? "bg-slate-900 text-white font-semibold shadow-2xs"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-                            }`}
-                        >
-                          All ({candidateList.length})
-                        </button>
-                        {topFitCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setFitFilter("TOP")}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-full font-medium transition-colors cursor-pointer border ${fitFilter === "TOP"
-                              ? "bg-emerald-600 text-white border-emerald-600 font-semibold shadow-2xs"
-                              : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-emerald-200 dark:border-emerald-900/60"
-                              }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "TOP" ? "bg-white dark:bg-slate-900" : "bg-emerald-500"
-                                }`}
-                            />
-                            Top Fits ({topFitCount})
-                          </button>
-                        )}
-                        {goodFitCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setFitFilter("GOOD")}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-full font-medium transition-colors cursor-pointer border ${fitFilter === "GOOD"
-                              ? "bg-amber-600 text-white border-amber-600 font-semibold shadow-2xs"
-                              : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 border-amber-200 dark:border-amber-900/60"
-                              }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "GOOD" ? "bg-white dark:bg-slate-900" : "bg-amber-500"
-                                }`}
-                            />
-                            Moderate Fit ({goodFitCount})
-                          </button>
-                        )}
-                        {reviewFitCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setFitFilter("REVIEW")}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-full font-medium transition-colors cursor-pointer border ${fitFilter === "REVIEW"
-                              ? "bg-rose-600 text-white border-rose-600 font-semibold shadow-2xs"
-                              : "bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 hover:bg-rose-100 border-rose-200 dark:border-rose-900/60"
-                              }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "REVIEW" ? "bg-white dark:bg-slate-900" : "bg-rose-500"
-                                }`}
-                            />
-                            Needs Review ({reviewFitCount})
-                          </button>
-                        )}
-                        {disqualifiedCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setFitFilter("KNOCKED_OUT")}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-full font-medium transition-colors cursor-pointer border ${fitFilter === "KNOCKED_OUT"
-                              ? "bg-rose-600 text-white border-rose-600 font-semibold shadow-2xs"
-                              : "bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 hover:bg-rose-100 border-rose-200 dark:border-rose-900/60"
-                              }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${fitFilter === "KNOCKED_OUT" ? "bg-white dark:bg-slate-900" : "bg-rose-500"
-                                }`}
-                            />
-                            Knocked Out ({disqualifiedCount})
-                          </button>
-                        )}
-                      </div>
-                    )}
 
                     {/* Candidate Cards */}
                     {filteredList.length > 0 ? (
@@ -2317,15 +2161,16 @@ export default function ResumeRankerPage() {
                         })}
                       </div>
                     ) : (
-                      <div className="text-center py-8 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs space-y-2">
+                      <div className="space-y-3 rounded-xl border border-dashed border-slate-300 bg-white py-10 text-center text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 print:hidden">
                         <p>No candidates match the selected fit filter.</p>
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
                           onClick={() => setFitFilter("ALL")}
-                          className="px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
+                          className={toolButtonClass}
                         >
                           Show All {candidateList.length} Candidates
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </>
@@ -2335,44 +2180,48 @@ export default function ResumeRankerPage() {
               {/* View Resume Quick-Peek Drawer / Modal */}
               {viewingResume && (
                 <div
-                  className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs print:hidden animate-in fade-in duration-150"
+                  className="fixed inset-0 z-50 m-0 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs print:hidden animate-in fade-in duration-150"
                   onClick={() => {
                     setViewingResume(null);
                     setResumeSearchTerm("");
                   }}
                 >
                   <div
-                    className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[85vh] overflow-hidden"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={`Resume: ${formatCandidateName(viewingResume.name)}`}
+                    className="relative w-full max-w-3xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[85vh] overflow-hidden"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* Header */}
-                    <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
+                    <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 truncate">
                             {formatCandidateName(viewingResume.name)}
-                          </h3>
+                          </h2>
                           {viewingResume.fileType && (
-                            <span className="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-900/60">
+                            <span className="shrink-0 uppercase text-xs font-semibold px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                               {viewingResume.fileType}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <p className="text-[13px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           {viewingResume.fileName || "Uploaded Resume Document"}
                           {(viewingResume.currentRole || viewingResume.currentCompany) && (
                             <span>
-                              {" "}• {viewingResume.currentRole}
-                              {viewingResume.currentCompany
-                                ? ` @ ${viewingResume.currentCompany}`
-                                : ""}
+                              {" · "}
+                              {[viewingResume.currentRole, viewingResume.currentCompany]
+                                .filter(Boolean)
+                                .join(" @ ")}
                             </span>
                           )}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
                           type="button"
+                          variant="outline"
                           onClick={() => {
                             if (navigator?.clipboard && viewingResume.text) {
                               navigator.clipboard.writeText(viewingResume.text);
@@ -2380,50 +2229,72 @@ export default function ResumeRankerPage() {
                               setTimeout(() => setCopiedResumeText(false), 2000);
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg font-medium transition-colors cursor-pointer shadow-2xs"
+                          className={toolButtonClass}
                           title="Copy raw resume text to clipboard"
                         >
                           {copiedResumeText ? (
                             <>
-                              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                              <span className="text-emerald-700 dark:text-emerald-400 font-semibold">Copied!</span>
+                              <Check
+                                className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                                aria-hidden="true"
+                              />
+                              Copied!
                             </>
                           ) : (
                             <>
-                              <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                              <span>Copy Text</span>
+                              <Copy className="h-4 w-4" aria-hidden="true" />
+                              Copy Text
                             </>
                           )}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => {
                             setViewingResume(null);
                             setResumeSearchTerm("");
                           }}
-                          className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                           title="Close resume viewer"
+                          aria-label="Close resume viewer"
                         >
-                          <X className="w-5 h-5" />
-                        </button>
+                          <X className="h-5 w-5" aria-hidden="true" />
+                        </Button>
                       </div>
                     </div>
 
                     {/* Search inside resume toolbar */}
-                    <div className="px-6 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
-                      <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
+                    <div className="px-5 sm:px-6 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+                      <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
                       <input
                         type="text"
                         value={resumeSearchTerm}
                         onChange={(e) => setResumeSearchTerm(e.target.value)}
                         placeholder="Search keywords in resume (e.g., React, Python, AWS, education)..."
-                        className="w-full text-xs bg-transparent border-0 outline-none text-slate-800 dark:text-slate-200 placeholder:text-slate-400"
+                        aria-label="Search keywords in resume"
+                        className="cmdk-input w-full text-sm bg-transparent border-0 outline-none text-slate-800 dark:text-slate-200 placeholder:text-slate-400"
                       />
+                      {trimmedResumeSearch && (
+                        <span
+                          role="status"
+                          aria-live="polite"
+                          className={cn(
+                            "shrink-0 whitespace-nowrap text-xs font-medium tabular-nums",
+                            resumeSearch.count > 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-amber-700 dark:text-amber-400"
+                          )}
+                        >
+                          {resumeSearch.count === 0
+                            ? "No matches"
+                            : `${resumeSearch.count} ${resumeSearch.count === 1 ? "match" : "matches"}`}
+                        </span>
+                      )}
                       {resumeSearchTerm && (
                         <button
                           type="button"
                           onClick={() => setResumeSearchTerm("")}
-                          className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer"
+                          className="shrink-0 text-[13px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                         >
                           Clear
                         </button>
@@ -2431,26 +2302,27 @@ export default function ResumeRankerPage() {
                     </div>
 
                     {/* Resume Body */}
-                    <div className="p-6 overflow-y-auto flex-1 font-mono text-xs leading-relaxed text-slate-800 dark:text-slate-200 bg-slate-50/50 dark:bg-slate-800/50 whitespace-pre-wrap select-text">
-                      {viewingResume.text}
+                    <div className="px-5 sm:px-6 py-5 overflow-y-auto flex-1 font-mono text-[13px] leading-relaxed text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-950/60 whitespace-pre-wrap select-text">
+                      {resumeSearch.nodes}
                     </div>
 
                     {/* Footer */}
-                    <div className="px-6 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                      <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                        {viewingResume.email && <span>Email: {viewingResume.email}</span>}
-                        {viewingResume.phone && <span>Phone: {viewingResume.phone}</span>}
+                    <div className="px-5 sm:px-6 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px] text-slate-600 dark:text-slate-300">
+                        {viewingResume.email && <span className="break-all">{viewingResume.email}</span>}
+                        {viewingResume.phone && <span>{viewingResume.phone}</span>}
                       </div>
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
                         onClick={() => {
                           setViewingResume(null);
                           setResumeSearchTerm("");
                         }}
-                        className="px-4 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
+                        className={toolButtonClass}
                       >
                         Close
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -2481,50 +2353,49 @@ export default function ResumeRankerPage() {
                 />
               )}
 
-              {/* Floating Bottom Comparison Action Bar */}
+              {/* Floating Bottom Comparison Action Bar (above the mobile bottom navigation) */}
               {selectedCandidateIds.length >= 2 && !showComparison && (
-                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-4 backdrop-blur-md animate-in slide-in-from-bottom-4 print:hidden">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold">
-                      {selectedCandidateIds.length}
-                    </span>
-                    <span className="text-xs font-medium">candidates selected</span>
-                  </div>
-                  <div className="h-4 w-px bg-slate-700" />
-                  <button
-                    type="button"
-                    onClick={() => setShowComparison(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
-                  >
-                    <BarChart3 className="w-3.5 h-3.5" />
-                    Compare Side-by-Side →
-                  </button>
+                <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 -translate-x-1/2 z-40 m-0 w-max max-w-[calc(100vw-2rem)] rounded-xl bg-slate-900 text-white py-2.5 pl-4 pr-2.5 shadow-2xl border border-slate-700 flex items-center gap-3 animate-in slide-in-from-bottom-4 print:hidden">
+                  <span className="text-[13px] font-medium whitespace-nowrap">
+                    {selectedCandidateIds.length} selected
+                  </span>
                   <button
                     type="button"
                     onClick={() => setSelectedCandidateIds([])}
-                    className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-200 transition-colors cursor-pointer"
+                    className="rounded-md px-1.5 py-1 text-[13px] text-slate-300 hover:text-white transition-colors"
                   >
                     Clear
                   </button>
+                  <Button
+                    type="button"
+                    onClick={() => setShowComparison(true)}
+                    className={cn(toolButtonClass, "hover:bg-emerald-600")}
+                  >
+                    <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                    Compare Side-by-Side
+                  </Button>
                 </div>
               )}
 
               {/* New Ranking buttons */}
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center print:hidden">
-                <button
+              <div className="pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-between items-center gap-3 print:hidden">
+                <Button
                   type="button"
+                  variant="ghost"
                   onClick={handleClearAll}
-                  className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer"
+                  className={toolButtonClass}
                 >
                   Start New Ranking
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => setResults(null)}
-                  className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 font-medium cursor-pointer"
+                  className={toolButtonClass}
                 >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   Adjust Inputs & Re-run
-                </button>
+                </Button>
               </div>
             </div>
           );

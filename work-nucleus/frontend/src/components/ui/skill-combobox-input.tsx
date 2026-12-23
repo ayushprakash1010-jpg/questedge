@@ -68,11 +68,11 @@ const ACCENT_STYLES: Record<
   },
   emerald: {
     ring: "focus-within:ring-2 focus-within:ring-emerald-500/20 focus-within:border-emerald-500",
-    chip: "bg-emerald-50 border-emerald-200 text-emerald-700",
-    chipRemove: "text-emerald-600 hover:text-red-500",
-    highlightRow: "bg-emerald-50 text-emerald-900",
-    addBtn: "border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700",
-    customBadge: "text-emerald-600",
+    chip: "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-900/60 dark:text-emerald-300",
+    chipRemove: "text-emerald-600 hover:text-red-500 dark:text-emerald-400 dark:hover:text-red-400",
+    highlightRow: "bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100",
+    addBtn: "border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-emerald-950/50 dark:hover:border-emerald-800 dark:hover:text-emerald-300",
+    customBadge: "text-emerald-600 dark:text-emerald-400",
   },
   // Legacy key kept for Talent Scout callers; renders Deep Teal.
   sky: {
@@ -111,11 +111,16 @@ const CATEGORY_FILTER_TABS = [
 ] as const;
 
 const CATEGORY_BADGE: Record<string, string> = {
-  TECHNICAL: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  LEADERSHIP: "bg-amber-50 text-amber-700 border-amber-200",
-  BEHAVIOURAL: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  COMMUNICATION: "bg-sky-50 text-sky-700 border-sky-200",
-  DOMAIN: "bg-purple-50 text-purple-700 border-purple-200",
+  TECHNICAL:
+    "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900/60",
+  LEADERSHIP:
+    "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/60",
+  BEHAVIOURAL:
+    "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/60",
+  COMMUNICATION:
+    "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900/60",
+  DOMAIN:
+    "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-900/60",
 };
 
 // Module-level starter cache so multiple SkillComboboxInputs on the same page
@@ -504,9 +509,11 @@ export function SkillComboboxInput({
         <div className="flex gap-2">
           <div
             className={cn(
-              "relative flex flex-1 items-center rounded-lg border bg-white transition-colors",
+              "relative flex flex-1 items-center rounded-lg border bg-white transition-colors dark:bg-slate-900",
               compact ? "min-h-8" : "h-10 shadow-sm",
-              hasWarningBorder ? "border-amber-300" : "border-slate-200",
+              hasWarningBorder
+                ? "border-amber-300 dark:border-amber-700"
+                : "border-slate-200 dark:border-slate-700",
               theme.ring,
               disabled && "opacity-60 pointer-events-none"
             )}
@@ -536,7 +543,7 @@ export function SkillComboboxInput({
               }}
               onKeyDown={handleKeyDown}
               className={cn(
-                "cmdk-input w-full bg-transparent outline-none focus:outline-none focus-visible:outline-none placeholder:text-slate-400 text-slate-800",
+                "cmdk-input w-full bg-transparent outline-none focus:outline-none focus-visible:outline-none placeholder:text-slate-400 text-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500",
                 compact ? "px-2 py-1.5 text-xs" : "px-2.5 py-2 text-sm"
               )}
             />
@@ -555,7 +562,7 @@ export function SkillComboboxInput({
                     openMenu();
                   }
                 }}
-                className="cmdk-input mr-2 rounded p-0.5 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
+                className="cmdk-input mr-2 rounded p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors shrink-0"
               >
                 <ChevronDown
                   className={cn(
@@ -571,6 +578,7 @@ export function SkillComboboxInput({
           {showAddButton && (
             <button
               type="button"
+              aria-label="Add skill"
               disabled={disabled || !trimmedQuery}
               onClick={() => addSkillName(trimmedQuery)}
               className={cn(
@@ -590,11 +598,11 @@ export function SkillComboboxInput({
           <div
             role="listbox"
             className={cn(
-              "absolute left-0 right-0 z-50 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl",
+              "absolute left-0 right-0 z-50 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900",
               openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
             )}
           >
-          <div className="border-b border-slate-100 bg-slate-50/70 px-2.5 py-2 space-y-1.5">
+          <div className="border-b border-slate-100 bg-slate-50/70 px-2.5 py-2 space-y-1.5 dark:border-slate-800 dark:bg-slate-800/50">
             <div className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
               <span>
                 {trimmedQuery
@@ -619,7 +627,7 @@ export function SkillComboboxInput({
                     "cmdk-input rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors border",
                     categoryFilter === tab.key
                       ? theme.chip
-                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"
+                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                   )}
                 >
                   {tab.label}
@@ -639,7 +647,7 @@ export function SkillComboboxInput({
             const isHighlighted = idx === highlightIndex;
             const categoryStyle =
               (option.category && CATEGORY_BADGE[option.category]) ||
-              "bg-slate-50 text-slate-600 border-slate-200";
+              "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
             return (
               <button
                 key={`${option.id}-${option.name}`}
@@ -653,13 +661,15 @@ export function SkillComboboxInput({
                 onMouseEnter={() => setHighlightIndex(idx)}
                 className={cn(
                   "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors",
-                  isHighlighted ? theme.highlightRow : "text-slate-700 hover:bg-slate-50"
+                  isHighlighted
+                    ? theme.highlightRow
+                    : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
                 )}
               >
                 <span className="truncate font-medium">{option.name}</span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {option.isRecommended && (
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
                       Suggested
                     </span>
                   )}
@@ -689,10 +699,10 @@ export function SkillComboboxInput({
               }}
               onMouseEnter={() => setHighlightIndex(suggestions.length)}
               className={cn(
-                "flex w-full items-center gap-2 px-3 py-2 text-left text-sm border-t border-slate-100 transition-colors",
+                "flex w-full items-center gap-2 px-3 py-2 text-left text-sm border-t border-slate-100 dark:border-slate-800 transition-colors",
                 highlightIndex === suggestions.length
                   ? theme.highlightRow
-                  : "bg-slate-50/70 text-slate-700 hover:bg-slate-100/80"
+                  : "bg-slate-50/70 text-slate-700 hover:bg-slate-100/80 dark:bg-slate-800/50 dark:text-slate-200 dark:hover:bg-slate-800"
               )}
             >
               <Plus className={cn("h-3.5 w-3.5 shrink-0", theme.customBadge)} />

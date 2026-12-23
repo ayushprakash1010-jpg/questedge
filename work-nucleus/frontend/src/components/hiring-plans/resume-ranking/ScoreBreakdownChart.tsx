@@ -66,7 +66,13 @@ export default function ScoreBreakdownChart({
   if (!scoreBreakdown) return null;
 
   return (
-    <div className={compact ? "space-y-1.5" : "space-y-2.5"}>
+    <div
+      className={
+        compact
+          ? "space-y-1.5"
+          : "grid grid-cols-1 gap-x-12 gap-y-3 lg:grid-cols-2 print:grid-cols-1 print:gap-y-2.5"
+      }
+    >
       {DIMENSION_CONFIG.map(({ key, label, Icon }) => {
         const dim = scoreBreakdown[key];
         if (!dim) return null;
@@ -112,19 +118,20 @@ export default function ScoreBreakdownChart({
         return (
           <div key={key}>
             <div className="flex items-center gap-2">
-              {!compact && <Icon className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />}
+              {!compact && <Icon className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />}
               <span
                 className={`${
-                  compact ? "text-[11px] w-16" : "text-xs w-24"
-                } text-slate-600 dark:text-slate-400 shrink-0`}
+                  compact ? "text-[11px] w-16" : "text-[13px] print:text-xs w-24"
+                } text-slate-700 dark:text-slate-300 shrink-0`}
               >
                 {label}
               </span>
               <div
                 className={`flex-1 ${
-                  compact ? "h-2" : "h-3"
-                } bg-slate-100 dark:bg-slate-800 print:bg-slate-100 print:border print:border-slate-300 rounded-full overflow-hidden`}
+                  compact ? "h-2" : "h-2 print:h-3"
+                } bg-slate-100 dark:bg-slate-800 print:bg-slate-100 print:border print:border-slate-300 rounded-full`}
               >
+                {/* No overflow-hidden on the track: the print styles collapse it to height auto. */}
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${
                     isNeutralDisplay ? "bg-slate-200 dark:bg-slate-700" : barColor(ratio)
@@ -138,12 +145,12 @@ export default function ScoreBreakdownChart({
               </div>
               <span
                 className={`${
-                  compact ? "text-[10px]" : "text-xs"
+                  compact ? "text-[10px]" : "text-[13px] print:text-xs"
                 } ${
                   isNeutralDisplay
-                    ? "font-medium text-slate-400 dark:text-slate-500"
-                    : "font-mono text-slate-700 dark:text-slate-300"
-                } w-12 text-right shrink-0`}
+                    ? "text-slate-500 dark:text-slate-400"
+                    : "font-medium text-slate-900 dark:text-slate-100"
+                } w-12 text-right tabular-nums shrink-0`}
                 title={
                   isExcludedWeight
                     ? "Excluded (0% weight)"
@@ -156,11 +163,7 @@ export default function ScoreBreakdownChart({
               </span>
             </div>
             {showEvidence && displayComment && (
-              <p
-                className={`text-[11px] ${
-                  isNeutralDisplay ? "text-slate-400 dark:text-slate-500 italic" : "text-slate-500 dark:text-slate-400"
-                } ml-8 mt-0.5`}
-              >
+              <p className="ml-6 mt-0.5 text-xs text-slate-500 dark:text-slate-400 print:text-[11px]">
                 {displayComment}
               </p>
             )}
