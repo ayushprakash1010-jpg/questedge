@@ -322,6 +322,7 @@ describe('AiScreeningService with AI providers', () => {
   const mockFetch = jest.fn();
   const getFileBuffer = jest.fn();
   const update = jest.fn();
+  const logGeminiCall = jest.fn();
   let logged: string[];
 
   const createService = (resumeUrl: string | null = null) =>
@@ -346,6 +347,7 @@ describe('AiScreeningService with AI providers', () => {
           ({ GEMINI_API_KEY: 'gemini-key', GROQ_API_KEY: 'groq-key' })[key],
       } as any,
       { getFileBuffer } as any,
+      { logGeminiCall } as any,
     );
   const groqReplies = (answer: unknown) =>
     mockFetch.mockImplementation(
@@ -378,6 +380,7 @@ describe('AiScreeningService with AI providers', () => {
     mockFetch.mockReset();
     getFileBuffer.mockReset();
     update.mockReset().mockResolvedValue({});
+    logGeminiCall.mockReset();
     global.fetch = mockFetch;
     logged = [];
     for (const level of ['log', 'warn', 'error'] as const) {
@@ -526,6 +529,58 @@ describe('AiScreeningService with AI providers', () => {
     );
     expect(groqPrompt()).toMatch(/<\/job_description_source>$/);
     expect(groqPrompt().length).toBeLessThan(20_000);
+  });
+
+  it.each<
+    [string, (service: AiScreeningService, orgId?: string) => Promise<unknown>]
+  >([
+    [
+      'generate_mandate',
+      (service, orgId) => service.generateMandate('Backend role', orgId),
+    ],
+    [
+      'draft_inline_jd',
+      (service, orgId) =>
+        service.generateMandate(
+          '[QUESTEDGE_INLINE_JD_REQUEST]\n<role_context>\nTitle: Engineer\n</role_context>',
+          orgId,
+        ),
+    ],
+    [
+      'suggest_skills',
+      (service, orgId) =>
+        service.generateMandate(
+          '[QUESTEDGE_SKILL_SUGGESTIONS_REQUEST]\nTitle: Engineer',
+          orgId,
+        ),
+    ],
+    [
+      'parse_resume',
+      (service, orgId) => service.parseResumeToProfile('Priya Nair', orgId),
+    ],
+    [
+      'analyze_recruiter_resume',
+      (service, orgId) =>
+        service.analyzeRecruiterResume('Priya Nair, IT recruiter', orgId),
+    ],
+    [
+      'assessment_questions',
+      (service, orgId) =>
+        service
+          .generateAssessmentQuestions({ topic: 'Node.js', count: 1, orgId })
+          .catch(() => undefined),
+    ],
+  ])('records the cost of %s under the org, if any', async (name, call) => {
+    for (const orgId of ['org-1', undefined]) {
+      resetLlmTransportForTests();
+      logGeminiCall.mockReset();
+      await call(createService(), orgId);
+      expect(logGeminiCall.mock.calls.length).toBeGreaterThan(0);
+      for (const [row] of logGeminiCall.mock.calls) {
+        expect(row).toMatchObject({ agentName: `ai_screening.${name}` });
+        expect(row.orgId).toBe(orgId);
+      }
+    }
   });
 
   it('falls back to text heuristics without logging the resume or the answer', async () => {

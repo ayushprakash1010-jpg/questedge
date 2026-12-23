@@ -12,6 +12,10 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import {
+  generateWithFailover,
+  MAX_SOURCE_CHARS,
+} from '../../common/ai/llm-transport.util';
+import {
   DeclinePeerFeedbackDto,
   NominatePeersDto,
   SubmitPeerFeedbackDto,
@@ -242,59 +246,33 @@ export class PeerFeedbackService {
     if (!c) throw new NotFoundException('Cycle not found');
   }
 
+  /** Peer feedback only goes to Gemini, so there is no backup provider. */
   private async summariseThemes(
     forms: any[],
     orgId?: string,
   ): Promise<{ themes: string[]; quotes: string[] }> {
-    const model =
-      this.config.get<string>('GEMINI_MODEL') || 'gemini-flash-latest';
-    let aiAttempted = false;
-    let startedAtMs = 0;
     try {
-      const rawKey = this.config.get<string>('GEMINI_API_KEY');
-      const trimmedKey = rawKey ? rawKey.trim() : null;
-      if (!trimmedKey) throw new Error('No API key');
-
-      const { GoogleGenAI } = require('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: trimmedKey });
-
-      const prompt = `Summarize the following peer feedback responses into key themes and extract a few notable quotes. Return exactly a JSON object with "themes" (array of strings) and "quotes" (array of strings). Responses: ${JSON.stringify(forms)}`;
-      aiAttempted = true;
-      startedAtMs = Date.now();
-      const response = await ai.models.generateContent({
-        model,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: { responseMimeType: 'application/json', temperature: 0.2 },
-      });
-
-      await this.aiCost?.logGeminiCall({
-        orgId,
-        agentName: 'peer_feedback.summarise_themes',
-        modelUsed: model,
-        startedAtMs,
-        response,
-      });
-
-      const rawResponse = response.text || '{}';
-      const data = JSON.parse(
-        rawResponse
-          .replace(/```json/g, '')
-          .replace(/```/g, '')
-          .trim(),
-      );
-      return { themes: data.themes ?? [], quotes: data.quotes ?? [] };
-    } catch (err) {
-      if (aiAttempted) {
-        await this.aiCost?.logGeminiCall({
-          orgId,
+      const responses = JSON.stringify(forms).slice(0, MAX_SOURCE_CHARS);
+      const { text } = await generateWithFailover(
+        {
           agentName: 'peer_feedback.summarise_themes',
-          modelUsed: model,
-          startedAtMs,
-          error: err,
-        });
-      }
+          orgId,
+          prompt: `Summarize the following peer feedback responses into key themes and extract a few notable quotes. Return exactly a JSON object with "themes" (array of strings) and "quotes" (array of strings). Responses: ${responses}`,
+          output: 'object',
+          accept: (answer) => Array.isArray(answer.themes),
+          temperature: 0.2,
+          models: ['override', 'heavy', 'fast'],
+          timeoutMs: 12_000,
+          // The frontend's proxy gives up after 30s.
+          deadlineMs: 24_000,
+        },
+        { config: this.config, aiCost: this.aiCost },
+      );
+      const data = JSON.parse(text);
+      return { themes: data.themes, quotes: data.quotes ?? [] };
+    } catch (err: any) {
       this.logger.warn(
-        `Peer feedback theme AI failed: ${err}; using rule-based`,
+        `Peer feedback theme AI failed: ${err?.message || err}; using rule-based`,
       );
       return { themes: extractKeywords(forms), quotes: [] };
     }

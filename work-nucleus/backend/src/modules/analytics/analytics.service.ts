@@ -4,8 +4,80 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ApplicationStatus, HiringPlanStatus } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
+import { generateWithFailover } from '../../common/ai/llm-transport.util';
 
 const TTL_MS = 60 * 1000; // 1 minute
+
+interface InsightMetrics {
+  companyName: string;
+  overview: object;
+  funnel: unknown[];
+  timeToHire: Awaited<ReturnType<AnalyticsService['getTimeToHire']>>;
+  cost: Awaited<ReturnType<AnalyticsService['getCostTracking']>>;
+  interviewerStats: Awaited<
+    ReturnType<AnalyticsService['getInterviewerStats']>
+  >;
+  sourceEffectiveness: unknown[];
+}
+
+/** Keeps whole rows from the start of the list until maxChars of JSON are used. */
+function takeRows<T>(rows: T[], maxChars: number): T[] {
+  let used = 0;
+  return rows.filter((row) => {
+    used += JSON.stringify(row).length;
+    return used <= maxChars;
+  });
+}
+
+/**
+ * Only Gemini may see people's names and pay. Groq gets interviewers as labels, and just the
+ * numbers from the overview, whose recent activity lists name candidates and recruiters.
+ */
+function metricsForGroq(metrics: InsightMetrics, maxChars: number) {
+  const maxListChars = maxChars / 3;
+  return {
+    companyName: metrics.companyName,
+    overview: Object.fromEntries(
+      Object.entries(metrics.overview).filter(
+        ([, value]) => typeof value === 'number',
+      ),
+    ),
+    funnel: metrics.funnel,
+    sourceEffectiveness: metrics.sourceEffectiveness,
+    timeToHire: {
+      trend: metrics.timeToHire.trend,
+      byGroup: takeRows(metrics.timeToHire.byGroup, maxListChars),
+    },
+    cost: takeRows(
+      metrics.cost.map((plan) => ({
+        title: plan.title,
+        totalRoles: plan.totalRoles,
+        filledRoles: plan.filledRoles,
+        offersCount: plan.offersCount,
+        overBudget: plan.remainingBudget < 0,
+      })),
+      maxListChars,
+    ),
+    interviewerStats: takeRows(
+      metrics.interviewerStats.map((stats, index) => ({
+        interviewer: `INTERVIEWER_${index + 1}`,
+        totalInterviews: stats.totalInterviews,
+        avgRating: stats.avgRating,
+        avgFeedbackTimeHours: stats.avgFeedbackTimeHours,
+        recommendations: stats.recommendations,
+      })),
+      maxListChars,
+    ),
+  };
+}
+
+/** The answer is still JSON text here, so each name is escaped to match. */
+function restoreInterviewerNames(answer: string, names: string[]): string {
+  return answer.replace(/INTERVIEWER_(\d+)/gi, (label, number) => {
+    const name = names[Number(number) - 1];
+    return name ? JSON.stringify(name).slice(1, -1) : label;
+  });
+}
 
 @Injectable()
 export class AnalyticsService {
@@ -1161,15 +1233,8 @@ export class AnalyticsService {
     };
 
     let insightsData: any[] = [];
-    const rawKey = this.config.get<string>('GEMINI_API_KEY');
-    const trimmedKey = rawKey ? rawKey.trim() : null;
-
-    if (trimmedKey) {
-      try {
-        const { GoogleGenAI } = require('@google/genai');
-        const ai = new GoogleGenAI({ apiKey: trimmedKey });
-
-        const systemPrompt = `You are an expert HR Data Analyst. Analyze the following hiring metrics for ${payload.companyName}.
+    try {
+      const systemPrompt = `You are an expert HR Data Analyst. Analyze the following hiring metrics for ${payload.companyName}.
 Return exactly a JSON array of objects representing actionable insights.
 Format:
 [
@@ -1183,70 +1248,47 @@ Format:
 ]
 Do not return any markdown formatting outside of the JSON block.`;
 
-        const modelCandidates = [
-          this.config.get<string>('GEMINI_MODEL') || 'gemini-3.8-flash',
-          'gemini-flash-latest',
-        ].filter(Boolean);
-
-        for (const model of modelCandidates) {
-          const startedAtMs = Date.now();
-          try {
-            const response = await ai.models.generateContent({
-              model,
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    { text: `Here is the data:\n${JSON.stringify(payload)}` },
-                  ],
-                },
-              ],
-              config: {
-                systemInstruction: systemPrompt,
-                responseMimeType: 'application/json',
-                temperature: 0.3,
-              },
-            });
-
-            await this.aiCost?.logGeminiCall({
-              orgId,
-              agentName: 'analytics.insights',
-              modelUsed: model,
-              startedAtMs,
-              response,
-            });
-
-            const rawResponse = response.text || '[]';
-            const cleaned = rawResponse
-              .replace(/```json/g, '')
-              .replace(/```/g, '')
-              .trim();
-            const parsed = JSON.parse(cleaned);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              insightsData = parsed;
-              break;
-            }
-          } catch (modelErr: any) {
-            await this.aiCost?.logGeminiCall({
-              orgId,
-              agentName: 'analytics.insights',
-              modelUsed: model,
-              startedAtMs,
-              error: modelErr,
-            });
-            this.logger.warn(
-              `Gemini generation with ${model} failed: ${modelErr?.message || modelErr}`,
-            );
-          }
-        }
-      } catch (e: any) {
-        this.logger.warn(
-          `AI insights generation failed (${e?.message || e}). Falling back to analytical heuristic insights.`,
-        );
-      }
+      const { text, provider } = await generateWithFailover(
+        {
+          agentName: 'analytics.insights',
+          orgId,
+          systemInstruction: systemPrompt,
+          prompt: `Here is the data:\n${JSON.stringify(payload)}`,
+          output: 'array',
+          accept: (insights) =>
+            insights.length > 0 &&
+            insights.every(
+              (insight: any) =>
+                typeof insight?.title === 'string' &&
+                typeof insight?.description === 'string',
+            ),
+          temperature: 0.3,
+          models: ['override', 'heavy'],
+          timeoutMs: 12_000,
+          deadlineMs: 24_000,
+          groq: {
+            prompt: (maxChars) =>
+              `Interviewers are given as labels. When you mention one, copy the label exactly, for example INTERVIEWER_1.\nHere is the data:\n${JSON.stringify(metricsForGroq(payload, maxChars))}`,
+            maxOutputTokens: 2_000,
+          },
+        },
+        { config: this.config, aiCost: this.aiCost },
+      );
+      insightsData = JSON.parse(
+        provider === 'groq'
+          ? restoreInterviewerNames(
+              text,
+              interviewerStats.map((stats) => stats.name),
+            )
+          : text,
+      );
+    } catch (err: any) {
+      this.logger.warn(
+        `AI insights generation failed (${err?.message || err}). Falling back to analytical heuristic insights.`,
+      );
     }
 
-    // Fallback: If Gemini was unavailable, quota-limited, or returned empty, generate data-driven heuristic insights
+    // Fallback: If no AI provider gave a usable answer, generate data-driven heuristic insights
     if (!insightsData || insightsData.length === 0) {
       insightsData = this.generateRuleBasedInsights(payload);
     }

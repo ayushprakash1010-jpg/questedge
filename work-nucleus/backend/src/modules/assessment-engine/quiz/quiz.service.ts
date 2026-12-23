@@ -64,6 +64,7 @@ export class QuizService {
       questionType: dto.questionType,
       pointsPerQuestion: dto.pointsPerQuestion ?? 5,
       context: dto.context,
+      orgId,
     });
 
     return {

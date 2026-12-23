@@ -1,3 +1,11 @@
+const mockGenerateContent = jest.fn();
+jest.mock('@google/genai', () => ({
+  GoogleGenAI: jest.fn(() => ({
+    models: { generateContent: mockGenerateContent },
+  })),
+}));
+
+import { mockLlmProviders } from '../../../test/mocks/llm-providers';
 import { ApplicationsService } from './applications.service';
 
 describe('ApplicationsService.getDetail background backfill', () => {
@@ -52,5 +60,76 @@ describe('ApplicationsService.getDetail background backfill', () => {
     expect((detail.candidate as any).expectedCtc).toBe('1200000');
     expect((detail.candidate as any).currentCtc).toBe('800000');
     expect((detail.candidate as any).noticePeriodDays).toBe(30);
+  });
+});
+
+describe('ApplicationsService.generateInterviewQuestions', () => {
+  const ai = mockLlmProviders(mockGenerateContent);
+  const questions = [
+    { id: 1, category: 'APIs', question: 'How do you version an API?' },
+  ];
+  const generate = (aiMatchSummary = 'Strong in Node.js') =>
+    new ApplicationsService(
+      {
+        candidateApplication: {
+          findFirst: jest.fn().mockResolvedValue({
+            aiMatchSummary,
+            candidate: { name: 'Asha Rao', currentCompany: 'Work India' },
+            mandate: {
+              title: 'Backend Engineer',
+              mandatorySkills: ['Node.js'],
+            },
+            hiringPlan: { orgId: 'org-1', department: 'Engineering' },
+            currentStage: { name: 'Round 1', stageType: 'TECHNICAL' },
+          }),
+        },
+      } as any,
+      {} as any,
+      ai.config,
+      ai.aiCost,
+    ).generateInterviewQuestions('app-1', 'org-1');
+
+  it("returns Gemini's questions", async () => {
+    ai.geminiReplies(questions);
+
+    await expect(generate()).resolves.toEqual({
+      source: 'gemini-ai',
+      candidateName: 'Asha Rao',
+      roleTitle: 'Backend Engineer',
+      stageName: 'Round 1',
+      questions,
+    });
+    expect(ai.groqCalls()).toBe(0);
+    expect(ai.costRows()[0]).toMatchObject({ orgId: 'org-1' });
+  });
+
+  it('asks Groq when the questions from Gemini are unusable', async () => {
+    ai.geminiReplies([null]);
+    ai.groqReplies({ items: questions });
+
+    await expect(generate()).resolves.toMatchObject({
+      source: 'gemini-ai',
+      questions,
+    });
+  });
+
+  it('shortens a long match summary but keeps the instructions after it', async () => {
+    ai.groqReplies({ items: questions });
+    await generate('s'.repeat(100_000));
+
+    expect(ai.geminiPrompt().length).toBeLessThan(62_000);
+    expect(ai.groqPrompt().length).toBeLessThan(20_000);
+    for (const prompt of [ai.geminiPrompt(), ai.groqPrompt()]) {
+      expect(prompt).toMatch(/sss\n\nGenerate exactly 5 highly relevant/);
+    }
+  });
+
+  it('falls back to the standard questions and logs nothing personal', async () => {
+    const result = await generate();
+
+    expect(result.source).toBe('curated-evaluator');
+    expect(result.questions).toHaveLength(5);
+    expect(ai.logged()).toContain('applications.interview_questions');
+    expect(ai.logged()).not.toMatch(/Asha|Work India|Strong in/);
   });
 });

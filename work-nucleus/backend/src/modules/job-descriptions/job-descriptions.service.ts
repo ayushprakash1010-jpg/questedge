@@ -11,6 +11,10 @@ import { GenerateJdDto } from './dto/generate-jd.dto';
 import { UpdateJdDto } from './dto/update-jd.dto';
 import { JdStatus } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
+import {
+  generateWithFailover,
+  MAX_SOURCE_CHARS,
+} from '../../common/ai/llm-transport.util';
 import { serializePublicOrganization } from '../../common/organization-profile';
 
 @Injectable()
@@ -60,44 +64,49 @@ export class JobDescriptionsService {
     });
     const nextVersion = (latestVersion?.version ?? 0) + 1;
 
-    // Call the Python AI service
-    const aiPayload = {
-      hiringPlan: {
-        title: plan.title,
-        industry: plan.industry,
-        department: plan.department,
-        designation: plan.designation,
-        quarter: plan.quarter,
-        year: plan.year,
-        totalRoles: plan.totalRoles,
-        budgetMin: Number(plan.budgetMin),
-        budgetMax: Number(plan.budgetMax),
-        currency: plan.currency,
-        benefits: plan.benefits,
-        reportingManagerName: plan.reportingManagerName,
-        hodName: plan.hodName,
-        teamSize: plan.teamSize,
-        teamLevels: plan.teamLevels,
-        organizationName: plan.organization?.name,
-        organizationDescription:
-          (plan.organization as any)?.description ?? undefined,
-        organizationWebsite:
-          (plan.organization as any)?.website ?? undefined,
-      },
-      skills: plan.skills.map((s) => ({
-        name: s.skill.name,
-        category: s.skill.category,
-        priority: s.priority,
-        minProficiency: s.minProficiency,
-      })),
-      additionalContext: dto.additionalContext || null,
+    const hiringPlan = {
+      title: plan.title,
+      industry: plan.industry,
+      department: plan.department,
+      designation: plan.designation,
+      quarter: plan.quarter,
+      year: plan.year,
+      totalRoles: plan.totalRoles,
+      benefits: plan.benefits,
+      teamSize: plan.teamSize,
+      teamLevels: plan.teamLevels,
+      organizationName: plan.organization?.name,
+      organizationDescription:
+        (plan.organization as any)?.description ?? undefined,
+      organizationWebsite: (plan.organization as any)?.website ?? undefined,
     };
+    const geminiOnlyDetails = {
+      budgetMin: Number(plan.budgetMin),
+      budgetMax: Number(plan.budgetMax),
+      currency: plan.currency,
+      reportingManagerName: plan.reportingManagerName,
+      hodName: plan.hodName,
+    };
+    const skills = plan.skills.map((s) => ({
+      name: s.skill.name,
+      category: s.skill.category,
+      priority: s.priority,
+      minProficiency: s.minProficiency,
+    }));
+    const buildPrompt = (maxContextChars: number, details = {}) =>
+      `Generate a structured Job Description JSON based on this context: ${JSON.stringify(
+        {
+          hiringPlan: { ...hiringPlan, ...details },
+          skills,
+          additionalContext:
+            dto.additionalContext?.slice(
+              0,
+              Math.min(MAX_SOURCE_CHARS, maxContextChars),
+            ) || null,
+        },
+      )}. Output JSON with keys: "content" ({ title, summary, responsibilities[], qualifications: { required[], preferred[] }, aboutCompany, workMode }), "fitmentMapping", "evaluationParameters".`;
 
     let aiResponse: any;
-    let aiAttempted = false;
-    let startedAtMs = 0;
-    const model =
-      this.config.get<string>('GEMINI_MODEL') || 'gemini-flash-latest';
     const orgProfile = serializePublicOrganization(plan.organization as any);
     const structuredFallback = {
       content: {
@@ -144,54 +153,34 @@ export class JobDescriptionsService {
     };
 
     try {
-      const rawKey = this.config.get<string>('GEMINI_API_KEY');
-      const trimmedKey = rawKey ? rawKey.trim() : null;
-      if (!trimmedKey) {
-        aiResponse = structuredFallback;
-      } else {
-        const { GoogleGenAI } = require('@google/genai');
-        const ai = new GoogleGenAI({ apiKey: trimmedKey });
-        aiAttempted = true;
-        startedAtMs = Date.now();
-        const response = await ai.models.generateContent({
-          model,
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `Generate a structured Job Description JSON based on this context: ${JSON.stringify(aiPayload)}. Output JSON with keys: "content" ({ title, summary, responsibilities[], qualifications: { required[], preferred[] }, aboutCompany, workMode }), "fitmentMapping", "evaluationParameters".`,
-                },
-              ],
-            },
-          ],
-          config: { responseMimeType: 'application/json', temperature: 0.3 },
-        });
-        await this.aiCost?.logGeminiCall({
-          orgId,
+      const { text, provider } = await generateWithFailover(
+        {
           agentName: 'jd.generate',
-          modelUsed: model,
-          startedAtMs,
-          response,
-        });
-        aiResponse = JSON.parse(
-          (response.text || '{}')
-            .replace(/```json/g, '')
-            .replace(/```/g, '')
-            .trim(),
-        );
+          orgId,
+          prompt: buildPrompt(MAX_SOURCE_CHARS, geminiOnlyDetails),
+          output: 'object',
+          accept: ({ content }) =>
+            typeof content === 'string'
+              ? content.trim() !== ''
+              : Array.isArray(content?.responsibilities),
+          temperature: 0.3,
+          models: ['override', 'heavy'],
+          timeoutMs: 12_000,
+          deadlineMs: 24_000,
+          groq: {
+            prompt: (maxChars) => buildPrompt(maxChars),
+            maxOutputTokens: 2_500,
+          },
+        },
+        { config: this.config, aiCost: this.aiCost },
+      );
+      aiResponse = JSON.parse(text);
+      if (provider === 'groq') {
+        // Groq isn't told the budget or the managers' names, so the plan's own mapping is used.
+        delete aiResponse.fitmentMapping;
       }
     } catch (err: any) {
-      if (aiAttempted) {
-        await this.aiCost?.logGeminiCall({
-          orgId,
-          agentName: 'jd.generate',
-          modelUsed: model,
-          startedAtMs,
-          error: err,
-        });
-      }
-      this.logger.error(`AI generation failed: ${err.message}`);
+      this.logger.warn(`AI generation failed: ${err?.message || err}`);
       aiResponse = structuredFallback;
     }
 

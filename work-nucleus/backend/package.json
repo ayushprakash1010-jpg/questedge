@@ -45,7 +45,6 @@
     "class-validator": "^0.15.1",
     "jwks-rsa": "^4.0.1",
     "nodemailer": "^10.0.15",
-    "openai": "^7.27.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pdfkit": "^0.17.2",

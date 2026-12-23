@@ -64,6 +64,16 @@ describe('validateEnvironment AI provider warnings', () => {
     ]);
   });
 
+  it('starts with a leftover BGV_GEMINI_MODEL and says it is ignored', () => {
+    expect(
+      warnFor({
+        GEMINI_API_KEY: 'g',
+        GROQ_API_KEY: 'q',
+        BGV_GEMINI_MODEL: 'gemini-2.5-flash',
+      }),
+    ).toEqual([expect.stringContaining('BGV_GEMINI_MODEL is no longer used')]);
+  });
+
   it('names a misspelled provider', () => {
     expect(
       warnFor({ GEMINI_API_KEY: 'g', AI_PROVIDER_ORDER: 'gemini,grok' }),

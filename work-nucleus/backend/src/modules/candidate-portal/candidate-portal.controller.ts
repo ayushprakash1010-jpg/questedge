@@ -86,9 +86,12 @@ export class CandidatePortalController {
   @Post('profile/parse-resume')
   @Throttle({ default: { limit: 25, ttl: 60000 } })
   @ApiOperation({ summary: 'Parse raw resume text using Gemini AI' })
-  async parseResume(@Body() body: ParseResumeTextDto) {
+  async parseResume(
+    @CurrentUser('orgId') orgId: string | undefined,
+    @Body() body: ParseResumeTextDto,
+  ) {
     if (!body.text) return {};
-    return this.candidatePortalService.parseResumeText(body.text);
+    return this.candidatePortalService.parseResumeText(body.text, orgId);
   }
 
   @Get('profile')

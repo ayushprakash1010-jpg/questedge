@@ -110,6 +110,9 @@ export const AUTH_COOLDOWN_MS = 15 * MINUTE_MS;
 export const OUTAGE_COOLDOWN_MS = MINUTE_MS;
 const OUTAGE_THRESHOLD = 3;
 
+/** Keeps one long paste from using up the per-minute tokens every AI feature shares. */
+export const MAX_SOURCE_CHARS = 60_000;
+
 const DEFAULT_FAST_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite';
 // Leaves out the first fast model, so nightly scoring can't use up the daily quota live requests rely on.
 const DEFAULT_HEAVY_MODELS = 'gemini-3.8-flash,gemini-3.1-flash-lite';

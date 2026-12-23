@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-url";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 // GET /api/hiring-plans/:id/jd — get latest JD
 export async function GET(

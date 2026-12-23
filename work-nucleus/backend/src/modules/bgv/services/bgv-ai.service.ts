@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AiCostService } from '../../ai-cost/ai-cost.service';
+import { generateWithFailover } from '../../../common/ai/llm-transport.util';
 
 export interface BgvAiSummary {
   overall_recommendation: 'PROCEED' | 'PROCEED_WITH_CAUTION' | 'BLOCK';
@@ -22,7 +23,8 @@ const VALID_RECOMMENDATIONS = [
 /**
  * Summarizes Background Verification (BGV) findings via Gemini AI.
  * Hardened with:
- * - 30-second abort timeout with timer cleanup
+ * - A 10-second limit across all attempts, since it runs inside vendor webhooks
+ * - No backup provider: background check data only goes to Gemini
  * - Prompt injection defense with <bgv_data> XML fences
  * - Validation & sanitization of recommendation and structured arrays
  * - Deterministic rule-based fallback when AI is unavailable or fails
@@ -48,32 +50,6 @@ export class BgvAiService {
     );
   }
 
-  // ── Execute Gemini call with tight timeout guard so proxies never return 504 ──
-  private async generateWithTimeout(
-    ai: any,
-    params: {
-      model: string;
-      contents: any;
-      config?: any;
-    },
-    timeoutMs = 8000,
-  ): Promise<any> {
-    let timer: NodeJS.Timeout;
-    const generatePromise = ai.models.generateContent(params);
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error(`BGV AI generation timed out after ${timeoutMs}ms`)),
-        timeoutMs,
-      );
-    });
-
-    try {
-      return await Promise.race([generatePromise, timeoutPromise]);
-    } finally {
-      clearTimeout(timer!);
-    }
-  }
-
   async summarise(payload: {
     orgId?: string;
     candidate: { name: string; email: string };
@@ -86,22 +62,7 @@ export class BgvAiService {
       response?: unknown;
     }>;
   }): Promise<BgvAiSummary> {
-    const rawKey = this.config.get<string>('GEMINI_API_KEY');
-    const trimmedKey = rawKey ? rawKey.trim() : null;
-    if (!trimmedKey) {
-      this.logger.warn(
-        'GEMINI_API_KEY is not configured. Using rule-based fallback for BGV summary.',
-      );
-      return this.fallback(payload.checks);
-    }
-
-    const model =
-      this.config.get<string>('BGV_GEMINI_MODEL') || 'gemini-flash-lite-latest';
-    const startedAtMs = Date.now();
     try {
-      const { GoogleGenAI } = require('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: trimmedKey });
-
       const checksSummary = (payload.checks || [])
         .map((c, idx) => {
           const overrides = (c.response as any)?.overrides;
@@ -147,70 +108,40 @@ Output ONLY valid JSON with this exact structure:
 }
 `;
 
-      const response = await this.generateWithTimeout(
-        ai,
+      const { text } = await generateWithFailover(
         {
-          model,
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          config: { responseMimeType: 'application/json', temperature: 0.2 },
+          agentName: 'bgv.summarise',
+          orgId: payload.orgId,
+          prompt,
+          output: 'object',
+          accept: (answer) =>
+            VALID_RECOMMENDATIONS.includes(answer.overall_recommendation),
+          temperature: 0.2,
+          models: ['fast', 'override', 'heavy'],
+          timeoutMs: 8_000,
+          deadlineMs: 10_000,
         },
-        8000,
+        { config: this.config, aiCost: this.aiCost },
       );
-
-      await this.aiCost?.logGeminiCall({
-        orgId: payload.orgId,
-        agentName: 'bgv.summarise',
-        modelUsed: model,
-        startedAtMs,
-        response,
-      });
-
-      const rawResponse = response?.text || '{}';
-      const cleanJson = rawResponse
-        .replace(/```json/gi, '')
-        .replace(/```/g, '')
-        .trim();
-
-      let data: any;
-      try {
-        data = JSON.parse(cleanJson);
-      } catch (parseErr) {
-        this.logger.warn(
-          `Failed to parse BGV AI response as JSON (${rawResponse.length} chars). Falling back to rule-based summary.`,
-        );
-        return this.fallback(payload.checks);
-      }
-
-      // Validate recommendation
-      const validRec = VALID_RECOMMENDATIONS.includes(
-        data?.overall_recommendation,
-      )
-        ? data.overall_recommendation
-        : this.fallback(payload.checks).overall_recommendation;
+      const data = JSON.parse(text);
+      const recommendation = data.overall_recommendation;
 
       return {
-        overall_recommendation: validRec,
-        key_findings: Array.isArray(data?.key_findings)
+        overall_recommendation: recommendation,
+        key_findings: Array.isArray(data.key_findings)
           ? data.key_findings.filter((f: any) => typeof f === 'string')
-          : [`Verification completed with recommendation: ${validRec}`],
-        discrepancies: Array.isArray(data?.discrepancies)
+          : [`Verification completed with recommendation: ${recommendation}`],
+        discrepancies: Array.isArray(data.discrepancies)
           ? data.discrepancies
           : [],
         executive_summary:
-          typeof data?.executive_summary === 'string' &&
+          typeof data.executive_summary === 'string' &&
           data.executive_summary.trim().length > 0
             ? data.executive_summary.trim()
-            : `BGV evaluation complete. Overall outcome: ${validRec}.`,
+            : `BGV evaluation complete. Overall outcome: ${recommendation}.`,
       };
     } catch (err: any) {
-      await this.aiCost?.logGeminiCall({
-        orgId: payload.orgId,
-        agentName: 'bgv.summarise',
-        modelUsed: model,
-        startedAtMs,
-        error: err,
-      });
-      this.logger.error(`BGV AI service call failed: ${err?.message || err}`);
+      this.logger.warn(`BGV AI service call failed: ${err?.message || err}`);
       return this.fallback(payload.checks);
     }
   }

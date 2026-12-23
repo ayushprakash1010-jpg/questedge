@@ -161,11 +161,17 @@ export function validateEnvironment(): void {
     );
   } else if (!hasGemini) {
     logger.warn(
-      'Gemini is not set up in production (check GEMINI_API_KEY and AI_PROVIDER_ORDER). Only candidate matching and screening can use Groq, without PDF resumes; nightly scoring and resume ranking will not use AI.',
+      'Gemini is not set up in production (check GEMINI_API_KEY and AI_PROVIDER_ORDER). Groq only covers reports, job descriptions, interview questions, feedback, analytics, and candidate matching and screening without PDF resumes. Everything else will not use AI.',
     );
   } else if (!hasGroq && providers.includes('groq')) {
     logger.warn(
       'GROQ_API_KEY is not set in production, so there is no backup when Gemini is unavailable. Set AI_PROVIDER_ORDER=gemini if that is intended.',
+    );
+  }
+
+  if (process.env.BGV_GEMINI_MODEL?.trim()) {
+    logger.warn(
+      'BGV_GEMINI_MODEL is no longer used. BGV summaries now use the same Gemini models as other live requests (GEMINI_FAST_MODELS first).',
     );
   }
 

@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AiCostService } from '../../ai-cost/ai-cost.service';
+import { generateWithFailover } from '../../../common/ai/llm-transport.util';
 
 export interface OfferBodyDraft {
   body: string;
@@ -40,10 +41,9 @@ export function stripTrailingOfferSignOff(text: string): string {
 /**
  * Drafts the free-text body of an offer letter via Gemini AI.
  * Hardened with:
- * - 30-second abort timeout with timer cleanup
+ * - No backup provider: offer and pay details only go to Gemini
  * - Prompt injection defense with <offer_context> XML fences
  * - Tone sanitization and validation
- * - Safe JSON parsing with markdown stripping
  * - Deterministic fallback when AI is unavailable or fails
  */
 @Injectable()
@@ -66,32 +66,6 @@ export class OfferAiService {
       'INTERNAL_API_KEY',
       isProd ? '' : 'dev-internal-key',
     );
-  }
-
-  // ── Execute Gemini call with tight timeout guard so serverless proxies never reset ──
-  private async generateWithTimeout(
-    ai: any,
-    params: {
-      model: string;
-      contents: any;
-      config?: any;
-    },
-    timeoutMs = 8500,
-  ): Promise<any> {
-    let timer: NodeJS.Timeout;
-    const generatePromise = ai.models.generateContent(params);
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error(`AI generation timed out after ${timeoutMs}ms`)),
-        timeoutMs,
-      );
-    });
-
-    try {
-      return await Promise.race([generatePromise, timeoutPromise]);
-    } finally {
-      clearTimeout(timer!);
-    }
   }
 
   async draftOfferBody(
@@ -142,23 +116,6 @@ export class OfferAiService {
       ? (tone.toLowerCase() as AllowedTone)
       : 'warm';
 
-    const rawKey = this.config.get<string>('GEMINI_API_KEY');
-    const trimmedKey = rawKey ? rawKey.trim() : null;
-    if (!trimmedKey) {
-      this.logger.warn(
-        `GEMINI_API_KEY is not configured. Using deterministic fallback for offer ${offerId}.`,
-      );
-      return this.fallback(candidateName, roleTitle);
-    }
-
-    const candidateModels = [
-      'gemini-flash-lite-latest',
-      this.config.get<string>('GEMINI_MODEL'),
-      'gemini-flash-latest',
-    ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
-    const { GoogleGenAI } = require('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: trimmedKey });
-
     const compensationSummary = offer.compensation
       ? `${offer.compensation.currency} ${Number(offer.compensation.fixedAnnual).toLocaleString('en-IN')} fixed annual${
           Number(offer.compensation.variableAnnual || 0) > 0
@@ -201,52 +158,26 @@ Output ONLY valid JSON with this exact structure:
 }
 `;
 
-    for (const model of candidateModels.slice(0, 2)) {
-      const startedAtMs = Date.now();
-      try {
-        const response = await this.generateWithTimeout(
-          ai,
-          {
-            model,
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            config: { responseMimeType: 'application/json', temperature: 0.5 },
-          },
-          8500,
-        );
-
-        await this.aiCost?.logGeminiCall({
-          orgId: offer.orgId,
+    try {
+      const { text } = await generateWithFailover(
+        {
           agentName: 'offers.draft_body',
-          modelUsed: model,
-          startedAtMs,
-          response,
-        });
-
-        const rawResponse = response?.text || '{}';
-        const cleanJson = rawResponse
-          .replace(/```json/gi, '')
-          .replace(/```/g, '')
-          .trim();
-
-        const data = JSON.parse(cleanJson);
-        if (typeof data?.body === 'string' && data.body.trim().length > 0) {
-          return { body: stripTrailingOfferSignOff(data.body) };
-        }
-      } catch (err: any) {
-        await this.aiCost?.logGeminiCall({
           orgId: offer.orgId,
-          agentName: 'offers.draft_body',
-          modelUsed: model,
-          startedAtMs,
-          error: err,
-        });
-        this.logger.warn(
-          `Offer AI generation on ${model} failed: ${err?.message || err}`,
-        );
-      }
+          prompt,
+          output: 'object',
+          accept: ({ body }) => typeof body === 'string' && body.trim() !== '',
+          temperature: 0.5,
+          models: ['fast', 'override', 'heavy'],
+          timeoutMs: 8_500,
+          deadlineMs: 20_000,
+        },
+        { config: this.config, aiCost: this.aiCost },
+      );
+      return { body: stripTrailingOfferSignOff(JSON.parse(text).body) };
+    } catch (err: any) {
+      this.logger.warn(`Offer AI generation failed: ${err?.message || err}`);
+      return this.fallback(candidateName, roleTitle, companyName);
     }
-
-    return this.fallback(candidateName, roleTitle, companyName);
   }
 
   fallback(name: string, role: string, companyName?: string): OfferBodyDraft {

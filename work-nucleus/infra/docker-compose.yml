@@ -65,6 +65,7 @@ services:
       GROQ_MODEL: ${GROQ_MODEL:-}
       GROQ_TPM_LIMIT: ${GROQ_TPM_LIMIT:-}
       AI_PROVIDER_ORDER: ${AI_PROVIDER_ORDER:-}
+      RESUME_SCORING_NIGHTLY_CAP: ${RESUME_SCORING_NIGHTLY_CAP:-}
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: minioadmin
       S3_SECRET_KEY: minioadmin

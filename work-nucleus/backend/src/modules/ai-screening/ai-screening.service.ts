@@ -585,7 +585,10 @@ export class AiScreeningService {
     };
   }
 
-  private async suggestRoleSkills(prompt: string): Promise<{ suggestedSkills: string[] }> {
+  private async suggestRoleSkills(
+    prompt: string,
+    orgId?: string,
+  ): Promise<{ suggestedSkills: string[] }> {
     const readLine = (label: string) => {
       const m = prompt.match(new RegExp(`^${label}:\\s*(.+)$`, 'mi'));
       return m ? m[1].trim() : '';
@@ -616,6 +619,7 @@ export class AiScreeningService {
       `Title: ${title}\nDepartment: ${department}\nJD:\n${jdNotes.slice(0, Math.min(15_000, maxJdChars))}`;
     const parsed = await this.askAi({
       agentName: 'ai_screening.suggest_skills',
+      orgId,
       systemInstruction: systemPrompt,
       prompt: buildPrompt(15_000),
       output: 'object',
@@ -631,6 +635,7 @@ export class AiScreeningService {
 
   private async draftInlineJobDescription(
     prompt: string,
+    orgId?: string,
   ): Promise<{ title: string; description: string; suggestedSkills?: string[] }> {
     this.logger.log(
       `Drafting inline JD from ${prompt.length} characters. Key present: ${this.hasApiKey}`,
@@ -667,6 +672,7 @@ export class AiScreeningService {
 
     const parsed = await this.askAi({
       agentName: 'ai_screening.draft_inline_jd',
+      orgId,
       systemInstruction: systemPrompt,
       prompt,
       output: 'object',
@@ -690,12 +696,12 @@ export class AiScreeningService {
   }
 
   // ── 2. Generate Mandate from Prompt ──────────────────────────
-  async generateMandate(prompt: string): Promise<any> {
+  async generateMandate(prompt: string, orgId?: string): Promise<any> {
     if (prompt.startsWith('[QUESTEDGE_SKILL_SUGGESTIONS_REQUEST]')) {
-      return this.suggestRoleSkills(prompt);
+      return this.suggestRoleSkills(prompt, orgId);
     }
     if (prompt.startsWith('[QUESTEDGE_INLINE_JD_REQUEST]')) {
-      return this.draftInlineJobDescription(prompt);
+      return this.draftInlineJobDescription(prompt, orgId);
     }
 
     this.logger.log(
@@ -749,6 +755,7 @@ export class AiScreeningService {
 
     const parsed = await this.askAi({
       agentName: 'ai_screening.generate_mandate',
+      orgId,
       systemInstruction: systemPrompt,
       prompt,
       output: 'object',
@@ -785,7 +792,7 @@ export class AiScreeningService {
   }
 
   // ── 3. Parse Resume to Profile ────────────────────────────────
-  async parseResumeToProfile(resumeText: string): Promise<any> {
+  async parseResumeToProfile(resumeText: string, orgId?: string): Promise<any> {
     const systemPrompt = `
       You are an expert technical recruiter and resume parser.
       You will receive raw text extracted from a candidate's PDF resume.
@@ -815,6 +822,7 @@ export class AiScreeningService {
     const parsed = this.hasApiKey
       ? await this.askAi({
           agentName: 'ai_screening.parse_resume',
+          orgId,
           systemInstruction: systemPrompt,
           prompt: resumeText,
           output: 'object',
@@ -1272,7 +1280,10 @@ export class AiScreeningService {
   }
 
   // ── 3B. Parse & Evaluate Talent Scout Resume ──────────────────
-  async analyzeRecruiterResume(resumeText: string): Promise<{
+  async analyzeRecruiterResume(
+    resumeText: string,
+    orgId?: string,
+  ): Promise<{
     parsedProfile: any;
     scoutEvaluation: {
       readinessScore: number;
@@ -1361,6 +1372,7 @@ export class AiScreeningService {
     if (this.hasApiKey && cleanText.length >= 20) {
       const parsed = await this.askAi({
         agentName: 'ai_screening.analyze_recruiter_resume',
+        orgId,
         systemInstruction: systemPrompt,
         prompt: wrapResume(safeText.length),
         output: 'object',
@@ -1568,6 +1580,7 @@ export class AiScreeningService {
     questionType?: string;
     pointsPerQuestion?: number;
     context?: string;
+    orgId?: string;
   }): Promise<
     Array<{
       text: string;
@@ -1643,6 +1656,7 @@ Return ONLY a valid JSON array of question objects with this exact structure:
     const questions: any[] | null = this.hasApiKey
       ? await this.askAi({
           agentName: 'ai_screening.assessment_questions',
+          orgId: params.orgId,
           systemInstruction: systemPrompt,
           prompt: userPrompt,
           output: 'array',

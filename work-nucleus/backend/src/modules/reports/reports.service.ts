@@ -7,16 +7,16 @@ import {
   UpdateReportDefinitionDto,
 } from './dto/report.dto';
 import { listAvailableFields, ReportRunner, ReportPlan } from './report-runner';
-import { GoogleGenAI } from '@google/genai';
 import { AiCostService } from '../ai-cost/ai-cost.service';
+import {
+  generateWithFailover,
+  MAX_SOURCE_CHARS,
+} from '../../common/ai/llm-transport.util';
 
 @Injectable()
 export class ReportsService {
   private readonly logger = new Logger(ReportsService.name);
   private readonly runner: ReportRunner;
-  private readonly ai: GoogleGenAI;
-  private readonly model: string;
-  private readonly hasApiKey: boolean;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -24,16 +24,6 @@ export class ReportsService {
     @Optional() private readonly aiCost?: AiCostService,
   ) {
     this.runner = new ReportRunner(prisma);
-
-    const rawKey = this.config.get<string>('GEMINI_API_KEY');
-    const trimmedKey = rawKey ? rawKey.trim() : null;
-    this.hasApiKey = !!trimmedKey;
-    this.model =
-      this.config.get<string>('GEMINI_MODEL') || 'gemini-flash-latest';
-
-    this.ai = new GoogleGenAI({
-      apiKey: trimmedKey || 'dummy-key',
-    });
   }
 
   async create(orgId: string, userId: string, dto: CreateReportDefinitionDto) {
@@ -128,12 +118,7 @@ export class ReportsService {
   }
 
   async naturalLanguageDraft(prompt: string, orgId?: string) {
-    if (!this.hasApiKey) {
-      this.logger.warn('GEMINI_API_KEY not set. Using fallback plan.');
-      return this.fallbackPlan(prompt);
-    }
-
-    const startedAtMs = Date.now();
+    const question = prompt.slice(0, MAX_SOURCE_CHARS);
     try {
       const systemPrompt = `
         You are an expert HR data analyst assistant. 
@@ -153,42 +138,29 @@ export class ReportsService {
         }
       `;
 
-      const response = await this.ai.models.generateContent({
-        model: this.model,
-        contents: prompt,
-        config: {
+      const { text } = await generateWithFailover(
+        {
+          agentName: 'reports.nl_draft',
+          orgId,
           systemInstruction: systemPrompt,
-          responseMimeType: 'application/json',
+          prompt: question,
+          output: 'object',
+          accept: (plan) =>
+            Object.values(ReportSource).includes(plan.dataSource),
+          models: ['override', 'heavy'],
+          timeoutMs: 12_000,
+          // The frontend's proxy gives up after 30s.
+          deadlineMs: 24_000,
+          groq: {
+            prompt: (maxChars) => question.slice(0, maxChars),
+            maxOutputTokens: 1_000,
+          },
         },
-      });
-
-      await this.aiCost?.logGeminiCall({
-        orgId,
-        agentName: 'reports.nl_draft',
-        modelUsed: this.model,
-        startedAtMs,
-        response,
-      });
-
-      const content = response.text;
-      if (content) {
-        const cleaned = content
-          .replace(/```json/gi, '')
-          .replace(/```/g, '')
-          .trim();
-        const parsed = JSON.parse(cleaned);
-        return this.sanitizeDraftPlan(parsed, prompt);
-      }
-      throw new Error('AI returned an empty response.');
-    } catch (err) {
-      await this.aiCost?.logGeminiCall({
-        orgId,
-        agentName: 'reports.nl_draft',
-        modelUsed: this.model,
-        startedAtMs,
-        error: err,
-      });
-      this.logger.warn(`NL→Report fallback (${err})`);
+        { config: this.config, aiCost: this.aiCost },
+      );
+      return this.sanitizeDraftPlan(JSON.parse(text), prompt);
+    } catch (err: any) {
+      this.logger.warn(`NL→Report fallback (${err?.message || err})`);
       return this.fallbackPlan(prompt);
     }
   }

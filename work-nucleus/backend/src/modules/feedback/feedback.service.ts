@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  Logger,
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -10,9 +11,32 @@ import { ConfigService } from '@nestjs/config';
 import { CreateOrUpdateFeedbackDto } from './dto/create-feedback.dto';
 import { Role, Prisma } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
+import {
+  generateWithFailover,
+  LlmRequest,
+  MAX_SOURCE_CHARS,
+} from '../../common/ai/llm-transport.util';
+import { isStrictFiniteNumber } from '../ai-matching/ai-matching.helpers';
+
+/** The most each text can keep for all of them to fit in maxTotal. Short texts leave room for long ones. */
+function maxCharsPerText(
+  texts: (string | null | undefined)[],
+  maxTotal: number,
+): number {
+  const lengths = texts.map((text) => text?.length ?? 0).sort((a, b) => a - b);
+  let left = maxTotal;
+  for (const [index, length] of lengths.entries()) {
+    const share = Math.floor(left / (lengths.length - index));
+    if (length > share) return share;
+    left -= length;
+  }
+  return maxTotal;
+}
 
 @Injectable()
 export class FeedbackService {
+  private readonly logger = new Logger(FeedbackService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
@@ -279,32 +303,10 @@ export class FeedbackService {
     const defaultRecommendation =
       avgRating >= 3.5 ? 'hire' : avgRating >= 2.5 ? 'conditional_hire' : 'no_hire';
 
-    const payload = {
-      applicationContext: {
-        candidateName: application.candidate.name,
-        role: application.hiringPlan.designation,
-        department: application.hiringPlan.department,
-        planTitle: application.hiringPlan.title,
-      },
-      feedbacks: feedbacks.map((fb) => ({
-        interviewer: fb.interviewer.name,
-        stage: fb.stage.name,
-        stageType: fb.stage.stageType,
-        overallRating: fb.overallRating,
-        recommendation: fb.recommendation,
-        strengths: fb.strengths,
-        concerns: fb.concerns,
-        qualitativeNotes: fb.qualitativeNotes,
-        skillRatings: fb.skillRatings.map((sr) => ({
-          skillName: sr.skill.name,
-          category: sr.skill.category,
-          rating: sr.rating,
-          notes: sr.notes,
-        })),
-      })),
-    };
-
-    const prompt = `Summarize this interview feedback into a structured JSON candidate scorecard matching these exact keys:
+    const buildPrompt = (
+      maxNoteChars: number,
+      nameInterviewers = false,
+    ) => `Summarize this interview feedback into a structured JSON candidate scorecard matching these exact keys:
 {
   "overallAssessment": "2-3 concise sentences evaluating the candidate overall",
   "recommendation": "hire" | "conditional_hire" | "no_hire",
@@ -314,13 +316,20 @@ export class FeedbackService {
   "riskFactors": ["string"],
   "skillAnalysis": [{ "skillName": "string", "category": "string", "averageRating": 4, "assessment": "string" }]
 }
-Context: ${JSON.stringify(payload)}`;
+Context: ${JSON.stringify(this.buildAiContext(application, feedbacks, maxNoteChars, nameInterviewers))}`;
 
-    const aiSummary = await this.callGeminiJson<Record<string, any>>({
+    const aiSummary = await this.askAi({
       orgId: resolvedOrgId,
       agentName: 'feedback.summarize',
-      prompt,
-      temperature: 0.2,
+      prompt: buildPrompt(MAX_SOURCE_CHARS, true),
+      accept: (answer) =>
+        [answer.overallAssessment, answer.summary].some(
+          (text) => typeof text === 'string' && text.trim() !== '',
+        ),
+      groq: {
+        prompt: (maxChars) => buildPrompt(maxChars),
+        maxOutputTokens: 2_000,
+      },
     });
 
     const summary = {
@@ -430,39 +439,28 @@ Context: ${JSON.stringify(payload)}`;
       communication: 15,
     };
 
-    const payload = {
-      applicationContext: {
-        candidateName: application.candidate.name,
-        role: application.hiringPlan.designation,
-        department: application.hiringPlan.department,
-        planTitle: application.hiringPlan.title,
-      },
-      feedbacks: feedbacks.map((fb) => ({
-        interviewer: fb.interviewer.name,
-        stage: fb.stage.name,
-        stageType: fb.stage.stageType,
-        overallRating: fb.overallRating,
-        recommendation: fb.recommendation,
-        strengths: fb.strengths,
-        concerns: fb.concerns,
-        qualitativeNotes: fb.qualitativeNotes,
-        skillRatings: fb.skillRatings.map((sr) => ({
-          skillName: sr.skill.name,
-          category: sr.skill.category,
-          rating: sr.rating,
-          notes: sr.notes,
-        })),
-      })),
-      scoringWeights,
-    };
+    const buildPrompt = (maxNoteChars: number, nameInterviewers = false) =>
+      `Calculate a final objective score (0-100) for this candidate based on the feedback and scoring weights. Return JSON with: "score" (number 0-100), "confidence" ("HIGH"|"MEDIUM"|"LOW"), "reasoning" (string), "breakdown" (array of { "category", "score" (1-5), "weight" (number), "weightedScore" (number) }), and "keyFactors" (array of concise factor strings). Context: ${JSON.stringify(
+        {
+          ...this.buildAiContext(
+            application,
+            feedbacks,
+            maxNoteChars,
+            nameInterviewers,
+          ),
+          scoringWeights,
+        },
+      )}`;
 
-    const prompt = `Calculate a final objective score (0-100) for this candidate based on the feedback and scoring weights. Return JSON with: "score" (number 0-100), "confidence" ("HIGH"|"MEDIUM"|"LOW"), "reasoning" (string), "breakdown" (array of { "category", "score" (1-5), "weight" (number), "weightedScore" (number) }), and "keyFactors" (array of concise factor strings). Context: ${JSON.stringify(payload)}`;
-
-    const aiScore = await this.callGeminiJson<Record<string, any>>({
+    const aiScore = await this.askAi({
       orgId: resolvedOrgId,
       agentName: 'feedback.score',
-      prompt,
-      temperature: 0.2,
+      prompt: buildPrompt(MAX_SOURCE_CHARS, true),
+      accept: (answer) => isStrictFiniteNumber(answer.score),
+      groq: {
+        prompt: (maxChars) => buildPrompt(maxChars),
+        maxOutputTokens: 1_500,
+      },
     });
 
     const rawScore = Number(aiScore?.score);
@@ -504,78 +502,74 @@ Context: ${JSON.stringify(payload)}`;
     return scoreResult;
   }
 
-  private async callGeminiJson<T = Record<string, any>>(params: {
-    orgId?: string;
-    agentName: string;
-    prompt: string;
-    temperature?: number;
-  }): Promise<T | null> {
-    const rawKey = this.config.get<string>('GEMINI_API_KEY');
-    const trimmedKey = rawKey ? rawKey.trim() : null;
-    if (!trimmedKey) return null;
+  /** Notes are shortened evenly to fit; every interviewer's ratings and recommendation stay in. */
+  private buildAiContext(
+    application: any,
+    feedbacks: any[],
+    maxNoteChars: number,
+    nameInterviewers: boolean,
+  ) {
+    const notes = feedbacks.flatMap((fb) => [
+      fb.strengths,
+      fb.concerns,
+      fb.qualitativeNotes,
+      ...fb.skillRatings.map((sr: any) => sr.notes),
+    ]);
+    const maxChars = maxCharsPerText(
+      notes,
+      Math.min(MAX_SOURCE_CHARS, maxNoteChars),
+    );
+    return {
+      applicationContext: {
+        candidateName: application.candidate.name,
+        role: application.hiringPlan.designation,
+        department: application.hiringPlan.department,
+        planTitle: application.hiringPlan.title,
+      },
+      feedbacks: feedbacks.map((fb) => ({
+        ...(nameInterviewers && { interviewer: fb.interviewer.name }),
+        stage: fb.stage.name,
+        stageType: fb.stage.stageType,
+        overallRating: fb.overallRating,
+        recommendation: fb.recommendation,
+        strengths: fb.strengths?.slice(0, maxChars),
+        concerns: fb.concerns?.slice(0, maxChars),
+        qualitativeNotes: fb.qualitativeNotes?.slice(0, maxChars),
+        skillRatings: fb.skillRatings.map((sr: any) => ({
+          skillName: sr.skill.name,
+          category: sr.skill.category,
+          rating: sr.rating,
+          notes: sr.notes?.slice(0, maxChars),
+        })),
+      })),
+    };
+  }
 
-    const candidateModels = [
-      'gemini-flash-lite-latest',
-      this.config.get<string>('GEMINI_MODEL'),
-      'gemini-3.1-flash-lite',
-      'gemini-flash-latest',
-    ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
-
-    const { GoogleGenAI } = require('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: trimmedKey });
-
-    for (const model of candidateModels.slice(0, 2)) {
-      const startedAtMs = Date.now();
-      try {
-        let timer: NodeJS.Timeout | undefined;
-        const response: any = await Promise.race([
-          ai.models.generateContent({
-            model,
-            contents: [{ role: 'user', parts: [{ text: params.prompt }] }],
-            config: {
-              responseMimeType: 'application/json',
-              temperature: params.temperature ?? 0.2,
-            },
-          }),
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(
-              () => reject(new Error(`Gemini timeout on ${model} after 12s`)),
-              12_000,
-            );
-          }),
-        ]).finally(() => {
-          if (timer) clearTimeout(timer);
-        });
-
-        await this.aiCost?.logGeminiCall({
-          orgId: params.orgId,
-          agentName: params.agentName,
-          modelUsed: model,
-          startedAtMs,
-          response,
-        });
-
-        const parsed = JSON.parse(
-          (response.text || '{}')
-            .replace(/```json/gi, '')
-            .replace(/```/g, '')
-            .trim(),
-        );
-        if (parsed && typeof parsed === 'object') {
-          return parsed as T;
-        }
-      } catch (err) {
-        await this.aiCost?.logGeminiCall({
-          orgId: params.orgId,
-          agentName: params.agentName,
-          modelUsed: model,
-          startedAtMs,
-          error: err,
-        });
-      }
+  /** Returns null when no provider gave a usable answer; callers then work from the ratings. */
+  private async askAi(
+    request: Pick<
+      LlmRequest,
+      'orgId' | 'agentName' | 'prompt' | 'accept' | 'groq'
+    >,
+  ): Promise<Record<string, any> | null> {
+    try {
+      const { text } = await generateWithFailover(
+        {
+          ...request,
+          output: 'object',
+          temperature: 0.2,
+          models: ['fast', 'override'],
+          timeoutMs: 12_000,
+          // The frontend's proxy gives up after 30s.
+          deadlineMs: 24_000,
+        },
+        { config: this.config, aiCost: this.aiCost },
+      );
+      return JSON.parse(text);
+    } catch (err: any) {
+      this.logger.warn(err?.message || String(err));
+      return null;
     }
-
-    return null;
   }
 
   async getFeedbackById(feedbackId: string) {
