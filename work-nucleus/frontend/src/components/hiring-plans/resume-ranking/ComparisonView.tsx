@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { X, Trophy, AlertTriangle, TrendingUp, Crown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { formatCandidateName } from "./RankedCandidateCard";
 
 interface ComparisonCandidate {
   candidateId: string;
@@ -45,12 +47,12 @@ const DIMENSION_LABELS: Record<string, string> = {
 };
 
 const VERDICT_COLORS: Record<string, string> = {
-  EXCELLENT_FIT: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40",
+  EXCELLENT_FIT: "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40",
   STRONG_FIT: "text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40",
   GOOD_FIT: "text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40",
-  MODERATE_FIT: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40",
-  PARTIAL_FIT: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40",
-  WEAK_FIT: "text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40",
+  MODERATE_FIT: "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40",
+  PARTIAL_FIT: "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40",
+  WEAK_FIT: "text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/40",
 };
 
 const CANDIDATE_COLORS = [
@@ -193,53 +195,68 @@ export default function ComparisonView({
   const dimensions = Object.keys(DIMENSION_LABELS);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
-      <div className="relative w-full max-w-6xl max-h-[90vh] overflow-auto rounded-xl bg-white dark:bg-slate-900 shadow-2xl">
+    // m-0: a parent's space-y-* margin would leave a strip of the page uncovered.
+    <div className="fixed inset-0 z-50 m-0 flex items-center justify-center bg-slate-900/50 p-4 print:hidden">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Side-by-side comparison"
+        className="relative w-full max-w-6xl max-h-[90vh] overflow-auto rounded-xl bg-white dark:bg-slate-900 shadow-2xl"
+      >
         {/* Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white dark:bg-slate-900 px-6 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white dark:bg-slate-900 px-5 sm:px-6 py-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Side-by-Side Comparison
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Select 2-4 candidates to compare
+            <p className="text-[13px] text-slate-500 dark:text-slate-400">
+              {comparisonData
+                ? `${comparisonData.candidates.length} candidates across 8 dimensions`
+                : "Select 2-4 candidates to compare"}
             </p>
           </div>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300"
+            aria-label="Close comparison"
           >
-            <X className="h-5 w-5" />
-          </button>
+            <X className="h-5 w-5" aria-hidden="true" />
+          </Button>
         </div>
 
         {/* Candidate Selector */}
         {!comparisonData && (
-          <div className="p-6">
-            <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          <div className="p-5 sm:p-6">
+            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {rankings.map((r: any, idx: number) => {
                 const cid = String(r.candidateId || r.id || `cand-${r.rank || idx}`);
                 const isSelected = selectedIds.includes(cid);
                 return (
                   <button
                     key={cid}
+                    type="button"
+                    aria-pressed={isSelected}
                     onClick={() => toggleCandidate(cid)}
-                    className={`flex items-center gap-2 rounded-lg border-2 p-3 text-left transition-all ${
+                    className={`flex items-center gap-2.5 rounded-lg border p-3 text-left transition-colors ${
                       isSelected
-                        ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                        ? "border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600 dark:bg-emerald-950/40"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                     }`}
                   >
                     <div
-                      className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white ${
-                        isSelected ? "bg-emerald-700" : "bg-slate-300"
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                        isSelected
+                          ? "bg-emerald-700 text-white"
+                          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                       }`}
                     >
                       #{r.rank}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                        {r.candidateName}
+                        {formatCandidateName(r.candidateName)}
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         Score: {Number(r.totalScore).toFixed(0)}/100
@@ -251,15 +268,16 @@ export default function ComparisonView({
             </div>
 
             <div className="flex items-center gap-3">
-              <button
+              <Button
+                type="button"
                 onClick={() => runComparison()}
                 disabled={selectedIds.length < 2 || loading}
-                className="rounded-lg bg-emerald-700 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-800 disabled:bg-slate-300"
+                className="px-5"
               >
                 {loading ? "Comparing..." : `Compare ${selectedIds.length} Candidates`}
-              </button>
+              </Button>
               {selectedIds.length < 2 && (
-                <span className="text-sm text-slate-500 dark:text-slate-400">
+                <span className="text-[13px] text-slate-500 dark:text-slate-400">
                   Select at least 2 candidates
                 </span>
               )}
@@ -275,10 +293,11 @@ export default function ComparisonView({
 
         {/* Comparison Results */}
         {comparisonData && (
-          <div className="p-6">
+          <div className="p-5 sm:p-6">
             <button
+              type="button"
               onClick={() => setComparisonData(null)}
-              className="mb-4 text-sm text-emerald-700 dark:text-emerald-400 hover:underline"
+              className="mb-4 text-[13px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
             >
               ← Select different candidates
             </button>
@@ -288,7 +307,7 @@ export default function ComparisonView({
               <table className="w-full border-collapse">
                 <thead>
                   <tr>
-                    <th className="w-40 p-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">
+                    <th className="w-40 p-3 text-left text-[13px] font-medium text-slate-500 dark:text-slate-400">
                       Dimension
                     </th>
                     {comparisonData.candidates.map(
@@ -301,13 +320,13 @@ export default function ComparisonView({
                             <div
                               className={`h-3 w-3 rounded-full ${CANDIDATE_COLORS[i]}`}
                             />
-                            <span className="truncate max-w-[120px]">
-                              {c.candidateName}
+                            <span className="text-slate-900 dark:text-slate-100">
+                              {formatCandidateName(c.candidateName)}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-xs font-medium ${VERDICT_COLORS[c.verdict] || "text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50"}`}
+                              className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium capitalize ${VERDICT_COLORS[c.verdict] || "text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50"}`}
                             >
-                              {c.verdict.replace("_", " ")}
+                              {c.verdict.replace(/_/g, " ").toLowerCase()}
                             </span>
                           </div>
                         </th>
@@ -324,9 +343,6 @@ export default function ComparisonView({
                       <tr key={dim} className="border-t">
                         <td className="p-3 text-sm font-medium text-slate-700 dark:text-slate-300">
                           {DIMENSION_LABELS[dim]}
-                          {leader && (
-                            <span className="ml-1 text-xs text-emerald-600 dark:text-emerald-400"><Crown className="inline h-3.5 w-3.5" /></span>
-                          )}
                         </td>
                         {comparisonData.candidates.map(
                           (c: ComparisonCandidate, i: number) => {
@@ -335,7 +351,14 @@ export default function ComparisonView({
                             );
                             const score = dimScore?.score ?? 0;
                             const maxScore = dimScore?.maxScore ?? 10;
-                            const isLeader = leader?.leader === c.candidateName;
+                            // A tie has no leader, whoever the data happens to list first.
+                            const isLeader =
+                              leader?.leader === c.candidateName &&
+                              comparisonData.candidates.every(
+                                (other) =>
+                                  other === c ||
+                                  (other.scores.find((s) => s.dimension === dim)?.score ?? 0) < score
+                              );
 
                             const commentLower = (dimScore?.comment || "").toLowerCase().trim();
                             const isExplicitConflict =
@@ -370,14 +393,17 @@ export default function ComparisonView({
                               <td key={c.candidateId} className="p-3">
                                 <div className="flex flex-col items-center gap-1">
                                   <span
-                                    className={`text-sm font-semibold ${
+                                    className={`inline-flex items-center gap-1 text-sm tabular-nums ${
                                       isLeader
-                                        ? "text-emerald-600 dark:text-emerald-400"
+                                        ? "font-semibold text-emerald-700 dark:text-emerald-400"
                                         : isUnspecified
-                                        ? "text-slate-400 dark:text-slate-500 font-normal"
-                                        : "text-slate-700 dark:text-slate-300"
+                                        ? "text-slate-500 dark:text-slate-400"
+                                        : "font-semibold text-slate-700 dark:text-slate-300"
                                     }`}
                                   >
+                                    {isLeader && (
+                                      <Crown className="h-3.5 w-3.5" aria-label="Highest score" />
+                                    )}
                                     {isUnspecified ? "N/A" : `${score}/${maxScore}`}
                                   </span>
                                   <div className="h-2 w-full max-w-[100px] rounded-full bg-slate-100 dark:bg-slate-800">
@@ -389,7 +415,7 @@ export default function ComparisonView({
                                     />
                                   </div>
                                   {displayComment && (
-                                    <span className="text-xs text-slate-400 dark:text-slate-500 text-center line-clamp-1">
+                                    <span className="text-xs text-slate-500 dark:text-slate-400 text-center line-clamp-2">
                                       {displayComment}
                                     </span>
                                   )}
@@ -432,24 +458,24 @@ export default function ComparisonView({
                       <div
                         className={`h-3 w-3 rounded-full ${CANDIDATE_COLORS[i]}`}
                       />
-                      <h4 className="font-semibold text-slate-900 dark:text-slate-100">
-                        {c.candidateName}
+                      <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {formatCandidateName(c.candidateName)}
                       </h4>
-                      <span className="ml-auto text-sm text-slate-500 dark:text-slate-400">
+                      <span className="ml-auto text-[13px] text-slate-500 dark:text-slate-400">
                         Rank #{c.rank}
                       </span>
                     </div>
 
                     {c.strengths.length > 0 && (
                       <div className="mb-2">
-                        <p className="mb-1 flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                          <TrendingUp className="h-3 w-3" /> Strengths
+                        <p className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
+                          <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" /> Strengths
                         </p>
                         <ul className="space-y-0.5">
                           {c.strengths.slice(0, 3).map((s, j) => (
                             <li
                               key={j}
-                              className="text-xs text-slate-600 dark:text-slate-400"
+                              className="text-[13px] text-slate-600 dark:text-slate-400"
                             >
                               • {s}
                             </li>
@@ -460,14 +486,14 @@ export default function ComparisonView({
 
                     {c.gaps.length > 0 && (
                       <div className="mb-2">
-                        <p className="mb-1 flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400">
-                          <AlertTriangle className="h-3 w-3" /> Gaps
+                        <p className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-amber-700 dark:text-amber-400">
+                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> Gaps
                         </p>
                         <ul className="space-y-0.5">
                           {c.gaps.slice(0, 3).map((g, j) => (
                             <li
                               key={j}
-                              className="text-xs text-slate-600 dark:text-slate-400"
+                              className="text-[13px] text-slate-600 dark:text-slate-400"
                             >
                               • {g}
                             </li>
@@ -477,7 +503,7 @@ export default function ComparisonView({
                     )}
 
                     {c.recommendation && (
-                      <p className="mt-2 rounded bg-slate-50 dark:bg-slate-800/50 p-2 text-xs text-slate-600 dark:text-slate-400 italic">
+                      <p className="mt-3 rounded-md bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-[13px] text-slate-700 dark:text-slate-300">
                         {c.recommendation}
                       </p>
                     )}

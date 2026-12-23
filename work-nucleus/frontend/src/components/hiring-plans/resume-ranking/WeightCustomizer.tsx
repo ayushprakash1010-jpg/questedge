@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 
 interface ScoringWeights {
   skillsMatch: number;
@@ -91,6 +91,7 @@ interface WeightCustomizerProps {
 
 export default function WeightCustomizer({ weights, onChange }: WeightCustomizerProps) {
   const [hoveredKey, setHoveredKey] = useState<keyof ScoringWeights | null>(null);
+  const idPrefix = useId();
 
   const total = Object.values(weights).reduce((s, v) => s + v, 0);
   const isValid = total === 100;
@@ -128,49 +129,55 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
   const activeHoveredSlice = hoveredKey ? slices.find((s) => s.key === hoveredKey) : null;
 
   return (
-    <div className="space-y-3.5">
+    // Sized by its container, not the screen: it sits in columns of very different widths.
+    <div className="@container space-y-3">
       {/* Header with Total status and Reset */}
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-            Weight Distribution
-          </span>
+      <div className="flex items-start justify-between gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Weight distribution
+          </h4>
           <span
-            className={`text-xs px-2.5 py-0.5 rounded-full font-bold font-mono transition-colors ${
+            className={`text-xs px-2 py-0.5 rounded-full font-semibold tabular-nums transition-colors ${
               isValid
                 ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60"
-                : "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/60"
+                : "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900/60"
             }`}
           >
             {total}% allocated
           </span>
           {!isValid && (
-            <span className="text-xs text-red-500 font-medium">Must equal 100%</span>
+            <span className="text-[13px] text-red-700 dark:text-red-400 font-medium">
+              Must equal 100%
+            </span>
           )}
+          <p className="basis-full text-[13px] text-slate-500 dark:text-slate-400">
+            Adjust sliders to reallocate criteria weights (0% excludes from score)
+          </p>
         </div>
         <button
           type="button"
           onClick={handleReset}
-          className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 font-semibold hover:underline cursor-pointer"
+          className="shrink-0 text-[13px] text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 font-medium hover:underline cursor-pointer"
         >
           Reset defaults
         </button>
       </div>
 
       {/* Main Container: Donut Wheel on Left + Sliders on Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center bg-slate-50/70 dark:bg-slate-800/50 p-4.5 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-        {/* Left: Donut Wheel (4 cols on lg, centered) */}
-        <div className="lg:col-span-4 flex flex-col items-center justify-center relative py-2">
-          <div className="relative w-48 h-48 flex items-center justify-center">
+      <div className="grid grid-cols-1 @xl:grid-cols-[10rem_minmax(0,1fr)] gap-5 items-center bg-slate-50/70 dark:bg-slate-800/50 p-4 rounded-lg border border-slate-200 dark:border-slate-800">
+        {/* Left: Donut Wheel */}
+        <div className="flex items-center justify-center">
+          <div className="relative w-40 h-40 flex items-center justify-center">
             {/* Hover Tooltip Pill pointing to active slice */}
             {activeHoveredSlice && (
-              <div className="absolute -top-3 z-20 px-2.5 py-1 rounded-md bg-slate-900 text-white text-[11px] font-semibold shadow-md flex items-center gap-1.5 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute -top-3 z-10 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-slate-700 text-white text-xs font-medium shadow-md flex items-center gap-1.5 animate-in fade-in zoom-in-95 duration-150">
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: activeHoveredSlice.color }}
                 />
-                <span className="truncate max-w-[110px]">{activeHoveredSlice.label}</span>
-                <span className="font-mono text-emerald-300 font-bold">
+                <span className="whitespace-nowrap">{activeHoveredSlice.label}</span>
+                <span className="tabular-nums text-emerald-300 font-semibold">
                   {activeHoveredSlice.value}%
                 </span>
               </div>
@@ -178,7 +185,8 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
 
             <svg
               viewBox="0 0 200 200"
-              className="w-full h-full transform -rotate-90 filter drop-shadow-xs"
+              className="w-full h-full transform -rotate-90"
+              aria-hidden="true"
             >
               {slices.map((slice) => {
                 if (slice.sweepAngle <= 0.1) return null;
@@ -209,7 +217,7 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
             {/* Center Donut Info */}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-2">
               <span
-                className={`text-2xl font-black font-mono leading-none tracking-tight transition-colors ${
+                className={`text-xl font-bold tabular-nums leading-none tracking-tight transition-colors ${
                   activeHoveredSlice
                     ? "text-slate-900 dark:text-slate-100"
                     : isValid
@@ -220,26 +228,20 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
                 {hoveredKey ? `${weights[hoveredKey]}%` : `${total}%`}
               </span>
               <span
-                className={`text-[10px] font-bold mt-1 uppercase tracking-wider transition-colors max-w-[85px] truncate ${
-                  activeHoveredSlice
-                    ? "text-emerald-700 dark:text-emerald-400"
-                    : isValid
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-red-500"
+                className={`text-xs mt-1 leading-tight transition-colors max-w-[72px] ${
+                  isValid || activeHoveredSlice
+                    ? "text-slate-600 dark:text-slate-300"
+                    : "text-red-700 dark:text-red-400"
                 }`}
               >
                 {hoveredKey ? DIMENSION_LABELS[hoveredKey] : "Allocated"}
               </span>
             </div>
           </div>
-
-          <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center mt-2.5">
-            Adjust sliders to reallocate criteria weights (0% excludes from score)
-          </p>
         </div>
 
-        {/* Right: Sliders (8 cols on lg, 2 cols clean card layout) */}
-        <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {/* Right: Sliders */}
+        <div className="grid grid-cols-1 @md:grid-cols-2 gap-2.5">
           {keys.map((key) => {
             const isHovered = hoveredKey === key;
             const colorMeta = DIMENSION_COLORS[key];
@@ -249,30 +251,31 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
                 key={key}
                 onMouseEnter={() => setHoveredKey(key)}
                 onMouseLeave={() => setHoveredKey(null)}
-                className={`p-2.5 rounded-xl border transition-all ${
+                className={`px-2.5 py-2 rounded-lg border bg-white dark:bg-slate-900 transition-colors ${
                   isHovered
-                    ? "bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-800 shadow-sm ring-2 ring-emerald-50"
-                    : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 shadow-2xs"
+                    ? "border-emerald-400 dark:border-emerald-700"
+                    : "border-slate-200 dark:border-slate-800"
                 }`}
               >
                 {/* Row 1: Label + Percentage */}
-                <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center justify-between gap-1.5 mb-1.5 text-[13px]">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className={`w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs ${colorMeta.dot}`}
+                      className={`w-2 h-2 rounded-full shrink-0 ${colorMeta.dot}`}
                       style={{ backgroundColor: colorMeta.fill }}
                     />
-                    <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate cursor-pointer">
+                    <label
+                      htmlFor={`${idPrefix}-${key}`}
+                      className="font-medium text-slate-800 dark:text-slate-200 truncate cursor-pointer"
+                    >
                       {DIMENSION_LABELS[key]}
                     </label>
                   </div>
                   <span
-                    className={`text-xs font-mono font-bold px-2 py-0.5 rounded-md shrink-0 transition-colors ${
-                      isHovered
-                        ? "bg-emerald-700 text-white"
-                        : weights[key] > 0
-                        ? "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-800"
-                        : "bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500"
+                    className={`font-semibold tabular-nums shrink-0 ${
+                      weights[key] > 0
+                        ? "text-slate-900 dark:text-slate-100"
+                        : "text-slate-500 dark:text-slate-400"
                     }`}
                   >
                     {weights[key]}%
@@ -282,10 +285,12 @@ export default function WeightCustomizer({ weights, onChange }: WeightCustomizer
                 {/* Row 2: Full Width Range Slider */}
                 <div className="relative flex items-center pt-0.5">
                   <input
+                    id={`${idPrefix}-${key}`}
                     type="range"
                     min={0}
                     max={50}
                     value={weights[key]}
+                    aria-valuetext={`${weights[key]}%`}
                     onChange={(e) =>
                       handleChange(key, parseInt(e.target.value, 10))
                     }
