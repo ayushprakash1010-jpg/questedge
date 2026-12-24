@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ApplicationStatus, HiringPlanStatus } from '@prisma/client';
+import { ApplicationStatus, HiringPlanStatus, Prisma } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 import { generateWithFailover } from '../../common/ai/llm-transport.util';
@@ -79,6 +79,57 @@ function restoreInterviewerNames(answer: string, names: string[]): string {
   });
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Days from applying or being referred to being hired. A same-day hire counts as one day. */
+function daysToHire(startedAt: Date, hiredOn: Date): number {
+  return Math.max(
+    1,
+    Math.ceil((hiredOn.getTime() - startedAt.getTime()) / DAY_MS),
+  );
+}
+
+/** Rounded average, or 0 when there are no hires. */
+export function averageDays(days: number[]): number {
+  return days.length > 0
+    ? Math.round(days.reduce((sum, d) => sum + d, 0) / days.length)
+    : 0;
+}
+
+interface HiredReferral {
+  id: string;
+  createdAt: Date;
+  reward: { eligibleAt: Date | null; hiredAt: Date | null } | null;
+}
+
+/**
+ * Adds the hire date and the days it took to each hired referral. The Company and Talent Scouts
+ * dashboards share this, so their time-to-hire numbers agree.
+ *
+ * The date is the first one recorded on the reward or the linked application, because the
+ * referral's updatedAt moves with every later edit. Hires with no recorded date are left out.
+ */
+export function dateReferredHires<T extends HiredReferral>(
+  referrals: T[],
+  applications: { referralId: string | null; completedAt: Date | null }[],
+): (T & { hiredOn: Date; days: number })[] {
+  return referrals.flatMap((referral) => {
+    const dates = [
+      referral.reward?.eligibleAt,
+      referral.reward?.hiredAt,
+      ...applications
+        .filter((app) => app.referralId === referral.id)
+        .map((app) => app.completedAt),
+    ].filter((date) => date != null);
+    if (dates.length === 0) return [];
+
+    const hiredOn = new Date(Math.min(...dates.map((date) => date.getTime())));
+    return [
+      { ...referral, hiredOn, days: daysToHire(referral.createdAt, hiredOn) },
+    ];
+  });
+}
+
 @Injectable()
 export class AnalyticsService {
   private readonly logger = new Logger(AnalyticsService.name);
@@ -122,6 +173,7 @@ export class AnalyticsService {
         avgTimeToHire: 0,
         trend: [],
         activeMandates: 0,
+        publishedMandates: 0,
         pendingReferrals: 0,
         rewardCommitments: 0,
         rewardBreakdown: {
@@ -288,57 +340,14 @@ export class AnalyticsService {
         const selectedCount = planSelected + mandateDirectSelected + referralSelected;
         const rejectedCount = planRejected + mandateDirectRejected + referralRejected;
 
-        // Avg time-to-hire across selected/hired candidates (excluding rejected apps)
-        const [selectedApps, selectedReferrals] = await Promise.all([
-          this.prisma.candidateApplication.findMany({
-            where: {
-              ...(includeHiringPlans ? { hiringPlan: { orgId } } : mandateAppScope),
-              status: ApplicationStatus.SELECTED,
-              completedAt: { not: null },
-            },
-            select: { appliedAt: true, completedAt: true },
-          }),
-          this.prisma.referral.findMany({
-            where: {
-              mandate: { orgId },
-              status: { in: ['SELECTED', 'HIRED'] },
-            },
-            select: { createdAt: true, updatedAt: true },
-          }),
-        ]);
-
-        const hireDurationsDays = [
-          ...selectedApps.map((a) =>
-            Math.max(
-              1,
-              Math.ceil(
-                (new Date(a.completedAt!).getTime() -
-                  new Date(a.appliedAt).getTime()) /
-                  (1000 * 60 * 60 * 24),
-              ),
-            ),
-          ),
-          ...selectedReferrals.map((r) =>
-            Math.max(
-              1,
-              Math.ceil(
-                (new Date(r.updatedAt).getTime() - new Date(r.createdAt).getTime()) /
-                  (1000 * 60 * 60 * 24),
-              ),
-            ),
-          ),
-        ];
-
-        const avgTimeToHire =
-          hireDurationsDays.length > 0
-            ? Math.round(
-                hireDurationsDays.reduce((sum, d) => sum + d, 0) /
-                  hireDurationsDays.length,
-              )
-            : 0;
+        // Avg time-to-hire across everyone selected or hired
+        const hires = await this.getHires(orgId, includeHiringPlans);
+        const avgTimeToHire = averageDays(hires.map((hire) => hire.days));
 
       // 6-month trend (plans created per month)
       const sixMonthsAgo = new Date();
+      // Day 1 first: on the 29th-31st, setMonth would skip past shorter months
+      sixMonthsAgo.setDate(1);
       sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
       const recentPlans = await this.prisma.hiringPlan.findMany({
@@ -349,6 +358,7 @@ export class AnalyticsService {
       const trend: { month: string; count: number }[] = [];
       for (let i = 5; i >= 0; i--) {
         const d = new Date();
+        d.setDate(1);
         d.setMonth(d.getMonth() - i);
         const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         const count = recentPlans.filter((p) => {
@@ -361,35 +371,67 @@ export class AnalyticsService {
         trend.push({ month: monthKey, count });
       }
 
+      // People waiting for a first review: referred candidates who gave consent, and direct
+      // applicants still in a screening stage or not yet placed in one. Filled and closed
+      // mandates can't reopen, so nobody left on them needs a review
+      const reviewableMandate: Prisma.MandateWhereInput = {
+        orgId,
+        status: { notIn: ['FILLED', 'CLOSED'] },
+      };
+      const reviewableReferrals: Prisma.ReferralWhereInput = {
+        mandate: reviewableMandate,
+        status: { in: ['CANDIDATE_ACCEPTED', 'ACTIVATED', 'UNDER_REVIEW'] },
+      };
+      const unreviewedApplicants: Prisma.CandidateApplicationWhereInput = {
+        mandate: reviewableMandate,
+        referralId: null, // referred candidates are counted by their referral
+        status: ApplicationStatus.ACTIVE,
+        OR: [
+          { currentStageId: null },
+          { currentStage: { stageType: 'SCREENING' } },
+        ],
+      };
+
       // Marketplace KPIs
       const [
-        pendingReferrals,
+        publishedMandates,
+        reviewableReferralCount,
+        unreviewedApplicantCount,
         rewardCommitmentsAgg,
-        recentPendingReferrals,
+        referralsToReview,
+        applicantsToReview,
         recentActivityRaw,
         rewardBreakdownRaw,
       ] = await Promise.all([
-        this.prisma.referral.count({
-          where: {
-            mandate: { orgId },
-            status: { in: ['CANDIDATE_ACCEPTED', 'ACTIVATED', 'UNDER_REVIEW'] },
-          },
+        this.prisma.mandate.count({
+          where: { orgId, status: { not: 'DRAFT' } },
         }),
+        this.prisma.referral.count({ where: reviewableReferrals }),
+        this.prisma.candidateApplication.count({ where: unreviewedApplicants }),
         this.prisma.rewardTracking.aggregate({
           where: { orgId, status: 'POTENTIAL' },
           _sum: { rewardAmount: true },
         }),
         this.prisma.referral.findMany({
-          where: {
-            mandate: { orgId },
-            status: { in: ['CANDIDATE_ACCEPTED', 'ACTIVATED', 'UNDER_REVIEW'] },
-          },
+          where: reviewableReferrals,
           orderBy: { updatedAt: 'desc' },
           take: 5,
           include: {
             candidateProfile: {
               select: { name: true, currentDesignation: true },
             },
+            mandate: { select: { title: true } },
+          },
+        }),
+        this.prisma.candidateApplication.findMany({
+          where: unreviewedApplicants,
+          orderBy: { stageEnteredAt: 'desc' },
+          take: 5,
+          select: {
+            id: true,
+            mandateId: true,
+            stageEnteredAt: true,
+            candidate: { select: { name: true, currentRole: true } },
             mandate: { select: { title: true } },
           },
         }),
@@ -410,6 +452,23 @@ export class AnalyticsService {
           _count: { id: true },
         }),
       ]);
+
+      // Direct applicants join the same review list, with the fields the dashboard shows
+      const recentPendingReferrals = [
+        ...referralsToReview,
+        ...applicantsToReview.map((app) => ({
+          id: app.id,
+          mandateId: app.mandateId,
+          updatedAt: app.stageEnteredAt,
+          candidateProfile: {
+            name: app.candidate.name,
+            currentDesignation: app.candidate.currentRole,
+          },
+          mandate: app.mandate,
+        })),
+      ]
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+        .slice(0, 5);
 
       const rewardBreakdown: Record<string, { count: number; total: number }> = {
         POTENTIAL: { count: 0, total: 0 },
@@ -447,7 +506,10 @@ export class AnalyticsService {
         avgTimeToHire,
         trend,
         activeMandates,
-        pendingReferrals,
+        // Lets the "Create mandate" step stay done after the last active mandate closes
+        publishedMandates,
+        // Includes direct applicants. The name is kept for the dashboard and the sidebar badge
+        pendingReferrals: reviewableReferralCount + unreviewedApplicantCount,
         rewardCommitments:
           rewardCommitmentsAgg._sum.rewardAmount?.toNumber() || 0,
         rewardBreakdown,
@@ -736,6 +798,77 @@ export class AnalyticsService {
     }, opts.fresh === true);
   }
 
+  /** Everyone the company has hired, each counted once, with how long the hire took. */
+  private async getHires(orgId: string, includeHiringPlans: boolean) {
+    const [apps, referrals] = await Promise.all([
+      this.prisma.candidateApplication.findMany({
+        where: {
+          ...(includeHiringPlans
+            ? { hiringPlan: { orgId } }
+            : {
+                OR: [
+                  { mandate: { orgId } },
+                  {
+                    hiringPlan: {
+                      orgId,
+                      notes: { startsWith: '[MANDATE_PIPELINE:' },
+                    },
+                  },
+                ],
+              }),
+          status: ApplicationStatus.SELECTED,
+          completedAt: { not: null },
+        },
+        select: {
+          referralId: true,
+          appliedAt: true,
+          completedAt: true,
+          hiringPlan: {
+            select: {
+              designation: true,
+              department: true,
+              quarter: true,
+              year: true,
+            },
+          },
+        },
+      }),
+      this.prisma.referral.findMany({
+        where: {
+          mandate: { orgId },
+          status: { in: ['SELECTED', 'HIRED'] },
+        },
+        select: {
+          id: true,
+          createdAt: true,
+          mandate: { select: { title: true, department: true } },
+          reward: { select: { eligibleAt: true, hiredAt: true } },
+        },
+      }),
+    ]);
+
+    // A referred hire usually has an application too. It helps date the hire, but the person
+    // is only counted through the referral.
+    const hiredReferralIds = new Set(referrals.map((ref) => ref.id));
+    const directHires = apps
+      .filter((app) => !app.referralId || !hiredReferralIds.has(app.referralId))
+      .map((app) => ({
+        role: app.hiringPlan.designation,
+        department: app.hiringPlan.department,
+        quarter: `Q${app.hiringPlan.quarter} ${app.hiringPlan.year}`,
+        hiredOn: app.completedAt!,
+        days: daysToHire(app.appliedAt, app.completedAt!),
+      }));
+    const referredHires = dateReferredHires(referrals, apps).map((ref) => ({
+      role: ref.mandate.title,
+      department: ref.mandate.department || 'General',
+      quarter: `Q${Math.floor(ref.hiredOn.getMonth() / 3) + 1} ${ref.hiredOn.getFullYear()}`,
+      hiredOn: ref.hiredOn,
+      days: ref.days,
+    }));
+    return [...directHires, ...referredHires];
+  }
+
   async getTimeToHire(
     orgId: string,
     groupBy: 'role' | 'department' | 'quarter' = 'department',
@@ -748,86 +881,17 @@ export class AnalyticsService {
     return this.cached(
       `tth:${orgId}:${groupBy}:${includeHiringPlans ? 'all' : 'mandates'}`,
       async () => {
-        const [apps, hiredRefs] = await Promise.all([
-          this.prisma.candidateApplication.findMany({
-            where: {
-              ...(includeHiringPlans
-                ? { hiringPlan: { orgId } }
-                : {
-                    OR: [
-                      { mandate: { orgId } },
-                      {
-                        hiringPlan: {
-                          orgId,
-                          notes: { startsWith: '[MANDATE_PIPELINE:' },
-                        },
-                      },
-                    ],
-                  }),
-              status: ApplicationStatus.SELECTED,
-              completedAt: { not: null },
-            },
-          include: {
-            hiringPlan: {
-              select: {
-                designation: true,
-                department: true,
-                quarter: true,
-                year: true,
-              },
-            },
-          },
-        }),
-        this.prisma.referral.findMany({
-          where: {
-            mandate: { orgId },
-            status: { in: ['SELECTED', 'HIRED'] },
-          },
-          include: {
-            mandate: {
-              select: {
-                title: true,
-                department: true,
-                createdAt: true,
-              },
-            },
-          },
-        }),
-      ]);
+        const hires = await this.getHires(orgId, includeHiringPlans);
 
       const groups: Record<string, number[]> = {};
-      for (const a of apps) {
-        const days = Math.ceil(
-          (new Date(a.completedAt!).getTime() -
-            new Date(a.appliedAt).getTime()) /
-            (1000 * 60 * 60 * 24),
-        );
+      for (const hire of hires) {
         let key: string;
-        if (groupBy === 'role') key = a.hiringPlan.designation;
-        else if (groupBy === 'quarter')
-          key = `Q${a.hiringPlan.quarter} ${a.hiringPlan.year}`;
-        else key = a.hiringPlan.department;
+        if (groupBy === 'role') key = hire.role;
+        else if (groupBy === 'quarter') key = hire.quarter;
+        else key = hire.department;
 
         if (!groups[key]) groups[key] = [];
-        groups[key].push(days);
-      }
-
-      for (const ref of hiredRefs) {
-        const days = Math.max(
-          1,
-          Math.ceil(
-            (ref.updatedAt.getTime() - ref.createdAt.getTime()) /
-              (1000 * 60 * 60 * 24),
-          ),
-        );
-        let key: string;
-        if (groupBy === 'role') key = ref.mandate.title;
-        else if (groupBy === 'quarter')
-          key = `Q${Math.floor(ref.updatedAt.getMonth() / 3) + 1} ${ref.updatedAt.getFullYear()}`;
-        else key = ref.mandate.department || 'General';
-
-        if (!groups[key]) groups[key] = [];
-        groups[key].push(days);
+        groups[key].push(hire.days);
       }
 
       const result = Object.entries(groups).map(([key, days]) => {
@@ -835,66 +899,28 @@ export class AnalyticsService {
         return {
           group: key,
           count: days.length,
-          avg: Math.round(days.reduce((s, d) => s + d, 0) / days.length),
+          avg: averageDays(days),
           median: sorted[Math.floor(sorted.length / 2)],
           min: sorted[0],
           max: sorted[sorted.length - 1],
         };
       });
 
-      // 12-month trend
-      const twelveMonthsAgo = new Date();
-      twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
-
+      // 12-month trend. 0 means nobody was hired that month: a real average is at least 1
       const trend: { month: string; avgDays: number }[] = [];
       for (let i = 11; i >= 0; i--) {
         const d = new Date();
+        // Day 1 first: on the 29th-31st, setMonth would skip past shorter months
+        d.setDate(1);
         d.setMonth(d.getMonth() - i);
-        const monthApps = apps.filter((a) => {
-          const cd = new Date(a.completedAt!);
-          return (
-            cd.getFullYear() === d.getFullYear() &&
-            cd.getMonth() === d.getMonth()
-          );
-        });
-        const monthRefs = hiredRefs.filter((r) => {
-          const ud = new Date(r.updatedAt);
-          return (
-            ud.getFullYear() === d.getFullYear() &&
-            ud.getMonth() === d.getMonth()
-          );
-        });
-        const allCompletedCount = monthApps.length + monthRefs.length;
-        const totalCompletedDays =
-          monthApps.reduce(
-            (s, a) =>
-              s +
-              Math.ceil(
-                (new Date(a.completedAt!).getTime() -
-                  new Date(a.appliedAt).getTime()) /
-                  (1000 * 60 * 60 * 24),
-              ),
-            0,
-          ) +
-          monthRefs.reduce(
-            (s, r) =>
-              s +
-              Math.max(
-                1,
-                Math.ceil(
-                  (r.updatedAt.getTime() - r.createdAt.getTime()) /
-                    (1000 * 60 * 60 * 24),
-                ),
-              ),
-            0,
-          );
-        const avg =
-          allCompletedCount > 0
-            ? Math.round(totalCompletedDays / allCompletedCount)
-            : 0;
+        const monthHires = hires.filter(
+          (hire) =>
+            hire.hiredOn.getFullYear() === d.getFullYear() &&
+            hire.hiredOn.getMonth() === d.getMonth(),
+        );
         trend.push({
           month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
-          avgDays: avg,
+          avgDays: averageDays(monthHires.map((hire) => hire.days)),
         });
       }
 

@@ -16,6 +16,7 @@ import {
 import { Prisma, RecruiterProfile } from '@prisma/client';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
+import { averageDays, dateReferredHires } from '../analytics/analytics.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
@@ -403,9 +404,19 @@ export class RecruiterService {
     const profile = await this.findById(recruiterId);
     recruiterId = profile.id;
 
+    // Start of the 6-month chart. Day 1 first: on the 29th-31st, setMonth would skip past
+    // shorter months
     const sixMonthsAgo = new Date();
+    sixMonthsAgo.setDate(1);
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
-    sixMonthsAgo.setDate(1); // Start of the 6th month ago
+    sixMonthsAgo.setHours(0, 0, 0, 0);
+
+    // Joined mandates that are still open. Paused, filled and closed ones aren't active
+    const activeParticipation: Prisma.MandateParticipationWhereInput = {
+      recruiterId,
+      status: 'ACTIVE',
+      mandate: { status: 'ACTIVE' },
+    };
 
     const [
       activeMandates,
@@ -416,9 +427,7 @@ export class RecruiterService {
       historicalReferrals,
     ] = await Promise.all([
       // Count active mandates recruiter is working on
-      this.prisma.mandateParticipation.count({
-        where: { recruiterId, status: 'ACTIVE' },
-      }),
+      this.prisma.mandateParticipation.count({ where: activeParticipation }),
 
       // Referral counts grouped by status
       this.prisma.referral.groupBy({
@@ -448,7 +457,7 @@ export class RecruiterService {
 
       // Top 5 mandates by referral count
       this.prisma.mandateParticipation.findMany({
-        where: { recruiterId, status: 'ACTIVE' },
+        where: activeParticipation,
         take: 5,
         include: {
           mandate: {
@@ -534,24 +543,26 @@ export class RecruiterService {
         recruiterId,
         status: { in: ['SELECTED', 'HIRED'] },
       },
-      select: { createdAt: true, updatedAt: true },
+      select: {
+        id: true,
+        createdAt: true,
+        reward: { select: { eligibleAt: true, hiredAt: true } },
+      },
     });
-    let avgTimeToHire = 0;
-    if (hiredRefs.length > 0) {
-      const totalDays = hiredRefs.reduce(
-        (s, r) =>
-          s +
-          Math.max(
-            1,
-            Math.ceil(
-              (r.updatedAt.getTime() - r.createdAt.getTime()) /
-                (1000 * 60 * 60 * 24),
-            ),
-          ),
-        0,
-      );
-      avgTimeToHire = Math.round(totalDays / hiredRefs.length);
-    }
+    const hiredApps =
+      hiredRefs.length > 0
+        ? await this.prisma.candidateApplication.findMany({
+            where: {
+              referralId: { in: hiredRefs.map((ref) => ref.id) },
+              status: 'SELECTED',
+              completedAt: { not: null },
+            },
+            select: { referralId: true, completedAt: true },
+          })
+        : [];
+    const avgTimeToHire = averageDays(
+      dateReferredHires(hiredRefs, hiredApps).map((hire) => hire.days),
+    );
 
     // Build monthly chart data
     const monthNames = [
@@ -573,6 +584,7 @@ export class RecruiterService {
     // Initialize last 6 months with 0
     for (let i = 5; i >= 0; i--) {
       const d = new Date();
+      d.setDate(1);
       d.setMonth(d.getMonth() - i);
       const key = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
       monthlyDataMap.set(key, 0);

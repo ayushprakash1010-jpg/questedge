@@ -480,5 +480,145 @@ describe('RecruiterService', () => {
       expect(svc.consumePendingResumeEval('auth0|riya')).toBeUndefined();
     });
   });
+
+  describe('getDashboard', () => {
+    const noon = (date: string) => new Date(`${date}T12:00:00Z`);
+
+    /** The dashboard of a scout with this history. */
+    const dashboard = ({
+      participations = [],
+      hires = [],
+      applications = [],
+      referredOn = [],
+    }: Record<string, any[]>) => {
+      const joined = ({ where }: any) =>
+        participations.filter(
+          ({ status, mandate }) =>
+            status === where.status &&
+            (!where.mandate || mandate.status === where.mandate.status),
+        );
+      prisma.recruiterProfile.findUnique.mockResolvedValue({ id: 'scout-1' });
+      prisma.mandateParticipation = {
+        count: jest.fn(async (query) => joined(query).length),
+        findMany: jest.fn(async (query) => joined(query)),
+      };
+      prisma.referral = {
+        groupBy: jest
+          .fn()
+          .mockResolvedValue([
+            { status: 'HIRED', _count: { status: hires.length } },
+          ]),
+        findMany: jest.fn(async ({ where }) => {
+          if (where.status) return hires;
+          return referredOn
+            .filter((date) => date >= (where.createdAt?.gte ?? 0))
+            .map((createdAt) => ({ createdAt }));
+        }),
+      };
+      prisma.rewardTracking = { groupBy: jest.fn().mockResolvedValue([]) };
+      prisma.candidateApplication = {
+        findMany: jest.fn(async ({ where }) =>
+          applications.filter(({ referralId }) =>
+            where.referralId.in.includes(referralId),
+          ),
+        ),
+      };
+      return service.getDashboard('auth0|scout-1');
+    };
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('counts and lists only joined mandates that are still active', async () => {
+      const participation = (status: string, mandateStatus: string) => ({
+        status,
+        mandate: { id: `${status}-${mandateStatus}`, status: mandateStatus },
+      });
+      const { stats, topMandates } = await dashboard({
+        participations: [
+          participation('ACTIVE', 'ACTIVE'),
+          participation('ACTIVE', 'PAUSED'),
+          participation('ACTIVE', 'FILLED'),
+          participation('ACTIVE', 'CLOSED'),
+          participation('LEFT', 'ACTIVE'),
+        ],
+      });
+
+      expect(stats.activeMandates).toBe(1);
+      expect(topMandates.map(({ id }) => id)).toEqual(['ACTIVE-ACTIVE']);
+    });
+
+    it('dates hires like the Company dashboard does, ignoring later edits', async () => {
+      const { timeToHire } = await dashboard({
+        hires: [
+          // 20 days, the same hire as in the Company dashboard's tests
+          {
+            id: 'ref-1',
+            createdAt: noon('2026-09-01'),
+            reward: {
+              eligibleAt: noon('2026-09-21'),
+              hiredAt: noon('2026-11-10'),
+            },
+            updatedAt: noon('2026-12-20'),
+          },
+          // 10 days, dated by the application
+          {
+            id: 'ref-2',
+            createdAt: noon('2026-12-01'),
+            reward: null,
+            updatedAt: noon('2026-12-23'),
+          },
+          // No recorded date, so it isn't in the average
+          {
+            id: 'ref-3',
+            createdAt: noon('2026-06-01'),
+            reward: null,
+            updatedAt: noon('2026-12-23'),
+          },
+        ],
+        applications: [
+          { referralId: 'ref-1', completedAt: noon('2026-11-10') },
+          { referralId: 'ref-2', completedAt: noon('2026-12-11') },
+        ],
+      });
+
+      expect(timeToHire).toEqual({ avgDays: 15, hiredCount: 3 });
+    });
+
+    it('shows no average before the first hire', async () => {
+      const { timeToHire } = await dashboard({});
+
+      expect(timeToHire).toEqual({ avgDays: 0, hiredCount: 0 });
+    });
+
+    it.each(['2026-12-29', '2026-12-30', '2026-12-31'])(
+      'charts each of the last six months on %s',
+      async (today) => {
+        jest.useFakeTimers({ now: noon(today) });
+        const { monthlyReferrals } = await dashboard({
+          referredOn: [noon('2026-06-30'), noon('2026-11-15')],
+        });
+
+        expect(monthlyReferrals).toEqual([
+          { name: 'Jul 2026', count: 0 },
+          { name: 'Aug 2026', count: 0 },
+          { name: 'Sep 2026', count: 0 },
+          { name: 'Oct 2026', count: 0 },
+          { name: 'Nov 2026', count: 1 },
+          { name: 'Dec 2026', count: 0 },
+        ]);
+      },
+    );
+
+    it('charts the whole first month, even when it is a short one', async () => {
+      jest.useFakeTimers({ now: noon('2026-07-31') });
+      const { monthlyReferrals } = await dashboard({
+        referredOn: [new Date(2026, 1, 1)], // the first minute of February
+      });
+
+      expect(monthlyReferrals[0]).toEqual({ name: 'Feb 2026', count: 1 });
+    });
+  });
 });
 
