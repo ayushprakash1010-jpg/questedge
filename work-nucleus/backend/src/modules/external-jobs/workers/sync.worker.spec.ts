@@ -51,4 +51,20 @@ describe('ExternalJobsSyncWorker', () => {
       expect(call[2]).toEqual({ pollingIntervalSeconds: 60 });
     }
   });
+
+  it('cleans up closed jobs every night, even when the expiry check fails', async () => {
+    const aggregation = {
+      markExpiredJobs: jest.fn().mockRejectedValue(new Error('timeout')),
+      purgeClosedJobs: jest.fn().mockResolvedValue(4),
+    };
+    const worker = new ExternalJobsSyncWorker(
+      {} as any,
+      aggregation as any,
+      {} as any,
+      { get: jest.fn() } as any,
+      {} as any,
+    );
+    await expect(worker.handleExpiryCheck()).resolves.toBeUndefined();
+    expect(aggregation.purgeClosedJobs).toHaveBeenCalledTimes(1);
+  });
 });

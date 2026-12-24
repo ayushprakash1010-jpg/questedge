@@ -1,6 +1,7 @@
 import {
   canonicalizeCityNames,
   findCountry,
+  findStatedLimit,
   jobsWithinReach,
   namesAPlace,
   resolveJobPlace,
@@ -155,5 +156,30 @@ describe('job-location.util', () => {
   it('canonicalizeCityNames() replaces old city names inside longer text', () => {
     expect(canonicalizeCityNames('Bangalore / Gurgaon')).toBe('Bengaluru / Gurugram');
     expect(canonicalizeCityNames('Delhi, India')).toBe('Delhi, India');
+  });
+
+  describe('findStatedLimit()', () => {
+    it.each([
+      // LaBottega USA on Remote OK, filed there without any location.
+      ['DO NOT APPLY IF YOU ARE NOT CURRENTLY LIVING IN THE UNITED STATES OF AMERICA. La Bottega USA is looking for a representative', 'US'],
+      ['Please do not apply unless you are based in Canada.', 'CA'],
+      // Lemon.io on Remotive, filed there under "APAC".
+      ['We work with developers based in 75+ eligible countries across Europe, Latin America and the Caribbean, the U.S. and Canada, selected countries in Asia and the Middle East (Japan, Singapore, South Korea, the Philippines, Indonesia), Oceania (Australia, New Zealand).', 'ZZ'],
+    ])('reads the limit in "%s"', (text, country) => {
+      expect(findStatedLimit(text)).toBe(country);
+    });
+
+    it.each([
+      ['Please do not apply if you do not have Partner experience. We are based in the United States.'],
+      ['Do not apply if you are based in the United States.'],
+      ['Do not apply unless you are living in India or the United States.'],
+      ['Eligible countries: Japan, Singapore, India, Australia, Canada, Germany and France.'],
+      ['Eligible countries: any country, for example Japan, Canada, Germany, France, Spain, Italy.'],
+      ['Our offices are in the United States, Canada, Japan, Germany and France.'],
+      [''],
+      [undefined],
+    ])('sees no limit in "%s"', (text) => {
+      expect(findStatedLimit(text)).toBeUndefined();
+    });
   });
 });

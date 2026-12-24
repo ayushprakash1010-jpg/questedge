@@ -440,7 +440,7 @@ export default function UnifiedProfilePage() {
                   className="w-full text-xs"
                   onClick={() => router.push("/candidate/external-jobs?tab=recommended")}
                 >
-                  For You AI Matches
+                  Jobs Matched for You
                 </Button>
               </div>
             </CardContent>

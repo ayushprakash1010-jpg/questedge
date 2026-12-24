@@ -6,6 +6,7 @@ import {
   RawExternalJob,
   SourceFetchResult,
 } from './connector.interface';
+import { describeFetchError, isRefused } from './fetch-error.util';
 
 /**
  * JSearch (via RapidAPI) connector.
@@ -20,7 +21,9 @@ export class JSearchConnector implements IJobSourceConnector {
   readonly sourceType = 'aggregator' as const;
 
   private readonly BASE_URL =
-    'https://jsearch.p.rapidapi.com/search';
+    'https://jsearch.p.rapidapi.com/search-v2';
+  /** The provider advises up to 60 seconds. */
+  private readonly TIMEOUT_MS = 60000;
   private readonly apiKey: string;
 
   constructor(private readonly config: ConfigService) {
@@ -56,18 +59,18 @@ export class JSearchConnector implements IJobSourceConnector {
         const { data } = await axios.get(this.BASE_URL, {
           params: {
             query,
-            page: '1',
             num_pages: '1',
+            country: 'in',
             date_posted: 'week',
           },
           headers: {
             'X-RapidAPI-Key': this.apiKey,
             'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
           },
-          timeout: 15000,
+          timeout: this.TIMEOUT_MS,
         });
 
-        const jobs = data?.data || [];
+        const jobs = this.readJobs(data);
         for (const job of jobs) {
           const mapped = this.mapJob(job);
           if (!seenIds.has(mapped.sourceId)) {
@@ -79,7 +82,7 @@ export class JSearchConnector implements IJobSourceConnector {
         // Rate limiting
         await new Promise((r) => setTimeout(r, 1000));
       } catch (err: any) {
-        const msg = `JSearch (${query}): ${err.message}`;
+        const msg = `JSearch (${query}): ${describeFetchError(err)}`;
         this.logger.warn(msg);
         errors.push(msg);
         // If 429 rate-limited, stop all further queries
@@ -87,6 +90,7 @@ export class JSearchConnector implements IJobSourceConnector {
           errors.push('JSearch: Rate limit reached, stopping further queries');
           break;
         }
+        if (isRefused(err)) break;
       }
     }
 
@@ -101,21 +105,28 @@ export class JSearchConnector implements IJobSourceConnector {
       const { data } = await axios.get(this.BASE_URL, {
         params: {
           query: `${slug} India`,
-          page: '1',
           num_pages: '1',
+          country: 'in',
         },
         headers: {
           'X-RapidAPI-Key': this.apiKey,
           'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
         },
-        timeout: 15000,
+        timeout: this.TIMEOUT_MS,
       });
 
-      return (data?.data || []).map((j: any) => this.mapJob(j));
+      return this.readJobs(data).map((j) => this.mapJob(j));
     } catch (err: any) {
       this.logger.warn(`JSearch company search (${slug}): ${err.message}`);
       return [];
     }
+  }
+
+  /** `/search-v2` answers with `data: { jobs, cursor }`; the older `/search` had the list in `data`. */
+  private readJobs(body: any): any[] {
+    const jobs = Array.isArray(body?.data) ? body.data : body?.data?.jobs;
+    if (!Array.isArray(jobs)) throw new Error('Unexpected response format');
+    return jobs;
   }
 
   private mapJob(job: any): RawExternalJob {

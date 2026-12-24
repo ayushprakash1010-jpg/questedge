@@ -28,3 +28,44 @@ describe('PlatformExternalJobsController.toggleActive()', () => {
     expect(job).toMatchObject({ isActive: true, applyType: 'redirect' });
   });
 });
+
+describe('PlatformExternalJobsController lists', () => {
+  const boards = [{ id: 'b1', sourceName: 'greenhouse', companySlug: 'acme', errorMessage: 'HTTP 404' }];
+  const prisma = {
+    externalJob: {
+      count: jest.fn().mockResolvedValue(0),
+      groupBy: jest.fn().mockResolvedValue([]),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    jobSourceConfig: {
+      count: jest.fn().mockResolvedValue(140),
+      findMany: jest.fn().mockResolvedValue(boards),
+    },
+  };
+  const controller = new PlatformExternalJobsController(
+    prisma as any,
+    {} as any,
+    { getCircuitBreakerStatus: () => ({}) } as any,
+    { getManualSyncStatus: () => ({ status: 'idle' }) } as any,
+  );
+
+  it('returns the saved problems of the boards that are switched on', async () => {
+    const stats = await controller.getStats();
+    expect(stats.boardErrors).toEqual({ total: 140, boards });
+    const where = { isActive: true, errorMessage: { not: null } };
+    expect(prisma.jobSourceConfig.count).toHaveBeenCalledWith({ where });
+    expect(prisma.jobSourceConfig.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where, take: 100 }),
+    );
+  });
+
+  it.each([
+    [undefined, undefined, 0, 20],
+    ['3', '20', 40, 20],
+    ['0', '999999', 0, 100],
+    ['x', '-5', 0, 1],
+  ])('page %s with %s jobs skips %i and takes %i', async (page, limit, skip, take) => {
+    await controller.listJobs(page, limit);
+    expect(prisma.externalJob.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ skip, take }));
+  });
+});

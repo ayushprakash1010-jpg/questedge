@@ -9,7 +9,16 @@ import {
 import {
   OPEN_TO_INDIA_FILTER,
   canonicalizeCityNames,
+  jobsWithinReach,
 } from './services/job-location.util';
+import {
+  SearchTerm,
+  hasSkill,
+  matchesWholeWords,
+  readSearch,
+  searchTermClauses,
+  textHasTerm,
+} from './services/job-search.util';
 import { SearchExternalJobsDto } from './dto/search-external-jobs.dto';
 import { Prisma } from '@prisma/client';
 
@@ -115,44 +124,42 @@ export class ExternalJobsService {
       .trim();
   }
 
+  /** The same key means the same job, posted for several places. Empty when there is nothing to compare. */
+  private duplicateKey(
+    job: { companyName?: string | null; title?: string | null } | null | undefined,
+  ): string {
+    const company = (job?.companyName || '').toLowerCase().trim();
+    const title = this.normalizeJobTitleForDedup(job?.title);
+    return company || title ? `${company}|${title}` : '';
+  }
+
   private dedupeJobsByCompanyAndTitle<T>(
     items: T[],
     getJob: (item: T) => { companyName?: string | null; title?: string | null } | null | undefined,
   ): T[] {
     const seenKeys = new Set<string>();
     return items.filter((item) => {
-      const job = getJob(item);
-      const company = (job?.companyName || '').toLowerCase().trim();
-      const title = this.normalizeJobTitleForDedup(job?.title);
-      if (!company && !title) return true;
-      const key = `${company}|${title}`;
+      const key = this.duplicateKey(getJob(item));
+      if (!key) return true;
       if (seenKeys.has(key)) return false;
       seenKeys.add(key);
       return true;
     });
   }
 
-  private buildSearchTermClauses(
-    term: string,
-  ): Prisma.ExternalJobWhereInput[] {
-    const clean = term.trim();
-    const lower = clean.toLowerCase();
-    const titleCase = lower
-      .split(/\s+/)
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' ');
-    const skillVariants = Array.from(new Set([clean, lower, titleCase]));
-
-    return [
-      { title: { contains: clean, mode: 'insensitive' } },
-      { companyName: { contains: clean, mode: 'insensitive' } },
-      { descriptionSnippet: { contains: clean, mode: 'insensitive' } },
-      { department: { contains: clean, mode: 'insensitive' } },
-      { descriptionPlain: { contains: clean, mode: 'insensitive' } },
-      ...skillVariants.map((variant) => ({
-        extractedSkills: { array_contains: [variant] } as any,
-      })),
-    ];
+  /** Drops a job abroad when the same job is also open to people in India. */
+  private preferPostingsForIndia<
+    T extends {
+      companyName?: string | null;
+      title?: string | null;
+      country?: string | null;
+      city?: string | null;
+      location?: string | null;
+    },
+  >(jobs: T[]): T[] {
+    const openToIndia = new Set(jobsWithinReach(jobs, []));
+    const keys = new Set([...openToIndia].map((job) => this.duplicateKey(job)).filter(Boolean));
+    return jobs.filter((job) => openToIndia.has(job) || !keys.has(this.duplicateKey(job)));
   }
 
   private readonly inFlightRecomputes = new Map<string, Promise<boolean>>();
@@ -213,31 +220,23 @@ export class ExternalJobsService {
   private computeSearchRelevanceRank(
     job: any,
     searchQuery: string,
+    terms: SearchTerm[],
     matchScore: number | null,
     prioritizeMatchScore: boolean,
   ): number {
-    if (prioritizeMatchScore && !searchQuery.trim()) {
+    if (prioritizeMatchScore && terms.length === 0) {
       return matchScore ?? 0;
     }
 
     const q = searchQuery.trim().toLowerCase();
-    const title = (job.title || '').toLowerCase();
-    const dept = (job.department || '').toLowerCase();
-    const skills = Array.isArray(job.extractedSkills)
-      ? job.extractedSkills.map((s: any) => String(s).toLowerCase())
-      : [];
-
     let relevance = 0;
-    if (q) {
-      if (title.includes(q)) relevance += 45;
-      const terms = q.split(/\s+/).filter(Boolean).slice(0, 4);
-      for (const term of terms) {
-        if (title.includes(term)) relevance += 18;
-        if (skills.some((s: string) => s === term || s.includes(term))) {
-          relevance += 14;
-        }
-        if (dept.includes(term)) relevance += 8;
-      }
+    if (terms.length === 1 ? textHasTerm(job.title, terms[0]) : q && (job.title || '').toLowerCase().includes(q)) {
+      relevance += 45;
+    }
+    for (const term of terms) {
+      if (textHasTerm(job.title, term)) relevance += 18;
+      if (hasSkill(job, term)) relevance += 14;
+      if (textHasTerm(job.department, term)) relevance += 8;
     }
 
     const scoreWeight = prioritizeMatchScore ? 1.0 : 0.45;
@@ -247,21 +246,20 @@ export class ExternalJobsService {
   async searchJobs(dto: SearchExternalJobsDto, candidateProfileId?: string) {
     const { limit = 20, page = 1 } = dto;
     const skip = (page - 1) * limit;
+    const worldwide = dto.scope === 'worldwide';
 
     const where: Prisma.ExternalJobWhereInput = {
       isActive: true,
-      ...(dto.scope !== 'worldwide' && OPEN_TO_INDIA_FILTER),
+      ...(!worldwide && OPEN_TO_INDIA_FILTER),
     };
     const andClauses: Prisma.ExternalJobWhereInput[] = [];
 
-    if (dto.search?.trim()) {
-      const terms = dto.search.trim().split(/\s+/).filter(Boolean).slice(0, 4);
-      if (terms.length === 1) {
-        where.OR = this.buildSearchTermClauses(terms[0]);
-      } else {
-        for (const term of terms) {
-          andClauses.push({ OR: this.buildSearchTermClauses(term) });
-        }
+    const searchTerms = readSearch(dto.search);
+    if (searchTerms.length === 1) {
+      where.OR = searchTermClauses(searchTerms[0]);
+    } else {
+      for (const term of searchTerms) {
+        andClauses.push({ OR: searchTermClauses(term) });
       }
     }
 
@@ -309,6 +307,7 @@ export class ExternalJobsService {
     const useMatchRanking =
       dto.sortBy === 'match' || dto.sortBy === 'relevance';
     const sortBySalary = dto.sortBy === 'salary';
+    const needsWholeWords = searchTerms.some((term) => term.wholeWord);
     // Postgres puts empty values first when sorting downwards, unless told otherwise.
     const newestFirst = { postedAt: { sort: 'desc', nulls: 'last' } } as const;
 
@@ -329,7 +328,8 @@ export class ExternalJobsService {
           id: true,
           title: true,
           companyName: true,
-          ...(useMatchRanking && { department: true, extractedSkills: true }),
+          ...((useMatchRanking || needsWholeWords) && { department: true, extractedSkills: true }),
+          ...((worldwide || needsWholeWords) && { country: true, city: true, location: true }),
           ...(sortBySalary && {
             salaryMin: true,
             salaryMax: true,
@@ -348,7 +348,10 @@ export class ExternalJobsService {
     ]);
     const matchByJobId = new Map(matches.map((m) => [m.externalJobId, m]));
 
-    let ordered: Array<{ id: string; title: string; companyName: string }> = found;
+    let ordered = needsWholeWords
+      ? found.filter((job) => matchesWholeWords(job, searchTerms))
+      : found;
+    if (worldwide) ordered = this.preferPostingsForIndia(ordered);
     if (useMatchRanking || sortBySalary) {
       const rankOf = (job: (typeof found)[number]) =>
         sortBySalary
@@ -356,11 +359,12 @@ export class ExternalJobsService {
           : this.computeSearchRelevanceRank(
               job,
               dto.search || '',
+              searchTerms,
               matchByJobId.get(job.id)?.totalScore ?? null,
               dto.sortBy === 'match',
             );
       // Sorting keeps the database order for equal ranks, so ties stay newest first.
-      ordered = found
+      ordered = ordered
         .map((job) => ({ job, rank: rankOf(job) }))
         .sort((a, b) => b.rank - a.rank)
         .map(({ job }) => job);
@@ -554,6 +558,14 @@ export class ExternalJobsService {
       throw new NotFoundException('External job not found');
     }
 
+    if (!job.isActive) {
+      return {
+        reported: true,
+        deactivated: true,
+        message: 'Thank you. This listing is already closed.',
+      };
+    }
+
     // Trigger an immediate URL verification probe on this job with SSRF protection
     let confirmedDead = false;
     try {
@@ -570,7 +582,10 @@ export class ExternalJobsService {
             'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         },
         validateStatus: () => true,
+        responseType: 'stream',
       });
+      // Only the status matters, so the page itself is never downloaded.
+      response.data?.destroy?.();
 
       if (response.status === 404 || response.status === 410) {
         confirmedDead = true;

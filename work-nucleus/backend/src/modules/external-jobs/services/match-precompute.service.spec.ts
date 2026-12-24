@@ -660,4 +660,58 @@ describe('MatchPrecomputeService', () => {
       expect(result.matchesWritten).toBe(0);
     });
   });
+
+  // ── Profiles with little in them ──────────────────────────────────
+
+  describe('computeMatchesForCandidate() without skills', () => {
+    const blank = {
+      skills: [],
+      headline: null,
+      currentDesignation: null,
+      preferredRoles: [],
+      resumeSummary: null,
+    };
+    const matchesFor = async (overrides: object, jobs = [makeJob()]) => {
+      mockPrisma.externalJobMatch.createMany.mockClear();
+      const count = await service.computeMatchesForCandidate(makeCandidate({ ...blank, ...overrides }), jobs);
+      return { count, rows: mockPrisma.externalJobMatch.createMany.mock.calls[0]?.[0].data ?? [] };
+    };
+
+    it('stores nothing for an empty profile, and removes matches from before', async () => {
+      expect(await matchesFor({})).toEqual({ count: 0, rows: [] });
+      expect(mockPrisma.externalJobMatch.deleteMany).toHaveBeenCalledWith({
+        where: { candidateProfileId: 'cand-1' },
+      });
+    });
+
+    it('does not even load the jobs for an empty profile', async () => {
+      expect(await service.computeMatchesForCandidate(makeCandidate(blank))).toBe(0);
+      expect(mockPrisma.externalJob.findMany).not.toHaveBeenCalled();
+    });
+
+    it('does not take skills from the name of the person or of the employer', async () => {
+      const rubyJob = makeJob({ extractedSkills: ['Ruby', 'React'] });
+      expect(await matchesFor({ name: 'Ruby Kumar', currentCompany: 'React Labs' }, [rubyJob])).toEqual({
+        count: 0,
+        rows: [],
+      });
+    });
+
+    it('scores a profile with only a role by that role, without made-up skills', async () => {
+      const { rows } = await matchesFor({ headline: 'Full Stack Developer' });
+      expect(rows[0]).toMatchObject({ skillsScore: 0, matchedSkills: [] });
+      expect(rows[0].roleFitScore).toBeGreaterThan(0);
+    });
+
+    it('reads the skills that the resume summary really names', async () => {
+      const { rows } = await matchesFor({
+        resumeSummary: 'I react quickly under pressure. Built services with Node.js and PostgreSQL.',
+      });
+      expect(rows[0].matchedSkills).toEqual(['Node.js', 'PostgreSQL']);
+    });
+  });
+
+  it('MATCH_ALGORITHM_VERSION_AT is never in the future', () => {
+    expect(MATCH_ALGORITHM_VERSION_AT.getTime()).toBeLessThanOrEqual(Date.now());
+  });
 });

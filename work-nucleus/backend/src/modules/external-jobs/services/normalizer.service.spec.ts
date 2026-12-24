@@ -562,4 +562,30 @@ describe('NormalizerService', () => {
       expect(a).toBe(b);
     });
   });
+
+  // ── "Work from anywhere", but not really ──────────────────────────
+
+  describe('a limit that is only written in the description', () => {
+    const limit = 'DO NOT APPLY IF YOU ARE NOT LIVING IN THE UNITED STATES.';
+    const normalize = (locationRaw: string, descriptionPlain: string) =>
+      service.normalize(
+        makeRawJob({ locationRaw, isRemote: true, workplaceType: 'Remote', descriptionPlain }),
+        'remoteok',
+      );
+
+    it('takes the job out of the list for India', () => {
+      expect(normalize('Worldwide', 'Answer calls from home.').country).toBe('WW');
+      expect(normalize('Worldwide', limit).country).toBe('US');
+    });
+
+    it('never overrules a place that the job site gives', () => {
+      expect(normalize('India', limit).country).toBe('IN');
+      expect(normalize('Germany', limit).country).toBe('DE');
+    });
+
+    it('keeps the hash of all other jobs, so the sync does not rewrite them', () => {
+      // Computed with the code before this rule existed.
+      expect(normalize('Worldwide', 'Answer calls from home.').contentHash).toBe('00937d8084a8d33c98f6d32ddb41ede9');
+    });
+  });
 });

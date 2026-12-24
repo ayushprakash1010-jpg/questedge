@@ -1,4 +1,4 @@
-import { AggregationService, HIDDEN_BY_ADMIN } from './aggregation.service';
+import { AggregationService, HIDDEN_BY_ADMIN, WHOLE_FEED } from './aggregation.service';
 import { NormalizerService } from './normalizer.service';
 import { MOVED_BOARDS, SEED_COMPANIES } from '../config/seed-companies';
 import axios from 'axios';
@@ -21,6 +21,7 @@ describe('AggregationService', () => {
       create: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
+      deleteMany: jest.fn(),
     },
   };
 
@@ -44,6 +45,7 @@ describe('AggregationService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPrisma.externalJob.findMany.mockReset();
     service = new AggregationService(
       mockPrisma as any,
       new NormalizerService(),
@@ -362,6 +364,15 @@ describe('AggregationService', () => {
       });
     });
 
+    it('does not take the saved status of a whole feed for a known board', async () => {
+      mockPrisma.jobSourceConfig.findMany.mockResolvedValue([]);
+      await service.seedDefaultSources();
+      expect(mockPrisma.jobSourceConfig.findMany.mock.calls[0][0].where).toEqual({
+        companySlug: { not: WHOLE_FEED },
+      });
+      expect(addedKeys().filter((key) => key.endsWith(`/${WHOLE_FEED}`))).toEqual([]);
+    });
+
     it('does not bring back a source that an admin removed', async () => {
       mockPrisma.jobSourceConfig.findMany.mockResolvedValue([
         { sourceName: 'greenhouse', companySlug: 'paytm', isActive: false },
@@ -525,5 +536,124 @@ describe('AggregationService', () => {
       expect(mockPrisma.externalJob.update).not.toHaveBeenCalled();
     });
   });
-});
 
+  describe('feeds with many companies', () => {
+    const noJobs = { jobs: [], totalFetched: 0, errors: [] };
+    const statusOf = (sourceName: string) =>
+      mockPrisma.jobSourceConfig.upsert.mock.calls.find(
+        ([call]) => call.where.sourceName_companySlug.sourceName === sourceName,
+      )?.[0];
+
+    beforeEach(() => {
+      mockPrisma.jobSourceConfig.upsert.mockReset();
+      for (const feed of [mockJobicy, mockRemotive, mockRemoteok, mockCareerjet, mockJsearch]) {
+        feed.fetchJobs.mockReset().mockResolvedValue(noJobs);
+      }
+    });
+
+    it('saves the result of each feed for the admin page, and clears an old problem', async () => {
+      mockCareerjet.fetchJobs.mockResolvedValue({ ...noJobs, errors: ['Careerjet: HTTP 403'] });
+      await service.syncAggregatorSources();
+      expect(statusOf('careerjet')).toMatchObject({
+        where: { sourceName_companySlug: { sourceName: 'careerjet', companySlug: WHOLE_FEED } },
+        create: { sourceName: 'careerjet', companySlug: WHOLE_FEED, errorMessage: 'Careerjet: HTTP 403' },
+        update: { lastSyncStatus: 'partial', errorMessage: 'Careerjet: HTTP 403' },
+      });
+      expect(statusOf('jsearch')?.update).toMatchObject({ lastSyncStatus: 'success', errorMessage: null });
+    });
+
+    it('goes on with the next feed when one crashes or its result cannot be saved', async () => {
+      mockJobicy.fetchJobs.mockRejectedValue(new Error('boom'));
+      mockPrisma.jobSourceConfig.upsert.mockRejectedValue(new Error('no database'));
+      const results = await service.syncRemoteSources();
+      expect(results.map((r) => [r.source, r.errors])).toEqual([
+        ['jobicy', ['Fatal: boom']],
+        ['remotive', []],
+        ['remoteok', []],
+      ]);
+    });
+
+    it('keeps the real reason on the page while a failing feed is paused', async () => {
+      mockJsearch.fetchJobs.mockResolvedValue({ ...noJobs, errors: ['JSearch: HTTP 404'] });
+      for (let i = 0; i < 3; i++) await service.syncAggregatorSources();
+      mockPrisma.jobSourceConfig.upsert.mockClear();
+      const results = await service.syncAggregatorSources();
+      expect(results[1].errors).toEqual(['Circuit breaker open — skipped']);
+      expect(statusOf('jsearch')).toBeUndefined();
+    });
+  });
+
+  describe('old jobs', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const daysSince = (date: Date) => Math.round((Date.now() - date.getTime()) / DAY);
+
+    it('closes jobs of remote boards after 14 days and all others after 45', async () => {
+      mockPrisma.externalJob.updateMany.mockResolvedValue({ count: 3 });
+      expect(await service.markExpiredJobs()).toBe(3);
+
+      const [{ where, data }] = mockPrisma.externalJob.updateMany.mock.calls[0];
+      expect(data).toEqual({ isActive: false });
+      expect(where.isActive).toBe(true);
+      const [all, remote] = where.OR;
+      expect(Object.keys(all)).toEqual(['lastSyncedAt']);
+      expect(daysSince(all.lastSyncedAt.lt)).toBe(45);
+      expect(remote.sourceName).toEqual({ in: ['jobicy', 'remotive', 'remoteok'] });
+      expect(daysSince(remote.lastSyncedAt.lt)).toBe(14);
+    });
+
+    it('deletes only long closed jobs that nobody saved, opened or matched, and no hidden ones', async () => {
+      mockPrisma.externalJob.deleteMany.mockResolvedValue({ count: 7 });
+      expect(await service.purgeClosedJobs()).toBe(7);
+
+      const [{ where, limit }] = mockPrisma.externalJob.deleteMany.mock.calls[0];
+      const { updatedAt, ...rest } = where;
+      expect(rest).toEqual({
+        isActive: false,
+        applyType: { not: HIDDEN_BY_ADMIN },
+        savedBy: { none: {} },
+        clicks: { none: {} },
+        matches: { none: {} },
+      });
+      expect(daysSince(updatedAt.lt)).toBe(90);
+      expect(limit).toBeGreaterThan(0);
+    });
+
+    describe('choosing links to check', () => {
+      const row = (id: string) => ({ id, applyUrl: `https://93.184.216.34/${id}`, sourceName: 'remoteok', companyName: 'A' });
+      const destroy = jest.fn();
+      beforeEach(() => mockedAxios.get.mockResolvedValue({ status: 200, data: { destroy } } as any));
+
+      it('starts with jobs that left their feed, then fills up with the others', async () => {
+        mockPrisma.externalJob.findMany
+          .mockResolvedValueOnce([row('gone-1'), row('gone-2')])
+          .mockResolvedValueOnce([row('other')]);
+        expect(await service.verifyJobUrls(5)).toMatchObject({ checked: 3 });
+
+        const [[missing], [others]] = mockPrisma.externalJob.findMany.mock.calls;
+        expect(missing).toMatchObject({ take: 5, where: { isActive: true } });
+        expect(daysSince(missing.where.lastSyncedAt.lt)).toBe(2);
+        expect(others).toMatchObject({
+          take: 3,
+          where: { isActive: true, id: { notIn: ['gone-1', 'gone-2'] } },
+        });
+      });
+
+      it('asks for nothing else when the first list is full', async () => {
+        mockPrisma.externalJob.findMany.mockResolvedValueOnce([row('a'), row('b')]);
+        await service.verifyJobUrls(2);
+        expect(mockPrisma.externalJob.findMany).toHaveBeenCalledTimes(1);
+      });
+
+      it('never downloads the page behind a link', async () => {
+        mockPrisma.externalJob.findMany.mockResolvedValueOnce([row('a')]);
+        await service.verifyJobUrls(1);
+        expect(mockedAxios.get.mock.calls[0][1]).toMatchObject({
+          responseType: 'stream',
+          httpAgent: expect.anything(),
+          beforeRedirect: expect.any(Function),
+        });
+        expect(destroy).toHaveBeenCalledTimes(1);
+      });
+    });
+  });
+});

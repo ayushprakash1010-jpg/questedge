@@ -198,6 +198,11 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
     } catch (err: any) {
       this.logger.error(`Expiry check failed: ${err.message}`, err.stack);
     }
+    try {
+      await this.aggregation.purgeClosedJobs();
+    } catch (err: any) {
+      this.logger.error(`Cleanup of closed jobs failed: ${err.message}`, err.stack);
+    }
   }
 
   async handleUrlVerification() {

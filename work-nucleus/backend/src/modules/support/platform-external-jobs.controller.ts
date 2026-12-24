@@ -31,6 +31,15 @@ import {
   VerifyExternalUrlsDto,
 } from './dto/support-operations.dto';
 
+/** Reads a number from the address. Missing or invalid text gives the default. */
+function readNumber(text: string | undefined, fallback: number, max: number): number {
+  const value = parseInt(text || '', 10);
+  return Number.isNaN(value) ? fallback : Math.min(Math.max(value, 1), max);
+}
+
+/** Boards whose last sync reported a problem. Boards that were switched off do not count. */
+const BOARDS_WITH_ERRORS = { isActive: true, errorMessage: { not: null } };
+
 @ApiTags('Platform External Jobs (Support Admin)')
 @ApiBearerAuth()
 @Roles(Role.SUPPORT_REP, Role.SUPPORT_ADMIN)
@@ -48,13 +57,35 @@ export class PlatformExternalJobsController {
   @Get('stats')
   @ApiOperation({ summary: 'Get external jobs platform statistics' })
   async getStats() {
-    const [total, active, inactive, sourcesBreakdown] = await Promise.all([
+    const [
+      total,
+      active,
+      inactive,
+      sourcesBreakdown,
+      boardErrorCount,
+      boardsWithErrors,
+    ] = await Promise.all([
       this.prisma.externalJob.count(),
       this.prisma.externalJob.count({ where: { isActive: true } }),
       this.prisma.externalJob.count({ where: { isActive: false } }),
       this.prisma.externalJob.groupBy({
         by: ['sourceName'],
         _count: { id: true },
+      }),
+      this.prisma.jobSourceConfig.count({ where: BOARDS_WITH_ERRORS }),
+      this.prisma.jobSourceConfig.findMany({
+        where: BOARDS_WITH_ERRORS,
+        orderBy: [{ sourceName: 'asc' }, { companyName: 'asc' }],
+        take: 100,
+        select: {
+          id: true,
+          sourceName: true,
+          companySlug: true,
+          companyName: true,
+          lastSyncAt: true,
+          lastSyncCount: true,
+          errorMessage: true,
+        },
       }),
     ]);
 
@@ -71,6 +102,7 @@ export class PlatformExternalJobsController {
       })),
       circuitBreakers,
       syncStatus,
+      boardErrors: { total: boardErrorCount, boards: boardsWithErrors },
     };
   }
 
@@ -88,8 +120,8 @@ export class PlatformExternalJobsController {
     @Query('sourceName') sourceName?: string,
     @Query('isActive') isActive?: string,
   ) {
-    const pageNum = page ? parseInt(page, 10) : 1;
-    const limitNum = limit ? parseInt(limit, 10) : 20;
+    const pageNum = readNumber(page, 1, 10_000);
+    const limitNum = readNumber(limit, 20, 100);
     const skip = (pageNum - 1) * limitNum;
 
     const where: any = {};
