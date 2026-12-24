@@ -23,6 +23,7 @@ export interface LlmRequest {
   /** Receives the parsed JSON (or the text). Returning false counts as a bad answer. */
   accept?: (value: any) => boolean;
   temperature?: number;
+  /** Leave empty to ask Groq alone. */
   models: GeminiModelSource[];
   /** Per Gemini attempt. */
   timeoutMs: number;
@@ -36,6 +37,8 @@ export interface LlmRequest {
     /** Shortens only the source text (resume, job description), never the instructions. */
     prompt: (maxSourceChars: number) => string;
     maxOutputTokens: number;
+    /** Waits for the per-minute tokens to refill, if a full attempt still fits before the deadline. */
+    waitForTokens?: boolean;
   };
 }
 
@@ -568,7 +571,10 @@ interface GroqCall {
 }
 
 /** Returns a reason instead of a call when Groq can't take the request right now. */
-function planGroqCall({ request, deps }: Run): GroqCall | string {
+function planGroqCall(
+  { request, deps }: Run,
+  tokensLeft = groqTokensLeft(deps.config),
+): GroqCall | string {
   if (!request.groq) return 'not allowed for this request';
   if (Date.now() < state.groqPausedUntil) {
     return 'paused after an earlier failure';
@@ -582,7 +588,7 @@ function planGroqCall({ request, deps }: Run): GroqCall | string {
     estimateTokens(`${request.systemInstruction ?? ''}${prompt}`);
 
   // Groq doesn't document whether the output cap counts up front, so assume it does.
-  const promptBudget = groqTokensLeft(deps.config) - maxOutputTokens;
+  const promptBudget = tokensLeft - maxOutputTokens;
   let prompt = build(Number.MAX_SAFE_INTEGER);
   let sourceChars = Math.floor(
     (promptBudget - countTokens(build(0))) * BYTES_PER_TOKEN,
@@ -607,15 +613,33 @@ function estimateTokens(text: string): number {
   return Math.ceil(Buffer.byteLength(text, 'utf8') / BYTES_PER_TOKEN);
 }
 
+function groqTokenLimit(config: ConfigReader): number {
+  const configured = Number(readSetting(config, 'GROQ_TPM_LIMIT'));
+  return configured > 0 ? configured : DEFAULT_GROQ_TPM_LIMIT;
+}
+
 /** Groq refills the per-minute allowance continuously. */
 function groqTokensLeft(config: ConfigReader): number {
-  const configured = Number(readSetting(config, 'GROQ_TPM_LIMIT'));
-  const limit = configured > 0 ? configured : DEFAULT_GROQ_TPM_LIMIT;
+  const limit = groqTokenLimit(config);
   const refilled = ((Date.now() - state.groqTokens.at) / MINUTE_MS) * limit;
   return Math.floor(Math.min(limit, state.groqTokens.left + refilled));
 }
 
+async function waitForGroqTokens(run: Run): Promise<void> {
+  const limit = groqTokenLimit(run.deps.config);
+  // Loops because another request can take the refilled tokens first.
+  for (;;) {
+    const call = planGroqCall(run, Number.POSITIVE_INFINITY);
+    if (typeof call === 'string' || call.tokens > limit) return;
+    const missing = call.tokens - groqTokensLeft(run.deps.config);
+    const waitMs = Math.ceil((missing / limit) * MINUTE_MS);
+    if (waitMs <= 0 || waitMs + GROQ_TIMEOUT_MS > remainingMs(run)) return;
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+}
+
 async function tryGroq(run: Run): Promise<Outcome> {
+  if (run.request.groq?.waitForTokens) await waitForGroqTokens(run);
   const call = planGroqCall(run);
   if (typeof call === 'string' || remainingMs(run) < MIN_ATTEMPT_MS) {
     run.failures.push(

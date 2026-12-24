@@ -415,29 +415,6 @@ describe('ResumeRankingService', () => {
       ]);
     });
 
-    it('ranks by rule, without calling Groq, when no Gemini model answers', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch');
-      const keys: Record<string, string> = {
-        GEMINI_API_KEY: 'test-gemini-key',
-        GROQ_API_KEY: 'test-groq-key',
-      };
-      config.get.mockImplementation(
-        (key: string, defaultValue?: any) => keys[key] ?? defaultValue,
-      );
-      generateContent.mockRejectedValue(new Error('503 UNAVAILABLE'));
-
-      const result = await service.quickRank('org-123', dto);
-
-      expect(modelsAttempted()).toEqual([
-        'gemini-3.5-flash-lite',
-        'gemini-3.1-flash-lite',
-        'gemini-3.8-flash',
-      ]);
-      expect(result.rankings[0].candidateId).toBe('cand-1');
-      expect(result.rankings[0].totalScore).toBeGreaterThan(0);
-      expect(fetchSpy).not.toHaveBeenCalled();
-    });
-
     it('scores a candidate by rule when the AI lists them without a score', async () => {
       const unscored = {
         candidateId: 'cand-1',
@@ -527,6 +504,352 @@ describe('ResumeRankingService', () => {
         expect(logged).toContain(id);
       }
       expect(logged).not.toMatch(/ananya/i);
+    });
+
+    describe('Groq backup', () => {
+      const MODELS = [
+        'gemini-flash-lite-latest',
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-3.8-flash',
+      ];
+      const GROQ_MODEL = 'groq:openai/gpt-oss-120b';
+      const maxScores = {
+        skillsMatch: 35,
+        experienceRelevance: 25,
+        projectRelevance: 20,
+        roleSeniorityFit: 10,
+        domainIndustryFit: 5,
+        educationCertifications: 5,
+      };
+      const overloaded = () => new Error('503 UNAVAILABLE');
+      const groqReply = (answer: unknown, status = 200, headers = {}) =>
+        new Response(
+          JSON.stringify(
+            status === 200
+              ? {
+                  choices: [
+                    {
+                      message: { content: JSON.stringify(answer) },
+                      finish_reason: 'stop',
+                    },
+                  ],
+                  usage: { prompt_tokens: 2_000, completion_tokens: 700 },
+                }
+              : { error: { message: 'groq failed' } },
+          ),
+          { status, headers },
+        );
+      /** Scores every dimension at the same share of its maximum. */
+      const groqScores = (share: number, extra = {}) => ({
+        scoreBreakdown: Object.fromEntries(
+          Object.entries(maxScores).map(([key, max]) => [
+            key,
+            { score: max * share, evidence: [], comment: 'ok' },
+          ]),
+        ),
+        strengths: ['CANDIDATE_1 led React services'],
+        ...extra,
+      });
+
+      /** Later candidates have fewer of the skills, so the rule-based order is known. */
+      const makeCandidates = (count: number) =>
+        Array.from({ length: count }, (_, i) => ({
+          candidateId: `cand-${i + 1}`,
+          candidateName: `Asha Verma${'abcdefghijklmnop'[i]}`,
+          resumeText: [
+            `Asha Verma${'abcdefghijklmnop'[i]} | asha${i}@mail.com | +91 98765 4321${i % 10} | linkedin.com/in/asha-${i}`,
+            '12 MG Road, Pune 411001',
+            i < count / 2
+              ? `8 years. Built React, Node.js and PostgreSQL systems. Code ${i}.`
+              : `2 years. Support work. Code ${i}.`,
+            'Shipped features for customers. '.repeat(100),
+          ].join('\n'),
+        }));
+      const makePayload = (count: number) => ({
+        orgId: 'org-123',
+        jobDescription: (service as any).buildJdPayload({
+          ...mockMandate,
+          compensationMin: 2_345_000,
+          compensationMax: 3_456_000,
+        }),
+        skills: (service as any).buildSkillsList(mockMandate),
+        candidates: makeCandidates(count),
+      });
+
+      let fetchSpy: jest.SpyInstance;
+      const promptsSent = (): string[] =>
+        fetchSpy.mock.calls.map(
+          ([, init]) => JSON.parse(init.body).messages[1].content,
+        );
+      const useSettings = (settings: Record<string, string>) => {
+        const values: Record<string, string> = {
+          GEMINI_API_KEY: 'test-gemini-key',
+          GEMINI_MODEL: MODELS[0],
+          GROQ_API_KEY: 'test-groq-key',
+          ...settings,
+        };
+        config.get.mockImplementation(
+          (key: string, defaultValue?: any) => values[key] ?? defaultValue,
+        );
+      };
+      /** Runs the clock until the ranking is done, and measures how long the user would wait. */
+      const settle = async (start: () => Promise<any>) => {
+        const startedAt = Date.now();
+        let isDone = false;
+        const pending = start().finally(() => {
+          isDone = true;
+        });
+        while (!isDone) await jest.advanceTimersByTimeAsync(100);
+        return { result: await pending, waitedMs: Date.now() - startedAt };
+      };
+      const rank = (payload: any, target: any = service) =>
+        settle(() => target.rankInSafeBatches(payload));
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+        resetLlmTransportForTests();
+        sharedGeminiLimiter.resetForTests();
+        useSettings({});
+        generateContent.mockRejectedValue(overloaded());
+        fetchSpy = jest
+          .spyOn(global, 'fetch')
+          .mockImplementation(async () => groqReply(groqScores(0.8)));
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it('never calls Groq while any Gemini model still answers', async () => {
+        const payload = makePayload(1);
+        generateContent
+          .mockRejectedValueOnce(overloaded())
+          .mockRejectedValueOnce(overloaded())
+          .mockRejectedValueOnce(overloaded())
+          .mockResolvedValueOnce({
+            text: JSON.stringify({
+              summary: 'Strong pool.',
+              rankings: [{ candidateId: 'cand-1', totalScore: 90 }],
+            }),
+          });
+
+        const { result } = await rank(payload);
+
+        expect(modelsAttempted()).toEqual(MODELS);
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(result).toMatchObject({
+          summary: 'Strong pool.',
+          modelUsed: 'gemini-3.8-flash',
+          rankings: [{ candidateId: 'cand-1', totalScore: 90 }],
+        });
+      });
+
+      it('asks Groq about one candidate at a time after every Gemini model fails', async () => {
+        const { result } = await rank(makePayload(2));
+
+        expect(modelsAttempted()).toEqual(MODELS);
+        const prompts = promptsSent();
+        expect(prompts).toHaveLength(2);
+        expect(prompts[0]).toContain('Code 0.');
+        expect(prompts[0]).not.toContain('Code 1.');
+        expect(prompts[1]).toContain('Code 1.');
+        for (const prompt of prompts) {
+          expect(prompt).not.toMatch(
+            /asha|verma|@|98765|linkedin|MG Road|411001|cand-\d|2345000|3456000/i,
+          );
+        }
+        expect(
+          result.rankings.map((r: any) => [
+            r.candidateId,
+            r.candidateName,
+            r.totalScore,
+            r.strengths,
+          ]),
+        ).toEqual([
+          ['cand-1', 'Asha Vermaa', 80, ['Asha Vermaa led React services']],
+          ['cand-2', 'Asha Vermab', 80, ['Asha Vermab led React services']],
+        ]);
+        expect(result.modelUsed).toBe(GROQ_MODEL);
+        expect(result.summary).toContain('Groq');
+        expect(result.summary).not.toMatch(/deterministic|rubric/i);
+        expect(result.jdCoverage).toMatchObject({
+          strongFitCount: 2,
+          poolStrength: 'EXCELLENT',
+        });
+      });
+
+      it('returns Groq scores through Quick Rank, best first', async () => {
+        fetchSpy
+          .mockImplementationOnce(async () => groqReply(groqScores(0.4)))
+          .mockImplementationOnce(async () => groqReply(groqScores(0.8)));
+
+        const { result } = await settle(() =>
+          service.quickRank('org-123', {
+            ...dto,
+            resumes: makeCandidates(2),
+          }),
+        );
+
+        expect(result.rankings).toMatchObject([
+          {
+            rank: 1,
+            candidateId: 'cand-2',
+            candidateName: 'Asha Vermab',
+            totalScore: 80,
+            verdict: 'STRONG_FIT',
+            strengths: ['Asha Vermab led React services'],
+          },
+          { rank: 2, candidateId: 'cand-1', totalScore: 40 },
+        ]);
+        expect(result.summary).toBe(
+          'Gemini was unavailable for 2 candidates, so the backup AI model (Groq) scored them instead.',
+        );
+      });
+
+      it('gives a 15-candidate run a fixed time budget and spends it on the strongest', async () => {
+        const { result, waitedMs } = await rank(makePayload(15));
+
+        const groqCount = promptsSent().length;
+        expect(groqCount).toBeGreaterThanOrEqual(3);
+        expect(groqCount).toBeLessThanOrEqual(10);
+        expect(waitedMs).toBeLessThan(45_000);
+        expect(promptsSent().every((p) => p.includes('Built React'))).toBe(
+          true,
+        );
+        expect(result.rankings).toHaveLength(15);
+        expect(result.rankings.every((r: any) => r.totalScore > 0)).toBe(true);
+        expect(result.summary).toContain(
+          `scored ${groqCount} of them and the deterministic JD-evidence rubric scored the other ${15 - groqCount}`,
+        );
+        expect(result.modelUsed).toBe(`${GROQ_MODEL} + deterministic-fallback`);
+      });
+
+      it.each([
+        ['a 429', async () => groqReply(null, 429)],
+        ['a 503', async () => groqReply(null, 503)],
+        ['no answer', () => new Promise(() => undefined)],
+      ])(
+        'keeps the rule-based scores after %s mid-pool',
+        async (_name, fail) => {
+          fetchSpy
+            .mockImplementationOnce(async () => groqReply(groqScores(0.8)))
+            .mockImplementation(fail as any);
+
+          const { result, waitedMs } = await rank(makePayload(6));
+
+          expect(fetchSpy).toHaveBeenCalledTimes(2);
+          expect(waitedMs).toBeLessThan(20_000);
+          expect(result.rankings).toHaveLength(6);
+          expect(result.rankings[0].totalScore).toBe(80);
+          expect(result.rankings.every((r: any) => r.totalScore > 0)).toBe(
+            true,
+          );
+          expect(result.summary).toContain(
+            'scored 1 of them and the deterministic JD-evidence rubric scored the other 5',
+          );
+        },
+      );
+
+      it('keeps the rule-based score when an answer lacks one, and moves on', async () => {
+        const { scoreBreakdown } = groqScores(1);
+        delete scoreBreakdown.skillsMatch;
+        fetchSpy.mockImplementationOnce(async () =>
+          groqReply({ scoreBreakdown, totalScore: 100 }),
+        );
+
+        const { result } = await rank(makePayload(2));
+
+        expect(result.rankings[0].totalScore).toBeGreaterThan(0);
+        expect(result.rankings[0].comparisonNote).not.toContain('Groq');
+        expect(result.rankings[1].comparisonNote).toContain('Groq');
+        expect(result.summary).toContain('scored the other 1');
+      });
+
+      it('scores only the batch that Gemini missed', async () => {
+        const payload = makePayload(10);
+        generateContent.mockResolvedValueOnce({
+          text: JSON.stringify({
+            summary: 'First batch is strong.',
+            rankings: payload.candidates
+              .slice(0, 8)
+              .map((c: any) => ({ ...c, totalScore: 75 })),
+          }),
+        });
+
+        const { result } = await rank(payload);
+
+        expect(promptsSent()).toHaveLength(2);
+        expect(result.rankings.map((r: any) => r.totalScore)).toEqual([
+          ...Array(8).fill(75),
+          80,
+          80,
+        ]);
+        expect(result.summary).toBe(
+          'Gemini was unavailable for 2 candidates, so the backup AI model (Groq) scored them instead. First batch is strong.',
+        );
+        expect(result.modelUsed).toBe(`${MODELS[0]} + ${GROQ_MODEL}`);
+      });
+
+      it.each([
+        ['AI_PROVIDER_ORDER=gemini', { AI_PROVIDER_ORDER: 'gemini' }],
+        ['no Groq key', { GROQ_API_KEY: '' }],
+      ])('ranks by rule exactly as before with %s', async (_name, settings) => {
+        useSettings(settings as Record<string, string>);
+        const payload = makePayload(3);
+
+        const { result } = await rank(payload);
+
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(result).toEqual({
+          ...scoreCandidatesDeterministically(payload),
+          modelUsed: 'deterministic-fallback',
+        });
+      });
+
+      it('returns the rule-based result untouched when Groq scores nobody', async () => {
+        fetchSpy.mockImplementation(async () => groqReply(null, 401));
+        const payload = makePayload(3);
+
+        const { result } = await rank(payload);
+
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        expect(result).toEqual({
+          ...scoreCandidatesDeterministically(payload),
+          modelUsed: 'deterministic-fallback',
+        });
+      });
+
+      it('writes a cost row per Groq request, and logs no names, contacts or answers', async () => {
+        const lines: string[] = [];
+        for (const level of ['log', 'warn', 'error', 'debug'] as const) {
+          jest
+            .spyOn(Logger.prototype, level)
+            .mockImplementation((line: any) => {
+              lines.push(String(line));
+            });
+        }
+        const logGeminiCall = jest.fn().mockResolvedValue(undefined);
+        const withCosts = new ResumeRankingService(prisma, config, {
+          logGeminiCall,
+        } as any);
+        fetchSpy.mockImplementationOnce(async () =>
+          groqReply({ note: 'secret answer' }),
+        );
+
+        await rank(makePayload(2), withCosts);
+
+        const rows = logGeminiCall.mock.calls.map((args) =>
+          JSON.stringify(args),
+        );
+        const groqRows = rows.filter((row) => row.includes(GROQ_MODEL));
+        expect(groqRows).toHaveLength(2);
+        expect(groqRows[0]).toContain('resume_ranking.rank');
+        expect(lines.join('\n')).toContain('Groq scored 1 of the 2');
+        expect([...lines, ...rows].join('\n')).not.toMatch(
+          /asha|verma|98765|secret answer|Built React|test-groq-key/i,
+        );
+      });
     });
   });
 
