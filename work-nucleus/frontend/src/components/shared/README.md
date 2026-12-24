@@ -33,15 +33,36 @@ Dashboard summary card. `accent` drives both the gradient top stripe and the ico
 <KpiCard
   title="Active Plans"
   value={48}
-  subValue="+2 this month"        // optional
+  subValue="+2 this month"        // optional, one short line
   icon={<ClipboardList />}
   accent="indigo"                 // indigo / cyan / emerald / amber / red / purple
-  trend={{ label: "+2 this month", direction: "up" }}
-  onClick={() => router.push(...)}// optional, makes the card clickable
+  href="/hiring-plans"            // optional, makes the whole card a link
 />
 ```
 
+Use `href` for cards that open a page, not a click handler, so they work from the keyboard. Keep `subValue` to one line: a second line stretches every card in the row.
+
 Built on `<Card accent={...}>` (PR-4) + `.card-hover`. Spec: CLAUDE.md §5 (KPI card grid).
+
+---
+
+### `bounty-strip.tsx`
+Where referral bounty money stands: potential, pending approval, approved, paid and an average. Used on the Company and Talent Scouts dashboards. **Never use it on candidate pages**: candidates must not see bounty amounts.
+
+```tsx
+<BountyStrip
+  title="Referral bounty earnings"
+  note="Paid after company-confirmed tenure"
+  link={{ label: "Earnings", href: "/recruiter/earnings" }} // optional
+  potential={rewards.potential}
+  pendingApproval={rewards.pendingApproval}
+  approved={rewards.approved}
+  paid={rewards.paid}
+  average={{ label: "Avg / placement", amount: rewards.avgPerHire }}
+/>
+```
+
+Amounts can be numbers, text or missing, and show in full (₹1,70,765) through `formatInr` in `src/lib/currency.ts`. Use `formatCompactInr` from the same file for short amounts on cards and chart axes (₹1.7L).
 
 ---
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import {
   getMyTrustProfile,
   submitVerificationRequest,
@@ -33,35 +33,35 @@ const TIER_CONFIG: Record<
   // Paper 05b trust tiers: Platinum moves off violet (purple is AI-only) to
   // Deep Forest; Gold uses dark-on-light so its label clears AA contrast.
   PLATINUM: {
-    label: "Platinum Scout",
+    label: "Trust tier: Platinum",
     bg: "bg-forest-900 dark:bg-emerald-900",
     text: "text-white",
     border: "border-emerald-700",
     glow: "shadow-emerald-200",
   },
   GOLD: {
-    label: "Gold Verified",
+    label: "Trust tier: Gold",
     bg: "bg-amber-200 dark:bg-amber-500/20",
     text: "text-amber-900 dark:text-amber-200",
     border: "border-amber-300",
     glow: "shadow-amber-200",
   },
   SILVER: {
-    label: "Silver Verified",
+    label: "Trust tier: Silver",
     bg: "bg-slate-500 dark:bg-slate-600",
     text: "text-white",
     border: "border-slate-300",
     glow: "shadow-slate-200",
   },
   BRONZE: {
-    label: "Bronze Verified",
+    label: "Trust tier: Bronze",
     bg: "bg-amber-800",
     text: "text-white",
     border: "border-amber-700",
     glow: "shadow-amber-100",
   },
   UNVERIFIED: {
-    label: "Unverified Tier",
+    label: "Trust tier: Unverified",
     bg: "bg-slate-200 dark:bg-slate-700",
     text: "text-slate-700 dark:text-slate-200",
     border: "border-slate-300",
@@ -93,10 +93,15 @@ export function TrustProfileCard({
   const [companyName, setCompanyName] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
 
-  const modalRef = useFocusTrap({
-    isOpen: modalOpen,
-    onClose: () => setModalOpen(false),
-  });
+  // Both must keep the same identity between renders. The trap starts over when its onClose
+  // changes, which pulls focus out of the form on every keystroke.
+  const closeModal = useCallback(() => setModalOpen(false), []);
+  const closeBreakdown = useCallback(() => setExpanded(false), []);
+  // The other variants open the breakdown in place, not in a window.
+  const breakdownWindowOpen = expanded && (variant === "glass" || variant === "header");
+
+  const modalRef = useFocusTrap({ isOpen: modalOpen, onClose: closeModal });
+  const breakdownRef = useFocusTrap({ isOpen: breakdownWindowOpen, onClose: closeBreakdown });
 
   const fetchProfile = async (explicitToken?: string) => {
     try {
@@ -379,7 +384,7 @@ export function TrustProfileCard({
             </div>
           </div>
           <p className="mt-2.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Dynamic 5-factor reputation composite weighted across placements, tenure &amp; consent.
+            Scored on five factors. Your placement tier is separate and only counts placements.
           </p>
         </div>
       ) : variant === "glass" ? (
@@ -540,14 +545,18 @@ export function TrustProfileCard({
         </div>
       )}
 
-      {/* Trust Score Breakdown Modal for glass variant */}
-      {(variant === "glass" || variant === "header") && expanded && (
+      {/* Trust Score Breakdown Modal for glass and header variants */}
+      {breakdownWindowOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150"
           role="dialog"
           aria-modal="true"
+          aria-label="Trust Index breakdown"
         >
-          <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+          <div
+            ref={breakdownRef}
+            className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800"
+          >
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-teal-50/60 dark:border-slate-800 dark:bg-teal-950/30">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-teal-100 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300">
@@ -564,7 +573,8 @@ export function TrustProfileCard({
               </div>
               <button
                 type="button"
-                onClick={() => setExpanded(false)}
+                onClick={closeBreakdown}
+                aria-label="Close"
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
                 <X className="w-5 h-5" />

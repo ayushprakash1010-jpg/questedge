@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import Link from "next/link";
 import { Card, CardContent, type CardProps } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 // can still override `iconBg` / `iconColor` per card.
 
 type Accent = NonNullable<CardProps["accent"]>;
-type TrendDirection = "up" | "down" | "neutral";
 export type KpiTone = "neutral" | "attention" | "danger";
 
 const accentTone: Record<Accent, KpiTone> = {
@@ -52,15 +51,10 @@ const toneStyles: Record<
   },
 };
 
-const trendClass: Record<TrendDirection, { color: string; Icon: React.ComponentType<{ className?: string }> }> = {
-  up: { color: "text-emerald-700 dark:text-emerald-400", Icon: ArrowUpRight },
-  down: { color: "text-red-600 dark:text-red-400", Icon: ArrowDownRight },
-  neutral: { color: "text-slate-500 dark:text-slate-400", Icon: Minus },
-};
-
 export interface KpiCardProps {
   title: string;
   value: React.ReactNode;
+  /** Keep it to one short line: an extra row stretches every card beside it. */
   subValue?: React.ReactNode;
   icon: React.ReactNode;
   /** Legacy color key; resolves to a tone. Prefer `tone`. */
@@ -69,9 +63,9 @@ export interface KpiCardProps {
   tone?: KpiTone;
   iconBg?: string;
   iconColor?: string;
-  trend?: { label: string; direction?: TrendDirection };
   className?: string;
-  onClick?: () => void;
+  /** Turns the whole card into a link, so the keyboard can reach it too. */
+  href?: string;
 }
 
 export function KpiCard({
@@ -83,25 +77,14 @@ export function KpiCard({
   tone,
   iconBg,
   iconColor,
-  trend,
   className,
-  onClick,
+  href,
 }: KpiCardProps) {
   const resolvedTone = tone ?? accentTone[accent] ?? "neutral";
   const styles = toneStyles[resolvedTone];
-  const direction = trend?.direction ?? "up";
-  const t = trendClass[direction];
 
-  return (
-    <Card
-      onClick={onClick}
-      className={cn(
-        "card-hover",
-        styles.card,
-        onClick && "cursor-pointer",
-        className
-      )}
-    >
+  const card = (
+    <Card className={cn("card-hover", href && "h-full", styles.card, className)}>
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -109,14 +92,6 @@ export function KpiCard({
             <p className="mt-2 font-display text-3xl font-bold leading-none tracking-tight text-slate-900 dark:text-slate-50">
               {value}
             </p>
-            {subValue ? (
-              <p className={cn("mt-2 flex items-center gap-1.5 text-xs", styles.sub)}>
-                {styles.dot ? (
-                  <span aria-hidden="true" className={cn("h-1.5 w-1.5 shrink-0 rounded-full", styles.dot)} />
-                ) : null}
-                <span className="min-w-0">{subValue}</span>
-              </p>
-            ) : null}
           </div>
           <div
             className={cn(
@@ -129,13 +104,23 @@ export function KpiCard({
             {icon}
           </div>
         </div>
-        {trend ? (
-          <div className="mt-3 flex items-center gap-1 text-xs font-medium">
-            <t.Icon className={cn("h-3 w-3", t.color)} />
-            <span className={t.color}>{trend.label}</span>
-          </div>
+        {subValue ? (
+          <p className={cn("mt-2 flex items-center gap-1.5 text-xs", styles.sub)}>
+            {styles.dot ? (
+              <span aria-hidden="true" className={cn("h-1.5 w-1.5 shrink-0 rounded-full", styles.dot)} />
+            ) : null}
+            <span className="min-w-0">{subValue}</span>
+          </p>
         ) : null}
       </CardContent>
     </Card>
+  );
+
+  if (!href) return card;
+  // The focus ring comes from the global :focus-visible style.
+  return (
+    <Link href={href} className="block rounded-xl">
+      {card}
+    </Link>
   );
 }
