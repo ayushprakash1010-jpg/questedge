@@ -5,6 +5,7 @@ jest.mock('@google/genai', () => ({
   })),
 }));
 
+import { ReferralStatus } from '@prisma/client';
 import { mockLlmProviders } from '../../../test/mocks/llm-providers';
 import { AnalyticsService } from './analytics.service';
 
@@ -136,6 +137,390 @@ describe('AnalyticsService', () => {
       rejected: 0,
       passThroughRate: 50,
       avgDays: 0,
+    });
+  });
+});
+
+describe('AnalyticsService dashboard numbers', () => {
+  const noon = (date: string) => new Date(`${date}T12:00:00Z`);
+  /** How the Company dashboard asks while hiring plans are hidden. */
+  const LIVE = { includeHiringPlans: false };
+
+  const mandate = {
+    orgId: 'org-1',
+    status: 'ACTIVE',
+    title: 'Backend Engineer',
+    department: 'Engineering',
+  };
+  const hiringPlan = {
+    orgId: 'org-1',
+    notes: '[MANDATE_PIPELINE:mandate-1]',
+    designation: 'Backend Engineer',
+    department: 'Engineering',
+    quarter: 4,
+    year: 2026,
+  };
+
+  /** Enough of Prisma's filtering to run the service's real queries on a few rows. */
+  const matches = (row: any, where: any): boolean =>
+    Object.entries(where).every(([key, filter]: [string, any]) => {
+      if (key === 'OR') return filter.some((one: any) => matches(row, one));
+      const value = row[key] ?? null;
+      if (filter === null || typeof filter !== 'object')
+        return value === filter;
+      if ('in' in filter) return filter.in.includes(value);
+      if ('notIn' in filter) return !filter.notIn.includes(value);
+      if ('not' in filter) return !matches({ value }, { value: filter.not });
+      if ('gte' in filter) return value >= filter.gte;
+      if ('startsWith' in filter)
+        return Boolean(value?.startsWith(filter.startsWith));
+      return value !== null && matches(value, filter);
+    });
+
+  const table = (rows: any[] = []) => ({
+    count: jest.fn(
+      async ({ where }: any) =>
+        rows.filter((row) => matches(row, where)).length,
+    ),
+    findMany: jest.fn(async ({ where, orderBy, take }: any) => {
+      const found = rows.filter((row) => matches(row, where));
+      const [newestBy] = Object.keys(orderBy ?? {});
+      if (newestBy) found.sort((a, b) => b[newestBy] - a[newestBy]);
+      return found.slice(0, take);
+    }),
+    aggregate: jest.fn().mockResolvedValue({ _sum: {} }),
+    groupBy: jest.fn().mockResolvedValue([]),
+  });
+
+  const company = (rows: {
+    mandate?: any[];
+    hiringPlan?: any[];
+    referral?: any[];
+    candidateApplication?: any[];
+  }) =>
+    new AnalyticsService(
+      {
+        mandate: table(rows.mandate),
+        hiringPlan: table(rows.hiringPlan),
+        referral: table(rows.referral),
+        candidateApplication: table(rows.candidateApplication),
+        rewardTracking: table(),
+      } as any,
+      { get: jest.fn() } as any,
+    );
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: noon('2026-12-24') });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  describe('time to hire', () => {
+    const selected = (application: object) => ({
+      referralId: null,
+      status: 'SELECTED',
+      mandate,
+      hiringPlan,
+      ...application,
+    });
+
+    /** One referred hire (20 days) and one direct hire (10 days). */
+    const hires = {
+      referral: [
+        {
+          id: 'ref-1',
+          status: 'HIRED',
+          mandate,
+          createdAt: noon('2026-09-01'),
+          reward: {
+            eligibleAt: noon('2026-09-21'),
+            hiredAt: noon('2026-11-10'), // the offer was accepted later
+          },
+          updatedAt: noon('2026-12-20'), // and the referral edited after that
+        },
+      ],
+      candidateApplication: [
+        selected({
+          referralId: 'ref-1',
+          appliedAt: noon('2026-09-10'),
+          completedAt: noon('2026-11-10'),
+        }),
+        selected({
+          appliedAt: noon('2026-11-01'),
+          completedAt: noon('2026-11-11'),
+        }),
+      ],
+    };
+
+    it('counts a referred hire once, on its first recorded hire date, in the card and the chart', async () => {
+      const service = company(hires);
+      const { avgTimeToHire } = await service.getOverview('org-1', LIVE);
+      const { byGroup, trend } = await service.getTimeToHire(
+        'org-1',
+        'quarter',
+        LIVE,
+      );
+
+      expect(avgTimeToHire).toBe(15);
+      expect(byGroup).toEqual([
+        { group: 'Q4 2026', count: 1, avg: 10, median: 10, min: 10, max: 10 },
+        { group: 'Q3 2026', count: 1, avg: 20, median: 20, min: 20, max: 20 },
+      ]);
+      expect(trend.filter(({ avgDays }) => avgDays > 0)).toEqual([
+        { month: '2026-09', avgDays: 20 },
+        { month: '2026-11', avgDays: 10 },
+      ]);
+    });
+
+    it.each([
+      ['role', 'Backend Engineer'],
+      ['department', 'Engineering'],
+    ] as const)('groups each hire once by %s', async (groupBy, group) => {
+      const { byGroup } = await company(hires).getTimeToHire(
+        'org-1',
+        groupBy,
+        LIVE,
+      );
+
+      expect(byGroup).toEqual([
+        { group, count: 2, avg: 15, median: 20, min: 10, max: 20 },
+      ]);
+    });
+
+    it('uses the application date when there is no reward, and leaves out hires with no date', async () => {
+      const referral = {
+        status: 'SELECTED',
+        mandate,
+        createdAt: noon('2026-12-01'),
+        updatedAt: noon('2026-12-23'),
+      };
+      const service = company({
+        referral: [
+          { ...referral, id: 'ref-dated', reward: null },
+          {
+            ...referral,
+            id: 'ref-undated',
+            reward: { eligibleAt: null, hiredAt: null },
+          },
+        ],
+        candidateApplication: [
+          selected({
+            referralId: 'ref-dated',
+            appliedAt: noon('2026-12-03'),
+            completedAt: noon('2026-12-06'),
+          }),
+        ],
+      });
+      const { avgTimeToHire } = await service.getOverview('org-1', LIVE);
+      const { byGroup } = await service.getTimeToHire('org-1', 'role', LIVE);
+
+      expect(avgTimeToHire).toBe(5);
+      expect(byGroup).toEqual([expect.objectContaining({ count: 1, avg: 5 })]);
+    });
+
+    it('still counts a selected application whose referral was never marked hired', async () => {
+      const { avgTimeToHire } = await company({
+        referral: [
+          {
+            id: 'ref-1',
+            status: 'INTERVIEW',
+            mandate,
+            createdAt: noon('2026-12-01'),
+          },
+        ],
+        candidateApplication: [
+          selected({
+            referralId: 'ref-1',
+            appliedAt: noon('2026-12-01'),
+            completedAt: noon('2026-12-08'),
+          }),
+        ],
+      }).getOverview('org-1', LIVE);
+
+      expect(avgTimeToHire).toBe(7);
+    });
+  });
+
+  describe('pending reviews', () => {
+    const referral = (status: string, row: object = {}) => ({
+      id: `ref-${status}`,
+      status,
+      mandateId: 'mandate-1',
+      mandate,
+      candidateProfile: { name: 'Ravi Nair', currentDesignation: 'SRE' },
+      createdAt: noon('2026-12-01'),
+      updatedAt: noon('2026-12-01'),
+      ...row,
+    });
+    const applicant = (stageType: string | null, row: object = {}) => ({
+      status: 'ACTIVE',
+      referralId: null,
+      mandateId: 'mandate-1',
+      mandate,
+      hiringPlan,
+      currentStageId: stageType ? 'stage-1' : null,
+      currentStage: stageType ? { stageType } : null,
+      stageEnteredAt: noon('2026-12-01'),
+      candidate: { name: 'Asha Rao', currentRole: 'QA Engineer' },
+      ...row,
+    });
+
+    it('counts consented referrals and direct applicants nobody has reviewed yet', async () => {
+      const service = company({
+        referral: Object.values(ReferralStatus).map((status) =>
+          referral(status),
+        ),
+        candidateApplication: [
+          // Waiting: Sourced, Screening, and not placed in a stage yet
+          applicant('SCREENING'),
+          applicant('SCREENING'),
+          applicant(null),
+          // Already reviewed: Shortlisted, Interview and Offer
+          applicant('TECHNICAL'),
+          applicant('HR'),
+          applicant('OFFER'),
+          // No longer active
+          ...['SELECTED', 'REJECTED', 'ON_HOLD', 'WITHDRAWN'].map((status) =>
+            applicant('SCREENING', { status }),
+          ),
+          // Counted by the referral, or another company's
+          applicant('SCREENING', { referralId: 'ref-UNDER_REVIEW' }),
+          applicant('SCREENING', {
+            mandate: { orgId: 'org-2' },
+            hiringPlan: { orgId: 'org-2' },
+          }),
+        ],
+      });
+      const overview = await service.getOverview('org-1', LIVE);
+
+      // CANDIDATE_ACCEPTED, ACTIVATED and UNDER_REVIEW, plus the three waiting applicants
+      expect(overview.pendingReferrals).toBe(6);
+      // "In pipeline" also has people waiting for consent, shortlisted or in interviews
+      expect(overview.pipelineCandidates).toBe(13);
+
+      // The sidebar badge doesn't exclude hiring plans, and must show the same number
+      const sidebar = await service.getOverview('org-1');
+      expect(sidebar.pendingReferrals).toBe(6);
+    });
+
+    it('leaves out people on filled and closed mandates, but not on paused ones', async () => {
+      const statuses = ['PAUSED', 'FILLED', 'CLOSED'];
+      const service = company({
+        referral: statuses.map((status) =>
+          referral('ACTIVATED', {
+            id: `ref-${status}`,
+            mandate: { ...mandate, status },
+          }),
+        ),
+        candidateApplication: statuses.map((status) =>
+          applicant('SCREENING', {
+            id: `app-${status}`,
+            mandate: { ...mandate, status },
+          }),
+        ),
+      });
+      const overview = await service.getOverview('org-1', LIVE);
+      const sidebar = await service.getOverview('org-1');
+
+      expect(overview.pendingReferrals).toBe(2);
+      expect(sidebar.pendingReferrals).toBe(2);
+      expect(overview.recentPendingReferrals.map(({ id }) => id)).toEqual([
+        'ref-PAUSED',
+        'app-PAUSED',
+      ]);
+    });
+
+    it('lists direct applicants with referred candidates, newest first, up to five', async () => {
+      const { recentPendingReferrals } = await company({
+        referral: [
+          referral('ACTIVATED', { id: 'ref-1', updatedAt: noon('2026-12-20') }),
+          referral('UNDER_REVIEW', {
+            id: 'ref-2',
+            updatedAt: noon('2026-12-18'),
+          }),
+          referral('PENDING_CONSENT', {
+            id: 'ref-3',
+            updatedAt: noon('2026-12-23'),
+          }),
+        ],
+        candidateApplication: ['21', '19', '17', '15'].map((day) =>
+          applicant('SCREENING', {
+            id: `app-${day}`,
+            stageEnteredAt: noon(`2026-12-${day}`),
+          }),
+        ),
+      }).getOverview('org-1', LIVE);
+
+      expect(recentPendingReferrals.map(({ id }) => id)).toEqual([
+        'app-21',
+        'ref-1',
+        'app-19',
+        'ref-2',
+        'app-17',
+      ]);
+      // The same fields the dashboard reads from a referral
+      expect(recentPendingReferrals[0]).toMatchObject({
+        mandateId: 'mandate-1',
+        candidateProfile: {
+          name: 'Asha Rao',
+          currentDesignation: 'QA Engineer',
+        },
+        mandate: { title: 'Backend Engineer' },
+      });
+    });
+  });
+
+  it('still knows mandates were published after the last active one closes', async () => {
+    const overview = await company({
+      mandate: ['DRAFT', 'PAUSED', 'FILLED', 'CLOSED'].map((status) => ({
+        orgId: 'org-1',
+        status,
+      })),
+    }).getOverview('org-1', LIVE);
+
+    expect(overview).toMatchObject({ activeMandates: 0, publishedMandates: 3 });
+  });
+
+  describe('at the end of a month', () => {
+    it.each(['2026-12-29', '2026-12-30', '2026-12-31'])(
+      'charts every month once on %s',
+      async (today) => {
+        jest.setSystemTime(noon(today));
+        const service = company({
+          candidateApplication: [
+            {
+              status: 'SELECTED',
+              mandate,
+              hiringPlan,
+              appliedAt: noon('2026-02-03'),
+              completedAt: noon('2026-02-10'),
+            },
+          ],
+        });
+        const chart = await service.getTimeToHire('org-1', 'role', LIVE);
+        const overview = await service.getOverview('org-1', LIVE);
+
+        const months = Array.from(
+          { length: 12 },
+          (_, index) => `2026-${String(index + 1).padStart(2, '0')}`,
+        );
+        expect(chart.trend.map(({ month }) => month)).toEqual(months);
+        expect(chart.trend[1]).toEqual({ month: '2026-02', avgDays: 7 });
+        expect(overview.trend.map(({ month }) => month)).toEqual(
+          months.slice(6),
+        );
+      },
+    );
+
+    it('counts plans created on the first day of the oldest month', async () => {
+      jest.setSystemTime(noon('2026-08-31'));
+      const { trend } = await company({
+        hiringPlan: [{ orgId: 'org-1', createdAt: noon('2026-03-01') }],
+      }).getOverview('org-1', LIVE);
+
+      expect(trend[0]).toEqual({ month: '2026-03', count: 1 });
     });
   });
 });
