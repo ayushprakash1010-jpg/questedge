@@ -508,6 +508,7 @@ export class ReferralsService {
 
     const referral = await this.prisma.referral.findFirst({
       where: { id: referralId, recruiterId: recruiter.id },
+      omit: { consentToken: false }, // needed for the email below, never returned
       include: {
         mandate: { include: { organization: true } },
         candidateProfile: true,
