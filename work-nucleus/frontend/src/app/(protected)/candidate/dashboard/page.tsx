@@ -39,6 +39,7 @@ import { toast } from "@/components/ui/toaster";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { ErrorBanner, ErrorCard } from "@/components/ui/error-state";
 import { KpiCard } from "@/components/shared/kpi-card";
 import { cn } from "@/lib/utils";
 
@@ -242,10 +243,13 @@ export default function CandidateDashboardPage() {
   const [applications, setApplications] = useState<any[]>([]);
   const [referrals, setReferrals] = useState<any[]>([]);
   const [bgvRequests, setBgvRequests] = useState<any[]>([]);
+  const [consentsLoaded, setConsentsLoaded] = useState(false);
+  const [savedLoaded, setSavedLoaded] = useState(false);
   const [appsLoaded, setAppsLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState(false);
+  const [needsProfile, setNeedsProfile] = useState(false);
+  const [failedSections, setFailedSections] = useState<string[]>([]);
   const [respondingTo, setRespondingTo] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async (isManualRefresh = false) => {
@@ -264,18 +268,30 @@ export default function CandidateDashboardPage() {
           getMyApplications(accessToken),
         ]);
 
-      if (profileData.status === "fulfilled") {
+      // A list that failed keeps what is already on screen, and the notice names it.
+      const failed: string[] = [];
+
+      if (profileData.status === "fulfilled" && profileData.value) {
         setProfile(profileData.value);
-        setError(false);
+        setNeedsProfile(false);
+      } else if (profileData.status === "fulfilled" || profileData.reason?.status === 404) {
+        // The API answers 404 only when this user has no profile yet. Anything else is a failure.
+        setNeedsProfile(true);
       } else {
-        setError(true);
+        failed.push("profile");
       }
 
       if (consentsData.status === "fulfilled") {
         setConsents(Array.isArray(consentsData.value) ? consentsData.value : []);
+        setConsentsLoaded(true);
+      } else {
+        failed.push("referral requests");
       }
       if (savedData.status === "fulfilled") {
         setSavedJobs(Array.isArray(savedData.value) ? savedData.value : []);
+        setSavedLoaded(true);
+      } else {
+        failed.push("saved jobs");
       }
       if (appsData.status === "fulfilled" && appsData.value) {
         setApplications(
@@ -290,9 +306,12 @@ export default function CandidateDashboardPage() {
           Array.isArray(appsData.value.bgvRequests) ? appsData.value.bgvRequests : [],
         );
         setAppsLoaded(true);
+      } else {
+        failed.push("applications");
       }
+      setFailedSections(failed);
     } catch {
-      setError(true);
+      setFailedSections(["dashboard"]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -323,7 +342,7 @@ export default function CandidateDashboardPage() {
     return <BrandLoader fullscreen={false} message="Loading your dashboard..." />;
   }
 
-  if (error || !profile) {
+  if (needsProfile) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[70vh] text-center px-4">
         <div className="w-16 h-16 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center justify-center mb-5 dark:bg-emerald-950/50 dark:border-emerald-900">
@@ -342,14 +361,27 @@ export default function CandidateDashboardPage() {
     );
   }
 
+  if (!profile) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <ErrorCard
+          title="Couldn't load your dashboard"
+          message="This is usually temporary. Your profile and applications are safe."
+          onRetry={() => void loadDashboard(true)}
+          isRetrying={refreshing}
+        />
+      </div>
+    );
+  }
+
   const profileCompletion = calculateCompletion(profile);
   const missingFields = getMissingFields(profile);
   const activeReferralsCount = appsLoaded
     ? referrals.length
-    : (profile._count?.referrals ?? 0);
+    : (profile._count?.referrals ?? "—");
   const applicationsCount = appsLoaded
     ? applications.length
-    : (profile._count?.applications ?? 0);
+    : (profile._count?.applications ?? "—");
 
   const offerEntries = [...referrals, ...applications]
     .filter((item) => item.offer)
@@ -624,6 +656,15 @@ export default function CandidateDashboardPage() {
         </div>
       </div>
 
+      {failedSections.length > 0 && (
+        <ErrorBanner
+          title="Couldn't load everything"
+          message={`We couldn't get your latest ${new Intl.ListFormat("en").format(failedSections)}. What you see may be out of date or missing.`}
+          onRetry={() => void loadDashboard(true)}
+          isRetrying={refreshing}
+        />
+      )}
+
       {/* Referral requests waiting on the candidate — consent-first, amber */}
       {consents.length > 0 && (
         <section
@@ -791,8 +832,10 @@ export default function CandidateDashboardPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard
           title="Pending consents"
-          value={consents.length}
-          subValue={consents.length > 0 ? "Action required" : "All caught up"}
+          value={consentsLoaded ? consents.length : "—"}
+          subValue={
+            !consentsLoaded ? "Couldn't load" : consents.length > 0 ? "Action required" : "All caught up"
+          }
           icon={<Bell />}
           tone={consents.length > 0 ? "attention" : "neutral"}
           onClick={() => router.push("/candidate/referrals")}
@@ -815,8 +858,8 @@ export default function CandidateDashboardPage() {
         />
         <KpiCard
           title="Saved jobs"
-          value={savedJobs.length}
-          subValue="Bookmarked roles"
+          value={savedLoaded ? savedJobs.length : "—"}
+          subValue={savedLoaded ? "Bookmarked roles" : "Couldn't load"}
           icon={<Bookmark />}
           tone="neutral"
           onClick={() => router.push("/candidate/jobs?saved=true")}
@@ -843,7 +886,11 @@ export default function CandidateDashboardPage() {
               </Link>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col px-0 pb-0">
-              {pipelineItems.length === 0 ? (
+              {!appsLoaded ? (
+                <p className="flex flex-1 items-center justify-center px-5 pb-6 pt-4 text-sm text-slate-500 dark:text-slate-400">
+                  Couldn&apos;t load your applications and referrals
+                </p>
+              ) : pipelineItems.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center px-5 pb-6 pt-4 text-center">
                   <Briefcase className="mb-2 h-6 w-6 text-slate-300 dark:text-slate-600" />
                   <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
@@ -925,7 +972,9 @@ export default function CandidateDashboardPage() {
                 <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-200 px-4 py-5 dark:border-slate-700">
                   <div className="flex items-center gap-2.5">
                     <Bookmark className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
-                    <span className="text-xs text-slate-500 dark:text-slate-400">No saved jobs yet</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {savedLoaded ? "No saved jobs yet" : "Couldn't load your saved jobs"}
+                    </span>
                   </div>
                   <Button
                     size="sm"
@@ -963,7 +1012,7 @@ export default function CandidateDashboardPage() {
               {[
                 {
                   label: "Experience",
-                  value: profile.experienceYears ? `${profile.experienceYears} years` : null,
+                  value: isFilled(profile.experienceYears) ? `${profile.experienceYears} years` : null,
                   icon: Briefcase,
                 },
                 {
@@ -973,7 +1022,12 @@ export default function CandidateDashboardPage() {
                 },
                 {
                   label: "Notice period",
-                  value: profile.noticePeriodDays ? `${profile.noticePeriodDays} days` : null,
+                  value:
+                    profile.noticePeriodDays === 0
+                      ? "Immediate"
+                      : isFilled(profile.noticePeriodDays)
+                        ? `${profile.noticePeriodDays} days`
+                        : null,
                   icon: Clock,
                 },
                 {
@@ -1063,6 +1117,11 @@ export default function CandidateDashboardPage() {
 
 // ── Helpers ───────────────────────────────────────────────────────
 
+/** 0 is a real answer here: an immediate joiner, or someone with no experience yet. */
+function isFilled(value: unknown): boolean {
+  return value !== null && value !== undefined && value !== "";
+}
+
 function calculateCompletion(profile: any): number {
   const fields = [
     profile.name,
@@ -1070,11 +1129,11 @@ function calculateCompletion(profile: any): number {
     profile.phone,
     profile.currentCompany,
     profile.currentDesignation,
-    profile.experienceYears,
+    isFilled(profile.experienceYears),
     profile.currentLocation,
     profile.skills?.length > 0,
     profile.resumeUrl,
-    profile.noticePeriodDays,
+    isFilled(profile.noticePeriodDays),
     profile.workModel,
     profile.currentCtc,
     profile.expectedCtc,
@@ -1089,10 +1148,10 @@ function getMissingFields(profile: any): string[] {
   if (!profile.headline) missing.push("professional headline");
   if (!profile.currentDesignation) missing.push("current designation");
   if (!profile.skills?.length) missing.push("skills");
-  if (!profile.experienceYears) missing.push("years of experience");
+  if (!isFilled(profile.experienceYears)) missing.push("years of experience");
   if (!profile.currentLocation) missing.push("current location");
   if (!profile.expectedCtc) missing.push("expected CTC");
-  if (!profile.noticePeriodDays) missing.push("notice period");
+  if (!isFilled(profile.noticePeriodDays)) missing.push("notice period");
   if (!profile.workModel) missing.push("work model preference");
   return missing;
 }

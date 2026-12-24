@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -44,9 +44,10 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { ErrorBanner, ErrorCard } from "@/components/ui/error-state";
 import { toast } from "@/components/ui/toaster";
 import { KpiCard } from "@/components/shared/kpi-card";
-import { useAutoRefresh } from "@/hooks/use-auto-refresh";
+import { AUTO_REFRESH_INTERVAL_MS, useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
 import { readResponseError } from "@/lib/api";
 import { rampColor, useChartTheme } from "@/lib/chart-theme";
@@ -367,9 +368,12 @@ function CompanyDashboardContent({
   const [insightsGeneratedBy, setInsightsGeneratedBy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [funnelLoaded, setFunnelLoaded] = useState(false);
   const [generatingInsights, setGeneratingInsights] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
+  const inFlight = useRef(false);
 
   const [activeAnalyticsTab, setActiveAnalyticsTab] = useState<AnalyticsTab>("overview");
   const [activeActionTab, setActiveActionTab] = useState<ActionTab>("queue");
@@ -435,55 +439,56 @@ function CompanyDashboardContent({
   const showAiHiringBrief = PORTAL_LAUNCH_FLAGS.company.aiHiringBrief;
 
   const fetchAll = useCallback(
-    async (isSilent = false, forceFresh = false) => {
-      if (!isSilent) setLoading(true);
+    async (forceFresh = false) => {
+      // Polling, Refresh and Retry all come through here, so this is what prevents overlaps.
+      if (inFlight.current) return;
+      inFlight.current = true;
       setRefreshing(true);
       const planParam = showHiringPlans ? "true" : "false";
       const freshParam = forceFresh ? "&fresh=1" : "";
+      const getJson = async (query: string) => {
+        const res = await fetch(`/api/analytics?${query}${freshParam}`);
+        if (!res.ok) throw new Error(`Analytics request failed (${res.status})`);
+        return res.json();
+      };
       try {
-        const [ov, fn, pr, co, iv, sr, tth, savedInsights] = await Promise.all([
-          fetch(`/api/analytics?type=overview&includePlans=${planParam}${freshParam}`).then((r) =>
-            r.ok ? r.json() : null
-          ),
-          fetch(`/api/analytics?type=funnel&includePlans=${planParam}${freshParam}`).then((r) =>
-            r.ok ? r.json() : []
-          ),
-          showHiringPlans
-            ? fetch(`/api/analytics?type=progress${freshParam}`).then((r) => (r.ok ? r.json() : []))
-            : Promise.resolve([]),
-          showHiringPlans
-            ? fetch(`/api/analytics?type=cost${freshParam}`).then((r) => (r.ok ? r.json() : []))
-            : Promise.resolve([]),
-          fetch(`/api/analytics?type=interviewers&includePlans=${planParam}${freshParam}`).then((r) =>
-            r.ok ? r.json() : []
-          ),
-          fetch(`/api/analytics?type=sources&includePlans=${planParam}${freshParam}`).then((r) =>
-            r.ok ? r.json() : []
-          ),
-          fetch(`/api/analytics?type=time-to-hire&includePlans=${planParam}${freshParam}`).then((r) =>
-            r.ok ? r.json() : { trend: [] }
-          ),
+        const [ov, fn, pr, co, iv, sr, tth, savedInsights] = await Promise.allSettled([
+          getJson(`type=overview&includePlans=${planParam}`),
+          getJson(`type=funnel&includePlans=${planParam}`),
+          showHiringPlans ? getJson("type=progress") : Promise.resolve([]),
+          showHiringPlans ? getJson("type=cost") : Promise.resolve([]),
+          getJson(`type=interviewers&includePlans=${planParam}`),
+          getJson(`type=sources&includePlans=${planParam}`),
+          getJson(`type=time-to-hire&includePlans=${planParam}`),
           showAiHiringBrief
             ? fetch("/api/analytics?type=insights").then((r) => (r.ok ? r.json() : null))
             : Promise.resolve(null),
         ]);
-        setOverview(ov);
-        setFunnel(Array.isArray(fn) ? fn : []);
-        setProgress(Array.isArray(pr) ? pr : []);
-        setCost(Array.isArray(co) ? co : []);
-        setInterviewers(Array.isArray(iv) ? iv : []);
-        setSources(Array.isArray(sr) ? sr : []);
-        setTimeToHire(tth || { trend: [] });
 
-        if (savedInsights?.insights) {
-          setInsights(Array.isArray(savedInsights.insights) ? savedInsights.insights : []);
-          setInsightsGeneratedAt(savedInsights.generatedAt || null);
-          setInsightsGeneratedBy(savedInsights.generatedBy?.name || null);
+        // A section that failed keeps its last good numbers instead of dropping to zero.
+        if (ov.status === "fulfilled") setOverview(ov.value);
+        if (fn.status === "fulfilled") {
+          setFunnel(Array.isArray(fn.value) ? fn.value : []);
+          setFunnelLoaded(true);
         }
-        setLastRefreshed(new Date());
-      } catch {
-        // ignore transient polling failure
+        if (pr.status === "fulfilled") setProgress(Array.isArray(pr.value) ? pr.value : []);
+        if (co.status === "fulfilled") setCost(Array.isArray(co.value) ? co.value : []);
+        if (iv.status === "fulfilled") setInterviewers(Array.isArray(iv.value) ? iv.value : []);
+        if (sr.status === "fulfilled") setSources(Array.isArray(sr.value) ? sr.value : []);
+        if (tth.status === "fulfilled") setTimeToHire(tth.value || { trend: [] });
+
+        if (savedInsights.status === "fulfilled" && savedInsights.value?.insights) {
+          const saved = savedInsights.value;
+          setInsights(Array.isArray(saved.insights) ? saved.insights : []);
+          setInsightsGeneratedAt(saved.generatedAt || null);
+          setInsightsGeneratedBy(saved.generatedBy?.name || null);
+        }
+
+        const failed = [ov, fn, pr, co, iv, sr, tth].some((r) => r.status === "rejected");
+        setRefreshFailed(failed);
+        if (!failed) setLastRefreshed(new Date());
       } finally {
+        inFlight.current = false;
         setLoading(false);
         setRefreshing(false);
       }
@@ -495,7 +500,9 @@ function CompanyDashboardContent({
     fetchAll();
   }, [fetchAll]);
 
-  useAutoRefresh(() => fetchAll(true), 30_000, autoRefresh);
+  // Waiting for `refreshing` restarts the countdown after a manual refresh too, so a poll
+  // never lands just inside the API's 60s cache and returns numbers already on screen.
+  useAutoRefresh(() => fetchAll(), AUTO_REFRESH_INTERVAL_MS, autoRefresh && !refreshing);
 
   const handleGenerateInsights = async () => {
     setGeneratingInsights(true);
@@ -525,6 +532,20 @@ function CompanyDashboardContent({
 
   if (loading) {
     return <BrandLoader fullscreen={false} message="Loading metrics & overview..." />;
+  }
+
+  // Nothing has ever loaded, so there are no real numbers to show yet.
+  if (!overview) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <ErrorCard
+          title="Couldn't load your dashboard"
+          message="This is usually temporary. We'll keep trying in the background, or you can retry now."
+          onRetry={() => fetchAll(true)}
+          isRetrying={refreshing}
+        />
+      </div>
+    );
   }
 
   const avgTtHGood = (overview?.avgTimeToHire ?? 0) < 35;
@@ -646,7 +667,11 @@ function CompanyDashboardContent({
             type="button"
             onClick={() => setAutoRefresh((v) => !v)}
             aria-pressed={autoRefresh}
-            title={autoRefresh ? "Auto-refreshing every 30s (click to pause)" : "Auto-refresh paused"}
+            title={
+              autoRefresh
+                ? `Auto-refreshing every ${AUTO_REFRESH_INTERVAL_MS / 1000}s (click to pause)`
+                : "Auto-refresh paused"
+            }
             className={cn(
               "inline-flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-colors",
               autoRefresh
@@ -660,9 +685,9 @@ function CompanyDashboardContent({
                 autoRefresh ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
               )}
             />
-            {autoRefresh ? "Live · 30s" : "Paused"}
+            {autoRefresh ? `Live · ${AUTO_REFRESH_INTERVAL_MS / 1000}s` : "Paused"}
           </button>
-          <Button variant="outline" disabled={refreshing} onClick={() => fetchAll(false, true)}>
+          <Button variant="outline" disabled={refreshing} onClick={() => fetchAll(true)}>
             <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
             Refresh
           </Button>
@@ -673,8 +698,17 @@ function CompanyDashboardContent({
         </div>
       </header>
 
+      {refreshFailed && (
+        <ErrorBanner
+          title="Couldn't refresh the dashboard"
+          message="Some numbers may be out of date or missing."
+          onRetry={() => fetchAll(true)}
+          isRetrying={refreshing}
+        />
+      )}
+
       {/* Workspace setup strip (merges the old setup card + Quick Start checklist) */}
-      {completedStepsCount < 4 && (
+      {funnelLoaded && completedStepsCount < 4 && (
         <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:gap-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex w-full shrink-0 flex-col gap-1.5 sm:w-48">
             <div className="flex items-center justify-between">
@@ -844,7 +878,7 @@ function CompanyDashboardContent({
 
       {/* Main 2-Column Workspace: Analytics (left) + Action Queue (right) */}
       <div className="grid gap-5 lg:grid-cols-12 items-stretch">
-        <Card className="lg:col-span-8 flex flex-col">
+        <Card className="min-w-0 lg:col-span-8 flex flex-col">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
             <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100/80 p-1 dark:bg-slate-800/80">
               {analyticsTabs.map((tab) => (
@@ -892,10 +926,16 @@ function CompanyDashboardContent({
                 {hasFunnelData ? (
                   <div className="space-y-4">
                     <ResponsiveContainer width="100%" height={235}>
-                      <BarChart data={funnel} margin={{ top: 14, right: 8, bottom: 0, left: -16 }}>
+                      <BarChart
+                        data={funnel}
+                        margin={{ top: 14, right: 8, bottom: 0, left: -16 }}
+                        className="max-sm:[&>svg]:overflow-visible"
+                      >
                         <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} vertical={false} />
                         <XAxis
                           dataKey="name"
+                          // On phones every second stage name drops a line, so the names don't overlap.
+                          className="max-sm:[&_.recharts-cartesian-axis-tick:nth-child(even)]:translate-y-3"
                           tick={{ fontSize: 11, fill: chart.axisTick }}
                           interval={0}
                           axisLine={false}
@@ -1000,6 +1040,12 @@ function CompanyDashboardContent({
                         Post mandate →
                       </Link>
                     </div>
+                  </div>
+                ) : !funnelLoaded ? (
+                  <div className="flex min-h-[240px] flex-col items-center justify-center text-center py-8">
+                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                      Couldn&apos;t load the pipeline
+                    </p>
                   </div>
                 ) : (
                   <div className="flex min-h-[240px] flex-col items-center justify-center text-center py-8">
@@ -1150,7 +1196,7 @@ function CompanyDashboardContent({
         </Card>
 
         {/* Right Column: Unified Action Center (Reviews + Activity) */}
-        <Card className="lg:col-span-4 flex flex-col">
+        <Card className="min-w-0 lg:col-span-4 flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div className="flex items-center gap-1 rounded-lg bg-slate-100/80 p-1 dark:bg-slate-800/80">
               <button

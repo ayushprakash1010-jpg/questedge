@@ -33,6 +33,7 @@ import { KpiCard } from "@/components/shared/kpi-card";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
+import { ErrorCard } from "@/components/ui/error-state";
 import { TrustProfileCard } from "@/components/recruiter/trust-profile-card";
 import { rampColor, useChartTheme } from "@/lib/chart-theme";
 import { getReferralStatusMeta } from "@/lib/referral-status";
@@ -154,9 +155,13 @@ export default function RecruiterDashboardPage() {
 
   if (!dashboard) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-3">
-        <AlertCircle className="h-10 w-10 text-slate-300 dark:text-slate-600" />
-        <p className="text-slate-500 dark:text-slate-400">Unable to load dashboard.</p>
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <ErrorCard
+          title="Couldn't load your dashboard"
+          message="This is usually temporary. Your referrals and earnings are safe."
+          onRetry={() => loadDashboard(true)}
+          isRetrying={refreshing}
+        />
       </div>
     );
   }
@@ -555,6 +560,8 @@ export default function RecruiterDashboardPage() {
                 isJoined={true}
                 viewAs="recruiter"
                 onClick={(id) => router.push(`/recruiter/mandates/${id}`)}
+                // "Joined" opens the mandate here. On Discover the same button leaves it.
+                onJoin={(id) => router.push(`/recruiter/mandates/${id}`)}
               />
             ))}
           </div>
