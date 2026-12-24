@@ -7,6 +7,7 @@ interface ExternalJobFiltersProps {
   search: string;
   onSearchChange: (value: string) => void;
   filters: {
+    scope: string;
     location: string;
     workplaceType: string;
     experienceLevel: string;
@@ -20,21 +21,26 @@ interface ExternalJobFiltersProps {
   onSortChange?: (value: string) => void;
 }
 
+const scopeOptions = [
+  { label: "India + Remote", value: "" },
+  { label: "Worldwide", value: "worldwide" },
+];
+
+// Values must match what the backend stores, or a filter finds nothing.
 const workplaceOptions = [
   { label: "All Types", value: "" },
   { label: "Remote", value: "Remote" },
   { label: "Hybrid", value: "Hybrid" },
-  { label: "Onsite", value: "Onsite" },
+  { label: "On-site", value: "OnSite" },
 ];
 
 const experienceOptions = [
   { label: "All Levels", value: "" },
-  { label: "Intern", value: "intern" },
-  { label: "Fresher / Entry", value: "entry" },
-  { label: "Junior", value: "junior" },
-  { label: "Mid Level", value: "mid" },
-  { label: "Senior", value: "senior" },
-  { label: "Lead", value: "lead" },
+  { label: "Intern", value: "Intern" },
+  { label: "Fresher / Junior", value: "Fresher" },
+  { label: "Mid Level", value: "Mid" },
+  { label: "Senior", value: "Senior" },
+  { label: "Lead", value: "Lead" },
 ];
 
 const employmentOptions = [
@@ -67,8 +73,8 @@ const postedWithinOptions = [
 ];
 
 const indianCities = [
-  "", "Bangalore", "Mumbai", "Delhi", "Hyderabad", "Chennai",
-  "Pune", "Kolkata", "Ahmedabad", "Gurgaon", "Noida",
+  "", "Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai",
+  "Pune", "Kolkata", "Ahmedabad", "Gurugram", "Noida",
   "Jaipur", "Chandigarh", "Kochi", "Indore", "Coimbatore",
 ];
 
@@ -82,7 +88,8 @@ export function ExternalJobFilters({
   onSortChange,
 }: ExternalJobFiltersProps) {
   const [showFilters, setShowFilters] = useState(false);
-  const activeCount = Object.values(filters).filter(Boolean).length;
+  // The scope has its own select next to the search box, so it is not counted here.
+  const activeCount = Object.entries(filters).filter(([key, value]) => key !== "scope" && value).length;
 
   return (
     <div className="space-y-3">
@@ -105,6 +112,16 @@ export function ExternalJobFilters({
             </button>
           )}
         </div>
+        <select
+          aria-label="Where the jobs are open"
+          value={filters.scope}
+          onChange={(e) => onFilterChange("scope", e.target.value)}
+          className="px-3.5 py-2.5 text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        >
+          {scopeOptions.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </select>
         {onSortChange && (
           <select
             aria-label="Sort external jobs"

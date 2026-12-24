@@ -2,6 +2,7 @@
 
 import { ExternalJob } from "@/lib/external-jobs-api";
 import { CompanyLogo } from "./CompanyLogo";
+import { getLocationLabel, getSalaryLabel } from "./job-labels";
 import {
   MapPin,
   Clock,
@@ -38,21 +39,6 @@ function getMatchScoreColor(score: number): string {
   if (score >= 80) return "from-emerald-500 to-green-500 text-white";
   if (score >= 65) return "from-teal-600 to-emerald-700 text-white";
   return "from-amber-500 to-orange-500 text-white";
-}
-
-function formatSalary(job: ExternalJob): string | null {
-  if (job.salaryRaw) return job.salaryRaw;
-  if (!job.salaryMin && !job.salaryMax) return null;
-  const currency = job.salaryCurrency === "INR" ? "₹" : (job.salaryCurrency || "$");
-  const fmt = (n: number) => {
-    if (n >= 100000) return `${(n / 100000).toFixed(1)}L`;
-    if (n >= 1000) return `${(n / 1000).toFixed(0)}K`;
-    return n.toString();
-  };
-  if (job.salaryMin && job.salaryMax) return `${currency}${fmt(job.salaryMin)} - ${currency}${fmt(job.salaryMax)}`;
-  if (job.salaryMin) return `${currency}${fmt(job.salaryMin)}+`;
-  if (job.salaryMax) return `Up to ${currency}${fmt(job.salaryMax)}`;
-  return null;
 }
 
 function formatWorkplaceType(value: string): string {
@@ -120,14 +106,12 @@ function cleanSnippetText(text?: string | null): string {
 }
 
 export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCardProps) {
-  const salary = formatSalary(job);
+  const salary = getSalaryLabel(job);
   const postingFreshness = formatPostingFreshness(job.postedAt);
   const sourceConfig = getSourceBadgeConfig(job.sourceName);
 
   const isWorkplaceRemote = job.workplaceType?.toLowerCase() === "remote";
-  const rawLoc = (job.city || job.location || "").trim();
-  const isLocRemote = rawLoc.toLowerCase() === "remote";
-  const displayLocation = isLocRemote && isWorkplaceRemote ? null : (rawLoc || null);
+  const displayLocation = getLocationLabel(job);
 
   return (
     <div
@@ -189,9 +173,12 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
         {/* Metadata Badges: Location, Workplace, Employment */}
         <div className="flex flex-wrap items-center gap-1.5 mb-3">
           {displayLocation && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200/70">
-              <MapPin className="h-3 w-3 text-teal-600 dark:text-teal-400" />
-              {displayLocation === "IN" ? "India" : displayLocation === "US" ? "United States" : displayLocation}
+            <span
+              className="inline-flex max-w-full items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200/70"
+              title={displayLocation}
+            >
+              <MapPin className="h-3 w-3 shrink-0 text-teal-600 dark:text-teal-400" />
+              <span className="truncate">{displayLocation}</span>
             </span>
           )}
           {job.workplaceType && (

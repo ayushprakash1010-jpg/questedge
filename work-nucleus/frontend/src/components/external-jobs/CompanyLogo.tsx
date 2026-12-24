@@ -52,6 +52,11 @@ const KNOWN_DOMAINS: Record<string, string> = {
   ola: "olacabs.com",
   groww: "groww.in",
   razorpay: "razorpay.com",
+  cockroach: "cockroachlabs.com",
+  weightsbiases: "wandb.ai",
+  checkoutcom: "checkout.com",
+  calcom: "cal.com",
+  perplexityai: "perplexity.ai",
 };
 
 export function getCompanyDomain(name: string): string {

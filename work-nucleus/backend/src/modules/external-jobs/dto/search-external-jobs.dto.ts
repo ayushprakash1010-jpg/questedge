@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsInt, Min, Max } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsInt, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class SearchExternalJobsDto {
@@ -9,6 +9,11 @@ export class SearchExternalJobsDto {
   @IsOptional()
   @IsString()
   location?: string;
+
+  /** Left out or "india": jobs people in India can apply for. "worldwide": every job. */
+  @IsOptional()
+  @IsIn(['india', 'worldwide'])
+  scope?: string;
 
   @IsOptional()
   @IsString()

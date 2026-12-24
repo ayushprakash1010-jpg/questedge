@@ -6,8 +6,80 @@ import {
   MATCH_ALGORITHM_VERSION_AT,
   MatchPrecomputeService,
 } from './services/match-precompute.service';
+import {
+  OPEN_TO_INDIA_FILTER,
+  canonicalizeCityNames,
+} from './services/job-location.util';
 import { SearchExternalJobsDto } from './dto/search-external-jobs.dto';
 import { Prisma } from '@prisma/client';
+
+/** Everything a job card shows. All tabs share this list, so a job looks the same on each. */
+const JOB_CARD_FIELDS = {
+  id: true,
+  sourceName: true,
+  sourceId: true,
+  title: true,
+  companyName: true,
+  companyLogoUrl: true,
+  location: true,
+  city: true,
+  state: true,
+  country: true,
+  isRemote: true,
+  workplaceType: true,
+  salaryMin: true,
+  salaryMax: true,
+  salaryCurrency: true,
+  salaryPeriod: true,
+  salaryRaw: true,
+  descriptionSnippet: true,
+  employmentType: true,
+  department: true,
+  extractedSkills: true,
+  tags: true,
+  experienceLevel: true,
+  requiredExperience: true,
+  applyUrl: true,
+  postedAt: true,
+  createdAt: true,
+} satisfies Prisma.ExternalJobSelect;
+
+/** Safety limit for one search. The whole market is about 6,000 jobs today. */
+const MAX_SEARCH_ROWS = 20_000;
+
+/** Filter values sent by the page -> what we store. Pages opened before this change still work. */
+const STORED_FILTER_VALUES: Record<string, string> = {
+  onsite: 'OnSite',
+  intern: 'Intern',
+  entry: 'Fresher',
+  junior: 'Fresher',
+  mid: 'Mid',
+  senior: 'Senior',
+  lead: 'Lead',
+};
+const toStoredValue = (value: string) =>
+  STORED_FILTER_VALUES[value.toLowerCase()] ?? value;
+
+/** Rough dollar value of one unit of each currency. Only used to put salaries in order. */
+const APPROX_USD: Record<string, number> = {
+  USD: 1, EUR: 1.15, GBP: 1.3, CHF: 1.2, CAD: 0.72, AUD: 0.65, NZD: 0.6, SGD: 0.77,
+  AED: 0.27, SAR: 0.27, ILS: 0.28, PLN: 0.27, RON: 0.22, BRL: 0.18, DKK: 0.15, SEK: 0.1,
+  NOK: 0.1, MXN: 0.055, PHP: 0.017, INR: 0.0115, JPY: 0.0065, KRW: 0.0007,
+};
+const PAYMENTS_PER_YEAR: Record<string, number> = { MONTH: 12, WEEK: 52, DAY: 260, HOUR: 2080 };
+
+/** Yearly pay in rough dollars, so ₹80 lakh does not rank above $300,000. -1 when unknown. */
+function comparableYearlyPay(job: {
+  salaryMin?: unknown;
+  salaryMax?: unknown;
+  salaryCurrency?: string | null;
+  salaryPeriod?: string | null;
+}): number {
+  const amount = Number(job.salaryMax ?? job.salaryMin ?? 0);
+  if (!amount) return -1;
+  const perYear = PAYMENTS_PER_YEAR[job.salaryPeriod || ''] ?? 1;
+  return amount * perYear * (APPROX_USD[job.salaryCurrency || ''] ?? 0);
+}
 
 @Injectable()
 export class ExternalJobsService {
@@ -176,7 +248,10 @@ export class ExternalJobsService {
     const { limit = 20, page = 1 } = dto;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.ExternalJobWhereInput = { isActive: true };
+    const where: Prisma.ExternalJobWhereInput = {
+      isActive: true,
+      ...(dto.scope !== 'worldwide' && OPEN_TO_INDIA_FILTER),
+    };
     const andClauses: Prisma.ExternalJobWhereInput[] = [];
 
     if (dto.search?.trim()) {
@@ -191,10 +266,11 @@ export class ExternalJobsService {
     }
 
     if (dto.location) {
+      const place = canonicalizeCityNames(dto.location);
       const locFilter = [
-        { city: { contains: dto.location, mode: 'insensitive' as const } },
-        { state: { contains: dto.location, mode: 'insensitive' as const } },
-        { location: { contains: dto.location, mode: 'insensitive' as const } },
+        { city: { contains: place, mode: 'insensitive' as const } },
+        { state: { contains: place, mode: 'insensitive' as const } },
+        { location: { contains: place, mode: 'insensitive' as const } },
       ];
       if (where.OR) {
         andClauses.push({ OR: where.OR }, { OR: locFilter });
@@ -210,8 +286,8 @@ export class ExternalJobsService {
       where.AND = andClauses;
     }
 
-    if (dto.workplaceType) where.workplaceType = dto.workplaceType;
-    if (dto.experienceLevel) where.experienceLevel = dto.experienceLevel;
+    if (dto.workplaceType) where.workplaceType = toStoredValue(dto.workplaceType);
+    if (dto.experienceLevel) where.experienceLevel = toStoredValue(dto.experienceLevel);
     if (dto.employmentType) where.employmentType = dto.employmentType;
     if (dto.sourceName) where.sourceName = dto.sourceName;
     if (dto.salaryMin) where.salaryMax = { gte: dto.salaryMin };
@@ -232,122 +308,107 @@ export class ExternalJobsService {
 
     const useMatchRanking =
       dto.sortBy === 'match' || dto.sortBy === 'relevance';
-    const orderBy: Prisma.ExternalJobOrderByWithRelationInput =
-      dto.sortBy === 'salary' ? { salaryMax: 'desc' } : { postedAt: 'desc' };
+    const sortBySalary = dto.sortBy === 'salary';
+    // Postgres puts empty values first when sorting downwards, unless told otherwise.
+    const newestFirst = { postedAt: { sort: 'desc', nulls: 'last' } } as const;
 
     if (candidateProfileId && useMatchRanking) {
       await this.ensureFreshCandidateMatches(candidateProfileId);
     }
 
-    const dbSkip = 0;
-    const dbTake = useMatchRanking
-      ? Math.min(400, Math.max(skip + limit + 60, 200))
-      : Math.min(400, Math.max(skip + limit * 3, limit * 2));
-
-    const [jobs, total] = await Promise.all([
+    // Load only what sorting and duplicate removal need, for every match. Working on the
+    // full list is what keeps the total right and every page full.
+    const [found, matches] = await Promise.all([
       this.prisma.externalJob.findMany({
         where,
-        orderBy,
-        skip: dbSkip,
-        take: dbTake,
+        orderBy: sortBySalary
+          ? [{ salaryMax: { sort: 'desc', nulls: 'last' } }, newestFirst]
+          : newestFirst,
+        take: MAX_SEARCH_ROWS,
         select: {
           id: true,
-          sourceName: true,
-          sourceId: true,
           title: true,
           companyName: true,
-          companyLogoUrl: true,
-          location: true,
-          city: true,
-          state: true,
-          country: true,
-          isRemote: true,
-          workplaceType: true,
-          salaryMin: true,
-          salaryMax: true,
-          salaryCurrency: true,
-          salaryPeriod: true,
-          salaryRaw: true,
-          descriptionSnippet: true,
-          employmentType: true,
-          department: true,
-          extractedSkills: true,
-          tags: true,
-          experienceLevel: true,
-          requiredExperience: true,
-          applyUrl: true,
-          postedAt: true,
-          createdAt: true,
+          ...(useMatchRanking && { department: true, extractedSkills: true }),
+          ...(sortBySalary && {
+            salaryMin: true,
+            salaryMax: true,
+            salaryCurrency: true,
+            salaryPeriod: true,
+          }),
         },
       }),
-      this.prisma.externalJob.count({ where }),
+      // At most 100 rows are stored per candidate.
+      candidateProfileId
+        ? this.prisma.externalJobMatch.findMany({
+            where: { candidateProfileId },
+            select: { externalJobId: true, totalScore: true, matchedSkills: true },
+          })
+        : [],
     ]);
+    const matchByJobId = new Map(matches.map((m) => [m.externalJobId, m]));
 
-    // Attach match scores if candidate is authenticated
-    let jobsWithScores = jobs as any[];
+    let ordered: Array<{ id: string; title: string; companyName: string }> = found;
+    if (useMatchRanking || sortBySalary) {
+      const rankOf = (job: (typeof found)[number]) =>
+        sortBySalary
+          ? comparableYearlyPay(job)
+          : this.computeSearchRelevanceRank(
+              job,
+              dto.search || '',
+              matchByJobId.get(job.id)?.totalScore ?? null,
+              dto.sortBy === 'match',
+            );
+      // Sorting keeps the database order for equal ranks, so ties stay newest first.
+      ordered = found
+        .map((job) => ({ job, rank: rankOf(job) }))
+        .sort((a, b) => b.rank - a.rank)
+        .map(({ job }) => job);
+    }
+
+    const unique = this.dedupeJobsByCompanyAndTitle(ordered, (j) => j);
+    const pageJobs = unique.slice(skip, skip + limit);
+    const details = await this.prisma.externalJob.findMany({
+      where: { id: { in: pageJobs.map((j) => j.id) } },
+      select: JOB_CARD_FIELDS,
+    });
+    const detailsById = new Map(details.map((j) => [j.id, j]));
+
+    let jobs: any[] = pageJobs.map((job) => ({ ...job, ...detailsById.get(job.id) }));
     if (candidateProfileId) {
-      const jobIds = jobs.map((j) => j.id);
-      const matches = await this.prisma.externalJobMatch.findMany({
-        where: {
-          candidateProfileId,
-          externalJobId: { in: jobIds },
-        },
-        select: {
-          externalJobId: true,
-          totalScore: true,
-          matchedSkills: true,
-        },
-      });
-
-      const matchMap = new Map(matches.map((m) => [m.externalJobId, m]));
-      jobsWithScores = jobs.map((job) => ({
-        ...job,
-        matchScore: matchMap.get(job.id)?.totalScore ?? null,
-        matchedSkills: matchMap.get(job.id)?.matchedSkills ?? null,
-      }));
+      jobs = await this.markSavedJobs(
+        candidateProfileId,
+        jobs.map((job) => ({
+          ...job,
+          matchScore: matchByJobId.get(job.id)?.totalScore ?? null,
+          matchedSkills: matchByJobId.get(job.id)?.matchedSkills ?? null,
+        })),
+      );
     }
-
-    if (useMatchRanking) {
-      const prioritizeMatch = dto.sortBy === 'match';
-      const searchStr = dto.search || '';
-      jobsWithScores = [...jobsWithScores].sort((a, b) => {
-        const rankDiff =
-          this.computeSearchRelevanceRank(
-            b,
-            searchStr,
-            b.matchScore ?? null,
-            prioritizeMatch,
-          ) -
-          this.computeSearchRelevanceRank(
-            a,
-            searchStr,
-            a.matchScore ?? null,
-            prioritizeMatch,
-          );
-        if (Math.abs(rankDiff) > 0.01) return rankDiff;
-        const timeA = a.postedAt ? new Date(a.postedAt).getTime() : 0;
-        const timeB = b.postedAt ? new Date(b.postedAt).getTime() : 0;
-        return timeB - timeA;
-      });
-    }
-
-    const dedupedJobs = this.dedupeJobsByCompanyAndTitle(jobsWithScores, (j) => j);
-    const pagedJobs = dedupedJobs.slice(skip, skip + limit);
-    const scannedAllMatching = jobs.length < dbTake;
-    const effectiveTotal = scannedAllMatching ? dedupedJobs.length : total;
 
     return {
-      jobs: pagedJobs,
+      jobs,
       pagination: {
         page,
         limit,
-        total: effectiveTotal,
-        totalPages: Math.ceil(effectiveTotal / limit),
-        hasNext: scannedAllMatching
-          ? skip + pagedJobs.length < dedupedJobs.length
-          : page * limit < effectiveTotal,
+        total: unique.length,
+        totalPages: Math.ceil(unique.length / limit),
+        hasNext: skip + limit < unique.length,
       },
     };
+  }
+
+  /** Adds `isSaved: true` to the jobs this person has bookmarked. */
+  private async markSavedJobs<T extends { id: string }>(
+    candidateProfileId: string,
+    jobs: T[],
+  ): Promise<Array<T & { isSaved?: boolean }>> {
+    const saves = await this.prisma.externalSavedJob.findMany({
+      where: { candidateProfileId, externalJobId: { in: jobs.map((j) => j.id) } },
+      select: { externalJobId: true },
+    });
+    const savedIds = new Set(saves.map((s) => s.externalJobId));
+    return jobs.map((job) => (savedIds.has(job.id) ? { ...job, isSaved: true } : job));
   }
 
   async getJobById(id: string, candidateProfileId?: string) {
@@ -552,29 +613,7 @@ export class ExternalJobsService {
         skip,
         take: limit,
         include: {
-          externalJob: {
-            select: {
-              id: true,
-              sourceName: true,
-              title: true,
-              companyName: true,
-              companyLogoUrl: true,
-              location: true,
-              isRemote: true,
-              workplaceType: true,
-              salaryMin: true,
-              salaryMax: true,
-              salaryCurrency: true,
-              salaryRaw: true,
-              descriptionSnippet: true,
-              employmentType: true,
-              requiredExperience: true,
-              extractedSkills: true,
-              applyUrl: true,
-              postedAt: true,
-              isActive: true,
-            },
-          },
+          externalJob: { select: { ...JOB_CARD_FIELDS, isActive: true } },
         },
       }),
       this.prisma.externalSavedJob.count({ where: { candidateProfileId } }),
@@ -708,28 +747,7 @@ export class ExternalJobsService {
       orderBy: { totalScore: 'desc' },
       take,
       include: {
-        externalJob: {
-          select: {
-            id: true,
-            sourceName: true,
-            title: true,
-            companyName: true,
-            companyLogoUrl: true,
-            location: true,
-            isRemote: true,
-            workplaceType: true,
-            salaryMin: true,
-            salaryMax: true,
-            salaryCurrency: true,
-            salaryRaw: true,
-            descriptionSnippet: true,
-            employmentType: true,
-            requiredExperience: true,
-            extractedSkills: true,
-            applyUrl: true,
-            postedAt: true,
-          },
-        },
+        externalJob: { select: JOB_CARD_FIELDS },
       },
     });
   }
@@ -760,7 +778,7 @@ export class ExternalJobsService {
         ? new Date(profileMeta.updatedAt).getTime()
         : 0;
       if (profileUpdatedMs <= cached.candidateUpdatedAtMs) {
-        return cached.items;
+        return this.markSavedJobs(candidateProfileId, cached.items);
       }
     }
 
@@ -820,7 +838,8 @@ export class ExternalJobsService {
       180,
     );
 
-    return items;
+    // Marked after caching, so a bookmark shows up right away.
+    return this.markSavedJobs(candidateProfileId, items);
   }
 
   async getStats() {
@@ -867,7 +886,6 @@ export class ExternalJobsService {
 
     setImmediate(async () => {
       try {
-        await this.aggregation.seedDefaultSources();
         await this.aggregation.syncAtsSources();
         await this.aggregation.syncRemoteSources();
         await this.aggregation.syncAggregatorSources();

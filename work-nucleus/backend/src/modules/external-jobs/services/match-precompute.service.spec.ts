@@ -1,4 +1,4 @@
-import { MatchPrecomputeService } from './match-precompute.service';
+import { MATCH_ALGORITHM_VERSION_AT, MatchPrecomputeService } from './match-precompute.service';
 import { NormalizerService } from './normalizer.service';
 
 describe('MatchPrecomputeService', () => {
@@ -548,6 +548,71 @@ describe('MatchPrecomputeService', () => {
       expect(dmRow.roleFitScore).toBeGreaterThan(0);
       expect(dmRow.preferencesScore).toBeGreaterThan(0);
     });
+  });
+
+  // ── Jobs within reach ─────────────────────────────────────────────
+
+  describe('jobs the candidate can take', () => {
+    const inIndia = makeJob({ id: 'india', country: 'IN' });
+    const openRemote = makeJob({
+      id: 'open-remote', country: 'WW', city: null, location: 'Remote', workplaceType: 'Remote',
+    });
+    // Elastic's Mexico City role from the live site.
+    const mexico = makeJob({
+      id: 'mexico', country: 'MX', city: null, location: 'Mexico City, Mexico', workplaceType: 'Hybrid',
+    });
+    const usOnlyRemote = makeJob({
+      id: 'us-remote', country: 'US', city: null, location: 'Remote - US', workplaceType: 'Remote',
+    });
+    const dubai = makeJob({ id: 'dubai', country: 'AE', city: null, location: 'Dubai' });
+
+    async function matchedIds(candidate: any, jobs: any[]) {
+      await service.computeMatchesForCandidate(candidate, jobs);
+      const [call] = mockPrisma.externalJobMatch.createMany.mock.calls;
+      return call ? call[0].data.map((row: any) => row.externalJobId).sort() : [];
+    }
+
+    it('skips on-site jobs abroad and remote jobs limited to another country', async () => {
+      const jobs = [mexico, usOnlyRemote, dubai, openRemote, inIndia];
+      expect(await matchedIds(makeCandidate(), jobs)).toEqual(['india', 'open-remote']);
+    });
+
+    it('keeps jobs abroad in a place the candidate asked for', async () => {
+      const candidate = makeCandidate({ preferredLocations: ['Bengaluru', 'Dubai, UAE'] });
+      expect(await matchedIds(candidate, [mexico, dubai, inIndia])).toEqual(['dubai', 'india']);
+    });
+
+    it('stores nothing when no job is within reach', async () => {
+      expect(await matchedIds(makeCandidate(), [mexico, usOnlyRemote])).toEqual([]);
+      expect(mockPrisma.externalJobMatch.deleteMany).toHaveBeenCalled();
+    });
+
+    it('asks the database for the country of each job', async () => {
+      mockPrisma.externalJob.findMany.mockResolvedValue([inIndia]);
+      await service.computeMatchesForCandidate(makeCandidate());
+      mockPrisma.candidateProfile.findMany.mockResolvedValue([makeCandidate()]);
+      await service.computeAllMatches();
+      for (const [args] of mockPrisma.externalJob.findMany.mock.calls) {
+        expect(args.select.country).toBe(true);
+      }
+      expect(mockPrisma.externalJob.findMany).toHaveBeenCalledTimes(2);
+    });
+
+    it('counts every city a job lists, not only the first', async () => {
+      const candidate = makeCandidate({ currentLocation: 'Pune', preferredLocations: [] });
+      const scoreFor = async (location: string) => {
+        mockPrisma.externalJobMatch.createMany.mockClear();
+        const job = makeJob({ country: 'IN', city: 'Bengaluru', location });
+        await service.computeMatchesForCandidate(candidate, [job]);
+        return mockPrisma.externalJobMatch.createMany.mock.calls[0][0].data[0].preferencesScore;
+      };
+      const onlyElsewhere = await scoreFor('Bengaluru, Karnataka');
+      expect(await scoreFor('Bengaluru / Pune')).toBe(onlyElsewhere + 4);
+    });
+  });
+
+  it('never puts the algorithm date in the future, which would recompute on every request', () => {
+    expect(MATCH_ALGORITHM_VERSION_AT.getTime()).toBeLessThanOrEqual(Date.now());
   });
 
   // ── computeAllMatches() ───────────────────────────────────────────

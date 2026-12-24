@@ -347,6 +347,200 @@ describe('NormalizerService', () => {
     });
   });
 
+  // ── Repeated company text and risky tags (wording from real postings) ──
+
+  describe('role text and tags', () => {
+    const tagsOf = (title: string, role: string[], company: string[] = []) => {
+      const descriptionHtml = [...company, ...role].map((text) => `<p>${text}</p>`).join('');
+      const repeated = new Set(company.map((text) => text.toLowerCase()));
+      return service.normalize(makeRawJob({ title, descriptionHtml }), 'greenhouse', repeated)
+        .extractedSkills;
+    };
+
+    it('gives the PagerDuty sales analyst no Go, Devops or Ai tag', () => {
+      const tags = tagsOf(
+        'Senior Sales and Strategy Operations Analyst',
+        [
+          'Shape the processes and go-to-market support model for a growing organization.',
+          'Work with leaders on planning, reporting and quarterly business reviews with the rest of the team.',
+          'Experience in the incident management, observability, DevOps, or IT operations industry',
+        ],
+        [
+          'PagerDuty, Inc. is the global leader in AI-first digital operations.',
+          'Go behind-the-scenes on our careers site',
+        ],
+      );
+      expect(tags).toEqual([]);
+    });
+
+    it('keeps the genuine Agile tag of the GitLab marketing role and drops Ai', () => {
+      const tags = tagsOf(
+        'Senior Regional Marketing Manager',
+        [
+          "You'll own GitLab's marketing strategy and budget for the market, and work with the Korea sales team to reach senior technology and business leaders.",
+          'Understanding of agile software development and how development teams work with enterprise tools.',
+        ],
+        ['We embrace AI as a core productivity multiplier in how our team works.'],
+      );
+      expect(tags).toEqual(['Agile']);
+    });
+
+    it('keeps Rest and React for the LangChain frontend role', () => {
+      const tags = tagsOf('Frontend Engineer', [
+        'Strong proficiency in React, JavaScript and TypeScript',
+        'Familiarity with REST APIs and experience working closely with backend teams',
+      ]);
+      expect(tags).toEqual(expect.arrayContaining(['React', 'Rest', 'Typescript', 'Javascript']));
+    });
+
+    it('does not take everyday words for skills', () => {
+      const tags = tagsOf('Partnerships Manager', [
+        'Lead our Go-to-Market plan, Go To Market launches and Pay-As-You-Go pricing with the rest of the team.',
+        'Express interest in payment rails, give swift answers, sketch ideas and spark conversations.',
+        'Data is encrypted at rest. The programme starts in Spring 2027 and needs A/B testing on mobile devices.',
+        'Bootstrap new markets, react to change and stay agile while using AI tools every day.',
+      ]);
+      expect(tags).toEqual([]);
+    });
+
+    it.each([
+      ['Our gateways use Python and Go', 'Go'],
+      ['Experience with Go or another systems language', 'Go'],
+      ['Golang services in production', 'Go'],
+      ['Design RESTful services', 'Rest'],
+      ['Java, Spring and Hibernate', 'Spring'],
+      ['Node.js, Express and Postgres', 'Express'],
+      ['Ruby on Rails monolith', 'Rails'],
+      ['Tune Apache Spark jobs', 'Spark'],
+      ['Native apps in Swift and Kotlin', 'Swift'],
+      ['Three years of experience in SRE or DevOps', 'Devops'],
+      ['Production AI/ML systems', 'Ai'],
+      ['Write unit testing suites', 'Testing'],
+    ])('accepts the clear form "%s"', (text, tag) => {
+      expect(service.extractSkills(text, 'Engineer')).toContain(tag);
+    });
+
+    it('does not tag a job with its own employer or with unconfirmed board tags', () => {
+      const raw = makeRawJob({
+        companyName: 'Datadog',
+        title: 'Account Executive',
+        descriptionHtml: '<p>Sell the Datadog platform. Python is a plus.</p>',
+        tags: ['devops', 'testing', 'aws'],
+      });
+      expect(service.normalize(raw, 'remoteok').extractedSkills).toEqual(['Python', 'Aws']);
+    });
+
+    it('lists a skill once, however the text and the board tags spell it', () => {
+      const skills = service.extractSkills(
+        'You will write Golang and Go services on AWS and k8s (Kubernetes).',
+        'Backend Engineer',
+        ['AWS', 'golang', 'CSS', 'css'],
+      );
+      expect([...skills].sort()).toEqual(['Aws', 'CSS', 'Go', 'Kubernetes']);
+    });
+
+    it('starts the card text with the role and keeps the full description', () => {
+      const about = 'Acme is the leading platform for everything.';
+      const role = `You will run our India support team. ${'It covers planning and hiring. '.repeat(8)}`;
+      const raw = makeRawJob({ descriptionHtml: `<p>${about}</p><p>${role}</p>` });
+      const result = service.normalize(raw, 'greenhouse', new Set([about.toLowerCase()]));
+      expect(result.descriptionSnippet).toMatch(/^You will run our India support team\./);
+      expect(result.descriptionPlain).toContain(about);
+    });
+
+    it('falls back to the full text when almost nothing else is left', () => {
+      const raw = makeRawJob({ descriptionHtml: '<p>Acme builds tools.</p><p>Apply now</p>' });
+      const result = service.normalize(raw, 'greenhouse', new Set(['acme builds tools.']));
+      expect(result.descriptionSnippet).toBe('Acme builds tools. Apply now');
+    });
+  });
+
+  // ── Places ────────────────────────────────────────────────────────
+
+  describe('real places', () => {
+    it.each([
+      ['Mexico', 'MX', 'Mexico'],
+      ['San Francisco', 'US', 'San Francisco'],
+      ['Indianapolis, IN', 'US', 'Indianapolis, IN'],
+      ['Remote - US; USA', 'US', 'Remote - US; USA'],
+    ])('stores "%s" as %s instead of India', (locationRaw, country, location) => {
+      const isRemote = /remote/i.test(locationRaw);
+      const result = service.normalize(makeRawJob({ locationRaw, isRemote }), 'greenhouse');
+      expect(result).toMatchObject({ country, location });
+    });
+
+    it('does not call a hybrid job remote', () => {
+      const raw = makeRawJob({ locationRaw: 'Bengaluru', isRemote: true, workplaceType: 'Hybrid' });
+      expect(service.normalize(raw, 'ashby')).toMatchObject({
+        isRemote: false,
+        workplaceType: 'Hybrid',
+        location: 'Bengaluru, Karnataka',
+      });
+    });
+  });
+
+  // ── Values the filters rely on ────────────────────────────────────
+
+  describe('values used by the filters', () => {
+    const levelOf = (title: string, descriptionPlain = '') =>
+      service.normalize(makeRawJob({ title, descriptionPlain }), 'greenhouse').experienceLevel;
+
+    it('lets the title decide the level before the description', () => {
+      const text = 'A graduate degree is preferred. You will mentor junior engineers and interns.';
+      expect(levelOf('Senior Data Engineer', text)).toBe('Senior');
+      expect(levelOf('Marketing Manager', text)).toBe('Lead');
+      expect(levelOf('Data Engineer', text)).toBeUndefined();
+      expect(levelOf('Graduate Data Engineer', text)).toBe('Fresher');
+      expect(levelOf('Data Engineer', 'Recent graduates are welcome')).toBe('Fresher');
+    });
+
+    it.each([
+      ['Data Science Intern', undefined, 'Internship'],
+      ['Data Analyst', 'Intern', 'Internship'],
+      ['Data Analyst', 'Temporary', 'Contract'],
+      ['Internal Auditor', 'FullTime', 'FullTime'],
+      ['Data Analyst', undefined, undefined],
+    ])('stores the employment type of "%s" (%s) as %s', (title, employmentType, expected) => {
+      const result = service.normalize(makeRawJob({ title, employmentType }), 'ashby');
+      expect(result.employmentType).toBe(expected);
+    });
+
+    it.each([
+      ['yearly', 'YEAR'], ['1 YEAR', 'YEAR'], ['per-year-salary', 'YEAR'],
+      ['monthly', 'MONTH'], ['per-month-salary', 'MONTH'], ['1 HOUR', 'HOUR'], [undefined, undefined],
+    ])('stores the pay period "%s" as %s', (salaryPeriod, expected) => {
+      expect(service.normalize(makeRawJob({ salaryPeriod }), 'ashby').salaryPeriod).toBe(expected);
+    });
+  });
+
+  // ── Change check ──────────────────────────────────────────────────
+
+  describe('change check', () => {
+    const hashOf = (overrides: Partial<RawExternalJob>, repeated?: Set<string>) =>
+      service.normalize(
+        makeRawJob({ descriptionPlain: 'Build APIs in Python.', ...overrides }),
+        'greenhouse',
+        repeated,
+      ).contentHash;
+
+    it('notices an edited description, pay, employment type, workplace or link', () => {
+      const before = hashOf({});
+      expect(hashOf({ descriptionPlain: 'Build APIs in Java.' })).not.toBe(before);
+      expect(hashOf({ salaryMax: 2500000 })).not.toBe(before);
+      expect(hashOf({ employmentType: 'Contract' })).not.toBe(before);
+      expect(hashOf({ workplaceType: 'Hybrid' })).not.toBe(before);
+      expect(hashOf({ applyUrl: 'https://example.com/other' })).not.toBe(before);
+    });
+
+    it('ignores new tracking codes and changes in the text of other jobs', () => {
+      const before = hashOf({ applyUrl: 'https://example.com/apply?t=1' });
+      expect(hashOf({ applyUrl: 'https://example.com/apply?t=2' })).toBe(before);
+      expect(
+        hashOf({ applyUrl: 'https://example.com/apply?t=1' }, new Set(['build apis in python.'])),
+      ).toBe(before);
+    });
+  });
+
   // ── URL Hashing ───────────────────────────────────────────────────
 
   describe('URL hashing', () => {

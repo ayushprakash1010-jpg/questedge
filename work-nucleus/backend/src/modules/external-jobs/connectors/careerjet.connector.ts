@@ -124,6 +124,8 @@ export class CareerjetConnector implements IJobSourceConnector {
       title: job.title || 'Untitled',
       companyName: job.company || 'Unknown',
       locationRaw: job.locations || undefined,
+      // Every search above asks for jobs in India.
+      country: 'IN',
       city: this.extractCity(job.locations),
       isRemote: false,
       workplaceType: 'Onsite',

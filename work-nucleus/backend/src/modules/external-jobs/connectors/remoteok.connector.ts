@@ -60,7 +60,12 @@ export class RemoteOKConnector implements IJobSourceConnector {
       locationRaw: job.location || 'Worldwide',
       isRemote: true,
       workplaceType: 'Remote',
-      descriptionHtml: job.description || '',
+      // RemoteOK ends every text with "Please mention the word **X** and tag RMT…". The word and tag
+      // change with each request, and the tag holds our server's address, so neither is stored.
+      descriptionHtml: (job.description || '').replace(
+        /(?:<br\s*\/?>\s*)*Please mention the word \*\*[\s\S]*$/i,
+        '',
+      ),
       salaryMin: job.salary_min ? Number(job.salary_min) : undefined,
       salaryMax: job.salary_max ? Number(job.salary_max) : undefined,
       salaryCurrency: 'USD',

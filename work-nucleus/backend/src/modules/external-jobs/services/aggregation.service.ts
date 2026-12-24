@@ -10,10 +10,22 @@ import { RemoteOKConnector } from '../connectors/remoteok.connector';
 import { CareerjetConnector } from '../connectors/careerjet.connector';
 import { JSearchConnector } from '../connectors/jsearch.connector';
 import { NormalizerService, NormalizedJob } from './normalizer.service';
-import { IJobSourceConnector } from '../connectors/connector.interface';
+import { IJobSourceConnector, RawExternalJob } from '../connectors/connector.interface';
 import { CircuitBreaker } from './circuit-breaker';
-import { SEED_COMPANIES } from '../config/seed-companies';
+import { MOVED_BOARDS, MovedBoard, SEED_COMPANIES } from '../config/seed-companies';
+import { OPEN_TO_INDIA, resolveJobPlace } from './job-location.util';
 import { isSafePublicUrl, isSafePublicUrlAsync, createSsrfSafeAgent } from './url-safety.util';
+
+/**
+ * Stored in the otherwise unused `applyType` column when an admin hides a job, so that the sync
+ * can tell it from a job that closed and may reopen.
+ */
+export const HIDDEN_BY_ADMIN = 'hidden';
+
+/** One new board can hold hundreds of jobs, so an existing database gets only a few per sync. */
+const NEW_BOARDS_PER_SYNC = 5;
+
+const MOVED_BOARD_KEYS = new Set(MOVED_BOARDS.map((b) => `${b.sourceName}/${b.slug}`));
 
 export interface SyncResult {
   source: string;
@@ -25,6 +37,16 @@ export interface SyncResult {
   errors: string[];
   durationMs: number;
 }
+
+const emptyResult = (source: string): SyncResult => ({
+  source,
+  fetched: 0,
+  created: 0,
+  updated: 0,
+  skipped: 0,
+  errors: [],
+  durationMs: 0,
+});
 
 @Injectable()
 export class AggregationService {
@@ -50,24 +72,14 @@ export class AggregationService {
   async syncAtsSources(): Promise<SyncResult[]> {
     const results: SyncResult[] = [];
 
-    let configs = await this.prisma.jobSourceConfig.findMany({
+    await this.seedDefaultSources();
+    const configs = await this.prisma.jobSourceConfig.findMany({
       where: { isActive: true },
     });
 
-    if (configs.length === 0) {
-      this.logger.log('No active job source configs found. Auto-seeding from seed-companies.json...');
-      await this.seedDefaultSources();
-      configs = await this.prisma.jobSourceConfig.findMany({
-        where: { isActive: true },
-      });
-    }
-
-    const grouped: Record<string, string[]> = {};
+    const grouped: Record<string, typeof configs> = {};
     for (const config of configs) {
-      if (!grouped[config.sourceName]) {
-        grouped[config.sourceName] = [];
-      }
-      grouped[config.sourceName].push(config.companySlug);
+      (grouped[config.sourceName] ??= []).push(config);
     }
 
     const connectorMap: Record<string, IJobSourceConnector> = {
@@ -76,7 +88,7 @@ export class AggregationService {
       ashby: this.ashby,
     };
 
-    for (const [sourceName, slugs] of Object.entries(grouped)) {
+    for (const [sourceName, boards] of Object.entries(grouped)) {
       const connector = connectorMap[sourceName];
       if (!connector) continue;
 
@@ -94,100 +106,12 @@ export class AggregationService {
       }
 
       const start = Date.now();
-      let result;
-      try {
-        result = await connector.fetchJobs(slugs);
-      } catch (err: any) {
-        this.circuitBreaker.recordFailure(sourceName);
-        results.push({
-          source: sourceName,
-          fetched: 0, created: 0, updated: 0, skipped: 0,
-          errors: [`Fatal: ${err.message}`],
-          durationMs: Date.now() - start,
-        });
-        continue;
+      const syncResult: SyncResult = { ...emptyResult(sourceName), deactivated: 0 };
+
+      // One board at a time: only one feed is in memory, and an error stays with its own board.
+      for (const board of boards) {
+        await this.syncBoard(connector, board, syncResult);
       }
-
-      const syncResult: SyncResult = {
-        source: sourceName,
-        fetched: result.totalFetched,
-        created: 0,
-        updated: 0,
-        skipped: 0,
-        errors: result.errors,
-        durationMs: 0,
-      };
-
-      for (const rawJob of result.jobs) {
-        try {
-          const normalized = this.normalizer.normalize(rawJob, sourceName);
-          const upsertResult = await this.upsertJob(normalized);
-          if (upsertResult === 'created') syncResult.created++;
-          else if (upsertResult === 'updated') syncResult.updated++;
-          else syncResult.skipped++;
-        } catch (err: any) {
-          syncResult.errors.push(
-            `Failed to upsert job ${rawJob.sourceId}: ${err.message}`,
-          );
-          syncResult.skipped++;
-        }
-      }
-
-      // ── Delta Deactivation Safeguard ──────────────────────────────
-      // Group fetched job sourceIds by companySlug
-      const activeIdsBySlug = new Map<string, string[]>();
-      for (const rawJob of result.jobs) {
-        const slug = rawJob.companySlug;
-        if (slug) {
-          if (!activeIdsBySlug.has(slug)) activeIdsBySlug.set(slug, []);
-          activeIdsBySlug.get(slug)!.push(rawJob.sourceId);
-        }
-      }
-
-      let totalDeactivated = 0;
-      for (const slug of slugs) {
-        // FAIL-SAFE 1: If there was an error fetching this company's feed, DO NOT deactivate anything.
-        const slugError = result.errors.some((err) =>
-          err.toLowerCase().includes(`[${slug.toLowerCase()}]`),
-        );
-        if (slugError) {
-          this.logger.warn(
-            `[Delta Deactivation] Skipping ${sourceName}/${slug} — fetch had errors`,
-          );
-          continue;
-        }
-
-        const currentActiveIds = activeIdsBySlug.get(slug);
-
-        // FAIL-SAFE 2: Only deactivate if company explicitly returned active jobs.
-        // If an ATS returned 0 jobs unexpectedly, do NOT purge the company catalog immediately;
-        // let the daily expiry worker handle long-term stale jobs to avoid purging on empty transient feeds.
-        if (currentActiveIds && currentActiveIds.length > 0) {
-          try {
-            const deactResult = await this.prisma.externalJob.updateMany({
-              where: {
-                sourceName,
-                sourceCompanySlug: slug,
-                isActive: true,
-                sourceId: { notIn: currentActiveIds },
-              },
-              data: { isActive: false },
-            });
-
-            if (deactResult.count > 0) {
-              totalDeactivated += deactResult.count;
-              this.logger.log(
-                `[Delta Deactivation] Marked ${deactResult.count} closed jobs as inactive for ${sourceName}/${slug}`,
-              );
-            }
-          } catch (deactErr: any) {
-            this.logger.warn(
-              `[Delta Deactivation] Error updating ${sourceName}/${slug}: ${deactErr.message}`,
-            );
-          }
-        }
-      }
-      syncResult.deactivated = totalDeactivated;
 
       syncResult.durationMs = Date.now() - start;
       results.push(syncResult);
@@ -198,29 +122,134 @@ export class AggregationService {
         this.circuitBreaker.recordFailure(sourceName);
       }
 
-      // Update source config sync status
-      for (const slug of slugs) {
-        await this.prisma.jobSourceConfig.updateMany({
-          where: { sourceName, companySlug: slug },
-          data: {
-            lastSyncAt: new Date(),
-            lastSyncStatus:
-              syncResult.errors.length > 0 ? 'partial' : 'success',
-            lastSyncCount: syncResult.created + syncResult.updated,
-            errorMessage:
-              syncResult.errors.length > 0
-                ? syncResult.errors.slice(0, 3).join('; ')
-                : null,
-          },
-        });
-      }
-
       this.logger.log(
         `Synced ${sourceName}: ${syncResult.fetched} fetched, ${syncResult.created} created, ${syncResult.updated} updated, ${syncResult.skipped} skipped in ${syncResult.durationMs}ms`,
       );
     }
 
     return results;
+  }
+
+  /** Fetches one company's board, saves its jobs and closes the ones that are gone. */
+  private async syncBoard(
+    connector: IJobSourceConnector,
+    board: { companySlug: string; companyName?: string },
+    total: SyncResult,
+  ): Promise<void> {
+    const { sourceName } = connector;
+    const { companySlug: slug, companyName } = board;
+    const result = emptyResult(sourceName);
+
+    let jobs: RawExternalJob[] = [];
+    try {
+      const feed = await connector.fetchJobs([slug]);
+      jobs = companyName ? feed.jobs.map((job) => ({ ...job, companyName })) : feed.jobs;
+      result.fetched = feed.totalFetched;
+      result.errors.push(...feed.errors);
+    } catch (err: any) {
+      result.errors.push(`Fatal: ${err.message}`);
+    }
+    const fetchFailed = result.errors.length > 0;
+
+    const wanted = MOVED_BOARD_KEYS.has(`${sourceName}/${slug}`)
+      ? jobs.filter((job) =>
+          OPEN_TO_INDIA.includes(resolveJobPlace(job, job.isRemote === true).country),
+        )
+      : jobs;
+    // The unwanted jobs still help to recognise the company's repeated text.
+    const sample = wanted === jobs ? jobs : [...wanted, ...jobs.slice(0, 150)];
+    await this.saveJobs(
+      wanted,
+      this.normalizer.findRepeatedText(sample, companyName || slug),
+      sourceName,
+      result,
+    );
+
+    // ── Delta Deactivation Safeguard ──────────────────────────────
+    // FAIL-SAFE 1: If there was an error fetching this company's feed, DO NOT deactivate anything.
+    // FAIL-SAFE 2: Only deactivate if the company explicitly returned active jobs.
+    // If an ATS returned 0 jobs unexpectedly, do NOT purge the company catalog immediately;
+    // let the daily expiry worker handle long-term stale jobs to avoid purging on empty transient feeds.
+    if (fetchFailed) {
+      this.logger.warn(`[Delta Deactivation] Skipping ${sourceName}/${slug} — fetch had errors`);
+    } else if (jobs.length > 0) {
+      try {
+        const closed = await this.prisma.externalJob.updateMany({
+          where: {
+            sourceName,
+            sourceCompanySlug: slug,
+            isActive: true,
+            sourceId: { notIn: wanted.map((job) => job.sourceId) },
+          },
+          data: { isActive: false },
+        });
+        if (closed.count > 0) {
+          total.deactivated = (total.deactivated ?? 0) + closed.count;
+          this.logger.log(
+            `[Delta Deactivation] Marked ${closed.count} closed jobs as inactive for ${sourceName}/${slug}`,
+          );
+        }
+      } catch (err: any) {
+        this.logger.warn(
+          `[Delta Deactivation] Error updating ${sourceName}/${slug}: ${err.message}`,
+        );
+      }
+    }
+
+    await this.prisma.jobSourceConfig.updateMany({
+      where: { sourceName, companySlug: slug },
+      data: {
+        lastSyncAt: new Date(),
+        lastSyncStatus: result.errors.length > 0 ? 'partial' : 'success',
+        lastSyncCount: result.created + result.updated,
+        errorMessage: result.errors.slice(0, 3).join('; ') || null,
+      },
+    });
+
+    total.fetched += result.fetched;
+    total.created += result.created;
+    total.updated += result.updated;
+    total.skipped += result.skipped;
+    total.errors.push(...result.errors);
+  }
+
+  /** Cleans and saves jobs, and adds the outcome to `result`. */
+  private async saveJobs(
+    jobs: RawExternalJob[],
+    repeatedText: Set<string>,
+    sourceName: string,
+    result: SyncResult,
+  ): Promise<void> {
+    for (const rawJob of jobs) {
+      try {
+        const normalized = this.normalizer.normalize(rawJob, sourceName, repeatedText);
+        const upsertResult = await this.upsertJob(normalized);
+        if (upsertResult === 'created') result.created++;
+        else if (upsertResult === 'updated') result.updated++;
+        else result.skipped++;
+      } catch (err: any) {
+        result.errors.push(`Failed to upsert job ${rawJob.sourceId}: ${err.message}`);
+        result.skipped++;
+      }
+    }
+  }
+
+  /** Same as `saveJobs`, for feeds that mix many companies. */
+  private async saveMixedJobs(
+    jobs: RawExternalJob[],
+    sourceName: string,
+    result: SyncResult,
+  ): Promise<void> {
+    const byCompany = new Map<string, RawExternalJob[]>();
+    for (const job of jobs) {
+      const companyJobs = byCompany.get(job.companyName);
+      if (companyJobs) companyJobs.push(job);
+      else byCompany.set(job.companyName, [job]);
+    }
+    for (const [companyName, companyJobs] of byCompany) {
+      const repeatedText = this.normalizer.findRepeatedText(companyJobs, companyName);
+      await this.saveJobs(companyJobs, repeatedText, sourceName, result);
+    }
   }
 
   /**
@@ -280,23 +309,7 @@ export class AggregationService {
         durationMs: 0,
       };
 
-      for (const rawJob of result.jobs) {
-        try {
-          const normalized = this.normalizer.normalize(
-            rawJob,
-            connector.sourceName,
-          );
-          const upsertResult = await this.upsertJob(normalized);
-          if (upsertResult === 'created') syncResult.created++;
-          else if (upsertResult === 'updated') syncResult.updated++;
-          else syncResult.skipped++;
-        } catch (err: any) {
-          syncResult.errors.push(
-            `Failed to upsert job ${rawJob.sourceId}: ${err.message}`,
-          );
-          syncResult.skipped++;
-        }
-      }
+      await this.saveMixedJobs(result.jobs, connector.sourceName, syncResult);
 
       syncResult.durationMs = Date.now() - start;
       results.push(syncResult);
@@ -366,23 +379,7 @@ export class AggregationService {
         durationMs: 0,
       };
 
-      for (const rawJob of result.jobs) {
-        try {
-          const normalized = this.normalizer.normalize(
-            rawJob,
-            connector.sourceName,
-          );
-          const upsertResult = await this.upsertJob(normalized);
-          if (upsertResult === 'created') syncResult.created++;
-          else if (upsertResult === 'updated') syncResult.updated++;
-          else syncResult.skipped++;
-        } catch (err: any) {
-          syncResult.errors.push(
-            `Failed to upsert job ${rawJob.sourceId}: ${err.message}`,
-          );
-          syncResult.skipped++;
-        }
-      }
+      await this.saveMixedJobs(result.jobs, connector.sourceName, syncResult);
 
       syncResult.durationMs = Date.now() - start;
       results.push(syncResult);
@@ -418,44 +415,49 @@ export class AggregationService {
         id: true,
         contentHash: true,
         isActive: true,
+        applyType: true,
         requiredExperience: true,
         lastSyncedAt: true,
       },
     });
 
+    const isHidden = existing?.applyType === HIDDEN_BY_ADMIN;
+    const isActive = job.isActive && !isHidden;
+
     const jobData = {
       sourceCompanySlug: job.sourceCompanySlug,
       title: job.title,
       companyName: job.companyName,
-      companyLogoUrl: job.companyLogoUrl,
-      location: job.location,
-      city: job.city,
-      state: job.state,
+      // Prisma skips undefined fields, which would keep an old wrong city or salary on the row.
+      companyLogoUrl: job.companyLogoUrl ?? null,
+      location: job.location ?? null,
+      city: job.city ?? null,
+      state: job.state ?? null,
       country: job.country,
       isRemote: job.isRemote,
-      workplaceType: job.workplaceType,
-      salaryMin: job.salaryMin,
-      salaryMax: job.salaryMax,
-      salaryCurrency: job.salaryCurrency,
-      salaryPeriod: job.salaryPeriod,
-      salaryRaw: job.salaryRaw,
-      descriptionHtml: job.descriptionHtml,
-      descriptionPlain: job.descriptionPlain,
-      descriptionSnippet: job.descriptionSnippet,
-      employmentType: job.employmentType,
-      department: job.department,
-      team: job.team,
+      workplaceType: job.workplaceType ?? null,
+      salaryMin: job.salaryMin ?? null,
+      salaryMax: job.salaryMax ?? null,
+      salaryCurrency: job.salaryCurrency ?? null,
+      salaryPeriod: job.salaryPeriod ?? null,
+      salaryRaw: job.salaryRaw ?? null,
+      descriptionHtml: job.descriptionHtml ?? null,
+      descriptionPlain: job.descriptionPlain ?? null,
+      descriptionSnippet: job.descriptionSnippet ?? null,
+      employmentType: job.employmentType ?? null,
+      department: job.department ?? null,
+      team: job.team ?? null,
       extractedSkills: job.extractedSkills,
       tags: job.tags,
-      experienceLevel: job.experienceLevel,
+      experienceLevel: job.experienceLevel ?? null,
       requiredExperience: job.requiredExperience ?? null,
       applyUrl: job.applyUrl,
-      applyType: job.applyType,
+      applyType: isHidden ? HIDDEN_BY_ADMIN : job.applyType,
       contentHash: job.contentHash,
       urlHash: job.urlHash,
-      isActive: true,
+      isActive,
       postedAt: job.postedAt ?? null,
-      expiresAt: job.expiresAt,
+      expiresAt: job.expiresAt ?? null,
       lastSyncedAt: new Date(),
     };
 
@@ -467,7 +469,7 @@ export class AggregationService {
           : Infinity;
         // Skip redundant lastSyncedAt touches inside 18h (expiry cutoff is 45d).
         const needsRefresh =
-          existing.isActive !== true ||
+          existing.isActive !== isActive ||
           lastSyncedAgeMs >= 18 * 60 * 60 * 1000 ||
           (existing.requiredExperience !== undefined &&
             existing.requiredExperience !== nextRequiredExp);
@@ -479,7 +481,7 @@ export class AggregationService {
               lastSyncedAt: new Date(),
               requiredExperience: nextRequiredExp,
               postedAt: job.postedAt ?? null,
-              isActive: true,
+              isActive,
             },
             select: { id: true },
           });
@@ -634,37 +636,60 @@ export class AggregationService {
   }
 
   /**
-   * Seed default companies into JobSourceConfig.
+   * Adds the boards from the seed file that the database does not know yet: all of them on an empty
+   * database, otherwise a few per run. Known boards are never touched, so a source that an admin
+   * removed stays removed.
    */
   async seedDefaultSources(): Promise<number> {
-    let count = 0;
-    for (const [sourceName, companies] of Object.entries(SEED_COMPANIES)) {
-      for (const comp of companies) {
-        await this.prisma.jobSourceConfig.upsert({
-          where: {
-            sourceName_companySlug: {
-              sourceName,
-              companySlug: comp.slug,
-            },
-          },
-          create: {
-            sourceName,
-            companySlug: comp.slug,
-            companyName: comp.name,
-            isActive: true,
-          },
-          update: {
-            companyName: comp.name,
-            isActive: true,
-          },
-          select: { id: true },
-        });
-        count++;
+    const known = await this.prisma.jobSourceConfig.findMany({
+      select: { sourceName: true, companySlug: true, isActive: true },
+    });
+    const isOn = new Map(known.map((c) => [`${c.sourceName}/${c.companySlug}`, c.isActive]));
+    const boards: MovedBoard[] = [
+      ...MOVED_BOARDS,
+      ...Object.entries(SEED_COMPANIES).flatMap(([sourceName, companies]) =>
+        companies.map((company) => ({ ...company, sourceName, replaces: [] })),
+      ),
+    ];
+    const missing = boards.filter((b) => !isOn.has(`${b.sourceName}/${b.slug}`));
+    const added = known.length === 0 ? missing : missing.slice(0, NEW_BOARDS_PER_SYNC);
+
+    for (const { sourceName, slug, name, replaces } of added) {
+      const replaced = replaces.filter((key) => isOn.has(key));
+      await this.prisma.jobSourceConfig.upsert({
+        where: { sourceName_companySlug: { sourceName, companySlug: slug } },
+        create: {
+          sourceName,
+          companySlug: slug,
+          companyName: name,
+          // A company that an admin removed does not come back through its new board.
+          isActive: replaced.length === 0 || replaced.some((key) => isOn.get(key)),
+        },
+        update: {},
+        select: { id: true },
+      });
+      for (const key of replaced) {
+        await this.retireBoard(key, `${sourceName}/${slug}`);
       }
     }
+
+    const count = added.length;
     this.logger.log(
       `Seeded ${count} default job sources into JobSourceConfig`,
     );
     return count;
+  }
+
+  /** Switches off a board that no longer exists, together with the jobs it left behind. */
+  private async retireBoard(key: string, movedTo: string): Promise<void> {
+    const [sourceName, companySlug] = key.split('/');
+    await this.prisma.jobSourceConfig.updateMany({
+      where: { sourceName, companySlug },
+      data: { isActive: false, errorMessage: `Moved to ${movedTo}` },
+    });
+    await this.prisma.externalJob.updateMany({
+      where: { sourceName, sourceCompanySlug: companySlug, isActive: true },
+      data: { isActive: false },
+    });
   }
 }

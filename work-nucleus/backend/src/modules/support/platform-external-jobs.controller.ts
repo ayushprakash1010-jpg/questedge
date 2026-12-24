@@ -21,7 +21,10 @@ import { Roles } from '../../auth/decorators/roles.decorator';
 import { getSupportActorId, getSupportActorOrgId } from '../../auth/support-role.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { AggregationService } from '../external-jobs/services/aggregation.service';
+import {
+  AggregationService,
+  HIDDEN_BY_ADMIN,
+} from '../external-jobs/services/aggregation.service';
 import { ExternalJobsService } from '../external-jobs/external-jobs.service';
 import {
   ToggleExternalJobDto,
@@ -231,6 +234,8 @@ export class PlatformExternalJobsController {
       where: { id },
       data: {
         isActive: newStatus,
+        // Without this mark the next sync would switch the job on again.
+        applyType: newStatus ? 'redirect' : HIDDEN_BY_ADMIN,
         lastVerifiedAt: new Date(),
       },
     });
