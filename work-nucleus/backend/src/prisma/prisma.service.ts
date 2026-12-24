@@ -4,7 +4,7 @@ import {
   OnModuleDestroy,
   Logger,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 
 export class TenantSafetyError extends Error {
   constructor(message: string) {
@@ -107,15 +107,26 @@ export function createTenantSafetyExtension() {
   };
 }
 
+/**
+ * Columns left out of every query unless the query asks for them.
+ *
+ * A referral's consentToken is the only thing needed to answer the public consent link, so
+ * whoever reads it can approve consent for the candidate. A query that needs it on the server
+ * must pass `omit: { consentToken: false }`, and must never return it to a scout or company.
+ */
+export const PRISMA_GLOBAL_OMIT = {
+  referral: { consentToken: true },
+} as const satisfies Prisma.GlobalOmitConfig;
+
 @Injectable()
 export class PrismaService
-  extends PrismaClient
+  extends PrismaClient<{ omit: typeof PRISMA_GLOBAL_OMIT }>
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly extendedClient: any;
 
   constructor() {
-    super();
+    super({ omit: PRISMA_GLOBAL_OMIT });
     this.extendedClient = this.$extends(createTenantSafetyExtension());
     return new Proxy(this, {
       get: (target: any, prop: string | symbol) => {
