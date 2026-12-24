@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   ArrowUpRight,
-  BarChart3,
   Briefcase,
   CheckCircle2,
   ChevronDown,
@@ -17,7 +16,6 @@ import {
   Download,
   ExternalLink,
   FileCheck,
-  Lock,
   Plus,
   RefreshCw,
   Sparkles,
@@ -46,11 +44,13 @@ import { Spinner } from "@/components/ui/spinner";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { ErrorBanner, ErrorCard } from "@/components/ui/error-state";
 import { toast } from "@/components/ui/toaster";
+import { BountyStrip } from "@/components/shared/bounty-strip";
 import { KpiCard } from "@/components/shared/kpi-card";
 import { AUTO_REFRESH_INTERVAL_MS, useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
 import { readResponseError } from "@/lib/api";
 import { rampColor, useChartTheme } from "@/lib/chart-theme";
+import { formatCompactInr, formatInr } from "@/lib/currency";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import {
   getSupportPortalRole,
@@ -67,6 +67,15 @@ import {
   DataTableRow,
 } from "@/components/shared/data-table";
 
+/** A scout's referral or a direct applicant. Only these fields exist on both. */
+interface PendingReview {
+  id: string;
+  mandateId: string;
+  updatedAt: string;
+  candidateProfile?: { name?: string | null } | null;
+  mandate?: { title?: string | null } | null;
+}
+
 interface Overview {
   activePlans: number;
   totalRoles: number;
@@ -79,11 +88,15 @@ interface Overview {
   avgTimeToHire: number;
   trend: { month: string; count: number }[];
   activeMandates: number;
+  /** Every mandate that ever went live, including closed ones. */
+  publishedMandates?: number;
+  /** Everyone waiting for review: scout referrals and direct applicants. */
   pendingReferrals: number;
   rewardCommitments: number;
   rewardBreakdown?: Record<string, { count: number; total: number }>;
   avgRewardPerHire?: number;
-  recentPendingReferrals: any[];
+  /** The newest five of them. */
+  recentPendingReferrals: PendingReview[];
   recentActivity?: any[];
 }
 
@@ -142,17 +155,6 @@ interface Insight {
 type AnalyticsTab = "overview" | "budget" | "velocity" | "team";
 type ActionTab = "queue" | "activity";
 
-
-/** Formats large INR figures compactly so Y-axis ticks stay crisp and unclipped. */
-function formatCompactInr(value: number): string {
-  if (!Number.isFinite(value) || value === 0) return "₹0";
-  const abs = Math.abs(value);
-  if (abs >= 1e7) return `₹${+(value / 1e7).toFixed(1)}Cr`;
-  if (abs >= 1e5) return `₹${+(value / 1e5).toFixed(1)}L`;
-  if (abs >= 1e3) return `₹${+(value / 1e3).toFixed(0)}k`;
-  return `₹${value.toLocaleString("en-IN")}`;
-}
-
 function exportCsv(data: unknown[], filename: string) {
   if (!data.length) return;
   const headers = Object.keys(data[0] as Record<string, unknown>);
@@ -193,7 +195,7 @@ const CustomTooltip = ({
           {entry.name}:{" "}
           {typeof entry.value === "number"
             ? currency
-              ? `₹${entry.value.toLocaleString("en-IN")}`
+              ? formatInr(entry.value)
               : entry.value.toLocaleString()
             : entry.value}
         </p>
@@ -337,6 +339,7 @@ export default function DashboardPage() {
   return (
     <CompanyDashboardContent
       profileRole={profile?.role}
+      userType={userType}
       profileName={profile?.name}
       orgName={(profile as any)?.organization?.name}
     />
@@ -345,10 +348,12 @@ export default function DashboardPage() {
 
 function CompanyDashboardContent({
   profileRole,
+  userType,
   profileName,
   orgName,
 }: {
   profileRole?: string;
+  userType?: string;
   profileName?: string;
   orgName?: string;
 }) {
@@ -437,6 +442,11 @@ function CompanyDashboardContent({
   const showHiringPlans = PORTAL_LAUNCH_FLAGS.company.hiringPlans;
   const showReports = PORTAL_LAUNCH_FLAGS.company.reports;
   const showAiHiringBrief = PORTAL_LAUNCH_FLAGS.company.aiHiringBrief;
+
+  // Same rule as the page guard in the (protected) layout, which turns other roles away
+  // from Financials and Users.
+  const effectiveRole = profileRole || (userType === "COMPANY_ADMIN" ? "ADMIN" : undefined);
+  const canOpenAdminPages = !effectiveRole || ["ADMIN", "HR"].includes(effectiveRole);
 
   const fetchAll = useCallback(
     async (forceFresh = false) => {
@@ -548,13 +558,21 @@ function CompanyDashboardContent({
     );
   }
 
-  const avgTtHGood = (overview?.avgTimeToHire ?? 0) < 35;
+  const avgTimeToHire = overview.avgTimeToHire ?? 0;
+  const withinHireTarget = avgTimeToHire <= 35;
+  const hiresSoFar =
+    (overview.fillRate ?? 0) > 0
+      ? `${overview.fillRate}% filled`
+      : (overview.selectedCount ?? 0) > 0
+        ? `${overview.selectedCount} selected`
+        : null;
   const hasFunnelData = funnel.length > 0 && funnel.some((s) => s.entered > 0 || s.passed > 0);
   const hasProgressData = showHiringPlans && progress.length > 0;
   const hasInterviewerData = interviewers.length > 0;
   const hasSourceData = sources.length > 0;
-  const hasTimeToHireData =
-    timeToHire.trend.length > 0 && timeToHire.trend.some((t) => t.avgDays > 0);
+  // The API sends 0 for a month with no hires. That is a gap, not a hire made in 0 days.
+  const hireTrend = timeToHire.trend.map((t) => ({ ...t, avgDays: t.avgDays || null }));
+  const hasTimeToHireData = hireTrend.some((t) => t.avgDays);
   const hasCostData = showHiringPlans && cost.length > 0;
   const hasTeamData = hasInterviewerData || hasSourceData;
 
@@ -570,7 +588,7 @@ function CompanyDashboardContent({
     : "overview";
 
   const step1Done = Boolean(
-    (overview?.activeMandates ?? 0) > 0 ||
+    (overview.publishedMandates ?? overview.activeMandates ?? 0) > 0 ||
       (showHiringPlans && (overview?.activePlans ?? 0) > 0) ||
       (overview?.openRoles ?? 0) > 0 ||
       manualChecks.mandate
@@ -578,8 +596,6 @@ function CompanyDashboardContent({
   const step2Done = Boolean((funnel && funnel.length > 0) || manualChecks.stages);
   const step3Done = Boolean(manualChecks.team);
   const step4Done = Boolean((overview?.pipelineCandidates ?? 0) > 0 || manualChecks.candidates);
-  const completedStepsCount =
-    (step1Done ? 1 : 0) + (step2Done ? 1 : 0) + (step3Done ? 1 : 0) + (step4Done ? 1 : 0);
 
   const quickSteps = [
     {
@@ -594,12 +610,9 @@ function CompanyDashboardContent({
       label: "Configure stages",
       href: "/mandates",
     },
-    {
-      key: "team",
-      done: step3Done,
-      label: "Invite team",
-      href: "/admin/users",
-    },
+    ...(canOpenAdminPages
+      ? [{ key: "team", done: step3Done, label: "Invite team", href: "/admin/users" }]
+      : []),
     {
       key: "candidates",
       done: step4Done,
@@ -618,7 +631,7 @@ function CompanyDashboardContent({
     } else if (currentAnalyticsTab === "budget") {
       exportCsv(cost, "budget-vs-actual");
     } else if (currentAnalyticsTab === "velocity") {
-      exportCsv(timeToHire.trend, "time-to-hire");
+      exportCsv(hireTrend, "time-to-hire");
     } else if (currentAnalyticsTab === "team") {
       exportCsv(hasSourceData ? sources : interviewers, "sources-and-team");
     }
@@ -630,12 +643,14 @@ function CompanyDashboardContent({
     (currentAnalyticsTab === "velocity" && hasTimeToHireData) ||
     (currentAnalyticsTab === "team" && hasTeamData);
 
-  const pendingReferrals = overview?.recentPendingReferrals ?? [];
+  const pendingCount = overview.pendingReferrals ?? 0;
+  const pendingReviews = overview.recentPendingReferrals ?? [];
   const recentActivity = overview?.recentActivity ?? [];
   const topInsight = insights[0];
   const topAction = topInsight ? deriveInsightAction(topInsight) : null;
 
-  const setupPct = Math.round((completedStepsCount / 4) * 100);
+  const completedStepsCount = quickSteps.filter((s) => s.done).length;
+  const setupPct = Math.round((completedStepsCount / quickSteps.length) * 100);
   const nextStep = quickSteps.find((s) => !s.done);
 
   return (
@@ -654,7 +669,7 @@ function CompanyDashboardContent({
               </span>
             )}
           </div>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 md:text-3xl dark:text-slate-50">
+          <h1 className="font-display text-2xl font-extrabold text-slate-900 md:text-3xl dark:text-slate-50">
             {profileName ? `Welcome back, ${profileName}` : "Hiring dashboard"}
           </h1>
           <p className="max-w-xl text-sm text-slate-600 dark:text-slate-400">
@@ -708,7 +723,7 @@ function CompanyDashboardContent({
       )}
 
       {/* Workspace setup strip (merges the old setup card + Quick Start checklist) */}
-      {funnelLoaded && completedStepsCount < 4 && (
+      {funnelLoaded && completedStepsCount < quickSteps.length && (
         <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:gap-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex w-full shrink-0 flex-col gap-1.5 sm:w-48">
             <div className="flex items-center justify-between">
@@ -716,14 +731,14 @@ function CompanyDashboardContent({
                 Workspace setup
               </span>
               <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                {completedStepsCount}/4
+                {completedStepsCount}/{quickSteps.length}
               </span>
             </div>
             <div
               role="progressbar"
               aria-label="Workspace setup progress"
               aria-valuemin={0}
-              aria-valuemax={4}
+              aria-valuemax={quickSteps.length}
               aria-valuenow={completedStepsCount}
               className="h-1.5 w-full overflow-hidden rounded-full bg-forest-50 dark:bg-slate-800"
             >
@@ -834,7 +849,7 @@ function CompanyDashboardContent({
           }
           icon={<Briefcase />}
           tone="neutral"
-          onClick={() => router.push("/mandates")}
+          href="/mandates"
         />
         <KpiCard
           title="In pipeline"
@@ -842,37 +857,40 @@ function CompanyDashboardContent({
           subValue={`${overview?.selectedCount ?? 0} selected`}
           icon={<Users />}
           tone="neutral"
-          onClick={() => router.push("/candidates")}
+          href="/candidates"
         />
         <KpiCard
           title="Pending reviews"
-          value={overview?.pendingReferrals ?? 0}
-          subValue={(overview?.pendingReferrals ?? 0) > 0 ? "Requires review" : "All caught up"}
+          value={pendingCount}
+          subValue={pendingCount > 0 ? "Requires review" : "All caught up"}
           icon={<FileCheck />}
-          tone={(overview?.pendingReferrals ?? 0) > 0 ? "attention" : "neutral"}
-          onClick={() => router.push("/candidates?status=PENDING_REVIEW")}
+          tone={pendingCount > 0 ? "attention" : "neutral"}
+          href="/candidates?status=PENDING_REVIEW"
         />
         <KpiCard
           title="Avg time to hire"
-          value={
-            overview?.avgTimeToHire && overview.avgTimeToHire > 0
-              ? `${overview.avgTimeToHire}d`
-              : "—"
-          }
+          value={avgTimeToHire > 0 ? `${avgTimeToHire}d` : "—"}
           subValue={
-            overview?.fillRate && overview.fillRate > 0
-              ? `${overview.fillRate}% fill rate · 35d target`
-              : (overview?.selectedCount ?? 0) > 0
-                ? `${overview?.selectedCount} hired / selected · 35d target`
-                : "Awaiting first hire · 35d target"
+            avgTimeToHire > 0 ? (
+              <>
+                <span
+                  className={cn(
+                    "font-medium",
+                    withinHireTarget
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-red-600 dark:text-red-400"
+                  )}
+                >
+                  {withinHireTarget ? "Within" : "Over"} 35d target
+                </span>
+                {hiresSoFar && ` · ${hiresSoFar}`}
+              </>
+            ) : (
+              `${hiresSoFar ?? "Awaiting first hire"} · 35d target`
+            )
           }
           icon={<Clock />}
           tone="neutral"
-          trend={
-            overview?.avgTimeToHire && overview.avgTimeToHire > 0
-              ? { label: "vs 35d benchmark", direction: avgTtHGood ? "up" : "down" }
-              : undefined
-          }
         />
       </div>
 
@@ -967,7 +985,7 @@ function CompanyDashboardContent({
                       {funnel.map((stage, i) => (
                         <div key={`${stage.name}-${i}`} className="flex items-center gap-1.5 shrink-0">
                           <div className="flex flex-col">
-                            <span className="text-[10px] font-medium text-slate-400">
+                            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                               {stage.name}
                             </span>
                             <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
@@ -1042,23 +1060,20 @@ function CompanyDashboardContent({
                     </div>
                   </div>
                 ) : !funnelLoaded ? (
-                  <div className="flex min-h-[240px] flex-col items-center justify-center text-center py-8">
+                  <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
                     <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                       Couldn&apos;t load the pipeline
                     </p>
                   </div>
                 ) : (
-                  <div className="flex min-h-[240px] flex-col items-center justify-center text-center py-8">
-                    <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                      <BarChart3 className="h-5 w-5" />
-                    </div>
+                  <div className="flex flex-1 flex-col items-center justify-center py-2 text-center">
                     <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                       No active candidate pipeline yet
                     </h3>
                     <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
                       Publish a mandate or invite referrals to track conversion velocity and stage throughput.
                     </p>
-                    <div className="mt-4 flex items-center gap-2">
+                    <div className="mt-3 flex items-center gap-2">
                       <Button size="sm" onClick={() => router.push("/mandates/create")}>
                         Post a Mandate
                       </Button>
@@ -1101,7 +1116,7 @@ function CompanyDashboardContent({
             {currentAnalyticsTab === "velocity" && hasTimeToHireData && (
               <div>
                 <ResponsiveContainer width="100%" height={255}>
-                  <AreaChart data={timeToHire.trend} margin={{ top: 10, right: 12, bottom: 0, left: -12 }}>
+                  <AreaChart data={hireTrend} margin={{ top: 10, right: 12, bottom: 0, left: -12 }}>
                     <defs>
                       <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor={chart.primary} stopOpacity={chart.areaFillOpacity} />
@@ -1124,6 +1139,8 @@ function CompanyDashboardContent({
                       strokeWidth={2}
                       fill="url(#areaGradient)"
                       name="Avg Days"
+                      // Without dots, a month with gaps on both sides would not show at all.
+                      dot={{ r: 3, fill: chart.primary, fillOpacity: 1, strokeWidth: 0 }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -1209,9 +1226,9 @@ function CompanyDashboardContent({
                 )}
               >
                 <span>To review</span>
-                {pendingReferrals.length > 0 && (
+                {pendingCount > 0 && (
                   <span className="rounded-full bg-amber-100 px-1.5 py-0 font-mono text-[10px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
-                    {pendingReferrals.length}
+                    {pendingCount}
                   </span>
                 )}
               </button>
@@ -1231,10 +1248,10 @@ function CompanyDashboardContent({
 
           <CardContent className="flex-1 flex flex-col justify-center">
             {activeActionTab === "queue" ? (
-              pendingReferrals.length === 0 ? (
-                <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 text-center">
+              pendingReviews.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 py-2 text-center">
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    No pending referrals to review right now.
+                    No candidates to review right now.
                   </p>
                   <div className="flex items-center gap-2">
                     <Button variant="outline" size="sm" onClick={() => router.push("/candidates")}>
@@ -1247,21 +1264,21 @@ function CompanyDashboardContent({
                 </div>
               ) : (
                 <div className="space-y-2.5 self-stretch">
-                  {pendingReferrals.map((ref: any) => (
+                  {pendingReviews.map((review) => (
                     <div
-                      key={ref.id}
+                      key={review.id}
                       className="flex items-center justify-between rounded-lg border border-slate-100 p-2.5 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40"
                     >
                       <div className="min-w-0 pr-2">
                         <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
-                          {ref.candidateProfile?.name}
+                          {review.candidateProfile?.name || "Unnamed candidate"}
                         </p>
                         <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                          for {ref.mandate?.title}
+                          for {review.mandate?.title || "an untitled mandate"}
                         </p>
                       </div>
                       <Link
-                        href={`/mandates/${ref.mandateId}`}
+                        href={`/mandates/${review.mandateId}`}
                         className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
                       >
                         Review <ExternalLink className="h-3 w-3" />
@@ -1271,11 +1288,9 @@ function CompanyDashboardContent({
                 </div>
               )
             ) : recentActivity.length === 0 ? (
-              <div className="flex min-h-[200px] flex-col items-center justify-center text-center">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  No recent activity recorded yet.
-                </p>
-              </div>
+              <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                No recent activity recorded yet.
+              </p>
             ) : (
               <div className="max-h-[260px] space-y-2.5 overflow-y-auto pr-1 self-stretch">
                 {recentActivity.map((act: any) => (
@@ -1307,53 +1322,17 @@ function CompanyDashboardContent({
       </div>
 
       {/* Company referral bounties — escrow summary (Paper 06) */}
-      {overview?.rewardBreakdown && (
-        <div className="space-y-3.5 rounded-xl border border-slate-200/70 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="font-display text-[15px] font-bold text-slate-900 dark:text-slate-100">
-                Company referral bounties
-              </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-forest-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-forest-900 dark:bg-emerald-950/60 dark:text-emerald-300">
-                <Lock className="h-3 w-3" />
-                Released after company-confirmed tenure
-              </span>
-            </div>
-            <Link
-              href="/company/financials"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
-            >
-              Financials
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-0 md:divide-x md:divide-slate-100 dark:md:divide-slate-800">
-            <div className="md:pr-5">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Potential pool</p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                ₹{Number(overview.rewardBreakdown.POTENTIAL?.total || 0).toLocaleString("en-IN")}
-              </p>
-            </div>
-            <div className="md:px-5">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Pending approval</p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-amber-700 dark:text-amber-400">
-                ₹{Number(overview.rewardBreakdown.PENDING_APPROVAL?.total || 0).toLocaleString("en-IN")}
-              </p>
-            </div>
-            <div className="md:px-5">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Approved rewards</p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-forest-900 dark:text-emerald-300">
-                ₹{Number(overview.rewardBreakdown.APPROVED?.total || 0).toLocaleString("en-IN")}
-              </p>
-            </div>
-            <div className="md:pl-5">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Avg reward / hire</p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                ₹{Number(overview.avgRewardPerHire || 0).toLocaleString("en-IN")}
-              </p>
-            </div>
-          </div>
-        </div>
+      {overview.rewardBreakdown && (
+        <BountyStrip
+          title="Company referral bounties"
+          note="Released after company-confirmed tenure"
+          link={canOpenAdminPages ? { label: "Financials", href: "/company/financials" } : undefined}
+          potential={overview.rewardBreakdown.POTENTIAL?.total}
+          pendingApproval={overview.rewardBreakdown.PENDING_APPROVAL?.total}
+          approved={overview.rewardBreakdown.APPROVED?.total}
+          paid={overview.rewardBreakdown.PAID?.total}
+          average={{ label: "Avg reward / hire", amount: overview.avgRewardPerHire }}
+        />
       )}
 
       {/* Minimal Collapsible AI Brief */}

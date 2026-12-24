@@ -14,7 +14,6 @@ import {
   AlertCircle,
   ChevronRight,
   Clock,
-  Lock,
   Search,
   RefreshCw,
   Compass,
@@ -29,25 +28,18 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { BountyStrip } from "@/components/shared/bounty-strip";
 import { KpiCard } from "@/components/shared/kpi-card";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
-import { ErrorCard } from "@/components/ui/error-state";
+import { ErrorBanner, ErrorCard } from "@/components/ui/error-state";
 import { TrustProfileCard } from "@/components/recruiter/trust-profile-card";
 import { rampColor, useChartTheme } from "@/lib/chart-theme";
+import { formatCompactInr } from "@/lib/currency";
 import { getReferralStatusMeta } from "@/lib/referral-status";
 
 type ChartTab = "funnel" | "velocity";
-
-function formatCompactInr(value: number): string {
-  if (!Number.isFinite(value) || value === 0) return "₹0";
-  const abs = Math.abs(value);
-  if (abs >= 1e7) return `₹${+(value / 1e7).toFixed(1)}Cr`;
-  if (abs >= 1e5) return `₹${+(value / 1e5).toFixed(1)}L`;
-  if (abs >= 1e3) return `₹${+(value / 1e3).toFixed(value % 1000 === 0 ? 0 : 1)}K`;
-  return `₹${Math.round(value).toLocaleString("en-IN")}`;
-}
 
 /** "GOLD" → "Gold" for tier enums rendered in copy. */
 function formatTier(tier?: string): string {
@@ -102,6 +94,7 @@ export default function RecruiterDashboardPage() {
   const [dashboard, setDashboard] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [needsProfile, setNeedsProfile] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [chartTab, setChartTab] = useState<ChartTab>("funnel");
@@ -115,10 +108,12 @@ export default function RecruiterDashboardPage() {
       if (accessToken) setToken(accessToken);
       const data = await getRecruiterDashboard(accessToken);
       setDashboard(data);
+      setRefreshFailed(false);
     } catch (err: any) {
       if (err?.status === 400 || err?.status === 404 || err?.message?.includes("profile not found")) {
         setNeedsProfile(true);
       }
+      setRefreshFailed(true);
       console.error(err);
     } finally {
       setLoading(false);
@@ -198,13 +193,13 @@ export default function RecruiterDashboardPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-10">
       {/* Workspace header + Trust Index (Paper 07) */}
-      <div className="flex flex-col gap-5 md:flex-row md:items-stretch md:justify-between">
-        <div className="flex min-w-0 flex-col justify-between gap-5">
+      <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 flex-col gap-4">
           <div className="space-y-1.5">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-teal-700 dark:text-teal-300">
               Talent Scouts portal
             </span>
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 md:text-3xl dark:text-slate-50">
+            <h1 className="font-display text-2xl font-extrabold text-slate-900 md:text-3xl dark:text-slate-50">
               Welcome back, {profile?.name || "Partner"}
             </h1>
             <p className="max-w-xl text-sm text-slate-600 dark:text-slate-400">
@@ -232,6 +227,15 @@ export default function RecruiterDashboardPage() {
         />
       </div>
 
+      {refreshFailed && (
+        <ErrorBanner
+          title="Couldn't refresh the dashboard"
+          message="The numbers below are from your last successful load."
+          onRetry={() => loadDashboard(true)}
+          isRetrying={refreshing}
+        />
+      )}
+
       {/* Primary KPI row */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard
@@ -244,7 +248,7 @@ export default function RecruiterDashboardPage() {
           }
           icon={<IndianRupee />}
           tone="neutral"
-          onClick={() => router.push("/recruiter/earnings")}
+          href="/recruiter/earnings"
         />
         <KpiCard
           title="Active pipeline"
@@ -256,15 +260,17 @@ export default function RecruiterDashboardPage() {
           }
           icon={<Users />}
           tone={pendingConsents > 0 ? "attention" : "neutral"}
-          onClick={() => router.push("/recruiter/referrals")}
+          href="/recruiter/referrals"
         />
         <KpiCard
           title="Placement rate"
           value={`${stats.placementSuccessRate || 0}%`}
           subValue={
-            timeToHire?.avgDays
-              ? `Avg ${timeToHire.avgDays}d to hire · ${hiredCount} placed`
-              : `${formatTier(stats.reputationTier)} tier`
+            hiredCount === 0
+              ? "No placements yet"
+              : timeToHire?.avgDays
+                ? `Avg ${timeToHire.avgDays}d to hire · ${hiredCount} placed`
+                : `${hiredCount} placed`
           }
           icon={<TrendingUp />}
           tone="neutral"
@@ -272,10 +278,11 @@ export default function RecruiterDashboardPage() {
         <KpiCard
           title="Total referrals"
           value={totalReferrals}
-          subValue={`${formatTier(stats.reputationTier)} tier · all time`}
+          // Not the trust tier in the card above. This one only counts placements.
+          subValue={`Placement tier: ${formatTier(stats.reputationTier)}`}
           icon={<CheckCircle2 />}
           tone="neutral"
-          onClick={() => router.push("/recruiter/referrals")}
+          href="/recruiter/referrals"
         />
       </div>
 
@@ -322,7 +329,7 @@ export default function RecruiterDashboardPage() {
           <CardContent className="flex flex-1 flex-col justify-between pt-1">
             {chartTab === "funnel" ? (
               totalReferrals === 0 ? (
-                <div className="flex min-h-[210px] flex-col items-center justify-center py-6 text-center">
+                <div className="flex flex-1 flex-col items-center justify-center py-2 text-center">
                   <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">No funnel activity yet</p>
                   <p className="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
                     Refer candidates to active mandates to track consent and interview conversion.
@@ -330,7 +337,7 @@ export default function RecruiterDashboardPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="mt-4"
+                    className="mt-3"
                     onClick={() => router.push("/recruiter/discover")}
                   >
                     Discover jobs
@@ -434,10 +441,9 @@ export default function RecruiterDashboardPage() {
           )}
           <CardContent className="flex-1 pt-3">
             {recentReferrals.length === 0 ? (
-              <div className="flex h-full min-h-[190px] flex-col items-center justify-center py-6 text-center">
-                <Users className="mb-2 h-8 w-8 text-slate-300 dark:text-slate-600" />
-                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">No referrals yet</p>
-                <p className="mb-3 mt-1 max-w-[220px] text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex h-full flex-col items-center justify-center py-2 text-center">
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">No referrals yet</p>
+                <p className="mb-3 mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
                   Browse active mandates and submit your first referral to start earning.
                 </p>
                 <Button size="sm" onClick={() => router.push("/recruiter/discover")}>
@@ -454,7 +460,7 @@ export default function RecruiterDashboardPage() {
                       href="/recruiter/referrals"
                       className="flex items-center gap-3 rounded-lg border border-slate-100 p-2.5 transition-colors hover:bg-mint-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
                     >
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-50 text-xs font-bold text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-50 text-xs font-bold uppercase text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
                         {ref.candidateProfile?.name?.[0] ?? "?"}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -485,54 +491,19 @@ export default function RecruiterDashboardPage() {
 
       {/* Referral bounty earnings — payout breakdown */}
       {rewardBreakdown && (
-        <div className="space-y-3.5 rounded-xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="font-display text-[15px] font-bold text-slate-900 dark:text-slate-100">
-                Referral bounty earnings
-              </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-forest-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-forest-900 dark:bg-emerald-950/60 dark:text-emerald-300">
-                <Lock className="h-3 w-3" />
-                Paid after company-confirmed tenure
-              </span>
-            </div>
-            <Link
-              href="/recruiter/earnings"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
-            >
-              Earnings <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-0 md:divide-x md:divide-slate-100 dark:md:divide-slate-800">
-            <div className="md:pr-5">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Potential pool</p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                ₹{Number(rewardBreakdown.potential || 0).toLocaleString("en-IN")}
-              </p>
-            </div>
-            <div className="md:px-5">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Pending approval</p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-amber-700 dark:text-amber-400">
-                ₹{Number(rewardBreakdown.pendingApproval || 0).toLocaleString("en-IN")}
-              </p>
-            </div>
-            <div className="md:px-5">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Approved rewards</p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-forest-900 dark:text-emerald-300">
-                ₹{Number(rewardBreakdown.approved || 0).toLocaleString("en-IN")}
-              </p>
-            </div>
-            <div className="md:pl-5">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Avg / placement</p>
-              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                ₹{Number(rewardBreakdown.avgPerHire || 0).toLocaleString("en-IN")}
-              </p>
-            </div>
-          </div>
-        </div>
+        <BountyStrip
+          title="Referral bounty earnings"
+          note="Paid after company-confirmed tenure"
+          link={{ label: "Earnings", href: "/recruiter/earnings" }}
+          potential={rewardBreakdown.potential}
+          pendingApproval={rewardBreakdown.pendingApproval}
+          approved={rewardBreakdown.approved}
+          paid={rewardBreakdown.paid}
+          average={{ label: "Avg / placement", amount: rewardBreakdown.avgPerHire }}
+        />
       )}
 
-      {/* Joined mandates (topMandates = the scout's ACTIVE participations) */}
+      {/* Joined mandates (topMandates = the ones still open) */}
       <div>
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
@@ -572,7 +543,7 @@ export default function RecruiterDashboardPage() {
                 <Search className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">No joined mandates yet</p>
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">No active mandates right now</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Discover open roles with high referral bounties and start submitting candidates.
                 </p>
