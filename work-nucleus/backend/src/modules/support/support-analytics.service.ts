@@ -9,6 +9,8 @@ export class SupportAnalyticsService {
   async getTicketVolume(period: string, groupBy?: string) {
     const months = period === 'weekly' ? 3 : 12;
     const startDate = new Date();
+    // Day 1 first: on the 29th-31st, setMonth would skip past shorter months.
+    startDate.setDate(1);
     startDate.setMonth(startDate.getMonth() - months);
 
     const tickets = await this.prisma.supportTicket.findMany({
@@ -20,6 +22,7 @@ export class SupportAnalyticsService {
     const volumeByMonth: Record<string, number> = {};
     for (let i = months - 1; i >= 0; i--) {
       const d = new Date();
+      d.setDate(1);
       d.setMonth(d.getMonth() - i);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       volumeByMonth[key] = 0;
@@ -117,6 +120,8 @@ export class SupportAnalyticsService {
   async getSlaCompliance(period: string) {
     const months = period === 'weekly' ? 3 : 6;
     const startDate = new Date();
+    // Day 1 first: on the 29th-31st, setMonth would skip past shorter months.
+    startDate.setDate(1);
     startDate.setMonth(startDate.getMonth() - months);
 
     const tickets = await this.prisma.supportTicket.findMany({
@@ -204,6 +209,8 @@ export class SupportAnalyticsService {
 
   async getOrgHealthDetail(orgId: string) {
     const sixMonthsAgo = new Date();
+    // Day 1 first: on the 29th-31st, setMonth would skip past shorter months.
+    sixMonthsAgo.setDate(1);
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
     const metrics = await this.prisma.orgHealthMetric.findMany({

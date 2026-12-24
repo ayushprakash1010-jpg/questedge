@@ -261,6 +261,8 @@ export class SupportService {
 
   async getOrgHealth(orgId: string, months: number) {
     const startDate = new Date();
+    // Day 1 first: on the 29th-31st, setMonth would skip past shorter months.
+    startDate.setDate(1);
     startDate.setMonth(startDate.getMonth() - months);
 
     const metrics = await this.prisma.orgHealthMetric.findMany({

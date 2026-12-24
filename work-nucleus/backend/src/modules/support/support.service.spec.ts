@@ -124,3 +124,68 @@ describe('Org Health Auto-Computation (SupportService & SupportAnalyticsService)
     expect(prisma.organization.findMany).not.toHaveBeenCalled();
   });
 });
+
+describe('Month rollover safety on the 29th-31st (SupportService & SupportAnalyticsService)', () => {
+  function buildPrisma() {
+    return {
+      supportTicket: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      orgHealthMetric: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'm1' }]),
+      },
+    } as any;
+  }
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const ymd = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  it('getTicketVolume keeps every month bucket on Dec 31 without skipping November', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-31T12:00:00Z'));
+    const prisma = buildPrisma();
+    const analyticsService = new SupportAnalyticsService(prisma);
+
+    const weekly = await analyticsService.getTicketVolume('weekly');
+    expect(weekly.trend.map((t) => t.month)).toEqual(['2026-10', '2026-11', '2026-12']);
+    expect(ymd(prisma.supportTicket.findMany.mock.calls[0][0].where.createdAt.gte)).toBe('2026-09-01');
+
+    const yearly = await analyticsService.getTicketVolume('monthly');
+    expect(yearly.trend.map((t) => t.month)).toEqual([
+      '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06',
+      '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12',
+    ]);
+    expect(ymd(prisma.supportTicket.findMany.mock.calls[1][0].where.createdAt.gte)).toBe('2025-12-01');
+  });
+
+  it('getSlaCompliance and getOrgHealthDetail stay on day 1 of the target month on Dec 31', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-31T12:00:00Z'));
+    const prisma = buildPrisma();
+    const analyticsService = new SupportAnalyticsService(prisma);
+
+    await analyticsService.getSlaCompliance('weekly');
+    expect(ymd(prisma.supportTicket.findMany.mock.calls[0][0].where.createdAt.gte)).toBe('2026-09-01');
+
+    await analyticsService.getSlaCompliance('monthly');
+    expect(ymd(prisma.supportTicket.findMany.mock.calls[1][0].where.createdAt.gte)).toBe('2026-06-01');
+
+    await analyticsService.getOrgHealthDetail('org-1');
+    expect(ymd(prisma.orgHealthMetric.findMany.mock.calls[0][0].where.metricDate.gte)).toBe('2026-06-01');
+  });
+
+  it('SupportService.getOrgHealth does not skip February on Mar 31 or November on Dec 31', async () => {
+    const prisma = buildPrisma();
+    const supportService = new SupportService(prisma);
+
+    jest.useFakeTimers().setSystemTime(new Date('2026-03-31T12:00:00Z'));
+    await supportService.getOrgHealth('org-1', 1);
+    expect(ymd(prisma.orgHealthMetric.findMany.mock.calls[0][0].where.metricDate.gte)).toBe('2026-02-01');
+
+    jest.setSystemTime(new Date('2026-12-31T12:00:00Z'));
+    await supportService.getOrgHealth('org-1', 1);
+    expect(ymd(prisma.orgHealthMetric.findMany.mock.calls[1][0].where.metricDate.gte)).toBe('2026-11-01');
+  });
+});
