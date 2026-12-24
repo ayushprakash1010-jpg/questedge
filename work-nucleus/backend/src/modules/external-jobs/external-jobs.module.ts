@@ -9,7 +9,7 @@ import { AshbyConnector } from './connectors/ashby.connector';
 import { JobicyConnector } from './connectors/jobicy.connector';
 import { RemotiveConnector } from './connectors/remotive.connector';
 import { RemoteOKConnector } from './connectors/remoteok.connector';
-import { CareerjetConnector } from './connectors/careerjet.connector';
+import { HimalayasConnector } from './connectors/himalayas.connector';
 import { JSearchConnector } from './connectors/jsearch.connector';
 
 // Services
@@ -36,7 +36,7 @@ import { ExternalJobsSyncWorker } from './workers/sync.worker';
     JobicyConnector,
     RemotiveConnector,
     RemoteOKConnector,
-    CareerjetConnector,
+    HimalayasConnector,
     JSearchConnector,
     // Services
     NormalizerService,

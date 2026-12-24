@@ -37,6 +37,11 @@ Build a **legally compliant, zero-cost MVP** using:
 4. **Remote Job APIs** (Jobicy, Remotive, RemoteOK) — 100% free, keyless
 5. **Google for Jobs Indexing API** — free inbound traffic generation via Schema.org structured data
 
+> **Update, December 2026.** This document is the original plan. The sources have changed since:
+> - **Careerjet was removed.** Its API terms do not allow building a job database, and it refused our requests. `CAREERJET_AFFID` is no longer used.
+> - **Himalayas was added** (`himalayas.app`, no key): the newest remote jobs that name India. Its [API terms](https://himalayas.app/terms#api) require the unchanged apply link and a visible link back. They forbid passing its jobs on, so never put them in a public feed or in `JobPosting` structured data (point 5).
+> - **JSearch** uses `/search-v2` and runs 2 of its 6 searches a day, about 60 of the 200 free requests a month.
+
 ### Key Constraints
 - **Zero additional cost** for MVP
 - **No unauthorized scraping** — only official APIs and public endpoints

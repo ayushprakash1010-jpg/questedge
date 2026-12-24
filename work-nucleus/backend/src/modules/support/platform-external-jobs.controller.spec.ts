@@ -52,7 +52,12 @@ describe('PlatformExternalJobsController lists', () => {
   it('returns the saved problems of the boards that are switched on', async () => {
     const stats = await controller.getStats();
     expect(stats.boardErrors).toEqual({ total: 140, boards });
-    const where = { isActive: true, errorMessage: { not: null } };
+    // Careerjet is no longer synced, so its last error would never go away.
+    const where = {
+      isActive: true,
+      errorMessage: { not: null },
+      sourceName: { notIn: ['careerjet'] },
+    };
     expect(prisma.jobSourceConfig.count).toHaveBeenCalledWith({ where });
     expect(prisma.jobSourceConfig.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where, take: 100 }),

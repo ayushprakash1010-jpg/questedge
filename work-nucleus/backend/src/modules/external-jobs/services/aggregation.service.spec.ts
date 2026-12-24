@@ -1,6 +1,12 @@
-import { AggregationService, HIDDEN_BY_ADMIN, WHOLE_FEED } from './aggregation.service';
+import {
+  AggregationService,
+  HIDDEN_BY_ADMIN,
+  RETIRED_SOURCES,
+  WHOLE_FEED,
+} from './aggregation.service';
 import { NormalizerService } from './normalizer.service';
 import { MOVED_BOARDS, SEED_COMPANIES } from '../config/seed-companies';
+import * as urlSafety from './url-safety.util';
 import axios from 'axios';
 
 jest.mock('axios');
@@ -40,7 +46,7 @@ describe('AggregationService', () => {
   const mockJobicy = { sourceName: 'jobicy', fetchJobs: jest.fn() };
   const mockRemotive = { sourceName: 'remotive', fetchJobs: jest.fn() };
   const mockRemoteok = { sourceName: 'remoteok', fetchJobs: jest.fn() };
-  const mockCareerjet = { sourceName: 'careerjet', fetchJobs: jest.fn() };
+  const mockHimalayas = { sourceName: 'himalayas', fetchJobs: jest.fn() };
   const mockJsearch = { sourceName: 'jsearch', fetchJobs: jest.fn() };
 
   beforeEach(() => {
@@ -55,7 +61,7 @@ describe('AggregationService', () => {
       mockJobicy as any,
       mockRemotive as any,
       mockRemoteok as any,
-      mockCareerjet as any,
+      mockHimalayas as any,
       mockJsearch as any,
     );
   });
@@ -546,20 +552,20 @@ describe('AggregationService', () => {
 
     beforeEach(() => {
       mockPrisma.jobSourceConfig.upsert.mockReset();
-      for (const feed of [mockJobicy, mockRemotive, mockRemoteok, mockCareerjet, mockJsearch]) {
+      for (const feed of [mockJobicy, mockRemotive, mockRemoteok, mockHimalayas, mockJsearch]) {
         feed.fetchJobs.mockReset().mockResolvedValue(noJobs);
       }
     });
 
     it('saves the result of each feed for the admin page, and clears an old problem', async () => {
-      mockCareerjet.fetchJobs.mockResolvedValue({ ...noJobs, errors: ['Careerjet: HTTP 403'] });
-      await service.syncAggregatorSources();
-      expect(statusOf('careerjet')).toMatchObject({
-        where: { sourceName_companySlug: { sourceName: 'careerjet', companySlug: WHOLE_FEED } },
-        create: { sourceName: 'careerjet', companySlug: WHOLE_FEED, errorMessage: 'Careerjet: HTTP 403' },
-        update: { lastSyncStatus: 'partial', errorMessage: 'Careerjet: HTTP 403' },
+      mockHimalayas.fetchJobs.mockResolvedValue({ ...noJobs, errors: ['Himalayas: HTTP 429'] });
+      await service.syncRemoteSources();
+      expect(statusOf('himalayas')).toMatchObject({
+        where: { sourceName_companySlug: { sourceName: 'himalayas', companySlug: WHOLE_FEED } },
+        create: { sourceName: 'himalayas', companySlug: WHOLE_FEED, errorMessage: 'Himalayas: HTTP 429' },
+        update: { lastSyncStatus: 'partial', errorMessage: 'Himalayas: HTTP 429' },
       });
-      expect(statusOf('jsearch')?.update).toMatchObject({ lastSyncStatus: 'success', errorMessage: null });
+      expect(statusOf('jobicy')?.update).toMatchObject({ lastSyncStatus: 'success', errorMessage: null });
     });
 
     it('goes on with the next feed when one crashes or its result cannot be saved', async () => {
@@ -570,7 +576,38 @@ describe('AggregationService', () => {
         ['jobicy', ['Fatal: boom']],
         ['remotive', []],
         ['remoteok', []],
+        ['himalayas', []],
       ]);
+    });
+
+    it('no longer syncs Careerjet', async () => {
+      const results = [...(await service.syncRemoteSources()), ...(await service.syncAggregatorSources())];
+      expect(results.map((r) => r.source)).toEqual(['jobicy', 'remotive', 'remoteok', 'himalayas', 'jsearch']);
+      expect(statusOf('careerjet')).toBeUndefined();
+    });
+
+    it('moves the end date of a job that is listed again without other changes', async () => {
+      const job = {
+        sourceId: 'h1',
+        title: 'Engineer',
+        companyName: 'Acme',
+        applyUrl: 'https://himalayas.app/companies/acme/jobs/h1?utm_source=api',
+        expiresAt: '2027-03-01T00:00:00.000Z',
+      };
+      mockHimalayas.fetchJobs.mockResolvedValue({ jobs: [job], totalFetched: 1, errors: [] });
+      mockPrisma.externalJob.findUnique.mockResolvedValue({
+        id: 'row-1',
+        contentHash: new NormalizerService().normalize(job, 'himalayas').contentHash,
+        isActive: false,
+        lastSyncedAt: new Date(),
+      });
+      await service.syncRemoteSources();
+      expect(mockPrisma.externalJob.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'row-1' },
+          data: expect.objectContaining({ isActive: true, expiresAt: new Date(job.expiresAt) }),
+        }),
+      );
     });
 
     it('keeps the real reason on the page while a failing feed is paused', async () => {
@@ -578,7 +615,7 @@ describe('AggregationService', () => {
       for (let i = 0; i < 3; i++) await service.syncAggregatorSources();
       mockPrisma.jobSourceConfig.upsert.mockClear();
       const results = await service.syncAggregatorSources();
-      expect(results[1].errors).toEqual(['Circuit breaker open — skipped']);
+      expect(results[0].errors).toEqual(['Circuit breaker open — skipped']);
       expect(statusOf('jsearch')).toBeUndefined();
     });
   });
@@ -594,11 +631,14 @@ describe('AggregationService', () => {
       const [{ where, data }] = mockPrisma.externalJob.updateMany.mock.calls[0];
       expect(data).toEqual({ isActive: false });
       expect(where.isActive).toBe(true);
-      const [all, remote] = where.OR;
+      const [all, remote, ended, retired] = where.OR;
       expect(Object.keys(all)).toEqual(['lastSyncedAt']);
       expect(daysSince(all.lastSyncedAt.lt)).toBe(45);
-      expect(remote.sourceName).toEqual({ in: ['jobicy', 'remotive', 'remoteok'] });
+      expect(remote.sourceName).toEqual({ in: ['jobicy', 'remotive', 'remoteok', 'himalayas'] });
       expect(daysSince(remote.lastSyncedAt.lt)).toBe(14);
+      // Himalayas asks to remove a job once its own end date has passed.
+      expect(daysSince(ended.expiresAt.lt)).toBe(0);
+      expect(retired).toEqual({ sourceName: { in: ['careerjet'] } });
     });
 
     it('deletes only long closed jobs that nobody saved, opened or matched, and no hidden ones', async () => {
@@ -610,6 +650,7 @@ describe('AggregationService', () => {
       expect(rest).toEqual({
         isActive: false,
         applyType: { not: HIDDEN_BY_ADMIN },
+        sourceName: { notIn: RETIRED_SOURCES },
         savedBy: { none: {} },
         clicks: { none: {} },
         matches: { none: {} },
@@ -642,6 +683,27 @@ describe('AggregationService', () => {
         mockPrisma.externalJob.findMany.mockResolvedValueOnce([row('a'), row('b')]);
         await service.verifyJobUrls(2);
         expect(mockPrisma.externalJob.findMany).toHaveBeenCalledTimes(1);
+      });
+
+      it('asks Himalayas at its own status address, behind the same protection', async () => {
+        const isSafe = jest.spyOn(urlSafety, 'isSafePublicUrlAsync').mockResolvedValue(true);
+        const statusLink = 'https://himalayas.app/jobs/api/companies/acme/jobs/dev';
+        const applyUrl = 'https://himalayas.app/companies/acme/jobs/dev?utm_source=api';
+        mockPrisma.externalJob.findMany.mockResolvedValue([{ ...row('h1'), sourceName: 'himalayas', applyUrl }]);
+        mockedAxios.get.mockResolvedValue({ status: 410 } as any);
+
+        expect(await service.verifyJobUrls(1)).toMatchObject({ deactivated: 1 });
+        expect(isSafe).toHaveBeenCalledWith(statusLink);
+        expect(mockedAxios.get).toHaveBeenLastCalledWith(
+          statusLink,
+          expect.objectContaining({ httpsAgent: expect.anything(), beforeRedirect: expect.any(Function) }),
+        );
+
+        mockedAxios.get.mockClear();
+        isSafe.mockResolvedValue(false);
+        await service.verifyJobUrls(1);
+        expect(mockedAxios.get).not.toHaveBeenCalled();
+        isSafe.mockRestore();
       });
 
       it('never downloads the page behind a link', async () => {
