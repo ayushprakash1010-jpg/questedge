@@ -127,10 +127,12 @@ export function ExternalJobsWorkspace({
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
-  const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
+  // Bookmarks changed on this page. They win over lists that were loaded earlier.
+  const [savedChanges, setSavedChanges] = useState<Record<string, boolean>>({});
   const [sortBy, setSortBy] = useState<string>("");
 
   const [filters, setFilters] = useState({
+    scope: "",
     location: "",
     workplaceType: "",
     experienceLevel: "",
@@ -260,11 +262,9 @@ export function ExternalJobsWorkspace({
         const token = await getToken();
         const result = await getSavedExternalJobs(token, page);
         if (seq !== activeFetchSeqRef.current) return;
-        const savedList = result.savedJobs || [];
-        setJobs(savedList);
+        setJobs(result.savedJobs || []);
         setTotal(result.pagination?.total || 0);
         setTotalPages(result.pagination?.totalPages || 1);
-        setSavedJobIds(new Set(savedList.map((j: ExternalJob) => j.id)));
       } else {
         const token = await getToken();
         const params: ExternalJobSearchParams = {
@@ -367,6 +367,7 @@ export function ExternalJobsWorkspace({
 
   const handleClearFilters = () => {
     setFilters({
+      scope: "",
       location: "",
       workplaceType: "",
       experienceLevel: "",
@@ -381,15 +382,10 @@ export function ExternalJobsWorkspace({
     try {
       const token = await getToken();
       const { saved } = await toggleExternalJobSave(token, jobId);
+      setSavedChanges((prev) => ({ ...prev, [jobId]: saved }));
       if (saved) {
-        setSavedJobIds((prev) => new Set(prev).add(jobId));
         toast.success("Job saved!");
       } else {
-        setSavedJobIds((prev) => {
-          const next = new Set(prev);
-          next.delete(jobId);
-          return next;
-        });
         if (viewMode === "saved") {
           setJobs((prev) => prev.filter((j) => j.id !== jobId));
         }
@@ -433,6 +429,9 @@ export function ExternalJobsWorkspace({
     recommendedCacheRef.current = null;
     void fetchJobs();
   };
+
+  const isJobSaved = (job: ExternalJob) =>
+    savedChanges[job.id] ?? (viewMode === "saved" || Boolean(job.isSaved));
 
   const hasActiveSearchOrFilters =
     search.trim().length > 0 ||
@@ -635,20 +634,32 @@ export function ExternalJobsWorkspace({
                 ? "Add your resume on your profile to unlock personalized AI matches across the market."
                 : viewMode === "saved"
                 ? theme.savedEmptyDescription
-                : "Try adjusting your search query or filters."}
+                : filters.scope
+                ? "Try adjusting your search query or filters."
+                : "Nothing in India or open remote matches. Search worldwide, or adjust your search and filters."}
             </p>
             {viewMode === "browse" ? (
               hasActiveSearchOrFilters ? (
-                <button
-                  onClick={() => {
-                    setSearch("");
-                    setSortBy("");
-                    handleClearFilters();
-                  }}
-                  className={`inline-flex items-center gap-2 bg-gradient-to-r text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg cursor-pointer ${theme.ctaBtn}`}
-                >
-                  <Search className="h-4 w-4" /> Clear Search & Filters
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  {!filters.scope && (
+                    <button
+                      onClick={() => handleFilterChange("scope", "worldwide")}
+                      className={`inline-flex items-center gap-2 bg-gradient-to-r text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg cursor-pointer ${theme.ctaBtn}`}
+                    >
+                      <Globe className="h-4 w-4" /> Search Worldwide
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      setSearch("");
+                      setSortBy("");
+                      handleClearFilters();
+                    }}
+                    className={`inline-flex items-center gap-2 border px-6 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${theme.syncBtn}`}
+                  >
+                    <Search className="h-4 w-4" /> Clear Search & Filters
+                  </button>
+                </div>
               ) : (
                 <button
                   onClick={handleRefreshListings}
@@ -682,7 +693,7 @@ export function ExternalJobsWorkspace({
                 <ExternalJobCard
                   key={job.id}
                   job={job}
-                  isSaved={savedJobIds.has(job.id) || viewMode === "saved"}
+                  isSaved={isJobSaved(job)}
                   onSave={handleSave}
                   onClick={handleCardClick}
                 />
@@ -726,7 +737,7 @@ export function ExternalJobsWorkspace({
         }}
         onSave={handleSave}
         onApply={handleApply}
-        isSaved={selectedJob ? savedJobIds.has(selectedJob.id) : false}
+        isSaved={selectedJob ? isJobSaved(selectedJob) : false}
       />
     </div>
   );

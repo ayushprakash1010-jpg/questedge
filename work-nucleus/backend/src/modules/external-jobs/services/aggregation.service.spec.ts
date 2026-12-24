@@ -1,5 +1,6 @@
-import { AggregationService } from './aggregation.service';
+import { AggregationService, HIDDEN_BY_ADMIN } from './aggregation.service';
 import { NormalizerService } from './normalizer.service';
+import { MOVED_BOARDS, SEED_COMPANIES } from '../config/seed-companies';
 import axios from 'axios';
 
 jest.mock('axios');
@@ -174,6 +175,214 @@ describe('AggregationService', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('syncAtsSources() per board', () => {
+    const job = (sourceId: string, extra: object = {}) => ({
+      sourceId,
+      title: 'Staff Engineer',
+      companyName: 'gitlab',
+      companySlug: 'gitlab',
+      applyUrl: `https://example.com/${sourceId}`,
+      ...extra,
+    });
+    const useBoards = (...boards: { sourceName: string; companySlug: string; companyName?: string }[]) =>
+      mockPrisma.jobSourceConfig.findMany.mockResolvedValue(
+        boards.map((board) => ({ ...board, isActive: true })),
+      );
+    const feed = (...jobs: object[]) => ({ jobs, totalFetched: jobs.length, errors: [] });
+
+    beforeEach(() => {
+      mockPrisma.externalJob.findUnique.mockResolvedValue(null);
+      mockPrisma.externalJob.updateMany.mockResolvedValue({ count: 0 });
+      // Leave the seed list out of these tests.
+      jest.spyOn(service, 'seedDefaultSources').mockResolvedValue(0);
+    });
+
+    it('keeps one failing board from hiding the result of the others', async () => {
+      useBoards(
+        { sourceName: 'greenhouse', companySlug: 'broken' },
+        { sourceName: 'greenhouse', companySlug: 'gitlab' },
+      );
+      mockGreenhouse.fetchJobs.mockImplementation(async ([slug]: string[]) =>
+        slug === 'broken'
+          ? { jobs: [], totalFetched: 0, errors: ['Greenhouse [broken]: 404'] }
+          : feed(job('1'), job('2')),
+      );
+
+      const [result] = await service.syncAtsSources();
+
+      expect(result).toMatchObject({ fetched: 2, created: 2, errors: ['Greenhouse [broken]: 404'] });
+      const statusOf = (companySlug: string) =>
+        mockPrisma.jobSourceConfig.updateMany.mock.calls.find(
+          ([call]) => call.where.companySlug === companySlug,
+        )?.[0].data;
+      expect(statusOf('broken')).toMatchObject({
+        lastSyncStatus: 'partial',
+        lastSyncCount: 0,
+        errorMessage: 'Greenhouse [broken]: 404',
+      });
+      expect(statusOf('gitlab')).toMatchObject({
+        lastSyncStatus: 'success',
+        lastSyncCount: 2,
+        errorMessage: null,
+      });
+    });
+
+    it('stores the configured company name and keeps the slug', async () => {
+      useBoards({ sourceName: 'greenhouse', companySlug: 'rubrik', companyName: 'Rubrik' });
+      mockGreenhouse.fetchJobs.mockResolvedValue(
+        feed(job('1', { companyName: 'Rubrik Job Board', companySlug: 'rubrik' })),
+      );
+      await service.syncAtsSources();
+      expect(mockPrisma.externalJob.create.mock.calls[0][0].data).toMatchObject({
+        companyName: 'Rubrik',
+        sourceCompanySlug: 'rubrik',
+      });
+    });
+
+    it('clears an old wrong city and salary instead of leaving them on the row', async () => {
+      useBoards({ sourceName: 'greenhouse', companySlug: 'gitlab' });
+      mockGreenhouse.fetchJobs.mockResolvedValue(feed(job('1', { locationRaw: 'Hyde Park' })));
+      mockPrisma.externalJob.findUnique.mockResolvedValue({
+        id: 'row-1',
+        contentHash: 'old',
+        isActive: true,
+        applyType: 'redirect',
+      });
+      await service.syncAtsSources();
+      expect(mockPrisma.externalJob.update.mock.calls[0][0].data).toMatchObject({
+        location: 'Hyde Park',
+        city: null,
+        state: null,
+        country: 'ZZ',
+        salaryMax: null,
+        salaryCurrency: null,
+        isActive: true,
+      });
+    });
+
+    it('never switches on a job whose link is not safe to open', async () => {
+      useBoards({ sourceName: 'greenhouse', companySlug: 'gitlab' });
+      mockGreenhouse.fetchJobs.mockResolvedValue(feed(job('1', { applyUrl: 'javascript:alert(1)' })));
+      await service.syncAtsSources();
+      expect(mockPrisma.externalJob.create.mock.calls[0][0].data.isActive).toBe(false);
+    });
+
+    describe('a job hidden by an admin', () => {
+      const hiddenRow = (contentHash: string) => ({
+        id: 'row-1',
+        contentHash,
+        isActive: false,
+        applyType: HIDDEN_BY_ADMIN,
+        requiredExperience: null,
+        lastSyncedAt: new Date(),
+      });
+
+      beforeEach(() => {
+        useBoards({ sourceName: 'greenhouse', companySlug: 'gitlab' });
+        mockGreenhouse.fetchJobs.mockResolvedValue(feed(job('1')));
+      });
+
+      it('is left alone when nothing changed', async () => {
+        const { contentHash } = new NormalizerService().normalize(job('1'), 'greenhouse');
+        mockPrisma.externalJob.findUnique.mockResolvedValue(hiddenRow(contentHash));
+        await service.syncAtsSources();
+        expect(mockPrisma.externalJob.update).not.toHaveBeenCalled();
+      });
+
+      it('stays hidden when the employer edits it', async () => {
+        mockPrisma.externalJob.findUnique.mockResolvedValue(hiddenRow('old'));
+        await service.syncAtsSources();
+        expect(mockPrisma.externalJob.update.mock.calls[0][0].data).toMatchObject({
+          title: 'Staff Engineer',
+          isActive: false,
+          applyType: HIDDEN_BY_ADMIN,
+        });
+      });
+    });
+
+    it('stores only India and open remote jobs of a moved board, and closes the rest', async () => {
+      useBoards({ sourceName: 'greenhouse', companySlug: 'stripe', companyName: 'Stripe' });
+      mockGreenhouse.fetchJobs.mockResolvedValue(
+        feed(
+          job('blr', { locationRaw: 'Bengaluru' }),
+          job('sf', { locationRaw: 'San Francisco' }),
+          job('us', { locationRaw: 'US-Remote', isRemote: true, workplaceType: 'Remote' }),
+          job('any', { locationRaw: 'Remote', isRemote: true, workplaceType: 'Remote' }),
+        ),
+      );
+      const [result] = await service.syncAtsSources();
+
+      expect(result).toMatchObject({ fetched: 4, created: 2 });
+      expect(mockPrisma.externalJob.create.mock.calls.map(([call]) => call.data.sourceId)).toEqual([
+        'blr',
+        'any',
+      ]);
+      expect(mockPrisma.externalJob.updateMany.mock.calls[0][0].where.sourceId).toEqual({
+        notIn: ['blr', 'any'],
+      });
+    });
+  });
+
+  describe('seedDefaultSources()', () => {
+    const addedKeys = () =>
+      mockPrisma.jobSourceConfig.upsert.mock.calls.map(
+        ([call]) => `${call.create.sourceName}/${call.create.companySlug}`,
+      );
+    const createdRow = (key: string) =>
+      mockPrisma.jobSourceConfig.upsert.mock.calls.find(
+        ([call]) => `${call.create.sourceName}/${call.create.companySlug}` === key,
+      )?.[0].create;
+
+    it('fills an empty database completely', async () => {
+      mockPrisma.jobSourceConfig.findMany.mockResolvedValue([]);
+      const total = Object.values(SEED_COMPANIES).flat().length + MOVED_BOARDS.length;
+      expect(await service.seedDefaultSources()).toBe(total);
+      expect(new Set(addedKeys()).size).toBe(total);
+      expect(mockPrisma.externalJob.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('adds a few boards per run, India first, and switches the old ones off', async () => {
+      mockPrisma.jobSourceConfig.findMany.mockResolvedValue([
+        { sourceName: 'greenhouse', companySlug: 'paytm', isActive: true },
+      ]);
+      expect(await service.seedDefaultSources()).toBe(5);
+      expect(addedKeys().slice(0, 2)).toEqual(['lever/paytm', 'lever/meesho']);
+      expect(createdRow('lever/paytm')).toMatchObject({ companyName: 'Paytm', isActive: true });
+      expect(mockPrisma.jobSourceConfig.updateMany).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.jobSourceConfig.updateMany).toHaveBeenCalledWith({
+        where: { sourceName: 'greenhouse', companySlug: 'paytm' },
+        data: { isActive: false, errorMessage: 'Moved to lever/paytm' },
+      });
+      expect(mockPrisma.externalJob.updateMany).toHaveBeenCalledWith({
+        where: { sourceName: 'greenhouse', sourceCompanySlug: 'paytm', isActive: true },
+        data: { isActive: false },
+      });
+    });
+
+    it('does not bring back a source that an admin removed', async () => {
+      mockPrisma.jobSourceConfig.findMany.mockResolvedValue([
+        { sourceName: 'greenhouse', companySlug: 'paytm', isActive: false },
+        { sourceName: 'lever', companySlug: 'meesho', isActive: false },
+      ]);
+      await service.seedDefaultSources();
+      expect(createdRow('lever/paytm').isActive).toBe(false);
+      expect(addedKeys()).not.toContain('lever/meesho');
+      for (const [call] of mockPrisma.jobSourceConfig.upsert.mock.calls) {
+        expect(call.update).toEqual({});
+      }
+    });
+
+    it('lists every board once', () => {
+      const moved = MOVED_BOARDS.map((b) => `${b.sourceName}/${b.slug}`);
+      const seeds = Object.entries(SEED_COMPANIES).flatMap(([source, list]) =>
+        list.map((c) => `${source}/${c.slug}`),
+      );
+      const all = [...moved, ...seeds];
+      expect(new Set(all).size).toBe(all.length);
+      expect(MOVED_BOARDS.flatMap((b) => b.replaces).filter((key) => all.includes(key))).toEqual([]);
     });
   });
 

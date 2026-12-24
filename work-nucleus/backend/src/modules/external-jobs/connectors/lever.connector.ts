@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 import { IJobSourceConnector, RawExternalJob, SourceFetchResult } from './connector.interface';
+import { workplaceFromText } from '../services/job-location.util';
 
 @Injectable()
 export class LeverConnector implements IJobSourceConnector {
@@ -41,20 +42,28 @@ export class LeverConnector implements IJobSourceConnector {
   }
 
   private mapJob(job: any, slug: string): RawExternalJob {
-    const location = job.categories?.location || '';
-    const commitment = job.categories?.commitment || '';
-    const isRemote = /remote/i.test(location) || /remote/i.test(commitment);
+    const { location, allLocations, commitment = '' } = job.categories || {};
+    const locationRaw = (allLocations?.length ? allLocations : [location]).filter(Boolean).join('; ');
+    const workplaceType = ['remote', 'hybrid', 'onsite'].includes(job.workplaceType)
+      ? job.workplaceType
+      : workplaceFromText(`${locationRaw} ${commitment}`);
+    const pay = job.salaryRange || {};
 
     return {
       sourceId: job.id,
       title: job.text || 'Untitled',
       companyName: slug,
       companySlug: slug,
-      locationRaw: location,
-      isRemote,
-      workplaceType: isRemote ? 'Remote' : 'OnSite',
-      descriptionHtml: job.descriptionPlain || job.description || '',
-      descriptionPlain: job.descriptionPlain || '',
+      locationRaw,
+      country: job.country || undefined,
+      isRemote: /remote/i.test(workplaceType),
+      workplaceType,
+      descriptionHtml: this.buildDescription(job),
+      // Lever sends 0 when an employer leaves the pay empty.
+      salaryMin: pay.min || undefined,
+      salaryMax: pay.max || undefined,
+      salaryCurrency: pay.min || pay.max ? pay.currency : undefined,
+      salaryPeriod: pay.interval,
       department: job.categories?.department || job.categories?.team || undefined,
       team: job.categories?.team || undefined,
       employmentType: this.mapCommitment(commitment),
@@ -65,11 +74,23 @@ export class LeverConnector implements IJobSourceConnector {
     };
   }
 
+  /** Requirements and duties come in separate lists, not in the description itself. */
+  private buildDescription(job: any): string {
+    const lists = (job.lists || []).map((list: any) => {
+      const heading = String(list.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      return `<h3>${heading}</h3><ul>${list.content || ''}</ul>`;
+    });
+    return [job.description || job.descriptionPlain, ...lists, job.additional]
+      .filter(Boolean)
+      .join('\n');
+  }
+
   private mapCommitment(commitment: string): string | undefined {
     const lower = (commitment || '').toLowerCase();
-    if (lower.includes('full')) return 'FullTime';
+    // "On-roll" is the usual Indian wording for permanent staff.
+    if (/full|permanent|on-?roll/.test(lower)) return 'FullTime';
     if (lower.includes('part')) return 'PartTime';
-    if (lower.includes('contract') || lower.includes('freelance')) return 'Contract';
+    if (/contract|freelance|consultant/.test(lower)) return 'Contract';
     if (lower.includes('intern')) return 'Internship';
     return undefined;
   }

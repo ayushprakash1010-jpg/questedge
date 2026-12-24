@@ -122,7 +122,6 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
     this.logger.log('Triggering immediate full sync across all 8 sources...');
     setImmediate(async () => {
       try {
-        await this.aggregation.seedDefaultSources();
         await this.handleAtsSync();
         await this.handleRemoteSync();
         await this.handleAggregatorSync();

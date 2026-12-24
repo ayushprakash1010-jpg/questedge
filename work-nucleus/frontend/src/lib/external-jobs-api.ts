@@ -53,6 +53,8 @@ export interface ExternalJobMatchData {
 export interface ExternalJobSearchParams {
   search?: string;
   location?: string;
+  /** "worldwide" for every job. Left out: jobs in India and open remote jobs. */
+  scope?: string;
   workplaceType?: string;
   experienceLevel?: string;
   employmentType?: string;

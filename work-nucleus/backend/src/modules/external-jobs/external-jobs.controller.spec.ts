@@ -1,6 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { ExternalJobsController } from './external-jobs.controller';
 import { ExternalJobsService } from './external-jobs.service';
+import { SearchExternalJobsDto } from './dto/search-external-jobs.dto';
 
 describe('ExternalJobsController', () => {
   let controller: ExternalJobsController;
@@ -43,6 +46,15 @@ describe('ExternalJobsController', () => {
       { search: 'engineer' },
       'cand-1',
     );
+  });
+
+  it('should accept only known search scopes', async () => {
+    const errorsFor = (query: object) =>
+      validate(plainToInstance(SearchExternalJobsDto, query), { forbidNonWhitelisted: true, whitelist: true });
+    expect(await errorsFor({})).toHaveLength(0);
+    expect(await errorsFor({ scope: 'india' })).toHaveLength(0);
+    expect(await errorsFor({ scope: 'worldwide', page: '2' })).toHaveLength(0);
+    expect(await errorsFor({ scope: 'mars' })).toHaveLength(1);
   });
 
   it('should return recommended jobs when candidate has profile', async () => {

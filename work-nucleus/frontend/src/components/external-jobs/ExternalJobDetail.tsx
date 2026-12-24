@@ -5,6 +5,7 @@ import { ExternalJob, ExternalJobMatchData, reportExternalJobInactive } from "@/
 import { sanitizeJobDescriptionHtml } from "@/lib/sanitize-html";
 import { toast } from "@/components/ui/toaster";
 import { CompanyLogo } from "./CompanyLogo";
+import { getLocationLabel, getSalaryLabel } from "./job-labels";
 import {
   X,
   MapPin,
@@ -66,21 +67,6 @@ function getScoreLabel(score: number, isDifferentField = false): string {
   return "Weak Match";
 }
 
-function formatSalary(job: ExternalJob): string | null {
-  if (job.salaryRaw) return job.salaryRaw;
-  if (!job.salaryMin && !job.salaryMax) return null;
-  const currency = job.salaryCurrency === "INR" ? "₹" : (job.salaryCurrency || "$");
-  const fmt = (n: number) => {
-    if (n >= 100000) return `${(n / 100000).toFixed(1)}L`;
-    if (n >= 1000) return `${(n / 1000).toFixed(0)}K`;
-    return n.toString();
-  };
-  if (job.salaryMin && job.salaryMax) return `${currency}${fmt(job.salaryMin)} - ${currency}${fmt(job.salaryMax)}`;
-  if (job.salaryMin) return `${currency}${fmt(job.salaryMin)}+`;
-  if (job.salaryMax) return `Up to ${currency}${fmt(job.salaryMax)}`;
-  return null;
-}
-
 export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSaved }: ExternalJobDetailProps) {
   const [reporting, setReporting] = useState(false);
   const [reported, setReported] = useState(false);
@@ -103,14 +89,11 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
     }
   };
 
-  const salary = formatSalary(job);
+  const salary = getSalaryLabel(job);
   const match = job.matchData;
   const isDifferentField = match ? isDifferentFieldMatch(match) : false;
 
-  const rawLocation = job.city || job.location;
-  const isLocationRemote = rawLocation?.toLowerCase().includes("remote");
-  const isWorkplaceRemote = job.workplaceType?.toLowerCase().includes("remote") || job.isRemote;
-  const displayLocation = isLocationRemote && isWorkplaceRemote ? "Remote" : rawLocation || (isWorkplaceRemote ? "Remote" : null);
+  const displayLocation = getLocationLabel(job);
 
   return (
     <div
@@ -242,11 +225,11 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
           <div className="grid grid-cols-2 gap-3">
             {displayLocation && (
               <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-                <MapPin className="h-4 w-4 text-slate-400 dark:text-slate-500" />
-                {displayLocation === "IN" ? "India" : displayLocation === "US" ? "United States" : displayLocation}
+                <MapPin className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" />
+                {displayLocation}
               </div>
             )}
-            {job.workplaceType && (!displayLocation || job.workplaceType.toLowerCase() !== displayLocation.toLowerCase()) && (
+            {job.workplaceType && (
               <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
                 <Building2 className="h-4 w-4 text-slate-400 dark:text-slate-500" />
                 {job.workplaceType}

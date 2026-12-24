@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 import { IJobSourceConnector, RawExternalJob, SourceFetchResult } from './connector.interface';
+import { namesAPlace, workplaceFromText } from '../services/job-location.util';
 
 @Injectable()
 export class GreenhouseConnector implements IJobSourceConnector {
@@ -43,16 +44,18 @@ export class GreenhouseConnector implements IJobSourceConnector {
 
   private mapJob(job: any, slug: string): RawExternalJob {
     const location = job.location?.name || '';
-    const isRemote = /remote/i.test(location);
+    const offices: string[] = (job.offices || []).map((o: any) => o.name).filter(Boolean);
+    const workplaceType = workplaceFromText(location);
 
     return {
       sourceId: String(job.id),
       title: job.title || 'Untitled',
-      companyName: slug,
+      companyName: job.company_name?.trim() || slug,
       companySlug: slug,
-      locationRaw: location,
-      isRemote,
-      workplaceType: isRemote ? 'Remote' : 'OnSite',
+      // Some boards only write "Hybrid" or "N/A" here, and keep the real place in the offices.
+      locationRaw: namesAPlace(location) ? location : [...new Set(offices)].join('; ') || location,
+      isRemote: workplaceType === 'Remote',
+      workplaceType,
       descriptionHtml: job.content || '',
       department: job.departments?.[0]?.name || undefined,
       applyUrl: job.absolute_url || `https://boards.greenhouse.io/${slug}/jobs/${job.id}`,
@@ -61,7 +64,7 @@ export class GreenhouseConnector implements IJobSourceConnector {
       postedAt: job.first_published || undefined,
       tags: (job.departments || []).map((d: any) => d.name).filter(Boolean),
       metadata: {
-        offices: job.offices?.map((o: any) => o.name) || [],
+        offices,
         internalJobId: job.internal_job_id,
       },
     };

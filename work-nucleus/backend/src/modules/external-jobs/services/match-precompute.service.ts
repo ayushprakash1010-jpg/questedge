@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { NormalizerService } from './normalizer.service';
+import { jobsWithinReach } from './job-location.util';
 import {
   CUSTOMER_FACING_TECH_PATTERN,
   ENTRY_TITLE_PATTERN,
@@ -38,9 +39,10 @@ const BROAD_LOW_SIGNAL_SKILLS = new Set([
 
 /**
  * Bump whenever scoring logic changes materially so stale ExternalJobMatch rows
- * auto-recompute on next recommendation request.
+ * auto-recompute on next recommendation request. Never set it in the future: every
+ * match would count as stale and be recomputed on each request.
  */
-export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-12-13T06:40:00Z');
+export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-12-24T17:19:00Z');
 
 interface PrecomputedSkillPattern {
   raw: string;
@@ -135,6 +137,7 @@ export class MatchPrecomputeService {
         requiredExperience: true,
         location: true,
         city: true,
+        country: true,
         workplaceType: true,
         salaryMin: true,
         salaryMax: true,
@@ -178,7 +181,7 @@ export class MatchPrecomputeService {
   }
 
   /**
-   * Compute matches for a single candidate against all active external jobs.
+   * Compute matches for a single candidate against all active external jobs they can take.
    */
   async computeMatchesForCandidate(
     candidate: any,
@@ -195,6 +198,7 @@ export class MatchPrecomputeService {
           requiredExperience: true,
           location: true,
           city: true,
+          country: true,
           workplaceType: true,
           salaryMin: true,
           salaryMax: true,
@@ -362,8 +366,13 @@ export class MatchPrecomputeService {
     const candIsExplicitlyNonTech =
       !candidateIsTechnical && Boolean(candRoleTextRaw);
 
-    // Score all jobs using prebuilt candidate match context (avoids per-job regex/token churn)
-    const scored = externalJobs.map((job) => {
+    const reachableJobs = jobsWithinReach(externalJobs, [
+      candCtx.candidateLocation,
+      ...preferredLocations,
+    ]);
+
+    // Score jobs using prebuilt candidate match context (avoids per-job regex/token churn)
+    const scored = reachableJobs.map((job) => {
       const rawJobSkills = this.extractArray(job.extractedSkills);
       const jobTitle = job.title || '';
       const jobDept = job.department || '';
@@ -418,7 +427,8 @@ export class MatchPrecomputeService {
       let preferencesScore = this.evaluatePreferencesFit(
         candCtx,
         job.workplaceType,
-        job.city || job.location,
+        // A job can list several cities, and `city` only holds the first one.
+        [job.city, job.location].filter(Boolean).join(' / '),
         job.salaryMax ? Number(job.salaryMax) : 0,
         job.salaryCurrency,
       );

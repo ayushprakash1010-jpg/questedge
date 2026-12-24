@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 import { IJobSourceConnector, RawExternalJob, SourceFetchResult } from './connector.interface';
+import { workplaceFromText } from '../services/job-location.util';
 
 @Injectable()
 export class AshbyConnector implements IJobSourceConnector {
@@ -43,50 +44,34 @@ export class AshbyConnector implements IJobSourceConnector {
   }
 
   private mapJob(job: any, slug: string): RawExternalJob {
-    const location = job.location || job.primaryLocation?.city || '';
-    const isRemote = job.isRemote === true || /remote/i.test(location);
-
-    let salaryMin: number | undefined;
-    let salaryMax: number | undefined;
-    let salaryCurrency: string | undefined;
-    let salaryRaw: string | undefined;
-
-    if (job.compensationTierSummary) {
-      salaryRaw = job.compensationTierSummary;
-      const match = job.compensationTierSummary.match(
-        /([A-Z]{3})?\s*[\$₹€£]?\s*([\d,]+)\s*[-–to]+\s*[\$₹€£]?\s*([\d,]+)/i
-      );
-      if (match) {
-        salaryCurrency = match[1] || 'USD';
-        salaryMin = parseInt(match[2].replace(/,/g, ''), 10);
-        salaryMax = parseInt(match[3].replace(/,/g, ''), 10);
-      }
-    }
-
-    let workplaceType = 'OnSite';
-    if (job.workplaceType) {
-      workplaceType = job.workplaceType;
-    } else if (isRemote) {
-      workplaceType = 'Remote';
-    }
+    const otherLocations = (job.secondaryLocations || []).map((place: any) => place.location);
+    const locationRaw = [job.location, ...otherLocations].filter(Boolean).join('; ');
+    const address = job.address?.postalAddress || {};
+    // Ashby also sets isRemote on hybrid jobs, so its own workplace type goes first.
+    const workplaceType =
+      job.workplaceType || (job.isRemote ? 'Remote' : workplaceFromText(job.location));
+    const pay = (job.compensation?.summaryComponents || []).find(
+      (part: any) => part.compensationType === 'Salary' && (part.minValue || part.maxValue),
+    );
 
     return {
       sourceId: job.id,
       title: job.title || 'Untitled',
       companyName: slug,
       companySlug: slug,
-      locationRaw: location,
-      city: job.primaryLocation?.city || undefined,
-      state: job.primaryLocation?.region || undefined,
-      country: job.primaryLocation?.country || undefined,
-      isRemote,
+      locationRaw,
+      city: address.addressLocality || undefined,
+      state: address.addressRegion || undefined,
+      country: address.addressCountry || undefined,
+      isRemote: workplaceType === 'Remote',
       workplaceType,
       descriptionHtml: job.descriptionHtml || '',
       descriptionPlain: job.descriptionPlain || '',
-      salaryMin,
-      salaryMax,
-      salaryCurrency,
-      salaryRaw,
+      salaryMin: pay?.minValue || undefined,
+      salaryMax: pay?.maxValue || undefined,
+      salaryCurrency: pay?.currencyCode || undefined,
+      salaryPeriod: pay?.interval,
+      salaryRaw: job.compensation?.scrapeableCompensationSalarySummary || undefined,
       employmentType: job.employmentType || undefined,
       department: job.department || undefined,
       team: job.team || undefined,

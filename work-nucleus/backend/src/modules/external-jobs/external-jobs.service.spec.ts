@@ -289,6 +289,190 @@ describe('ExternalJobsService', () => {
     });
   });
 
+  describe('searchJobs() default list', () => {
+    const whereOf = () => prisma.externalJob.findMany.mock.calls[0][0].where;
+
+    it('shows jobs in India and open remote jobs unless asked for the whole world', async () => {
+      await service.searchJobs({});
+      expect(whereOf().country).toEqual({ in: ['IN', 'WW'] });
+      // Rows the old code labelled "IN" without knowing the place stay out until the next sync.
+      expect(whereOf().NOT).toEqual({
+        country: 'IN',
+        city: null,
+        location: { in: ['IN', 'Remote'] },
+      });
+
+      prisma.externalJob.findMany.mockClear();
+      await service.searchJobs({ scope: 'worldwide' });
+      expect(whereOf()).toEqual({ isActive: true });
+    });
+
+    it.each([
+      [{ workplaceType: 'Onsite' }, { workplaceType: 'OnSite' }],
+      [{ workplaceType: 'OnSite' }, { workplaceType: 'OnSite' }],
+      [{ experienceLevel: 'intern' }, { experienceLevel: 'Intern' }],
+      [{ experienceLevel: 'entry' }, { experienceLevel: 'Fresher' }],
+      [{ experienceLevel: 'junior' }, { experienceLevel: 'Fresher' }],
+      [{ experienceLevel: 'Fresher' }, { experienceLevel: 'Fresher' }],
+      [{ experienceLevel: 'mid' }, { experienceLevel: 'Mid' }],
+      [{ experienceLevel: 'lead' }, { experienceLevel: 'Lead' }],
+    ])('turns the filter %j into the stored value %j', async (sent, stored) => {
+      await service.searchJobs(sent);
+      expect(whereOf()).toMatchObject(stored);
+    });
+
+    it.each([
+      ['Bangalore', 'Bengaluru'],
+      ['Gurgaon', 'Gurugram'],
+      ['Delhi', 'Delhi'], // "New Delhi" contains it
+    ])('finds %s jobs under the stored city name', async (sent, stored) => {
+      await service.searchJobs({ location: sent });
+      expect(whereOf().OR[0]).toEqual({ city: { contains: stored, mode: 'insensitive' } });
+    });
+  });
+
+  describe('searchJobs() paging', () => {
+    // 40 postings, newest first, of which every fourth repeats the one before it: 30 different jobs.
+    const postings = Array.from({ length: 40 }, (_, i) => ({
+      id: `job-${i}`,
+      title: `Engineer ${i % 4 === 3 ? i - 1 : i}`,
+      companyName: 'Acme',
+    }));
+    const kept = postings.filter((_, i) => i % 4 !== 3).map((j) => j.id);
+
+    beforeEach(() => {
+      prisma.externalJob.findMany.mockImplementation(async ({ where }: any) =>
+        where.id
+          ? // The database returns the page in any order it likes.
+            [...where.id.in].reverse().map((id: string) => ({ ...mockJob, id }))
+          : postings,
+      );
+    });
+
+    it('fills every page and never repeats or skips a job', async () => {
+      const seen: string[] = [];
+      for (const page of [1, 2, 3]) {
+        const { jobs, pagination } = await service.searchJobs({ page, limit: 12 });
+        expect(pagination).toEqual({
+          page,
+          limit: 12,
+          total: 30,
+          totalPages: 3,
+          hasNext: page < 3,
+        });
+        seen.push(...jobs.map((j) => j.id));
+      }
+      expect(seen).toEqual(kept);
+    });
+
+    it('returns an empty page, not an error, after the last one', async () => {
+      const { jobs, pagination } = await service.searchJobs({ page: 9, limit: 12 });
+      expect(jobs).toEqual([]);
+      expect(pagination.hasNext).toBe(false);
+    });
+
+    it('loads full details only for the jobs on the page', async () => {
+      const { jobs } = await service.searchJobs({ page: 2, limit: 12 });
+
+      const [list, details] = prisma.externalJob.findMany.mock.calls.map(([args]: any) => args);
+      expect(Object.keys(list.select)).toEqual(['id', 'title', 'companyName']);
+      expect(details.where).toEqual({ id: { in: kept.slice(12, 24) } });
+      expect(jobs[0].descriptionSnippet).toBe(mockJob.descriptionSnippet);
+      expect(prisma.externalJob.findMany).toHaveBeenCalledTimes(2);
+    });
+
+    it('ranks a strong match first even when it is the oldest posting', async () => {
+      prisma.externalJobMatch.findMany.mockResolvedValue([
+        { externalJobId: 'job-38', totalScore: 91, matchedSkills: ['React'] },
+      ]);
+      const { jobs } = await service.searchJobs({ sortBy: 'match', limit: 12 }, 'cand-1');
+      expect(jobs[0]).toMatchObject({ id: 'job-38', matchScore: 91 });
+      // Everything without a stored match keeps the newest-first order.
+      expect(jobs[1]).toMatchObject({ id: 'job-0', matchScore: null });
+    });
+  });
+
+  describe('searchJobs() highest salary', () => {
+    it('puts jobs without a salary last and compares currencies and pay periods', async () => {
+      const pay = (id: string, salaryMax: any, salaryCurrency: any, salaryPeriod: any) => ({
+        id,
+        title: id,
+        companyName: 'Acme',
+        salaryMin: null,
+        salaryMax,
+        salaryCurrency,
+        salaryPeriod,
+      });
+      prisma.externalJob.findMany.mockResolvedValueOnce([
+        pay('korea', '315000000', 'KRW', 'YEAR'),
+        pay('india', '8300000', 'INR', 'YEAR'),
+        pay('us', '380000', 'USD', 'YEAR'),
+        pay('intern', '5000', 'INR', 'MONTH'),
+        pay('hourly', '100', 'USD', 'HOUR'),
+        pay('unknown', null, null, null),
+      ]);
+
+      const { jobs } = await service.searchJobs({ sortBy: 'salary' });
+      expect(jobs.map((j) => j.id)).toEqual([
+        'us', // $380,000
+        'korea', // about $220,000
+        'hourly', // about $208,000
+        'india', // about $95,000
+        'intern',
+        'unknown',
+      ]);
+    });
+
+    it('asks the database for empty values last, for salary and for dates', async () => {
+      const newestFirst = { postedAt: { sort: 'desc', nulls: 'last' } };
+      await service.searchJobs({ sortBy: 'salary' });
+      expect(prisma.externalJob.findMany.mock.calls[0][0].orderBy).toEqual([
+        { salaryMax: { sort: 'desc', nulls: 'last' } },
+        newestFirst,
+      ]);
+
+      prisma.externalJob.findMany.mockClear();
+      await service.searchJobs({});
+      expect(prisma.externalJob.findMany.mock.calls[0][0].orderBy).toEqual(newestFirst);
+    });
+  });
+
+  describe('saved state in lists', () => {
+    beforeEach(() => {
+      prisma.externalSavedJob.findMany.mockResolvedValue([{ externalJobId: 'job-1' }]);
+    });
+
+    it('marks saved jobs in search results', async () => {
+      const { jobs } = await service.searchJobs({}, 'cand-1');
+      expect(jobs[0].isSaved).toBe(true);
+      expect(prisma.externalSavedJob.findMany).toHaveBeenCalledWith({
+        where: { candidateProfileId: 'cand-1', externalJobId: { in: ['job-1'] } },
+        select: { externalJobId: true },
+      });
+    });
+
+    it('does not look up saves for someone without a candidate profile', async () => {
+      const { jobs } = await service.searchJobs({});
+      expect(jobs[0]).not.toHaveProperty('isSaved');
+      expect(prisma.externalSavedJob.findMany).not.toHaveBeenCalled();
+    });
+
+    it('marks saved jobs in recommendations, but keeps the mark out of the cache', async () => {
+      const cache = (service as any).cache;
+      const [fresh] = await service.getRecommendedJobs('cand-1', 10);
+      expect(fresh.isSaved).toBe(true);
+      const stored = cache.set.mock.calls[0][1];
+      expect(stored.items[0]).not.toHaveProperty('isSaved');
+
+      // The bookmark is removed while the list is still cached.
+      cache.get.mockResolvedValueOnce(stored);
+      prisma.externalSavedJob.findMany.mockResolvedValueOnce([]);
+      const [cached] = await service.getRecommendedJobs('cand-1', 10);
+      expect(cached.id).toBe('job-1');
+      expect(cached).not.toHaveProperty('isSaved');
+    });
+  });
+
   describe('getJobById()', () => {
     it('should return job with matchData and isSaved', async () => {
       const result = await service.getJobById('job-1', 'candidate-123');
