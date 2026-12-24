@@ -1,5 +1,6 @@
 import { ScoringWeightsDto, ShortlistingRulesDto } from './dto/rank-resumes.dto';
 import {
+  JdCoverageStats,
   KnockoutCheck,
   KnockoutStatus,
   RankingVerdict,
@@ -143,6 +144,18 @@ export function deriveVerdictFromScore(totalScore: number): RankingVerdict {
   if (totalScore >= 70) return 'STRONG_FIT';
   if (totalScore >= 55) return 'PARTIAL_FIT';
   return 'WEAK_FIT';
+}
+
+export function derivePoolStrength(
+  strongFitCount: number,
+  candidateCount: number,
+  avgMustHaveCoverage: number,
+): JdCoverageStats['poolStrength'] {
+  if (strongFitCount >= Math.max(2, Math.ceil(candidateCount * 0.4))) {
+    return 'EXCELLENT';
+  }
+  if (strongFitCount >= 1) return 'GOOD';
+  return avgMustHaveCoverage >= 0.45 ? 'FAIR' : 'WEAK';
 }
 
 export function isNeutralUnspecifiedLogistics(
@@ -1027,14 +1040,11 @@ export function scoreCandidatesDeterministically(payload: {
       totalMustHaveSkills: mandatorySkills.length,
       avgMustHaveCoverage,
       strongFitCount,
-      poolStrength:
-        strongFitCount >= Math.max(2, Math.ceil(scored.length * 0.4))
-          ? ('EXCELLENT' as const)
-          : strongFitCount >= 1
-            ? ('GOOD' as const)
-            : avgMustHaveCoverage >= 0.45
-              ? ('FAIR' as const)
-              : ('WEAK' as const),
+      poolStrength: derivePoolStrength(
+        strongFitCount,
+        scored.length,
+        avgMustHaveCoverage,
+      ),
     },
   };
 }

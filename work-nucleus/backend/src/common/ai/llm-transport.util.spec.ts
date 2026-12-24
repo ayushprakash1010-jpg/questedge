@@ -725,6 +725,44 @@ describe('llm-transport', () => {
       expect(mockFetch).toHaveBeenCalledTimes(3);
     });
 
+    it('asks Groq alone when the request names no Gemini model', async () => {
+      await expect(run({ ...baseRequest, models: [] })).resolves.toMatchObject({
+        provider: 'groq',
+      });
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+    });
+
+    // Two of these need 6.4 seconds of refill between them.
+    const patient = (deadlineMs: number): LlmRequest => ({
+      ...baseRequest,
+      models: [],
+      deadlineMs,
+      groq: {
+        prompt: () => 'r'.repeat(12_000),
+        maxOutputTokens: 1_000,
+        waitForTokens: true,
+      },
+    });
+
+    it('waits for the tokens to refill when asked to', async () => {
+      await run(patient(20_000));
+      const pending = run(patient(20_000));
+      await jest.advanceTimersByTimeAsync(6_000);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(1_000);
+      await expect(pending).resolves.toMatchObject({ provider: 'groq' });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not wait when the wait and a full attempt would miss the deadline', async () => {
+      await run(patient(20_000));
+      const startedAt = Date.now();
+      await expect(run(patient(16_000))).rejects.toThrow(/doesn't fit/);
+      expect(Date.now()).toBe(startedAt);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
     it.each([
       [
         '429 with retry-after',

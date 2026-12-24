@@ -10,7 +10,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RankResumesDto, ScoringWeightsDto } from './dto/rank-resumes.dto';
-import { RankingResponse } from './interfaces/ranking-result.interface';
+import {
+  RankedCandidate,
+  RankingResponse,
+} from './interfaces/ranking-result.interface';
 import { Prisma } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
@@ -20,12 +23,21 @@ import {
   extractDocxTextFromBuffer,
   formatEducationSummary,
 } from '../../common/candidate-profile.util';
-import { generateWithFailover } from '../../common/ai/llm-transport.util';
+import {
+  configuredLlmProviders,
+  generateWithFailover,
+} from '../../common/ai/llm-transport.util';
 import { isStrictFiniteNumber } from '../ai-matching/ai-matching.helpers';
+import {
+  buildGroqRankingRequest,
+  describeGroqRun,
+  readGroqRanking,
+} from './groq-ranking.helpers';
 import {
   DEFAULT_DIMENSION_WEIGHTS,
   DIMENSION_KEYS,
   ZERO_WEIGHT_REASON_LABELS,
+  derivePoolStrength,
   deriveVerdictFromScore,
   isNeutralUnspecifiedLogistics,
   normalizeCoverageRatio,
@@ -42,7 +54,13 @@ import {
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Safe batch size per LLM call so 50-candidate runs never truncate JSON or blow Free Tier output limits. */
 const RANKING_BATCH_SIZE = 8;
+/** The most a Gemini outage can add to a run. The free tier's 8,000 tokens a minute cover 3 to 5 candidates in it. */
+const GROQ_TIME_BUDGET_MS = 40_000;
+/** Groq's free tier allows 100 requests a day, shared by every AI feature. */
+const MAX_GROQ_CALLS_PER_RUN = 10;
 const MAX_CACHED_RESUME_CHARS = 12_000;
+
+type BatchResult = RankingResponse & { modelUsed?: string };
 
 interface AsyncRankingJobData {
   sessionId: string;
@@ -1954,16 +1972,21 @@ If the document appears to be a scanned image with no selectable text, extract w
   ): Promise<RankingResponse & { modelUsed?: string }> {
     const candidates: any[] = payload.candidates || [];
     const totalBatches = Math.max(1, Math.ceil(candidates.length / RANKING_BATCH_SIZE));
+    const geminiResults: BatchResult[] = [];
+    const missedByGemini: any[] = [];
 
     const scoreSliceWithFallback = async (
       slicePayload: any,
     ): Promise<RankingResponse & { modelUsed?: string }> => {
       try {
-        return await this.callAiWithRetry(slicePayload);
+        const scored = await this.callAiWithRetry(slicePayload);
+        geminiResults.push(scored);
+        return scored;
       } catch (err: any) {
         this.logger.warn(
           `Falling back to the deterministic JD-evidence rubric for a ranking slice: ${err?.message || err}`,
         );
+        missedByGemini.push(...(slicePayload.candidates || []));
         return {
           ...scoreCandidatesDeterministically(slicePayload),
           modelUsed: 'deterministic-fallback',
@@ -1981,7 +2004,7 @@ If the document appears to be a scanned image with no selectable text, extract w
           totalBatches: 1,
         });
       }
-      return res;
+      return this.rescoreWithGroq(payload, res, geminiResults, missedByGemini);
     }
 
     const mergedRankings: any[] = [];
@@ -2038,7 +2061,7 @@ If the document appears to be a scanned image with no selectable text, extract w
       (r) => !r.isDisqualified && (Number(r.totalScore) || 0) >= 70,
     ).length;
 
-    return {
+    const merged: BatchResult = {
       rankings: mergedRankings,
       summary:
         batchSummaries.join(' ').slice(0, 1200) ||
@@ -2047,16 +2070,94 @@ If the document appears to be a scanned image with no selectable text, extract w
         totalMustHaveSkills,
         avgMustHaveCoverage: avgCov,
         strongFitCount,
-        poolStrength:
-          strongFitCount >= Math.max(2, Math.ceil(candidates.length * 0.4))
-            ? 'EXCELLENT'
-            : strongFitCount >= 1
-              ? 'GOOD'
-              : avgCov >= 0.45
-                ? 'FAIR'
-                : 'WEAK',
+        poolStrength: derivePoolStrength(
+          strongFitCount,
+          candidates.length,
+          avgCov,
+        ),
       },
       modelUsed: lastModelUsed,
+    };
+    return this.rescoreWithGroq(payload, merged, geminiResults, missedByGemini);
+  }
+
+  /**
+   * Replaces rule-based scores with Groq's, strongest candidates first, one per request.
+   * Runs after every batch is done, so the whole pool shares one time budget.
+   */
+  private async rescoreWithGroq(
+    payload: any,
+    result: BatchResult,
+    geminiResults: BatchResult[],
+    missedByGemini: any[],
+  ): Promise<BatchResult> {
+    if (
+      missedByGemini.length === 0 ||
+      !configuredLlmProviders(this.config).includes('groq')
+    ) {
+      return result;
+    }
+
+    const deadlineAt = Date.now() + GROQ_TIME_BUDGET_MS;
+    const groqRankings = new Map<string, RankedCandidate>();
+    let groqModel: string | undefined;
+    let lastFailure = '';
+    const strongestFirst = scoreCandidatesDeterministically({
+      ...payload,
+      candidates: missedByGemini,
+    }).rankings.slice(0, MAX_GROQ_CALLS_PER_RUN);
+    for (const { candidateId } of strongestFirst) {
+      const candidate = missedByGemini.find(
+        (c) => String(c.candidateId) === candidateId,
+      );
+      try {
+        const { text, modelUsed } = await generateWithFailover(
+          buildGroqRankingRequest(payload, candidate, deadlineAt - Date.now()),
+          { config: this.config, aiCost: this.aiCost },
+        );
+        groqRankings.set(candidateId, readGroqRanking(text, payload, candidate));
+        groqModel = modelUsed;
+      } catch (err: any) {
+        lastFailure = err?.message || String(err);
+      }
+    }
+    this.logger.warn(
+      `Groq scored ${groqRankings.size} of the ${missedByGemini.length} candidates Gemini missed${lastFailure && `. Last failure: ${lastFailure}`}`,
+    );
+    if (groqRankings.size === 0) return result;
+
+    const rankings = result.rankings.map(
+      (row) => groqRankings.get(row.candidateId) ?? row,
+    );
+    const ruleCount = missedByGemini.length - groqRankings.size;
+    const strongFitCount = rankings.filter(
+      (r) => !r.isDisqualified && (Number(r.totalScore) || 0) >= 70,
+    ).length;
+    const models = [
+      ...geminiResults.map((batch) => batch.modelUsed),
+      groqModel,
+      ruleCount > 0 && 'deterministic-fallback',
+    ];
+    return {
+      rankings,
+      // The Groq note goes first, so a long summary can't cut it off.
+      summary: [
+        describeGroqRun(groqRankings.size, ruleCount),
+        ...geminiResults.map((batch) => batch.summary),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .slice(0, 1200),
+      jdCoverage: {
+        ...result.jdCoverage,
+        strongFitCount,
+        poolStrength: derivePoolStrength(
+          strongFitCount,
+          rankings.length,
+          result.jdCoverage.avgMustHaveCoverage,
+        ),
+      },
+      modelUsed: Array.from(new Set(models.filter(Boolean))).join(' + '),
     };
   }
 
