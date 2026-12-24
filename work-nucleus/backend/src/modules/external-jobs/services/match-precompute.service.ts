@@ -42,7 +42,7 @@ const BROAD_LOW_SIGNAL_SKILLS = new Set([
  * auto-recompute on next recommendation request. Never set it in the future: every
  * match would count as stale and be recomputed on each request.
  */
-export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-12-24T17:19:00Z');
+export const MATCH_ALGORITHM_VERSION_AT = new Date('2026-12-24T19:22:00Z');
 
 interface PrecomputedSkillPattern {
   raw: string;
@@ -187,31 +187,6 @@ export class MatchPrecomputeService {
     candidate: any,
     externalJobs?: any[],
   ): Promise<number> {
-    if (!externalJobs) {
-      externalJobs = await this.prisma.externalJob.findMany({
-        where: { isActive: true },
-        select: {
-          id: true,
-          title: true,
-          extractedSkills: true,
-          experienceLevel: true,
-          requiredExperience: true,
-          location: true,
-          city: true,
-          country: true,
-          workplaceType: true,
-          salaryMin: true,
-          salaryMax: true,
-          salaryCurrency: true,
-          employmentType: true,
-          department: true,
-          companyName: true,
-          tags: true,
-          descriptionSnippet: true,
-        },
-      });
-    }
-
     let candidateSkills = this.extractArray(candidate.skills);
     const seenSkill = new Set(
       candidateSkills.flatMap((s) => expandNormalizedSkillKeys(s)),
@@ -260,47 +235,43 @@ export class MatchPrecomputeService {
       .join(' ')
       .trim();
 
-    // Fallback: extract skills from bio when structured skills are missing,
-    // without inventing engineering skills for explicitly non-tech profiles.
+    // No skills listed: read them from what the person wrote about their work.
     if (candidateSkills.length === 0) {
-      const bioText = [
-        candidate.name,
-        candidate.headline,
-        candidate.currentDesignation,
-        candidate.currentCompany,
-        candidate.resumeSummary,
-      ]
-        .filter(Boolean)
-        .join(' ');
-      if (bioText) {
-        candidateSkills = this.normalizer.extractSkills(
-          primaryRoleContext || candidate.name || '',
-          bioText,
-        );
-      }
-      const roleLooksNonTech =
-        NON_TECH_TITLE_PATTERN.test(candRoleTextRaw) &&
-        !TECH_TITLE_PATTERN.test(candRoleTextRaw);
-      const roleLooksTechOrBlank =
-        candRoleTextRaw.length === 0 ||
-        TECH_TITLE_PATTERN.test(candRoleTextRaw);
-      if (
-        candidateSkills.length === 0 &&
-        !roleLooksNonTech &&
-        roleLooksTechOrBlank
-      ) {
-        candidateSkills = [
-          'JavaScript',
-          'TypeScript',
-          'React',
-          'Node.js',
-          'Python',
-          'Java',
-          'SQL',
-          'Git',
-          'REST API',
-        ];
-      }
+      const bioText = [primaryRoleContext, candidate.resumeSummary].filter(Boolean).join(' ');
+      candidateSkills = this.normalizer.extractSkills(bioText, primaryRoleContext);
+    }
+
+    // Nothing to compare with. Any score would be made up, so there are no matches to show.
+    if (candidateSkills.length === 0 && !candRoleTextRaw) {
+      await this.prisma.externalJobMatch.deleteMany({
+        where: { candidateProfileId: candidate.id },
+      });
+      return 0;
+    }
+
+    if (!externalJobs) {
+      externalJobs = await this.prisma.externalJob.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          title: true,
+          extractedSkills: true,
+          experienceLevel: true,
+          requiredExperience: true,
+          location: true,
+          city: true,
+          country: true,
+          workplaceType: true,
+          salaryMin: true,
+          salaryMax: true,
+          salaryCurrency: true,
+          employmentType: true,
+          department: true,
+          companyName: true,
+          tags: true,
+          descriptionSnippet: true,
+        },
+      });
     }
 
     const candRoleTextLower = candRoleTextRaw.toLowerCase();

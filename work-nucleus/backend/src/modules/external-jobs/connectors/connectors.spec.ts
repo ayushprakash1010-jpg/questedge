@@ -1,8 +1,10 @@
 import axios from 'axios';
 import { NormalizerService } from '../services/normalizer.service';
 import { AshbyConnector } from './ashby.connector';
+import { CareerjetConnector } from './careerjet.connector';
 import { GreenhouseConnector } from './greenhouse.connector';
 import { JobicyConnector } from './jobicy.connector';
+import { JSearchConnector } from './jsearch.connector';
 import { LeverConnector } from './lever.connector';
 import { RemoteOKConnector } from './remoteok.connector';
 
@@ -181,5 +183,54 @@ describe('external job connectors', () => {
     expect(normalizer.normalize(first, 'remoteok').contentHash).toBe(
       normalizer.normalize(second, 'remoteok').contentHash,
     );
+  });
+
+  describe('sources that need a key', () => {
+    const get = axios.get as jest.Mock;
+    const withKey = { get: () => 'test-key' } as any;
+    const refusal = (status: number, data: object) =>
+      Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
+    beforeEach(() => {
+      jest.spyOn(global, 'setTimeout').mockImplementation(((done: () => void) => done()) as any);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    const job = { job_id: 'x1', job_title: 'Engineer', employer_name: 'Acme', job_apply_link: 'https://x.co/1' };
+
+    it('JSearch: asks the current address for jobs in India', async () => {
+      answerWith({ status: 'OK', data: { jobs: [job], cursor: null } });
+      const { jobs, errors } = await new JSearchConnector(withKey).fetchJobs();
+      expect(errors).toEqual([]);
+      expect(jobs).toEqual([expect.objectContaining({ sourceId: 'js-x1', title: 'Engineer' })]);
+      const [url, options] = get.mock.calls[0];
+      expect(url).toBe('https://jsearch.p.rapidapi.com/search-v2');
+      expect(options.params).toMatchObject({ country: 'in', num_pages: '1' });
+    });
+
+    it('JSearch: still reads the older answer, and reports one it does not know', async () => {
+      answerWith({ data: [job] });
+      expect((await new JSearchConnector(withKey).fetchJobs()).jobs).toHaveLength(1);
+      answerWith({ data: { results: [] } });
+      const { jobs, errors } = await new JSearchConnector(withKey).fetchJobs();
+      expect(jobs).toEqual([]);
+      expect(errors[0]).toBe('JSearch (software engineer India): Unexpected response format');
+    });
+
+    it.each([
+      ['JSearch', JSearchConnector, 404, { message: "Endpoint '/search' does not exist" }],
+      ['Careerjet', CareerjetConnector, 403, { error: 'Undeclared referrer.' }],
+    ])('%s: stops at the first refusal and passes on the reason', async (_name, Connector, status, body) => {
+      get.mockRejectedValue(refusal(status, body));
+      const { errors } = await new Connector(withKey).fetchJobs();
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(errors).toEqual([expect.stringContaining(`HTTP ${status}: ${Object.values(body)[0]}`)]);
+    });
+
+    it('goes on with the other searches after a passing problem', async () => {
+      get.mockRejectedValueOnce(new Error('socket hang up')).mockResolvedValue({ data: { jobs: [] } });
+      const { errors } = await new CareerjetConnector(withKey).fetchJobs();
+      expect(errors).toEqual(['Careerjet (software engineer): socket hang up']);
+      expect(get).toHaveBeenCalledTimes(10);
+    });
   });
 });

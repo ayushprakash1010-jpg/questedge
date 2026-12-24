@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { normalizeSkillToken } from '../../../common/matching/matching-primitives.util';
 import { RawExternalJob } from '../connectors/connector.interface';
-import { resolveJobPlace } from './job-location.util';
+import { OPEN_REMOTE, findStatedLimit, resolveJobPlace } from './job-location.util';
 import { findRepeatedBlocks, splitIntoBlocks } from './job-text.util';
 
 export interface NormalizedJob {
@@ -70,6 +70,30 @@ const SKILL_DICTIONARY = new Set([
   'nginx', 'prometheus', 'grafana', 'datadog',
   'prisma', 'typeorm', 'sequelize', 'mongoose',
 ]);
+
+/** Turns a dictionary entry into the name that is stored: "machine learning" -> "Machine Learning". */
+const skillLabel = (skill: string) =>
+  skill
+    .split(' ')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+
+/**
+ * Every name under which a typed skill can be stored: "golang" -> "Go" and "Golang", "aws" -> "Aws"
+ * and "AWS" (job boards write their tags in capitals). Empty for anything that is not in the list.
+ */
+export function storedSkillNames(typed: string): string[] {
+  const key = normalizeSkillToken(typed);
+  const skills =
+    key === 'sql'
+      ? ['postgresql', 'postgres', 'mysql', 'sql server']
+      : [...SKILL_DICTIONARY].filter((skill) => normalizeSkillToken(skill) === key);
+  return [
+    ...new Set(
+      skills.flatMap((s) => [skillLabel(s), s.charAt(0).toUpperCase() + s.slice(1), s.toUpperCase()]),
+    ),
+  ];
+}
 
 /** Matches the skill as a whole word, in any letter case. */
 const SKILL_PATTERNS = new Map(
@@ -226,6 +250,7 @@ export class NormalizerService {
     );
     const isRemote = workplaceType === 'Remote';
     const { location, city, state, country } = resolveJobPlace(raw, isRemote);
+    const statedLimit = country === OPEN_REMOTE ? findStatedLimit(descriptionPlain) : undefined;
     const employmentType = this.normalizeEmploymentType(raw.employmentType, title);
     const salaryPeriod = this.normalizeSalaryPeriod(raw.salaryPeriod);
     const safeApplyUrl = this.sanitizeHttpUrl(raw.applyUrl);
@@ -241,7 +266,7 @@ export class NormalizerService {
       location,
       city,
       state,
-      country,
+      country: statedLimit ?? country,
       isRemote,
       workplaceType,
       salaryMin: raw.salaryMin,
@@ -276,6 +301,8 @@ export class NormalizerService {
           workplaceType,
           // Some feeds add a new tracking code to the link on every fetch.
           safeApplyUrl?.split('?')[0],
+          // Only added when set, so the sync rewrites just the jobs that this rule moves.
+          ...(statedLimit ? [statedLimit] : []),
         ]),
       ),
       urlHash: this.computeUrlHash(safeApplyUrl || raw.applyUrl),
@@ -366,11 +393,6 @@ export class NormalizerService {
     const text = `${title} ${descriptionPlain}`;
     const lowerText = text.toLowerCase();
     const company = ownCompany.toLowerCase();
-    const label = (skill: string) =>
-      skill
-        .split(' ')
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(' ');
     const found = new Set<string>();
 
     for (const [skill, pattern] of SKILL_PATTERNS) {
@@ -382,7 +404,7 @@ export class NormalizerService {
         // The plain search is far cheaper and rules out most skills straight away.
         (lowerText.includes(skill) && forms.some((form) => form.test(text)))
       ) {
-        found.add(label(skill));
+        found.add(skillLabel(skill));
       }
     }
 

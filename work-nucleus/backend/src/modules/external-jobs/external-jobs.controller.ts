@@ -8,10 +8,20 @@ import {
   ParseUUIDPipe,
   BadRequestException,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ExternalJobsService } from './external-jobs.service';
 import { SearchExternalJobsDto } from './dto/search-external-jobs.dto';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UserTypes } from '../../auth/decorators/user-types.decorator';
+
+/** Reads a number from the address. Missing or invalid text gives the default. */
+function readNumber(text: string | undefined, fallback: number, max: number): number {
+  const value = parseInt(text || '', 10);
+  return Number.isNaN(value) ? fallback : Math.min(Math.max(value, 1), max);
+}
+
+const MAX_PAGE = 10_000;
+const MAX_PAGE_SIZE = 50;
 
 @Controller('api/v1/external-jobs')
 export class ExternalJobsController {
@@ -62,8 +72,8 @@ export class ExternalJobsController {
     }
     return this.service.getSavedJobs(
       candidateId,
-      page ? parseInt(page, 10) : 1,
-      limit ? parseInt(limit, 10) : 20,
+      readNumber(page, 1, MAX_PAGE),
+      readNumber(limit, 20, MAX_PAGE_SIZE),
     );
   }
 
@@ -83,8 +93,8 @@ export class ExternalJobsController {
     }
     return this.service.getClickHistory(
       candidateId,
-      page ? parseInt(page, 10) : 1,
-      limit ? parseInt(limit, 10) : 20,
+      readNumber(page, 1, MAX_PAGE),
+      readNumber(limit, 20, MAX_PAGE_SIZE),
     );
   }
 
@@ -162,7 +172,9 @@ export class ExternalJobsController {
     return this.service.reportApplied(candidateId, id);
   }
 
+  // Every report opens the employer's page from our server.
   @Post(':id/report-inactive')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UserTypes('CANDIDATE', 'RECRUITER')
   async reportInactive(
     @Param('id', ParseUUIDPipe) id: string,

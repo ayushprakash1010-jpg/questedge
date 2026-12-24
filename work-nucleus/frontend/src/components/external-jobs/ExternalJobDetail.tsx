@@ -1,11 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalJob, ExternalJobMatchData, reportExternalJobInactive } from "@/lib/external-jobs-api";
 import { sanitizeJobDescriptionHtml } from "@/lib/sanitize-html";
 import { toast } from "@/components/ui/toaster";
 import { CompanyLogo } from "./CompanyLogo";
-import { getLocationLabel, getSalaryLabel } from "./job-labels";
+import {
+  formatEmploymentType,
+  formatWorkplaceType,
+  getLinkBackUrl,
+  getLocationLabel,
+  getSalaryLabel,
+  getSourceLabel,
+} from "./job-labels";
 import {
   X,
   MapPin,
@@ -67,11 +74,34 @@ function getScoreLabel(score: number, isDifferentField = false): string {
   return "Weak Match";
 }
 
+/** Tailwind removes the browser's own list and heading styles, so descriptions get them back here. */
+const DESCRIPTION_STYLE = [
+  "text-sm leading-relaxed break-words text-slate-600 dark:text-slate-400",
+  "[&>*:first-child]:mt-0 [&_p]:my-2 [&_p:empty]:hidden",
+  "[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1",
+  "[&_:is(h1,h2,h3,h4,h5,h6)]:mt-4 [&_:is(h1,h2,h3,h4,h5,h6)]:mb-1.5",
+  "[&_:is(h1,h2,h3,h4,h5,h6)]:text-[15px] [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold",
+  "[&_:is(h1,h2,h3,h4,h5,h6,strong,b)]:text-slate-800 dark:[&_:is(h1,h2,h3,h4,h5,h6,strong,b)]:text-slate-200",
+  "[&_:is(strong,b)]:font-semibold [&_pre]:whitespace-pre-wrap",
+  "[&_a]:text-emerald-700 [&_a]:underline dark:[&_a]:text-emerald-400",
+].join(" ");
+
 export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSaved }: ExternalJobDetailProps) {
   const [reporting, setReporting] = useState(false);
-  const [reported, setReported] = useState(false);
+  const [reportedJobId, setReportedJobId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !job) return null;
+
+  const reported = reportedJobId === job.id;
 
   const handleReportClosed = async () => {
     if (!job || reported || reporting) return;
@@ -80,7 +110,7 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
       const res = await fetch("/api/auth/token");
       const { accessToken } = await res.json();
       const result = await reportExternalJobInactive(accessToken, job.id);
-      setReported(true);
+      setReportedJobId(job.id);
       toast.success(result.message || "Thank you! Listing has been flagged for verification.");
     } catch {
       toast.error("Could not submit report. Please try again.");
@@ -94,6 +124,8 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
   const isDifferentField = match ? isDifferentFieldMatch(match) : false;
 
   const displayLocation = getLocationLabel(job);
+  const sourceLabel = getSourceLabel(job.sourceName);
+  const linkBackUrl = getLinkBackUrl(job);
 
   return (
     <div
@@ -103,6 +135,9 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
       <div
         className="w-full max-w-xl bg-white dark:bg-slate-900 h-full overflow-y-auto shadow-2xl animate-in slide-in-from-right duration-300"
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${job.title} at ${job.companyName}`}
       >
         {/* Header */}
         <div className="sticky top-0 z-10 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-6 py-4">
@@ -122,6 +157,7 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
             </div>
             <button
               onClick={onClose}
+              aria-label="Close"
               className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
             >
               <X className="h-5 w-5 text-slate-400 dark:text-slate-500" />
@@ -232,13 +268,13 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
             {job.workplaceType && (
               <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
                 <Building2 className="h-4 w-4 text-slate-400 dark:text-slate-500" />
-                {job.workplaceType}
+                {formatWorkplaceType(job.workplaceType)}
               </div>
             )}
             {job.employmentType && (
               <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
                 <Briefcase className="h-4 w-4 text-slate-400 dark:text-slate-500" />
-                {job.employmentType}
+                {formatEmploymentType(job.employmentType)}
               </div>
             )}
             {job.requiredExperience ? (
@@ -291,7 +327,7 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
               </h4>
               {job.descriptionHtml ? (
                 <div
-                  className="prose prose-sm prose-slate max-w-none text-slate-600 dark:text-slate-400"
+                  className={DESCRIPTION_STYLE}
                   dangerouslySetInnerHTML={{
                     __html: sanitizeJobDescriptionHtml(job.descriptionHtml),
                   }}
@@ -301,7 +337,8 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
                   {(job.descriptionPlain || job.descriptionSnippet || '')
                     .replace(/<[^>]*>|<[^>]*$/g, '')
                     .replace(/&[a-z0-9#]+;?/gi, ' ')
-                    .replace(/\s+/g, ' ')
+                    .replace(/[^\S\n]+/g, ' ')
+                    .replace(/\s*\n\s*/g, '\n')
                     .trim()}
                 </p>
               )}
@@ -309,19 +346,28 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
           )}
 
           {/* External Redirect Disclaimer & Broken Link Report */}
-          <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 p-3.5 space-y-2.5">
+          <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 p-3.5 space-y-2.5">
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-              <p className="text-xs text-amber-900 leading-relaxed">
-                <strong>External Listing:</strong> This is a job posted on{" "}
-                <strong>
-                  {job.sourceName.charAt(0).toUpperCase() + job.sourceName.slice(1)}
-                </strong>.
-                Clicking &quot;Apply Now&quot; will redirect you to the company&apos;s career page.
+              <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                <strong>External Listing:</strong> We found this job on{" "}
+                {linkBackUrl ? (
+                  <a
+                    href={linkBackUrl}
+                    target="_blank"
+                    rel="noopener"
+                    className="font-bold underline"
+                  >
+                    {sourceLabel}
+                  </a>
+                ) : (
+                  <strong>{sourceLabel}</strong>
+                )}
+                . &quot;Apply Now&quot; opens the original posting on another website.
               </p>
             </div>
-            <div className="flex items-center justify-between pt-2 border-t border-amber-200/60 text-xs text-amber-800 dark:text-amber-300">
-              <span className="text-[11px] text-amber-700/80">Found an issue with this opening?</span>
+            <div className="flex items-center justify-between pt-2 border-t border-amber-200/60 dark:border-amber-900/60 text-xs text-amber-800 dark:text-amber-300">
+              <span className="text-[11px] text-amber-700/80 dark:text-amber-300/80">Found an issue with this opening?</span>
               <button
                 type="button"
                 onClick={handleReportClosed}
@@ -368,7 +414,7 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
           </button>
           <button
             onClick={() => onApply?.(job)}
-            className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-emerald-300"
+            className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-emerald-300 dark:shadow-none"
           >
             Apply Now <ExternalLink className="h-4 w-4" />
           </button>

@@ -38,6 +38,16 @@ interface ExternalJobItem {
   lastSyncedAt?: string;
 }
 
+interface BoardError {
+  id: string;
+  sourceName: string;
+  companySlug: string;
+  companyName: string;
+  lastSyncAt: string | null;
+  lastSyncCount: number | null;
+  errorMessage: string;
+}
+
 interface StatsData {
   total: number;
   active: number;
@@ -49,6 +59,7 @@ interface StatsData {
     completedAt: string | null;
     message: string;
   };
+  boardErrors?: { total: number; boards: BoardError[] };
 }
 
 export default function ExternalJobsPage() {
@@ -353,6 +364,62 @@ export default function ExternalJobsPage() {
           </div>
         )}
       </div>
+      )}
+
+      {/* Problems saved by the last sync of each board */}
+      {stats?.boardErrors && (
+        <div className="rounded-xl border bg-card p-5 shadow-sm">
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            {stats.boardErrors.total > 0 ? (
+              <AlertTriangle className="h-4 w-4 text-amber-500" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+            )}
+            {stats.boardErrors.total > 0
+              ? `Boards with problems (${stats.boardErrors.total.toLocaleString()})`
+              : "No board reported a problem in its last sync"}
+          </h2>
+          {stats.boardErrors.total > 0 && (
+            <>
+              <p className="text-xs text-muted-foreground mt-1">
+                Jobs already saved from these boards stay visible until they expire.
+              </p>
+              <div className="mt-3 max-h-72 overflow-auto rounded-lg border">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted/40 border-b font-semibold text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2">Board</th>
+                      <th className="px-3 py-2">Problem</th>
+                      <th className="px-3 py-2 whitespace-nowrap">Last sync</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {stats.boardErrors.boards.map((board) => (
+                      <tr key={board.id} className="align-top">
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          <div className="font-medium">{board.companyName}</div>
+                          <div className="font-mono text-muted-foreground">
+                            {board.sourceName}/{board.companySlug}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 break-words text-red-600">{board.errorMessage}</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
+                          {board.lastSyncAt ? new Date(board.lastSyncAt).toLocaleString() : "—"}
+                          <div>{board.lastSyncCount ?? 0} saved</div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {stats.boardErrors.total > stats.boardErrors.boards.length && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Showing the first {stats.boardErrors.boards.length}.
+                </p>
+              )}
+            </>
+          )}
+        </div>
       )}
 
       {/* Filter and Search Bar */}

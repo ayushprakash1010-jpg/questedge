@@ -207,6 +207,28 @@ function isOpenToAnyCountry(text: string, knownPlace: string): boolean {
   });
 }
 
+/**
+ * Some "work from anywhere" jobs say in their own text that they are not, such as "DO NOT APPLY IF
+ * YOU ARE NOT LIVING IN THE UNITED STATES", or list the eligible countries without India.
+ * Returns where the job is really open, or undefined when the text sets no such limit.
+ */
+export function findStatedLimit(description?: string | null): string | undefined {
+  const text = tidy(description);
+  const [, onlyIn] =
+    text.match(
+      /\bdo not apply\b[^.!?]{0,40}\b(?:not|unless|outside)\b((?:[^.!?]|\.(?=\S)){0,160})/i,
+    ) || [];
+  if (onlyIn && /\b(?:liv(?:e|ing)|based|located|resid(?:e|ing|ent))\b/i.test(onlyIn)) {
+    const country = INDIA.test(onlyIn) ? undefined : findCountry(onlyIn);
+    if (country) return country;
+  }
+
+  const [eligible = ''] = text.match(/\beligible countries\b.{0,800}/i) || [];
+  const named = new Set([...eligible.matchAll(COUNTRY)].map(([name]) => name.toLowerCase()));
+  const includesIndia = INDIA.test(eligible) || /\b(?:worldwide|anywhere|any country|all countries)\b/i.test(eligible);
+  return named.size >= 5 && !includesIndia ? UNKNOWN_PLACE : undefined;
+}
+
 function describeIndia(
   text: string,
   cities: string[],

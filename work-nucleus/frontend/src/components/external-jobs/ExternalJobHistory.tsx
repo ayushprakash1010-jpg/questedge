@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { getExternalJobClickHistory, reportExternalJobApplied } from "@/lib/external-jobs-api";
 import { CompanyLogo } from "./CompanyLogo";
+import { LoadError } from "./LoadError";
+import { getSourceLabel } from "./job-labels";
 import { toast } from "@/components/ui/toaster";
 import {
   Loader2,
@@ -12,7 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   History,
-  Send,
 } from "lucide-react";
 
 interface ClickEntry {
@@ -50,6 +51,8 @@ function timeAgo(dateStr: string): string {
 export function ExternalJobHistory({ getToken }: ExternalJobHistoryProps) {
   const [history, setHistory] = useState<ClickEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -58,17 +61,19 @@ export function ExternalJobHistory({ getToken }: ExternalJobHistoryProps) {
     (async () => {
       try {
         setLoading(true);
+        setFailed(false);
         const token = await getToken();
         const result = await getExternalJobClickHistory(token, page, 15);
         setHistory(result.history || []);
         setTotalPages(result.pagination?.totalPages || 1);
       } catch (err) {
         console.error("Failed to load history:", err);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     })();
-  }, [page, getToken]);
+  }, [page, attempt, getToken]);
 
   const handleMarkApplied = async (externalJobId: string, clickId: string) => {
     try {
@@ -98,14 +103,18 @@ export function ExternalJobHistory({ getToken }: ExternalJobHistoryProps) {
     );
   }
 
+  if (failed) {
+    return <LoadError what="your activity" onRetry={() => setAttempt((n) => n + 1)} />;
+  }
+
   if (history.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
+        <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-4">
           <History className="h-8 w-8 text-slate-400" />
         </div>
-        <h3 className="text-lg font-bold text-slate-800 mb-1">No activity yet</h3>
-        <p className="text-sm text-slate-500 max-w-xs">
+        <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200 mb-1">No activity yet</h3>
+        <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs">
           When you click &quot;Apply&quot; on external jobs, your activity will appear here.
         </p>
       </div>
@@ -117,7 +126,7 @@ export function ExternalJobHistory({ getToken }: ExternalJobHistoryProps) {
       {history.map((entry) => (
         <div
           key={entry.id}
-          className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-slate-300 transition-colors shadow-2xs"
+          className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 transition-colors shadow-2xs"
         >
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <CompanyLogo
@@ -127,26 +136,26 @@ export function ExternalJobHistory({ getToken }: ExternalJobHistoryProps) {
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h4 className="text-sm font-semibold text-slate-900 truncate">
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                   {entry.externalJob.title}
                 </h4>
                 {!entry.externalJob.isActive && (
-                  <span className="px-1.5 py-0.5 text-[10px] bg-red-50 text-red-600 rounded font-medium">
+                  <span className="px-1.5 py-0.5 text-[10px] bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-300 rounded font-medium">
                     Expired
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 truncate">
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 {entry.externalJob.companyName}
                 {entry.externalJob.location && ` · ${entry.externalJob.location}`}
-                {entry.externalJob.sourceName && ` · via ${entry.externalJob.sourceName}`}
+                {entry.externalJob.sourceName && ` · via ${getSourceLabel(entry.externalJob.sourceName)}`}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
             {entry.selfReportedApplied ? (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-800 px-2.5 py-1 rounded-lg">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                 Applied
               </span>
@@ -154,7 +163,7 @@ export function ExternalJobHistory({ getToken }: ExternalJobHistoryProps) {
               <button
                 onClick={() => handleMarkApplied(entry.externalJob.id, entry.id)}
                 disabled={updatingId === entry.id}
-                className="group inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium text-slate-700 hover:text-emerald-700 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition-all cursor-pointer disabled:opacity-50"
+                className="group inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium text-slate-700 hover:text-emerald-700 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 dark:text-slate-300 dark:bg-slate-800 dark:border-slate-700 dark:hover:text-emerald-300 dark:hover:bg-emerald-950/40 transition-all cursor-pointer disabled:opacity-50"
                 title="Did you finish applying? Mark it here"
               >
                 {updatingId === entry.id ? (
@@ -173,7 +182,7 @@ export function ExternalJobHistory({ getToken }: ExternalJobHistoryProps) {
                 href={entry.externalJob.applyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-emerald-600 transition-colors"
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-emerald-600 transition-colors"
                 title="Open job career page"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -188,17 +197,17 @@ export function ExternalJobHistory({ getToken }: ExternalJobHistoryProps) {
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
-            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 disabled:opacity-40 hover:bg-slate-50 transition-colors"
+            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 disabled:opacity-40 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
           >
             <ChevronLeft className="h-3 w-3" /> Prev
           </button>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
             {page} / {totalPages}
           </span>
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page === totalPages}
-            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 disabled:opacity-40 hover:bg-slate-50 transition-colors"
+            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 disabled:opacity-40 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
           >
             Next <ChevronRight className="h-3 w-3" />
           </button>

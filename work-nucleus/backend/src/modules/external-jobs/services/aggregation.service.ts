@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import axios from 'axios';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { GreenhouseConnector } from '../connectors/greenhouse.connector';
@@ -24,6 +25,21 @@ export const HIDDEN_BY_ADMIN = 'hidden';
 
 /** One new board can hold hundreds of jobs, so an existing database gets only a few per sync. */
 const NEW_BOARDS_PER_SYNC = 5;
+
+/** Remote job boards only list recent jobs, so a job that stays away for two weeks is gone. */
+const REMOTE_BOARDS = ['jobicy', 'remotive', 'remoteok'];
+const REMOTE_BOARD_EXPIRY_DAYS = 14;
+const EXPIRY_DAYS = 45;
+
+/** Closed jobs are kept this long, in case the employer opens them again. */
+const KEEP_CLOSED_DAYS = 90;
+/** Keeps one cleanup short. The rest follows the next night. */
+const MAX_PURGED_PER_RUN = 5_000;
+
+/** `companySlug` of the settings row that holds the last result of a feed with many companies. */
+export const WHOLE_FEED = 'all';
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
 const MOVED_BOARD_KEYS = new Set(MOVED_BOARDS.map((b) => `${b.sourceName}/${b.slug}`));
 
@@ -198,12 +214,7 @@ export class AggregationService {
 
     await this.prisma.jobSourceConfig.updateMany({
       where: { sourceName, companySlug: slug },
-      data: {
-        lastSyncAt: new Date(),
-        lastSyncStatus: result.errors.length > 0 ? 'partial' : 'success',
-        lastSyncCount: result.created + result.updated,
-        errorMessage: result.errors.slice(0, 3).join('; ') || null,
-      },
+      data: this.describeResult(result),
     });
 
     total.fetched += result.fetched;
@@ -256,76 +267,7 @@ export class AggregationService {
    * Sync remote job board sources (Jobicy, Remotive, RemoteOK).
    */
   async syncRemoteSources(): Promise<SyncResult[]> {
-    const results: SyncResult[] = [];
-
-    const remoteConnectors: IJobSourceConnector[] = [
-      this.jobicy,
-      this.remotive,
-      this.remoteok,
-    ];
-
-    for (const connector of remoteConnectors) {
-      if (this.circuitBreaker.isOpen(connector.sourceName)) {
-        this.logger.warn(
-          `Skipping ${connector.sourceName} — circuit breaker is open`,
-        );
-        results.push({
-          source: connector.sourceName,
-          fetched: 0,
-          created: 0,
-          updated: 0,
-          skipped: 0,
-          errors: ['Circuit breaker open — skipped'],
-          durationMs: 0,
-        });
-        continue;
-      }
-
-      const start = Date.now();
-      let result;
-      try {
-        result = await connector.fetchJobs();
-      } catch (err: any) {
-        this.circuitBreaker.recordFailure(connector.sourceName);
-        results.push({
-          source: connector.sourceName,
-          fetched: 0,
-          created: 0,
-          updated: 0,
-          skipped: 0,
-          errors: [`Fatal: ${err.message}`],
-          durationMs: Date.now() - start,
-        });
-        continue;
-      }
-
-      const syncResult: SyncResult = {
-        source: connector.sourceName,
-        fetched: result.totalFetched,
-        created: 0,
-        updated: 0,
-        skipped: 0,
-        errors: result.errors,
-        durationMs: 0,
-      };
-
-      await this.saveMixedJobs(result.jobs, connector.sourceName, syncResult);
-
-      syncResult.durationMs = Date.now() - start;
-      results.push(syncResult);
-
-      if (syncResult.errors.length === 0 || syncResult.created > 0) {
-        this.circuitBreaker.recordSuccess(connector.sourceName);
-      } else if (syncResult.fetched === 0 && syncResult.errors.length > 0) {
-        this.circuitBreaker.recordFailure(connector.sourceName);
-      }
-
-      this.logger.log(
-        `Synced ${connector.sourceName}: ${syncResult.fetched} fetched, ${syncResult.created} created, ${syncResult.updated} updated in ${syncResult.durationMs}ms`,
-      );
-    }
-
-    return results;
+    return this.syncMixedFeeds([this.jobicy, this.remotive, this.remoteok]);
   }
 
   /**
@@ -333,69 +275,72 @@ export class AggregationService {
    * These connectors require API keys and have rate limits.
    */
   async syncAggregatorSources(): Promise<SyncResult[]> {
+    return this.syncMixedFeeds([this.careerjet, this.jsearch]);
+  }
+
+  private async syncMixedFeeds(connectors: IJobSourceConnector[]): Promise<SyncResult[]> {
     const results: SyncResult[] = [];
 
-    const aggregators: IJobSourceConnector[] = [
-      this.careerjet,
-      this.jsearch,
-    ];
+    for (const connector of connectors) {
+      const { sourceName } = connector;
+      const syncResult = emptyResult(sourceName);
+      results.push(syncResult);
 
-    for (const connector of aggregators) {
-      if (this.circuitBreaker.isOpen(connector.sourceName)) {
-        this.logger.warn(
-          `Skipping ${connector.sourceName} — circuit breaker is open`,
-        );
-        results.push({
-          source: connector.sourceName,
-          fetched: 0, created: 0, updated: 0, skipped: 0,
-          errors: ['Circuit breaker open — skipped'],
-          durationMs: 0,
-        });
+      if (this.circuitBreaker.isOpen(sourceName)) {
+        this.logger.warn(`Skipping ${sourceName} — circuit breaker is open`);
+        syncResult.errors.push('Circuit breaker open — skipped');
         continue;
       }
 
       const start = Date.now();
-      let result;
       try {
-        result = await connector.fetchJobs();
+        const feed = await connector.fetchJobs();
+        syncResult.fetched = feed.totalFetched;
+        syncResult.errors.push(...feed.errors);
+        await this.saveMixedJobs(feed.jobs, sourceName, syncResult);
       } catch (err: any) {
-        this.circuitBreaker.recordFailure(connector.sourceName);
-        results.push({
-          source: connector.sourceName,
-          fetched: 0, created: 0, updated: 0, skipped: 0,
-          errors: [`Fatal: ${err.message}`],
-          durationMs: Date.now() - start,
-        });
-        continue;
+        syncResult.errors.push(`Fatal: ${err.message}`);
       }
-
-      const syncResult: SyncResult = {
-        source: connector.sourceName,
-        fetched: result.totalFetched,
-        created: 0,
-        updated: 0,
-        skipped: 0,
-        errors: result.errors,
-        durationMs: 0,
-      };
-
-      await this.saveMixedJobs(result.jobs, connector.sourceName, syncResult);
-
       syncResult.durationMs = Date.now() - start;
-      results.push(syncResult);
 
       if (syncResult.errors.length === 0 || syncResult.created > 0) {
-        this.circuitBreaker.recordSuccess(connector.sourceName);
-      } else if (syncResult.fetched === 0 && syncResult.errors.length > 0) {
-        this.circuitBreaker.recordFailure(connector.sourceName);
+        this.circuitBreaker.recordSuccess(sourceName);
+      } else if (syncResult.fetched === 0) {
+        this.circuitBreaker.recordFailure(sourceName);
       }
+      await this.saveFeedStatus(syncResult);
 
       this.logger.log(
-        `Synced ${connector.sourceName}: ${syncResult.fetched} fetched, ${syncResult.created} created, ${syncResult.updated} updated in ${syncResult.durationMs}ms`,
+        `Synced ${sourceName}: ${syncResult.fetched} fetched, ${syncResult.created} created, ${syncResult.updated} updated in ${syncResult.durationMs}ms`,
       );
     }
 
     return results;
+  }
+
+  /** How the last sync of a board or feed went, in the form the admin page reads. */
+  private describeResult(result: SyncResult) {
+    return {
+      lastSyncAt: new Date(),
+      lastSyncStatus: result.errors.length > 0 ? 'partial' : 'success',
+      lastSyncCount: result.created + result.updated,
+      errorMessage: result.errors.slice(0, 3).join('; ').slice(0, 1000) || null,
+    };
+  }
+
+  private async saveFeedStatus(result: SyncResult): Promise<void> {
+    const key = { sourceName: result.source, companySlug: WHOLE_FEED };
+    const status = this.describeResult(result);
+    try {
+      await this.prisma.jobSourceConfig.upsert({
+        where: { sourceName_companySlug: key },
+        create: { ...key, companyName: 'All companies', ...status },
+        update: status,
+        select: { id: true },
+      });
+    } catch (err: any) {
+      this.logger.warn(`Could not save the sync result of ${result.source}: ${err.message}`);
+    }
   }
 
   /**
@@ -467,7 +412,7 @@ export class AggregationService {
         const lastSyncedAgeMs = existing.lastSyncedAt
           ? Date.now() - new Date(existing.lastSyncedAt).getTime()
           : Infinity;
-        // Skip redundant lastSyncedAt touches inside 18h (expiry cutoff is 45d).
+        // Skip redundant lastSyncedAt touches inside 18h (expiry cutoff is 14d or more).
         const needsRefresh =
           existing.isActive !== isActive ||
           lastSyncedAgeMs >= 18 * 60 * 60 * 1000 ||
@@ -516,22 +461,49 @@ export class AggregationService {
   }
 
   /**
-   * Mark jobs that haven't been seen in 45+ days as inactive.
+   * Closes the jobs that no sync has seen for a while: two weeks for remote boards, 45 days for the rest.
    */
   async markExpiredJobs(): Promise<number> {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 45);
-
     const result = await this.prisma.externalJob.updateMany({
       where: {
         isActive: true,
-        lastSyncedAt: { lt: cutoff },
+        OR: [
+          { lastSyncedAt: { lt: daysAgo(EXPIRY_DAYS) } },
+          {
+            sourceName: { in: REMOTE_BOARDS },
+            lastSyncedAt: { lt: daysAgo(REMOTE_BOARD_EXPIRY_DAYS) },
+          },
+        ],
       },
       data: { isActive: false },
     });
 
     this.logger.log(
-      `Marked ${result.count} jobs as expired (not synced in 45+ days)`,
+      `Marked ${result.count} jobs as expired (not synced in ${EXPIRY_DAYS}+ days, remote boards ${REMOTE_BOARD_EXPIRY_DAYS}+ days)`,
+    );
+    return result.count;
+  }
+
+  /**
+   * Deletes jobs that closed long ago. Deleting a job also deletes its bookmarks, clicks and
+   * matches, so a job that has any of those always stays. So does a job that an admin hid: without
+   * its row, the next sync would show it again.
+   */
+  async purgeClosedJobs(): Promise<number> {
+    const result = await this.prisma.externalJob.deleteMany({
+      where: {
+        isActive: false,
+        updatedAt: { lt: daysAgo(KEEP_CLOSED_DAYS) },
+        applyType: { not: HIDDEN_BY_ADMIN },
+        savedBy: { none: {} },
+        clicks: { none: {} },
+        matches: { none: {} },
+      },
+      limit: MAX_PURGED_PER_RUN,
+    });
+
+    this.logger.log(
+      `Deleted ${result.count} jobs that closed ${KEEP_CLOSED_DAYS}+ days ago and that nobody used`,
     );
     return result.count;
   }
@@ -546,15 +518,7 @@ export class AggregationService {
   async verifyJobUrls(
     batchSize = 25,
   ): Promise<{ checked: number; deactivated: number; verified: number }> {
-    const jobs = await this.prisma.externalJob.findMany({
-      where: { isActive: true },
-      orderBy: [
-        { lastVerifiedAt: { sort: 'asc', nulls: 'first' } },
-        { postedAt: 'desc' },
-      ],
-      take: batchSize,
-      select: { id: true, applyUrl: true, sourceName: true, companyName: true },
-    });
+    const jobs = await this.pickJobsToVerify(batchSize);
 
     if (jobs.length === 0) {
       return { checked: 0, deactivated: 0, verified: 0 };
@@ -595,7 +559,10 @@ export class AggregationService {
               'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           },
           validateStatus: () => true, // Don't throw on non-2xx so we inspect exact status
+          responseType: 'stream',
         });
+        // Only the status matters, so the page itself is never downloaded.
+        response.data?.destroy?.();
 
         // ONLY HTTP 404 (Not Found) or 410 (Gone) confirms the job posting was removed
         if (response.status === 404 || response.status === 410) {
@@ -636,12 +603,46 @@ export class AggregationService {
   }
 
   /**
+   * Company boards list all their jobs, so the sync itself closes what is gone. Other feeds only
+   * list recent jobs. The jobs that left such a feed are checked first, then the rest in turn.
+   */
+  private async pickJobsToVerify(batchSize: number) {
+    const query = {
+      orderBy: [
+        { lastVerifiedAt: { sort: 'asc', nulls: 'first' } },
+        { postedAt: 'desc' },
+      ],
+      select: { id: true, applyUrl: true, sourceName: true, companyName: true },
+    } satisfies Prisma.ExternalJobFindManyArgs;
+
+    const missing = await this.prisma.externalJob.findMany({
+      ...query,
+      where: {
+        isActive: true,
+        lastSyncedAt: { lt: daysAgo(2) },
+        OR: [{ lastVerifiedAt: null }, { lastVerifiedAt: { lt: daysAgo(2) } }],
+      },
+      take: batchSize,
+    });
+    if (missing.length >= batchSize) return missing;
+
+    const others = await this.prisma.externalJob.findMany({
+      ...query,
+      where: { isActive: true, id: { notIn: missing.map((job) => job.id) } },
+      take: batchSize - missing.length,
+    });
+    return [...new Map([...missing, ...others].map((job) => [job.id, job])).values()];
+  }
+
+  /**
    * Adds the boards from the seed file that the database does not know yet: all of them on an empty
    * database, otherwise a few per run. Known boards are never touched, so a source that an admin
    * removed stays removed.
    */
   async seedDefaultSources(): Promise<number> {
     const known = await this.prisma.jobSourceConfig.findMany({
+      // Rows for whole feeds only hold a status. They do not mean that the boards were added.
+      where: { companySlug: { not: WHOLE_FEED } },
       select: { sourceName: true, companySlug: true, isActive: true },
     });
     const isOn = new Map(known.map((c) => [`${c.sourceName}/${c.companySlug}`, c.isActive]));

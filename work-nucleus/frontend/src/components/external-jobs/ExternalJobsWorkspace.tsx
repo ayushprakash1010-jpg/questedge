@@ -16,6 +16,7 @@ import { ExternalJobDetail } from "@/components/external-jobs/ExternalJobDetail"
 import { ExternalJobFilters } from "@/components/external-jobs/ExternalJobFilters";
 import { ExternalJobSkeletonGrid } from "@/components/external-jobs/ExternalJobSkeleton";
 import { ExternalJobHistory } from "@/components/external-jobs/ExternalJobHistory";
+import { LoadError } from "@/components/external-jobs/LoadError";
 import {
   Loader2,
   Globe,
@@ -27,6 +28,7 @@ import {
   ChevronRight,
   Search,
   RefreshCw,
+  FileText,
 } from "lucide-react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toaster";
@@ -42,6 +44,7 @@ interface CachedTabResult {
 const PORTAL_THEMES = {
   recruiter: {
     basePath: "/recruiter/external-jobs",
+    profilePath: "/recruiter/profile",
     eyebrow: "TALENT SCOUTS MARKETPLACE",
     eyebrowColor: "text-teal-700 dark:text-teal-400",
     tabActive:
@@ -58,11 +61,11 @@ const PORTAL_THEMES = {
     emptyIconFrame: "bg-teal-100 dark:bg-teal-900/40",
     emptyCardBg: "from-teal-50 to-emerald-50 border-teal-100 dark:from-teal-950/30 dark:to-emerald-950/30 dark:border-teal-900/60",
     recommendedSubtitle:
-      "AI-ranked opportunities based on your skills, experience, and profile.",
+      "Ranked by how well each job fits the skills and experience on your profile.",
     savedSubtitle: "Roles you have bookmarked across top company ATS boards.",
     historySubtitle: "Track external jobs you've explored and applied to.",
     browseSubtitle:
-      "Discover jobs from Greenhouse, Lever, Ashby, Jobicy, Remotive, Careerjet & more — live in one place.",
+      "Discover jobs from Greenhouse, Lever, Ashby, Jobicy, Remotive, Remote OK & more — live in one place.",
     savedEmptyDescription:
       "Explore the market and bookmark positions you're interested in.",
     applyToast:
@@ -70,6 +73,7 @@ const PORTAL_THEMES = {
   },
   candidate: {
     basePath: "/candidate/external-jobs",
+    profilePath: "/candidate/profile",
     eyebrow: "CANDIDATE MARKETPLACE",
     eyebrowColor: "text-emerald-700 dark:text-emerald-400",
     tabActive:
@@ -86,12 +90,12 @@ const PORTAL_THEMES = {
     emptyIconFrame: "bg-emerald-100 dark:bg-emerald-900/40",
     emptyCardBg: "from-emerald-50 to-teal-50 border-emerald-100 dark:border-emerald-900/60",
     recommendedSubtitle:
-      "AI-ranked roles based on your skills, experience, and preferences.",
+      "Ranked by how well each job fits your skills, experience, and preferences.",
     savedSubtitle: "Jobs you've bookmarked across the market.",
     historySubtitle:
       "Track the external jobs you've visited and applied to.",
     browseSubtitle:
-      "Discover jobs from Greenhouse, Lever, Ashby, Jobicy, Remotive, Careerjet & more — aggregated in one place.",
+      "Discover jobs from Greenhouse, Lever, Ashby, Jobicy, Remotive, Remote OK & more — aggregated in one place.",
     savedEmptyDescription:
       "Explore the market and bookmark jobs you want to revisit.",
     applyToast:
@@ -123,6 +127,7 @@ export function ExternalJobsWorkspace({
   const [viewMode, setViewMode] = useState<ViewMode>(initialTab);
   const [jobs, setJobs] = useState<ExternalJob[]>([]);
   const [loading, setLoading] = useState(initialTab !== "history");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -180,10 +185,13 @@ export function ExternalJobsWorkspace({
       .then((res) => res.json())
       .then((data) => {
         const token = data.accessToken as string;
-        tokenCacheRef.current = {
-          token,
-          expiresAt: Date.now() + TOKEN_CACHE_TTL_MS,
-        };
+        // A failed answer has no token. Keeping it would make every retry fail as well.
+        if (token) {
+          tokenCacheRef.current = {
+            token,
+            expiresAt: Date.now() + TOKEN_CACHE_TTL_MS,
+          };
+        }
         return token;
       })
       .finally(() => {
@@ -231,6 +239,7 @@ export function ExternalJobsWorkspace({
   const fetchJobs = useCallback(async () => {
     if (viewMode === "history") return;
     const seq = ++activeFetchSeqRef.current;
+    setLoadFailed(false);
 
     if (viewMode === "recommended" && recommendedCacheRef.current) {
       const cached = recommendedCacheRef.current;
@@ -290,7 +299,7 @@ export function ExternalJobsWorkspace({
         setTotal(entry.total);
         setTotalPages(entry.totalPages);
 
-        // Warm "For You AI" quietly in the background once Explore Market renders
+        // Warm "For You" quietly in the background once Explore Market renders
         if (!prefetchedOnceRef.current && !recommendedCacheRef.current) {
           prefetchedOnceRef.current = true;
           void loadRecommended().catch(() => {});
@@ -299,9 +308,11 @@ export function ExternalJobsWorkspace({
     } catch (err: any) {
       if (seq !== activeFetchSeqRef.current) return;
       console.error("Failed to fetch external jobs:", err);
-      if (err?.status !== 401) {
-        toast.error("Failed to load jobs. Please try again.");
-      }
+      // The old cards belong to another page or search, so they must not stay on screen.
+      setJobs([]);
+      setTotal(0);
+      setTotalPages(1);
+      setLoadFailed(true);
     } finally {
       if (seq === activeFetchSeqRef.current) {
         setLoading(false);
@@ -330,6 +341,7 @@ export function ExternalJobsWorkspace({
 
   const handleTabChange = (tab: ViewMode) => {
     if (tab === viewMode) return;
+    setLoadFailed(false);
 
     if (tab === "recommended" && recommendedCacheRef.current) {
       const cached = recommendedCacheRef.current;
@@ -475,15 +487,6 @@ export function ExternalJobsWorkspace({
                 }`}
               />
               For You
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                  viewMode === "recommended"
-                    ? "bg-white/20 text-white"
-                    : "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
-                }`}
-              >
-                AI
-              </span>
             </button>
 
             <button
@@ -546,11 +549,11 @@ export function ExternalJobsWorkspace({
 
             {viewMode === "browse" && (
               <div className="flex items-center gap-3">
-                {!loading && (
+                {!loading && !loadFailed && (
                   <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                     <TrendingUp className={`h-3.5 w-3.5 ${theme.accentIcon}`} />
                     <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
-                      {total}
+                      {total.toLocaleString("en-US")}
                     </span>
                     <span>jobs found</span>
                   </div>
@@ -604,6 +607,8 @@ export function ExternalJobsWorkspace({
           <div className="py-4">
             <ExternalJobSkeletonGrid count={6} />
           </div>
+        ) : loadFailed ? (
+          <LoadError what="the jobs" onRetry={() => void fetchJobs()} />
         ) : jobs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="relative mb-6">
@@ -624,14 +629,14 @@ export function ExternalJobsWorkspace({
             </div>
             <h3 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">
               {viewMode === "recommended"
-                ? "No matches computed yet"
+                ? "Add your resume to see your matches"
                 : viewMode === "saved"
                 ? "No saved jobs"
                 : "No jobs found"}
             </h3>
             <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mb-6">
               {viewMode === "recommended"
-                ? "Add your resume on your profile to unlock personalized AI matches across the market."
+                ? "We compare the skills and experience on your profile with every open job. Your profile does not have enough to compare yet."
                 : viewMode === "saved"
                 ? theme.savedEmptyDescription
                 : filters.scope
@@ -677,6 +682,21 @@ export function ExternalJobsWorkspace({
                   )}
                 </button>
               )
+            ) : viewMode === "recommended" ? (
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  onClick={() => router.push(theme.profilePath)}
+                  className={`inline-flex items-center gap-2 bg-gradient-to-r text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg cursor-pointer ${theme.ctaBtn}`}
+                >
+                  <FileText className="h-4 w-4" /> Add Your Resume
+                </button>
+                <button
+                  onClick={() => handleTabChange("browse")}
+                  className={`inline-flex items-center gap-2 border px-6 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${theme.syncBtn}`}
+                >
+                  <Globe className="h-4 w-4" /> Explore Market
+                </button>
+              </div>
             ) : (
               <button
                 onClick={() => handleTabChange("browse")}
@@ -710,7 +730,8 @@ export function ExternalJobsWorkspace({
                   <ChevronLeft className="h-4 w-4" /> Previous
                 </button>
                 <span className="text-sm text-slate-600 dark:text-slate-400">
-                  Page <strong>{page}</strong> of <strong>{totalPages}</strong>
+                  Page <strong>{page}</strong> of{" "}
+                  <strong>{totalPages.toLocaleString("en-US")}</strong>
                 </span>
                 <button
                   onClick={() =>

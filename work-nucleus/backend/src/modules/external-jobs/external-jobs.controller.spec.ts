@@ -79,6 +79,24 @@ describe('ExternalJobsController', () => {
     expect(service.getClickHistory).toHaveBeenCalledWith('cand-1', 1, 20);
   });
 
+  it.each([
+    ['1', '100000', 1, 50],
+    ['-3', '0', 1, 1],
+    ['abc', '', 1, 20],
+    ['99999999999', '5', 10_000, 5],
+  ])('keeps page "%s" and page size "%s" within limits', async (page, limit, safePage, safeLimit) => {
+    await controller.getSavedJobs(mockUser, page, limit);
+    expect(service.getSavedJobs).toHaveBeenCalledWith('cand-1', safePage, safeLimit);
+    await controller.getClickHistory(mockUser, page, limit);
+    expect(service.getClickHistory).toHaveBeenCalledWith('cand-1', safePage, safeLimit);
+  });
+
+  it('allows ten reports of closed jobs per minute', () => {
+    const handler = ExternalJobsController.prototype.reportInactive;
+    expect(Reflect.getMetadata('THROTTLER:LIMITdefault', handler)).toBe(10);
+    expect(Reflect.getMetadata('THROTTLER:TTLdefault', handler)).toBe(60000);
+  });
+
   it('should return stats for admin', async () => {
     const res = await controller.getStats();
     expect(res.totalJobs).toBe(4284);

@@ -2,7 +2,13 @@
 
 import { ExternalJob } from "@/lib/external-jobs-api";
 import { CompanyLogo } from "./CompanyLogo";
-import { getLocationLabel, getSalaryLabel } from "./job-labels";
+import {
+  formatEmploymentType,
+  formatWorkplaceType,
+  getLocationLabel,
+  getSalaryLabel,
+  getSourceLabel,
+} from "./job-labels";
 import {
   MapPin,
   Clock,
@@ -28,8 +34,8 @@ function getSourceBadgeConfig(source: string): { bg: string; text: string; borde
     ashby: { bg: "bg-amber-50/70 dark:bg-amber-950/40", text: "text-amber-800 dark:text-amber-300", border: "border-amber-200/60 dark:border-amber-800", dot: "bg-amber-500" },
     jobicy: { bg: "bg-amber-50/70 dark:bg-amber-950/40", text: "text-amber-700 dark:text-amber-400", border: "border-amber-200/60 dark:border-amber-800", dot: "bg-amber-500" },
     remotive: { bg: "bg-emerald-50/70 dark:bg-emerald-950/40", text: "text-emerald-800 dark:text-emerald-300", border: "border-emerald-200/60 dark:border-emerald-800", dot: "bg-emerald-600" },
-    remoteok: { bg: "bg-orange-50/70", text: "text-orange-700", border: "border-orange-200/60", dot: "bg-orange-500" },
-    careerjet: { bg: "bg-rose-50/70", text: "text-rose-700", border: "border-rose-200/60", dot: "bg-rose-500" },
+    remoteok: { bg: "bg-orange-50/70 dark:bg-orange-950/40", text: "text-orange-700 dark:text-orange-300", border: "border-orange-200/60 dark:border-orange-900", dot: "bg-orange-500" },
+    careerjet: { bg: "bg-rose-50/70 dark:bg-rose-950/40", text: "text-rose-700 dark:text-rose-300", border: "border-rose-200/60 dark:border-rose-900", dot: "bg-rose-500" },
     jsearch: { bg: "bg-forest-50 dark:bg-emerald-950/40", text: "text-forest-900 dark:text-emerald-300", border: "border-forest-200 dark:border-emerald-800", dot: "bg-emerald-700" },
   };
   return configs[source.toLowerCase()] || { bg: "bg-slate-50 dark:bg-slate-950", text: "text-slate-700 dark:text-slate-300", border: "border-slate-200 dark:border-slate-800", dot: "bg-slate-400" };
@@ -39,19 +45,6 @@ function getMatchScoreColor(score: number): string {
   if (score >= 80) return "from-emerald-500 to-green-500 text-white";
   if (score >= 65) return "from-teal-600 to-emerald-700 text-white";
   return "from-amber-500 to-orange-500 text-white";
-}
-
-function formatWorkplaceType(value: string): string {
-  if (/^on\s?-?\s?site$/i.test(value.replace(/[_-]/g, ' '))) return 'On-site';
-  return value;
-}
-
-function formatEmploymentType(value: string): string {
-  const spaced = value.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim();
-  const normalized = spaced.toLowerCase();
-  if (normalized === 'full time' || normalized === 'fulltime') return 'Full-time';
-  if (normalized === 'part time' || normalized === 'parttime') return 'Part-time';
-  return spaced.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function formatPostingFreshness(dateStr?: string | null): string {
@@ -110,7 +103,6 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
   const postingFreshness = formatPostingFreshness(job.postedAt);
   const sourceConfig = getSourceBadgeConfig(job.sourceName);
 
-  const isWorkplaceRemote = job.workplaceType?.toLowerCase() === "remote";
   const displayLocation = getLocationLabel(job);
 
   return (
@@ -182,18 +174,7 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
             </span>
           )}
           {job.workplaceType && (
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                isWorkplaceRemote
-                  ? "bg-lime-50 text-lime-800 border-lime-200/70"
-                  : job.workplaceType.toLowerCase() === "hybrid"
-                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200/70"
-                  : "bg-orange-50 text-orange-700 border-orange-200/70"
-              }`}
-            >
-              {isWorkplaceRemote && (
-                <span className="h-1.5 w-1.5 rounded-full bg-lime-600 animate-pulse" />
-              )}
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">
               {formatWorkplaceType(job.workplaceType)}
             </span>
           )}
@@ -263,7 +244,7 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-md border ${sourceConfig.bg} ${sourceConfig.text} ${sourceConfig.border}`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${sourceConfig.dot}`} />
-            via {job.sourceName.charAt(0).toUpperCase() + job.sourceName.slice(1)}
+            via {getSourceLabel(job.sourceName)}
           </span>
           {postingFreshness && (
             <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 font-medium">

@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import axios from 'axios';
 import { ExternalJobsService } from './external-jobs.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { HotCacheService } from '../cache/cache.service';
@@ -142,7 +143,7 @@ describe('ExternalJobsService', () => {
       expect(prisma.externalJob.findMany).toHaveBeenCalled();
     });
 
-    it('should apply search keyword to title, company, department, skills, and description', async () => {
+    it('should apply search keyword to title, company, department, location, and skills', async () => {
       await service.searchJobs({ search: 'engineer' });
       expect(prisma.externalJob.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -150,9 +151,8 @@ describe('ExternalJobsService', () => {
             OR: expect.arrayContaining([
               { title: { contains: 'engineer', mode: 'insensitive' } },
               { companyName: { contains: 'engineer', mode: 'insensitive' } },
-              { descriptionSnippet: { contains: 'engineer', mode: 'insensitive' } },
               { department: { contains: 'engineer', mode: 'insensitive' } },
-              { descriptionPlain: { contains: 'engineer', mode: 'insensitive' } },
+              { location: { contains: 'engineer', mode: 'insensitive' } },
               { extractedSkills: { array_contains: ['Engineer'] } },
             ]),
           }),
@@ -392,6 +392,75 @@ describe('ExternalJobsService', () => {
     });
   });
 
+  describe('searchJobs() words inside longer words', () => {
+    const listOf = (...postings: object[]) =>
+      prisma.externalJob.findMany.mockImplementation(async ({ where }: any) =>
+        where.id ? where.id.in.map((id: string) => ({ ...mockJob, id })) : postings,
+      );
+
+    it('counts and lists only real hits for a short word', async () => {
+      listOf(
+        { id: 'retail', title: 'Retail Lead', companyName: 'A', location: 'Mumbai', extractedSkills: [] },
+        { id: 'title', title: 'AI Engineer', companyName: 'B', location: 'Pune', extractedSkills: [] },
+        { id: 'skill', title: 'Data Scientist', companyName: 'C', location: 'Pune', extractedSkills: ['Ai'] },
+      );
+      const { jobs, pagination } = await service.searchJobs({ search: 'ai' });
+      expect(jobs.map((j) => j.id)).toEqual(['title', 'skill']);
+      expect(pagination.total).toBe(2);
+    });
+
+    it('ranks a Java job above a JavaScript job for "java"', async () => {
+      listOf(
+        { id: 'js', title: 'JavaScript Developer', companyName: 'A', extractedSkills: ['Java', 'Javascript'] },
+        { id: 'java', title: 'Java Developer', companyName: 'B', extractedSkills: ['Java'] },
+      );
+      const { jobs } = await service.searchJobs({ search: 'java', sortBy: 'relevance' });
+      expect(jobs.map((j) => j.id)).toEqual(['java', 'js']);
+    });
+  });
+
+  describe('searchJobs() one job posted for several places', () => {
+    const posting = (id: string, location: string, country: string, extra: object = {}) => ({
+      id,
+      title: 'Backend Engineer',
+      companyName: 'Acme',
+      location,
+      city: null,
+      country,
+      ...extra,
+    });
+    const idsFor = async (postings: object[], dto: object) => {
+      prisma.externalJob.findMany.mockImplementation(async ({ where }: any) =>
+        where.id ? where.id.in.map((id: string) => ({ ...mockJob, id })) : postings,
+      );
+      const { jobs, pagination } = await service.searchJobs(dto);
+      expect(pagination.total).toBe(jobs.length);
+      return jobs.map((j) => j.id);
+    };
+    const inIndia = posting('india', 'Pune, Maharashtra', 'IN', { city: 'Pune' });
+
+    it('worldwide: shows the posting in India, even when one abroad is newer', async () => {
+      const berlin = posting('berlin', 'Berlin', 'DE');
+      const other = posting('other', 'Oslo', 'NO', { title: 'Designer' });
+      expect(await idsFor([berlin, other, inIndia], { scope: 'worldwide' })).toEqual(['other', 'india']);
+    });
+
+    it('worldwide: an open remote posting wins as well', async () => {
+      const postings = [posting('us', 'Austin', 'US'), posting('open', 'Remote (Anywhere)', 'WW')];
+      expect(await idsFor(postings, { scope: 'worldwide' })).toEqual(['open']);
+    });
+
+    it('worldwide: a row that was saved as "IN" without a known place does not win', async () => {
+      const postings = [posting('us', 'Austin', 'US'), posting('unknown', 'Remote', 'IN')];
+      expect(await idsFor(postings, { scope: 'worldwide' })).toEqual(['us']);
+    });
+
+    it('worldwide: without a posting for India, the first one stays', async () => {
+      const postings = [posting('us', 'Austin', 'US'), posting('de', 'Berlin', 'DE')];
+      expect(await idsFor(postings, { scope: 'worldwide' })).toEqual(['us']);
+    });
+  });
+
   describe('searchJobs() highest salary', () => {
     it('puts jobs without a salary last and compares currencies and pay periods', async () => {
       const pay = (id: string, salaryMax: any, salaryCurrency: any, salaryPeriod: any) => ({
@@ -593,6 +662,40 @@ describe('ExternalJobsService', () => {
     it('should throw NotFoundException if job does not exist', async () => {
       prisma.externalJob.findUnique.mockResolvedValueOnce(null);
       await expect(service.reportInactive('invalid-job')).rejects.toThrow();
+    });
+
+    describe('opening the page of the employer', () => {
+      const get = jest.spyOn(axios, 'get');
+      const report = (isActive: boolean, applyUrl = 'https://93.184.216.34/job') => {
+        prisma.externalJob.findUnique.mockResolvedValueOnce({ id: 'job-1', applyUrl, isActive, companyName: 'Acme' });
+        return service.reportInactive('job-1', 'cand-1');
+      };
+      afterEach(() => get.mockReset());
+      afterAll(() => get.mockRestore());
+
+      it('reads the status and drops the page without downloading it', async () => {
+        const destroy = jest.fn();
+        get.mockResolvedValue({ status: 410, data: { destroy } });
+        expect(await report(true)).toMatchObject({ deactivated: true });
+        expect(get.mock.calls[0][1]).toMatchObject({ responseType: 'stream', timeout: 5000 });
+        // The protection against internal addresses is still in place.
+        expect(get.mock.calls[0][1]).toMatchObject({
+          httpAgent: expect.anything(),
+          httpsAgent: expect.anything(),
+          beforeRedirect: expect.any(Function),
+        });
+        expect(destroy).toHaveBeenCalledTimes(1);
+      });
+
+      it('never opens an internal address', async () => {
+        expect(await report(true, 'http://169.254.169.254/latest')).toMatchObject({ deactivated: false });
+        expect(get).not.toHaveBeenCalled();
+      });
+
+      it('opens nothing when the job is closed already', async () => {
+        expect(await report(false)).toMatchObject({ reported: true, deactivated: true });
+        expect(get).not.toHaveBeenCalled();
+      });
     });
   });
 

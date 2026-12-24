@@ -6,12 +6,18 @@ import {
   RawExternalJob,
   SourceFetchResult,
 } from './connector.interface';
+import { describeFetchError, isRefused } from './fetch-error.util';
 
 /**
  * Careerjet Affiliate Search API connector.
  * Free for publishers (sign up at http://www.careerjet.co.in/partners/api/).
  * Requires CAREERJET_AFFID env var (free publisher affiliate ID).
  * Searches the Indian job market by default (locale_code: en_IN).
+ *
+ * Refused with HTTP 403 since Careerjet started to ask for a Referer header. Adding one is not
+ * enough: Careerjet now offers another API (search.api.careerjet.net/v4/query) with an API key and
+ * a registered server address, and its terms do not allow building a job database from the results.
+ * Decide on that first; it fits a live search better than this daily sync.
  */
 @Injectable()
 export class CareerjetConnector implements IJobSourceConnector {
@@ -83,9 +89,10 @@ export class CareerjetConnector implements IJobSourceConnector {
         // Rate limiting — wait 500ms between requests
         await new Promise((r) => setTimeout(r, 500));
       } catch (err: any) {
-        const msg = `Careerjet (${query}): ${err.message}`;
+        const msg = `Careerjet (${query}): ${describeFetchError(err)}`;
         this.logger.warn(msg);
         errors.push(msg);
+        if (isRefused(err)) break;
       }
     }
 

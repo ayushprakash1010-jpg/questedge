@@ -93,7 +93,6 @@
     },
     "moduleNameMapper": {
       "^jwks-rsa$": "<rootDir>/../test/mocks/jwks-rsa.js",
-      "/config/seed-companies$": "<rootDir>/modules/external-jobs/config/seed-companies.ts",
       "^pg-boss$": "<rootDir>/../test/mocks/pg-boss.js"
     },
     "collectCoverageFrom": [
