@@ -19,6 +19,7 @@ import {
   searchTermClauses,
   textHasTerm,
 } from './services/job-search.util';
+import { getLinkToCheck } from './connectors/himalayas.connector';
 import { SearchExternalJobsDto } from './dto/search-external-jobs.dto';
 import { Prisma } from '@prisma/client';
 
@@ -571,8 +572,9 @@ export class ExternalJobsService {
     try {
       const axios = require('axios');
       const { buildSsrfSafeAxiosConfig } = await import('./services/url-safety.util');
-      const ssrfConfig = await buildSsrfSafeAxiosConfig(job.applyUrl, 5);
-      const response = await axios.get(job.applyUrl, {
+      const link = getLinkToCheck(job.applyUrl);
+      const ssrfConfig = await buildSsrfSafeAxiosConfig(link, 5);
+      const response = await axios.get(link, {
         ...ssrfConfig,
         timeout: 5000,
         headers: {

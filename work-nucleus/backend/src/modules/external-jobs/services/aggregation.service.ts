@@ -8,7 +8,7 @@ import { AshbyConnector } from '../connectors/ashby.connector';
 import { JobicyConnector } from '../connectors/jobicy.connector';
 import { RemotiveConnector } from '../connectors/remotive.connector';
 import { RemoteOKConnector } from '../connectors/remoteok.connector';
-import { CareerjetConnector } from '../connectors/careerjet.connector';
+import { HimalayasConnector, getLinkToCheck } from '../connectors/himalayas.connector';
 import { JSearchConnector } from '../connectors/jsearch.connector';
 import { NormalizerService, NormalizedJob } from './normalizer.service';
 import { IJobSourceConnector, RawExternalJob } from '../connectors/connector.interface';
@@ -27,9 +27,12 @@ export const HIDDEN_BY_ADMIN = 'hidden';
 const NEW_BOARDS_PER_SYNC = 5;
 
 /** Remote job boards only list recent jobs, so a job that stays away for two weeks is gone. */
-const REMOTE_BOARDS = ['jobicy', 'remotive', 'remoteok'];
+const REMOTE_BOARDS = ['jobicy', 'remotive', 'remoteok', 'himalayas'];
 const REMOTE_BOARD_EXPIRY_DAYS = 14;
 const EXPIRY_DAYS = 45;
+
+/** Sources that are no longer synced. Their jobs are closed but stay in the database. */
+export const RETIRED_SOURCES = ['careerjet'];
 
 /** Closed jobs are kept this long, in case the employer opens them again. */
 const KEEP_CLOSED_DAYS = 90;
@@ -78,7 +81,7 @@ export class AggregationService {
     private readonly jobicy: JobicyConnector,
     private readonly remotive: RemotiveConnector,
     private readonly remoteok: RemoteOKConnector,
-    private readonly careerjet: CareerjetConnector,
+    private readonly himalayas: HimalayasConnector,
     private readonly jsearch: JSearchConnector,
   ) {}
 
@@ -264,18 +267,18 @@ export class AggregationService {
   }
 
   /**
-   * Sync remote job board sources (Jobicy, Remotive, RemoteOK).
+   * Sync remote job board sources (Jobicy, Remotive, RemoteOK, Himalayas).
    */
   async syncRemoteSources(): Promise<SyncResult[]> {
-    return this.syncMixedFeeds([this.jobicy, this.remotive, this.remoteok]);
+    return this.syncMixedFeeds([this.jobicy, this.remotive, this.remoteok, this.himalayas]);
   }
 
   /**
-   * Sync aggregator sources (Careerjet, JSearch) — Indian market focus.
+   * Sync aggregator sources (JSearch) — Indian market focus.
    * These connectors require API keys and have rate limits.
    */
   async syncAggregatorSources(): Promise<SyncResult[]> {
-    return this.syncMixedFeeds([this.careerjet, this.jsearch]);
+    return this.syncMixedFeeds([this.jsearch]);
   }
 
   private async syncMixedFeeds(connectors: IJobSourceConnector[]): Promise<SyncResult[]> {
@@ -426,6 +429,7 @@ export class AggregationService {
               lastSyncedAt: new Date(),
               requiredExperience: nextRequiredExp,
               postedAt: job.postedAt ?? null,
+              expiresAt: job.expiresAt ?? null,
               isActive,
             },
             select: { id: true },
@@ -461,7 +465,8 @@ export class AggregationService {
   }
 
   /**
-   * Closes the jobs that no sync has seen for a while: two weeks for remote boards, 45 days for the rest.
+   * Closes the jobs that no sync has seen for a while: two weeks for remote boards, 45 days for the
+   * rest. Jobs past their own end date and jobs of retired sources close as well.
    */
   async markExpiredJobs(): Promise<number> {
     const result = await this.prisma.externalJob.updateMany({
@@ -473,6 +478,8 @@ export class AggregationService {
             sourceName: { in: REMOTE_BOARDS },
             lastSyncedAt: { lt: daysAgo(REMOTE_BOARD_EXPIRY_DAYS) },
           },
+          { expiresAt: { lt: new Date() } },
+          { sourceName: { in: RETIRED_SOURCES } },
         ],
       },
       data: { isActive: false },
@@ -495,6 +502,7 @@ export class AggregationService {
         isActive: false,
         updatedAt: { lt: daysAgo(KEEP_CLOSED_DAYS) },
         applyType: { not: HIDDEN_BY_ADMIN },
+        sourceName: { notIn: RETIRED_SOURCES },
         savedBy: { none: {} },
         clicks: { none: {} },
         matches: { none: {} },
@@ -531,7 +539,8 @@ export class AggregationService {
 
     for (const job of jobs) {
       try {
-        const isSafe = await isSafePublicUrlAsync(job.applyUrl);
+        const link = getLinkToCheck(job.applyUrl);
+        const isSafe = await isSafePublicUrlAsync(link);
         if (!isSafe) {
           this.logger.warn(
             `[SSRF Prevention] Skipped unsafe job applyUrl for ${job.id}: ${job.applyUrl}`,
@@ -539,7 +548,7 @@ export class AggregationService {
           continue;
         }
 
-        const response = await axios.get(job.applyUrl, {
+        const response = await axios.get(link, {
           timeout: 6000,
           maxRedirects: 3,
           httpAgent,

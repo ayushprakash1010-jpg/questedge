@@ -9,7 +9,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   jobicy: "Jobicy",
   remotive: "Remotive",
   remoteok: "Remote OK",
-  careerjet: "Careerjet",
+  himalayas: "Himalayas",
   jsearch: "JSearch",
 };
 
@@ -18,11 +18,13 @@ export function getSourceLabel(source: string): string {
 }
 
 /**
- * Remote OK, Remotive and Jobicy let us show their jobs on the condition that we name them and link
- * back to the job on their site. Their link must stay a normal one, without "nofollow".
+ * Himalayas, Remote OK, Remotive and Jobicy let us show their jobs on the condition that we name them
+ * and link back to the job on their site. The link must stay a normal one, without "nofollow".
  */
 export function getLinkBackUrl(job: ExternalJob): string | null {
-  const wantsLink = ["remoteok", "remotive", "jobicy"].includes(job.sourceName.toLowerCase());
+  const wantsLink = ["himalayas", "remoteok", "remotive", "jobicy"].includes(
+    job.sourceName.toLowerCase(),
+  );
   return wantsLink && /^https?:\/\//i.test(job.applyUrl || "") ? job.applyUrl : null;
 }
 

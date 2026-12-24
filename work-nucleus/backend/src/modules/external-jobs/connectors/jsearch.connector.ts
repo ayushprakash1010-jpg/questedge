@@ -8,6 +8,27 @@ import {
 } from './connector.interface';
 import { describeFetchError, isRefused } from './fetch-error.util';
 
+const SEARCHES = [
+  'software engineer India',
+  'frontend developer India',
+  'backend developer India',
+  'data scientist Bangalore',
+  'product manager India',
+  'full stack developer India',
+];
+
+/**
+ * Every search costs one of the 200 free requests a month, also in a manual sync. Two a day use
+ * about 60. Each search then runs every third day, and looks back a week, so little is missed.
+ */
+const SEARCHES_PER_DAY = 2;
+
+function searchesOfToday(): string[] {
+  const day = Math.floor(Date.now() / (24 * 60 * 60 * 1000));
+  const start = (day * SEARCHES_PER_DAY) % SEARCHES.length;
+  return SEARCHES.slice(start, start + SEARCHES_PER_DAY);
+}
+
 /**
  * JSearch (via RapidAPI) connector.
  * Legally queries the Google for Jobs index which itself indexes Naukri, LinkedIn, etc.
@@ -42,19 +63,9 @@ export class JSearchConnector implements IJobSourceConnector {
     const allJobs: RawExternalJob[] = [];
     const errors: string[] = [];
 
-    // Queries for Indian tech market — keep under free tier quota
-    const queries = [
-      'software engineer India',
-      'frontend developer India',
-      'backend developer India',
-      'data scientist Bangalore',
-      'product manager India',
-      'full stack developer India',
-    ];
-
     const seenIds = new Set<string>();
 
-    for (const query of queries) {
+    for (const query of searchesOfToday()) {
       try {
         const { data } = await axios.get(this.BASE_URL, {
           params: {

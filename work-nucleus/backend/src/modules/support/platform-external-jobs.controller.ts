@@ -24,6 +24,7 @@ import { AuditService } from '../audit/audit.service';
 import {
   AggregationService,
   HIDDEN_BY_ADMIN,
+  RETIRED_SOURCES,
 } from '../external-jobs/services/aggregation.service';
 import { ExternalJobsService } from '../external-jobs/external-jobs.service';
 import {
@@ -37,8 +38,12 @@ function readNumber(text: string | undefined, fallback: number, max: number): nu
   return Number.isNaN(value) ? fallback : Math.min(Math.max(value, 1), max);
 }
 
-/** Boards whose last sync reported a problem. Boards that were switched off do not count. */
-const BOARDS_WITH_ERRORS = { isActive: true, errorMessage: { not: null } };
+/** Boards whose last sync reported a problem. Boards that are no longer synced do not count. */
+const BOARDS_WITH_ERRORS = {
+  isActive: true,
+  errorMessage: { not: null },
+  sourceName: { notIn: RETIRED_SOURCES },
+};
 
 @ApiTags('Platform External Jobs (Support Admin)')
 @ApiBearerAuth()

@@ -5,6 +5,7 @@ import { CompanyLogo } from "./CompanyLogo";
 import {
   formatEmploymentType,
   formatWorkplaceType,
+  getLinkBackUrl,
   getLocationLabel,
   getSalaryLabel,
   getSourceLabel,
@@ -35,7 +36,7 @@ function getSourceBadgeConfig(source: string): { bg: string; text: string; borde
     jobicy: { bg: "bg-amber-50/70 dark:bg-amber-950/40", text: "text-amber-700 dark:text-amber-400", border: "border-amber-200/60 dark:border-amber-800", dot: "bg-amber-500" },
     remotive: { bg: "bg-emerald-50/70 dark:bg-emerald-950/40", text: "text-emerald-800 dark:text-emerald-300", border: "border-emerald-200/60 dark:border-emerald-800", dot: "bg-emerald-600" },
     remoteok: { bg: "bg-orange-50/70 dark:bg-orange-950/40", text: "text-orange-700 dark:text-orange-300", border: "border-orange-200/60 dark:border-orange-900", dot: "bg-orange-500" },
-    careerjet: { bg: "bg-rose-50/70 dark:bg-rose-950/40", text: "text-rose-700 dark:text-rose-300", border: "border-rose-200/60 dark:border-rose-900", dot: "bg-rose-500" },
+    himalayas: { bg: "bg-sky-50/70 dark:bg-sky-950/40", text: "text-sky-800 dark:text-sky-300", border: "border-sky-200/60 dark:border-sky-900", dot: "bg-sky-500" },
     jsearch: { bg: "bg-forest-50 dark:bg-emerald-950/40", text: "text-forest-900 dark:text-emerald-300", border: "border-forest-200 dark:border-emerald-800", dot: "bg-emerald-700" },
   };
   return configs[source.toLowerCase()] || { bg: "bg-slate-50 dark:bg-slate-950", text: "text-slate-700 dark:text-slate-300", border: "border-slate-200 dark:border-slate-800", dot: "bg-slate-400" };
@@ -102,6 +103,14 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
   const salary = getSalaryLabel(job);
   const postingFreshness = formatPostingFreshness(job.postedAt);
   const sourceConfig = getSourceBadgeConfig(job.sourceName);
+  const linkBackUrl = getLinkBackUrl(job);
+  const sourceBadgeStyle = `inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-md border ${sourceConfig.bg} ${sourceConfig.text} ${sourceConfig.border}`;
+  const sourceBadge = (
+    <>
+      <span className={`h-1.5 w-1.5 rounded-full ${sourceConfig.dot}`} />
+      via {getSourceLabel(job.sourceName)}
+    </>
+  );
 
   const displayLocation = getLocationLabel(job);
 
@@ -240,12 +249,19 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
       {/* Footer */}
       <div className="mt-auto flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-medium rounded-md border ${sourceConfig.bg} ${sourceConfig.text} ${sourceConfig.border}`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${sourceConfig.dot}`} />
-            via {getSourceLabel(job.sourceName)}
-          </span>
+          {linkBackUrl ? (
+            <a
+              href={linkBackUrl}
+              target="_blank"
+              rel="noopener"
+              onClick={(event) => event.stopPropagation()}
+              className={`${sourceBadgeStyle} underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500`}
+            >
+              {sourceBadge}
+            </a>
+          ) : (
+            <span className={sourceBadgeStyle}>{sourceBadge}</span>
+          )}
           {postingFreshness && (
             <span className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 font-medium">
               <Clock className="h-3 w-3" />

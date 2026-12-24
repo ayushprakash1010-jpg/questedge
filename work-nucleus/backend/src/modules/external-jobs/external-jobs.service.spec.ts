@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import * as urlSafety from './services/url-safety.util';
 import axios from 'axios';
 import { ExternalJobsService } from './external-jobs.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -685,6 +686,17 @@ describe('ExternalJobsService', () => {
           beforeRedirect: expect.any(Function),
         });
         expect(destroy).toHaveBeenCalledTimes(1);
+      });
+
+      it('asks Himalayas at its own status address, behind the same protection', async () => {
+        const protect = jest.spyOn(urlSafety, 'buildSsrfSafeAxiosConfig').mockResolvedValue({ maxRedirects: 5 } as any);
+        const statusLink = 'https://himalayas.app/jobs/api/companies/acme/jobs/dev';
+        get.mockResolvedValue({ status: 410 });
+        const result = await report(true, 'https://himalayas.app/companies/acme/jobs/dev?utm_source=api');
+        expect(result).toMatchObject({ deactivated: true });
+        expect(protect).toHaveBeenCalledWith(statusLink, 5);
+        expect(get).toHaveBeenCalledWith(statusLink, expect.objectContaining({ maxRedirects: 5 }));
+        protect.mockRestore();
       });
 
       it('never opens an internal address', async () => {

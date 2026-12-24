@@ -68,7 +68,7 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
       { pollingIntervalSeconds: 60 },
     );
 
-    // Aggregator sources sync once daily at 6 AM (Careerjet, JSearch)
+    // Aggregator sources sync once daily at 6 AM (JSearch)
     await this.queue.ensureQueue('external-jobs-aggregator-sync');
     await this.queue.scheduleCron('external-jobs-aggregator-sync', '0 6 * * *');
     await this.queue.registerWorker(
@@ -178,7 +178,7 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
   }
 
   async handleAggregatorSync() {
-    this.logger.log('Starting aggregator sources sync (Careerjet, JSearch)...');
+    this.logger.log('Starting aggregator sources sync (JSearch)...');
     try {
       const results = await this.aggregation.syncAggregatorSources();
       const summary = results
