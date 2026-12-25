@@ -3,7 +3,11 @@ import { HireDetectionService } from './hire-detection.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { StatusCheckResponse, BypassRiskLevel, TrustLevel } from '@prisma/client';
 
 describe('HireDetectionService', () => {
@@ -47,6 +51,7 @@ describe('HireDetectionService', () => {
       user: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      $transaction: jest.fn((fn: any) => fn(prisma)),
     };
 
     emailService = {
@@ -273,5 +278,204 @@ describe('HireDetectionService', () => {
       expect(stats.recoveredCommissionValue).toBe(0);
     });
   });
-});
 
+  describe('resolveBypassFlag', () => {
+    let flags: any[];
+    let reward: any;
+    let referral: any;
+
+    // Small in-memory tables, so repeated and competing calls see each other's writes
+    beforeEach(() => {
+      flags = ['flag-1', 'flag-2'].map((id) => ({
+        id,
+        referralId: 'ref-1',
+        isResolved: false,
+        resolution: null,
+      }));
+      reward = null;
+      referral = {
+        id: 'ref-1',
+        recruiterId: 'rec-1',
+        mandateId: 'mandate-1',
+        status: 'REJECTED',
+        recruiter: { name: 'Rec', email: 'rec@test.com', auth0Sub: 'auth0|rec' },
+        candidateProfile: {
+          name: 'Alice',
+          applications: [
+            {
+              offer: {
+                compensation: { fixedAnnual: 2000000, currency: 'INR' },
+              },
+            },
+          ],
+        },
+        mandate: {
+          id: 'mandate-1',
+          orgId: 'org-1',
+          title: 'Senior Engineer',
+          referralRewardAmount: 10,
+          referralRewardType: 'PERCENTAGE',
+          currency: 'INR',
+          numberOfOpenings: 2,
+          status: 'ACTIVE',
+        },
+      };
+
+      prisma.hireBypassFlag.findUnique = jest.fn(async ({ where }: any) => {
+        const flag = flags.find((f) => f.id === where.id);
+        return flag ? { ...flag } : null;
+      });
+      prisma.hireBypassFlag.updateMany = jest.fn(async ({ where, data }: any) => {
+        const open = flags.filter(
+          (f) =>
+            (!where.id || f.id === where.id) &&
+            (!where.referralId || f.referralId === where.referralId) &&
+            (!f.isResolved || f.resolution === 'UNDER_REVIEW'),
+        );
+        open.forEach((f) => Object.assign(f, data));
+        return { count: open.length };
+      });
+      prisma.referral.findUnique = jest.fn(async () => ({ ...referral }));
+      prisma.referral.update = jest.fn(async ({ data }: any) =>
+        Object.assign(referral, data),
+      );
+      prisma.referral.count = jest.fn().mockResolvedValue(1);
+      prisma.candidateApplication = { updateMany: jest.fn() };
+      prisma.rewardTracking = {
+        findUnique: jest.fn(async () => reward && { ...reward }),
+        create: jest.fn(async ({ data }: any) => (reward = { id: 'rew-1', ...data })),
+        updateMany: jest.fn(async ({ where, data }: any) => {
+          const match = where.status.in.includes(reward.status);
+          if (match) Object.assign(reward, data);
+          return { count: match ? 1 : 0 };
+        }),
+      };
+    });
+
+    const confirm = (flagId = 'flag-1') =>
+      service.resolveBypassFlag(flagId, 'CONFIRMED_HIRE', 'Payslip seen', 'sup-1');
+
+    it('creates the same reward a normal hire confirmation would', async () => {
+      const res = await confirm();
+
+      expect(res).toMatchObject({
+        isResolved: true,
+        resolution: 'CONFIRMED_HIRE',
+        resolvedById: 'sup-1',
+      });
+      expect(referral.status).toBe('HIRED');
+      expect(flags.every((f) => f.isResolved)).toBe(true);
+      expect(notifications.create).toHaveBeenCalledTimes(1);
+
+      const fromBypass = reward;
+      reward = null;
+      prisma.referral.findFirst.mockResolvedValue({ ...referral });
+      await service.confirmReferralStatus('org-1', 'mandate-1', 'ref-1', 'HIRED');
+      const pick = ({ eligibleAt, hiredAt, notes, ...rest }: any) => rest;
+      expect(pick(fromBypass)).toEqual(pick(reward));
+      expect(fromBypass).toMatchObject({
+        rewardAmount: 200000,
+        currency: 'INR',
+        status: 'PENDING_APPROVAL',
+        recruiterId: 'rec-1',
+        orgId: 'org-1',
+      });
+    });
+
+    it('does not put the internal investigation notes on the reward', async () => {
+      await confirm();
+      expect(reward.notes).not.toContain('Payslip');
+      expect(flags[0].notes).toBe('Payslip seen');
+    });
+
+    it('creates one reward however many times the hire is confirmed', async () => {
+      await confirm();
+      await confirm();
+      await confirm('flag-2');
+      expect(prisma.rewardTracking.create).toHaveBeenCalledTimes(1);
+      expect(notifications.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('adds the missing reward to a hire confirmed before this was fixed', async () => {
+      Object.assign(flags[0], { isResolved: true, resolution: 'CONFIRMED_HIRE' });
+      referral.status = 'HIRED';
+      await confirm();
+      expect(reward.status).toBe('PENDING_APPROVAL');
+    });
+
+    it('upgrades a POTENTIAL reward and leaves a decided one alone', async () => {
+      reward = { id: 'rew-1', status: 'POTENTIAL', rewardAmount: 100 };
+      await confirm();
+      expect(reward).toMatchObject({
+        status: 'PENDING_APPROVAL',
+        rewardAmount: 200000,
+      });
+
+      for (const status of ['APPROVED', 'PAID', 'DISPUTED', 'CANCELLED']) {
+        reward = { id: 'rew-1', status, rewardAmount: 100 };
+        await confirm();
+        expect(reward).toEqual({ id: 'rew-1', status, rewardAmount: 100 });
+      }
+      expect(prisma.rewardTracking.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps an UNDER_REVIEW case open so the hire can still be confirmed', async () => {
+      await service.resolveBypassFlag('flag-1', 'UNDER_REVIEW', 'Checking', 'sup-1');
+      expect(flags[0]).toMatchObject({ isResolved: false, resolvedAt: null });
+      expect(reward).toBeNull();
+
+      flags[0].isResolved = true; // how older rows were saved
+      await confirm();
+      expect(reward.status).toBe('PENDING_APPROVAL');
+    });
+
+    it('rejects changing a closed decision, unknown resolutions and flags without a referral', async () => {
+      await confirm();
+      await expect(
+        service.resolveBypassFlag('flag-1', 'FALSE_POSITIVE', 'x', 'sup-1'),
+      ).rejects.toThrow(ConflictException);
+
+      Object.assign(flags[1], { resolution: 'FALSE_POSITIVE' });
+      await expect(confirm('flag-2')).rejects.toThrow(ConflictException);
+      await expect(
+        service.resolveBypassFlag('flag-1', 'confirmed', 'x', 'sup-1'),
+      ).rejects.toThrow(BadRequestException);
+
+      flags[0].referralId = null;
+      await expect(confirm()).rejects.toThrow(BadRequestException);
+    });
+
+    describe('company answering REJECTED', () => {
+      const reject = (over: any = {}) => {
+        prisma.referral.findFirst.mockResolvedValue({
+          ...referral,
+          status: 'INTERVIEW',
+          ...over,
+        });
+        return service.confirmReferralStatus(
+          'org-1',
+          'mandate-1',
+          'ref-1',
+          'REJECTED',
+        );
+      };
+
+      it('cannot undo a confirmed hire', async () => {
+        await expect(reject({ status: 'HIRED' })).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(prisma.referral.update).not.toHaveBeenCalled();
+      });
+
+      it('cannot close a case the candidate reported or support is reviewing', async () => {
+        await reject({ candidateReportedHire: true });
+        expect(prisma.hireBypassFlag.updateMany).not.toHaveBeenCalled();
+
+        await reject();
+        expect(
+          prisma.hireBypassFlag.updateMany.mock.calls[0][0].where,
+        ).toEqual({ referralId: 'ref-1', isResolved: false, resolution: null });
+      });
+    });
+  });
+});

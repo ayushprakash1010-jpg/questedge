@@ -1,6 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { RewardsService, calculateReferralReward } from './rewards.service';
+import {
+  REWARD_TENURE_DAYS,
+  RewardsService,
+  calculateReferralReward,
+  getHiredAnnualSalary,
+  getPayoutBlocker,
+} from './rewards.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 86400000);
 
 describe('RewardsService', () => {
   let service: RewardsService;
@@ -189,7 +202,7 @@ describe('RewardsService', () => {
       expect(result).toBeDefined();
       expect(mockPrisma.rewardTracking.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'rew-123' },
+          where: { id: 'rew-123', status: 'PENDING_APPROVAL' },
           data: expect.objectContaining({
             status: 'DISPUTED',
           }),
@@ -261,7 +274,7 @@ describe('RewardsService', () => {
 
       expect(mockPrisma.rewardTracking.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'rew-123' },
+          where: { id: 'rew-123', status: 'DISPUTED' },
           data: expect.objectContaining({
             status: 'CANCELLED',
           }),
@@ -274,6 +287,7 @@ describe('RewardsService', () => {
       mockPrisma.rewardTracking.findUnique.mockResolvedValue({
         ...baseReward,
         status: 'DISPUTED',
+        joinedAt: daysAgo(REWARD_TENURE_DAYS),
       });
       mockPrisma.rewardTracking.update.mockResolvedValue({
         ...baseReward,
@@ -302,6 +316,7 @@ describe('RewardsService', () => {
       mockPrisma.rewardTracking.findUnique.mockResolvedValue({
         ...baseReward,
         status: 'DISPUTED',
+        joinedAt: daysAgo(REWARD_TENURE_DAYS),
       });
       mockPrisma.rewardTracking.update.mockResolvedValue({
         ...baseReward,
@@ -475,5 +490,317 @@ describe('RewardsService', () => {
       }
     });
   });
-});
 
+  describe('Payout gate: joining, tenure and safe transitions', () => {
+    const support = { userId: 'support-1', role: 'SUPPORT_ADMIN' };
+    const staleRow = Object.assign(new Error('not found'), { code: 'P2025' });
+    let prisma: any;
+    let audit: any;
+    let svc: RewardsService;
+
+    const reward = (over: any = {}) => ({
+      id: 'rew-1',
+      referralId: 'ref-1',
+      recruiterId: 'rec-1',
+      orgId: 'org-1',
+      rewardAmount: 50000,
+      currency: 'INR',
+      status: 'PENDING_APPROVAL',
+      joinedAt: null,
+      paidAt: null,
+      approvedAt: null,
+      notes: null,
+      recruiter: { name: 'Scout', email: null, auth0Sub: 'auth0|scout' },
+      referral: {
+        status: 'HIRED',
+        createdAt: daysAgo(200),
+        mandate: { title: 'Engineer' },
+      },
+      ...over,
+    });
+    const load = (over: any = {}) =>
+      prisma.rewardTracking.findUnique.mockResolvedValue(reward(over));
+    const written = () => prisma.rewardTracking.update.mock.calls[0][0];
+
+    beforeEach(() => {
+      prisma = {
+        rewardTracking: {
+          findUnique: jest.fn(),
+          create: jest.fn(async ({ data }: any) => data),
+          update: jest.fn(async ({ data }: any) => ({ ...reward(), ...data })),
+        },
+        recruiterProfile: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'rec-1', name: 'Scout' }),
+        },
+        referral: { findUnique: jest.fn() },
+      };
+      audit = { log: jest.fn(), logSafe: jest.fn() };
+      svc = new RewardsService(prisma, audit);
+    });
+
+    describe('getPayoutBlocker', () => {
+      const now = new Date('2026-12-25T00:00:00Z');
+      const joinedAt = new Date('2026-09-26T00:00:00Z'); // exactly 90 days
+
+      it('allows payout from day 90 and not a moment earlier', () => {
+        const r = { joinedAt, rewardAmount: 50000 };
+        expect(getPayoutBlocker(r, now)).toBeNull();
+        expect(getPayoutBlocker(r, new Date(now.getTime() - 1))).toMatch(
+          /25 Dec 2026.*90 days/,
+        );
+      });
+
+      it.each([
+        ['no joining date', { joinedAt: null, rewardAmount: 50000 }, /joined/],
+        ['zero amount', { joinedAt, rewardAmount: 0 }, /no amount/],
+        ['negative amount', { joinedAt, rewardAmount: -1 }, /no amount/],
+        ['already paid', { joinedAt, rewardAmount: 1, paidAt: now }, /already been paid/],
+      ])('blocks %s', (_name, r, message) => {
+        expect(getPayoutBlocker(r, now)).toMatch(message);
+      });
+    });
+
+    describe('approveReward', () => {
+      it.each([
+        ['joining is not confirmed', { joinedAt: null }],
+        ['tenure is one day short', { joinedAt: daysAgo(REWARD_TENURE_DAYS - 1) }],
+        [
+          'a paid reward had its status reset',
+          { joinedAt: daysAgo(120), paidAt: daysAgo(5) },
+        ],
+      ])('blocks approval when %s', async (_name, over) => {
+        load(over);
+        await expect(svc.approveReward('org-1', 'rew-1')).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(prisma.rewardTracking.update).not.toHaveBeenCalled();
+      });
+
+      it.each(['PENDING_APPROVAL', 'ELIGIBLE'])(
+        'approves an eligible %s reward, guarded by its current status',
+        async (status) => {
+          load({ status, joinedAt: daysAgo(REWARD_TENURE_DAYS) });
+          const res = await svc.approveReward('org-1', 'rew-1');
+          expect(res.status).toBe('APPROVED');
+          expect(written().where).toEqual({ id: 'rew-1', status });
+        },
+      );
+
+      it.each(['POTENTIAL', 'APPROVED', 'PAID', 'DISPUTED', 'CANCELLED'])(
+        'rejects approval from %s',
+        async (status) => {
+          load({ status, joinedAt: daysAgo(120) });
+          await expect(svc.approveReward('org-1', 'rew-1')).rejects.toThrow(
+            'not pending approval',
+          );
+        },
+      );
+
+      it("rejects another company's reward", async () => {
+        load({ joinedAt: daysAgo(120) });
+        await expect(svc.approveReward('org-2', 'rew-1')).rejects.toThrow(
+          'Unauthorized',
+        );
+      });
+
+      it('returns a conflict when the reward changed since it was read', async () => {
+        load({ joinedAt: daysAgo(120) });
+        prisma.rewardTracking.update.mockRejectedValue(staleRow);
+        await expect(svc.approveReward('org-1', 'rew-1')).rejects.toThrow(
+          ConflictException,
+        );
+      });
+    });
+
+    describe('withdrawReward', () => {
+      it('blocks an early payout even if the reward was already approved', async () => {
+        load({ status: 'APPROVED', joinedAt: daysAgo(30) });
+        await expect(svc.withdrawReward('auth0|scout', 'rew-1')).rejects.toThrow(
+          /90 days/,
+        );
+        expect(prisma.rewardTracking.update).not.toHaveBeenCalled();
+      });
+
+      it('pays once, and the losing concurrent request gets a conflict', async () => {
+        load({ status: 'APPROVED', joinedAt: daysAgo(120) });
+        const res = await svc.withdrawReward('auth0|scout', 'rew-1');
+        expect(res.status).toBe('PAID');
+        expect(written().where).toEqual({ id: 'rew-1', status: 'APPROVED' });
+
+        prisma.rewardTracking.update.mockRejectedValue(staleRow);
+        await expect(svc.withdrawReward('auth0|scout', 'rew-1')).rejects.toThrow(
+          ConflictException,
+        );
+      });
+    });
+
+    describe('disputes', () => {
+      const resolve = (decision: string, settlementAmount?: number) =>
+        svc.resolveDispute('rew-1', support, {
+          decision: decision as any,
+          resolutionNotes: 'Reviewed by support.',
+          settlementAmount,
+        });
+
+      it('does not make a reward payable before tenure when a dispute is dismissed or settled', async () => {
+        load({ status: 'DISPUTED', joinedAt: daysAgo(30) });
+        await resolve('REJECTED');
+        await resolve('SETTLED', 30000);
+        const [dismissed, settled] = prisma.rewardTracking.update.mock.calls;
+        expect(dismissed[0].data).toMatchObject({
+          status: 'ELIGIBLE',
+          approvedAt: null,
+        });
+        expect(settled[0].data).toMatchObject({
+          status: 'ELIGIBLE',
+          rewardAmount: 30000,
+        });
+      });
+
+      it('returns an already paid reward to PAID, so it cannot be paid twice', async () => {
+        load({ status: 'DISPUTED', joinedAt: daysAgo(120), paidAt: daysAgo(3) });
+        await resolve('REJECTED');
+        expect(written().data.status).toBe('PAID');
+        await expect(resolve('SETTLED', 30000)).rejects.toThrow('already paid');
+      });
+
+      it.each([undefined, 0, -500, NaN])(
+        'rejects a settlement amount of %s',
+        async (amount) => {
+          load({ status: 'DISPUTED', joinedAt: daysAgo(120) });
+          await expect(resolve('SETTLED', amount)).rejects.toThrow(
+            'settlement amount',
+          );
+          expect(prisma.rewardTracking.update).not.toHaveBeenCalled();
+        },
+      );
+
+      it('returns a reward disputed before any hire to POTENTIAL, unless the hire has since happened', async () => {
+        const notes = JSON.stringify({ dispute: { priorStatus: 'POTENTIAL' } });
+        load({
+          status: 'DISPUTED',
+          notes,
+          referral: { status: 'INTERVIEW', mandate: {} },
+        });
+        await resolve('REJECTED');
+        await expect(resolve('SETTLED', 30000)).rejects.toThrow(
+          'no confirmed hire',
+        );
+
+        load({ status: 'DISPUTED', notes });
+        await resolve('REJECTED');
+        const statuses = prisma.rewardTracking.update.mock.calls.map(
+          ([arg]: any) => arg.data.status,
+        );
+        expect(statuses).toEqual(['POTENTIAL', 'ELIGIBLE']);
+      });
+
+      it('returns a conflict when raising or resolving loses a race', async () => {
+        prisma.rewardTracking.update.mockRejectedValue(staleRow);
+        load({ status: 'DISPUTED' });
+        await expect(resolve('UPHELD')).rejects.toThrow(ConflictException);
+
+        load({ status: 'APPROVED' });
+        await expect(
+          svc.raiseDispute(
+            'rew-1',
+            { orgId: 'org-1', userType: 'COMPANY_ADMIN' },
+            { reason: 'OTHER' as any, details: 'Raised during settlement.' },
+          ),
+        ).rejects.toThrow(ConflictException);
+      });
+    });
+
+    describe('confirmJoining', () => {
+      const hr = { userId: 'hr-1', orgId: 'org-1', role: 'HR' };
+      const day = (days: number) => daysAgo(days).toISOString().slice(0, 10);
+
+      it('records the date and who confirmed it', async () => {
+        load();
+        await svc.confirmJoining('rew-1', hr, day(10));
+        expect(written()).toEqual({
+          where: { id: 'rew-1', status: 'PENDING_APPROVAL', joinedAt: null },
+          data: { joinedAt: new Date(day(10)) },
+        });
+        expect(audit.logSafe).toHaveBeenCalledWith(
+          expect.objectContaining({
+            action: 'REWARD_JOINING_CONFIRMED',
+            userId: 'hr-1',
+            orgId: 'org-1',
+          }),
+        );
+      });
+
+      it.each([
+        ['another company', { ...hr, orgId: 'org-2' }],
+        ['a hiring manager', { ...hr, role: 'HIRING_MANAGER' }],
+        ['a scout', { userId: 'rec-1' }],
+        ['a support rep', { userId: 's-1', role: 'SUPPORT_REP' }],
+        ['an admin with no company', { userId: 'a-1', role: 'ADMIN' }],
+      ])('refuses %s', async (_name, actor) => {
+        load();
+        await expect(
+          svc.confirmJoining('rew-1', actor, day(10)),
+        ).rejects.toThrow(ForbiddenException);
+      });
+
+      it.each([
+        ['in the future', day(-3), 'future'],
+        ['before the referral', day(201), 'before the candidate was referred'],
+        ['not a real date', 'soon', 'not valid'],
+      ])('rejects a date %s', async (_name, date, message) => {
+        load();
+        await expect(svc.confirmJoining('rew-1', hr, date)).rejects.toThrow(
+          message,
+        );
+      });
+
+      it.each(['POTENTIAL', 'PAID', 'CANCELLED'])(
+        'rejects a %s reward',
+        async (status) => {
+          load({ status });
+          await expect(
+            svc.confirmJoining('rew-1', hr, day(10)),
+          ).rejects.toThrow(BadRequestException);
+        },
+      );
+
+      it('lets only support change a confirmed date', async () => {
+        load({ joinedAt: new Date(day(10)) });
+        await svc.confirmJoining('rew-1', hr, day(10)); // same date: no change
+        expect(prisma.rewardTracking.update).not.toHaveBeenCalled();
+        await expect(
+          svc.confirmJoining('rew-1', hr, day(100)),
+        ).rejects.toThrow(ConflictException);
+        await svc.confirmJoining('rew-1', support, day(20));
+        expect(written().data.joinedAt).toEqual(new Date(day(20)));
+      });
+    });
+
+    describe('reward amounts', () => {
+      it('ignores an offer in a different currency from the mandate', () => {
+        const offer = { fixedAnnual: 2000000, variableAnnual: 100000 };
+        expect(getHiredAnnualSalary({ ...offer, currency: 'INR' }, 'INR')).toBe(
+          2100000,
+        );
+        expect(
+          getHiredAnnualSalary({ ...offer, currency: 'INR' }, 'USD'),
+        ).toBeNull();
+        expect(getHiredAnnualSalary(null, 'INR')).toBeNull();
+      });
+
+      it("only reads the salary from this referral's own offer", async () => {
+        prisma.referral.findUnique.mockResolvedValue({
+          id: 'ref-1',
+          mandate: { orgId: 'org-1', referralRewardAmount: 50000 },
+        });
+        await svc.triggerRewardEligibility('ref-1');
+        const { include } = prisma.referral.findUnique.mock.calls[0][0];
+        expect(include.candidateProfile.include.applications.where).toEqual({
+          status: 'SELECTED',
+          referralId: 'ref-1',
+        });
+      });
+    });
+  });
+});

@@ -26,6 +26,7 @@ import {
   RaiseRewardDisputeDto,
   ResolveRewardDisputeDto,
 } from './dto/reward-dispute.dto';
+import { ConfirmJoiningDto } from './dto/confirm-joining.dto';
 
 @ApiTags('Rewards')
 @ApiBearerAuth()
@@ -63,6 +64,30 @@ export class RewardsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.rewardsService.approveReward(user.orgId, id);
+  }
+
+  @Post(':id/confirm-joining')
+  @Roles(Role.ADMIN, Role.HR, Role.SUPPORT_ADMIN)
+  @ApiOperation({
+    summary:
+      'Confirm the date a hired candidate joined, which starts the payout tenure period (own company ADMIN/HR, or SUPPORT_ADMIN)',
+  })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  async confirmJoining(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmJoiningDto,
+  ) {
+    return this.rewardsService.confirmJoining(
+      id,
+      {
+        userId: getSupportActorId(user) || user.id,
+        orgId: user.orgId,
+        role: user.role,
+        supportRole: getEffectiveSupportRole(user) || undefined,
+      },
+      dto.joinedAt,
+    );
   }
 
   // ── P0-07: GET /rewards/fix DELETED ──────────────────────────

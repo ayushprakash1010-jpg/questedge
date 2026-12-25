@@ -2,14 +2,23 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { randomBytes } from 'crypto';
-import { BypassRiskLevel, MandateStatus, StatusCheckResponse } from '@prisma/client';
-import { calculateReferralReward } from '../rewards/rewards.service';
+import {
+  BypassRiskLevel,
+  MandateStatus,
+  Prisma,
+  StatusCheckResponse,
+} from '@prisma/client';
+import {
+  calculateReferralReward,
+  getHiredAnnualSalary,
+} from '../rewards/rewards.service';
 
 // ── Signal types for stale referral detection ────────────────────
 
@@ -33,6 +42,30 @@ const STALE_REFERRAL_DAYS = 30;
 const CONFIRMATION_REMINDER_DAYS = 7;
 const ESCALATION_DAYS = 14;
 const PAUSE_THRESHOLD_DAYS = 21;
+
+export const BYPASS_RESOLUTIONS = [
+  'CONFIRMED_HIRE',
+  'FALSE_POSITIVE',
+  'UNDER_REVIEW',
+] as const;
+
+/** Everything recordConfirmedHire needs to know about a referral. */
+const confirmedHireInclude = (referralId: string) =>
+  ({
+    recruiter: { select: { name: true, email: true, auth0Sub: true } },
+    candidateProfile: {
+      select: {
+        name: true,
+        applications: {
+          // Only this referral's offer: the candidate may have others elsewhere
+          where: { status: 'SELECTED', referralId },
+          include: { offer: { include: { compensation: true } } },
+          take: 1,
+        },
+      },
+    },
+    mandate: true,
+  }) satisfies Prisma.ReferralInclude;
 
 @Injectable()
 export class HireDetectionService {
@@ -728,20 +761,7 @@ export class HireDetectionService {
   ) {
     const referral: any = await this.prisma.referral.findFirst({
       where: { id: referralId, mandateId, mandate: { orgId } },
-      include: {
-        recruiter: { select: { name: true, email: true, auth0Sub: true } },
-        candidateProfile: {
-          select: {
-            name: true,
-            applications: {
-              where: { status: 'SELECTED' },
-              include: { offer: { include: { compensation: true } } },
-              take: 1,
-            },
-          },
-        },
-        mandate: true,
-      },
+      include: confirmedHireInclude(referralId),
     });
 
     if (!referral) throw new NotFoundException('Referral not found for this mandate.');
@@ -749,139 +769,63 @@ export class HireDetectionService {
     if (status === 'HIRED') {
       const wasAlreadyHired = referral.status === 'HIRED';
       const now = new Date();
-      // Company confirms the hire — update referral and trigger reward
-      await this.prisma.referral.update({
-        where: { id: referralId },
-        data: {
-          status: 'HIRED',
-          lastCheckedAt: now,
-          bypassRiskScore: 0, // Clear risk since they confirmed
-        },
+      // Company confirms the hire — update referral and trigger reward together,
+      // so a referral is never left HIRED without a reward for the scout
+      await this.prisma.$transaction(async (tx) => {
+        await tx.referral.update({
+          where: { id: referralId },
+          data: {
+            status: 'HIRED',
+            lastCheckedAt: now,
+            bypassRiskScore: 0, // Clear risk since they confirmed
+          },
+        });
+
+        // Resolve any existing bypass flags
+        await tx.hireBypassFlag.updateMany({
+          where: { referralId, isResolved: false },
+          data: {
+            isResolved: true,
+            resolution: 'CONFIRMED_HIRE',
+            resolvedAt: now,
+            notes: notes || 'Company confirmed hire via confirmation flow.',
+          },
+        });
+
+        await this.recordConfirmedHire(tx, referral, now, notes);
       });
-
-      // Resolve any existing bypass flags
-      await this.prisma.hireBypassFlag.updateMany({
-        where: { referralId, isResolved: false },
-        data: {
-          isResolved: true,
-          resolution: 'CONFIRMED_HIRE',
-          resolvedAt: now,
-          notes: notes || 'Company confirmed hire via confirmation flow.',
-        },
-      });
-
-      // Trigger or upgrade reward tracking and sync linked application / mandate state
-      let actualSalary: number | null = null;
-      const appWithOffer = referral.candidateProfile?.applications?.[0];
-      if (appWithOffer?.offer?.compensation?.fixedAnnual) {
-        actualSalary =
-          Number(appWithOffer.offer.compensation.fixedAnnual) +
-          Number(appWithOffer.offer.compensation.variableAnnual || 0);
-      }
-      const calculatedReward = referral.mandate
-        ? calculateReferralReward(referral.mandate, actualSalary)
-        : 0;
-
-      if ((this.prisma as any).rewardTracking) {
-        const existingReward = await this.prisma.rewardTracking.findUnique({
-          where: { referralId },
-        });
-        if (!existingReward) {
-          await this.prisma.rewardTracking.create({
-            data: {
-              referralId,
-              recruiterId: referral.recruiterId,
-              mandateId,
-              orgId,
-              rewardAmount: calculatedReward,
-              currency: referral.mandate?.currency || 'INR',
-              status: 'PENDING_APPROVAL',
-              eligibleAt: now,
-              hiredAt: now,
-              ...(notes ? { notes } : {}),
-            },
-          });
-        } else if (
-          ['POTENTIAL', 'PENDING_APPROVAL'].includes(existingReward.status)
-        ) {
-          await this.prisma.rewardTracking.update({
-            where: { id: existingReward.id },
-            data: {
-              status: 'PENDING_APPROVAL',
-              rewardAmount: calculatedReward || existingReward.rewardAmount,
-              eligibleAt: existingReward.eligibleAt || now,
-              hiredAt: existingReward.hiredAt || now,
-              ...(notes ? { notes } : {}),
-            },
-          });
-        }
-      }
-
-      if ((this.prisma as any).candidateApplication) {
-        await this.prisma.candidateApplication.updateMany({
-          where: { referralId, mandateId, status: { not: 'SELECTED' } },
-          data: { status: 'SELECTED', completedAt: now },
-        });
-      }
-
-      if (
-        referral.mandate &&
-        referral.mandate.status !== MandateStatus.FILLED &&
-        typeof this.prisma.referral?.count === 'function'
-      ) {
-        const hiredCount = await this.prisma.referral.count({
-          where: { mandateId, status: 'HIRED' },
-        });
-        if (hiredCount >= (referral.mandate.numberOfOpenings || 1)) {
-          await this.prisma.mandate.update({
-            where: { id: mandateId },
-            data: { status: MandateStatus.FILLED, filledAt: now },
-          });
-        }
-      }
 
       // Notify recruiter only on first transition to HIRED
-      if (!wasAlreadyHired && referral.recruiter.auth0Sub) {
-        const recruiterEmail =
-          typeof referral.recruiter.email === 'string' &&
-          !referral.recruiter.email.toLowerCase().endsWith('@placeholder.com') &&
-          !referral.recruiter.email.toLowerCase().endsWith('@questedge.internal')
-            ? referral.recruiter.email
-            : undefined;
-        this.notifications
-          .create({
-            userId: referral.recruiter.auth0Sub,
-            orgId,
-            type: 'REFERRAL_HIRED_CONFIRMED',
-            title: 'Hire Confirmed! 🎉',
-            body: `Great news! ${referral.candidateProfile.name} has been confirmed as hired for "${referral.mandate.title}". Your reward is being processed.`,
-            entityType: 'REFERRAL',
-            entityId: referralId,
-            actionUrl: '/recruiter/dashboard',
-            ...(recruiterEmail ? { toEmail: recruiterEmail } : {}),
-          })
-          .catch(() => null);
-      }
+      if (!wasAlreadyHired) this.notifyHireConfirmed(referral);
 
       return { success: true, message: 'Hire confirmed. Reward processing initiated.' };
     }
 
     if (status === 'REJECTED') {
+      if (referral.status === 'HIRED') {
+        throw new BadRequestException(
+          'This hire is already confirmed. Raise a dispute on the reward instead.',
+        );
+      }
+
       await this.prisma.referral.update({
         where: { id: referralId },
         data: { status: 'REJECTED', lastCheckedAt: new Date() },
       });
 
-      // Resolve any flags as false positive
-      await this.prisma.hireBypassFlag.updateMany({
-        where: { referralId, isResolved: false },
-        data: {
-          isResolved: true,
-          resolution: 'FALSE_POSITIVE',
-          resolvedAt: new Date(),
-          notes: notes || 'Company confirmed candidate was rejected.',
-        },
-      });
+      // A company can't close a case against itself: flags stay open when the
+      // candidate reported being hired, or when support is already reviewing
+      if (!referral.candidateReportedHire) {
+        await this.prisma.hireBypassFlag.updateMany({
+          where: { referralId, isResolved: false, resolution: null },
+          data: {
+            isResolved: true,
+            resolution: 'FALSE_POSITIVE',
+            resolvedAt: new Date(),
+            notes: notes || 'Company confirmed candidate was rejected.',
+          },
+        });
+      }
 
       return { success: true, message: 'Referral marked as rejected.' };
     }
@@ -896,6 +840,102 @@ export class HireDetectionService {
     });
 
     return { success: true, message: 'Status acknowledged. We will check again later.' };
+  }
+
+  /**
+   * Shared by the company's own confirmation and support's bypass confirmation,
+   * so both give the scout the same reward: creates or upgrades the reward,
+   * then syncs the linked application and mandate.
+   */
+  private async recordConfirmedHire(
+    tx: Prisma.TransactionClient,
+    referral: any,
+    now: Date,
+    notes?: string,
+  ) {
+    const { id: referralId, mandateId, mandate } = referral;
+    const calculatedReward = calculateReferralReward(
+      mandate,
+      getHiredAnnualSalary(
+        referral.candidateProfile?.applications?.[0]?.offer?.compensation,
+        mandate.currency,
+      ),
+    );
+
+    const existingReward = await tx.rewardTracking.findUnique({
+      where: { referralId },
+    });
+    if (!existingReward) {
+      await tx.rewardTracking.create({
+        data: {
+          referralId,
+          recruiterId: referral.recruiterId,
+          mandateId,
+          orgId: mandate.orgId,
+          rewardAmount: calculatedReward,
+          currency: mandate.currency || 'INR',
+          status: 'PENDING_APPROVAL',
+          eligibleAt: now,
+          hiredAt: now,
+          ...(notes ? { notes } : {}),
+        },
+      });
+    } else {
+      // The status filter keeps an approved, paid, disputed or cancelled reward as it is
+      await tx.rewardTracking.updateMany({
+        where: {
+          id: existingReward.id,
+          status: { in: ['POTENTIAL', 'PENDING_APPROVAL'] },
+        },
+        data: {
+          status: 'PENDING_APPROVAL',
+          rewardAmount: calculatedReward || existingReward.rewardAmount,
+          eligibleAt: existingReward.eligibleAt || now,
+          hiredAt: existingReward.hiredAt || now,
+          ...(notes ? { notes } : {}),
+        },
+      });
+    }
+
+    await tx.candidateApplication.updateMany({
+      where: { referralId, mandateId, status: { not: 'SELECTED' } },
+      data: { status: 'SELECTED', completedAt: now },
+    });
+
+    if (mandate.status !== MandateStatus.FILLED) {
+      const hiredCount = await tx.referral.count({
+        where: { mandateId, status: 'HIRED' },
+      });
+      if (hiredCount >= (mandate.numberOfOpenings || 1)) {
+        await tx.mandate.update({
+          where: { id: mandateId },
+          data: { status: MandateStatus.FILLED, filledAt: now },
+        });
+      }
+    }
+  }
+
+  private notifyHireConfirmed(referral: any) {
+    if (!referral.recruiter?.auth0Sub) return;
+    const recruiterEmail =
+      typeof referral.recruiter.email === 'string' &&
+      !referral.recruiter.email.toLowerCase().endsWith('@placeholder.com') &&
+      !referral.recruiter.email.toLowerCase().endsWith('@questedge.internal')
+        ? referral.recruiter.email
+        : undefined;
+    this.notifications
+      .create({
+        userId: referral.recruiter.auth0Sub,
+        orgId: referral.mandate.orgId,
+        type: 'REFERRAL_HIRED_CONFIRMED',
+        title: 'Hire Confirmed! 🎉',
+        body: `Great news! ${referral.candidateProfile.name} has been confirmed as hired for "${referral.mandate.title}". Your reward is being processed.`,
+        entityType: 'REFERRAL',
+        entityId: referral.id,
+        actionUrl: '/recruiter/dashboard',
+        ...(recruiterEmail ? { toEmail: recruiterEmail } : {}),
+      })
+      .catch(() => null);
   }
 
   // ── Hook: Called when mandate status changes to FILLED/CLOSED ──
@@ -1125,7 +1165,13 @@ export class HireDetectionService {
     };
   }
 
-  /** Resolve a bypass flag (support admin action) */
+  /**
+   * Resolve a bypass flag (support admin action).
+   * - CONFIRMED_HIRE marks the referral hired and gives the scout the same
+   *   reward as a normal hire confirmation. Repeating it is safe, and adds the
+   *   reward to hires confirmed before this created one.
+   * - UNDER_REVIEW keeps the case open so it can still be confirmed later.
+   */
   async resolveBypassFlag(
     flagId: string,
     resolution: string,
@@ -1136,24 +1182,81 @@ export class HireDetectionService {
       where: { id: flagId },
     });
     if (!flag) throw new NotFoundException('Bypass flag not found.');
+    if (!(BYPASS_RESOLUTIONS as readonly string[]).includes(resolution)) {
+      throw new BadRequestException(
+        `Resolution must be one of: ${BYPASS_RESOLUTIONS.join(', ')}.`,
+      );
+    }
 
-    const updated = await this.prisma.hireBypassFlag.update({
-      where: { id: flagId },
-      data: {
-        isResolved: true,
-        resolution,
-        notes,
-        resolvedById,
-        resolvedAt: new Date(),
-      },
+    const isHire = resolution === 'CONFIRMED_HIRE';
+    const referral =
+      isHire && flag.referralId
+        ? await this.prisma.referral.findUnique({
+            where: { id: flag.referralId },
+            include: confirmedHireInclude(flag.referralId),
+          })
+        : null;
+    if (isHire && !referral) {
+      throw new BadRequestException(
+        'This flag has no referral, so there is no scout to reward.',
+      );
+    }
+
+    const now = new Date();
+    const isClosing = resolution !== 'UNDER_REVIEW';
+    const flagData = {
+      isResolved: isClosing,
+      resolution,
+      notes,
+      resolvedById: isClosing ? resolvedById : null,
+      resolvedAt: isClosing ? now : null,
+    };
+    // UNDER_REVIEW used to be saved as resolved, so those count as open too
+    const stillOpen: Prisma.HireBypassFlagWhereInput = {
+      OR: [{ isResolved: false }, { resolution: 'UNDER_REVIEW' }],
+    };
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (referral) {
+        // First, so its row lock makes confirmations for one referral take turns
+        await tx.referral.update({
+          where: { id: referral.id },
+          data: { status: 'HIRED', lastCheckedAt: now },
+        });
+      }
+
+      const isRepeat = isHire && flag.resolution === 'CONFIRMED_HIRE';
+      if (!isRepeat) {
+        const { count } = await tx.hireBypassFlag.updateMany({
+          where: { id: flagId, ...stillOpen },
+          data: flagData,
+        });
+        if (count !== 1) {
+          throw new ConflictException(
+            'This flag has already been resolved. Refresh to see the outcome.',
+          );
+        }
+      }
+
+      if (referral) {
+        await tx.hireBypassFlag.updateMany({
+          where: { referralId: referral.id, ...stillOpen },
+          data: flagData,
+        });
+        // Support's own notes stay on the flag: companies and scouts can read reward notes
+        await this.recordConfirmedHire(
+          tx,
+          referral,
+          now,
+          'Off-platform hire confirmed by QuestEdge support.',
+        );
+      }
+
+      return tx.hireBypassFlag.findUnique({ where: { id: flagId } });
     });
 
-    // If resolution confirms a hire, trigger reward flow
-    if (resolution === 'CONFIRMED_HIRE' && flag.referralId) {
-      await this.prisma.referral.update({
-        where: { id: flag.referralId },
-        data: { status: 'HIRED' },
-      });
+    if (referral && referral.status !== 'HIRED') {
+      this.notifyHireConfirmed(referral);
     }
 
     return updated;
