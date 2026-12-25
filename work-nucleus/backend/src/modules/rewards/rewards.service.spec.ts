@@ -777,6 +777,19 @@ describe('RewardsService', () => {
       });
     });
 
+    it('tells the company when each reward becomes payable', async () => {
+      (service as any).prisma.rewardTracking.findMany.mockResolvedValue([
+        { id: 'joined', joinedAt: new Date('2026-09-01') },
+        { id: 'not-joined', joinedAt: null },
+      ]);
+
+      const [joined, notJoined] = await service.getCompanyRewards('org-1');
+
+      expect(joined.payableFrom).toEqual(new Date('2026-11-30'));
+      expect(joined.tenureDays).toBe(REWARD_TENURE_DAYS);
+      expect(notJoined.payableFrom).toBeNull();
+    });
+
     describe('reward amounts', () => {
       it('ignores an offer in a different currency from the mandate', () => {
         const offer = { fixedAnnual: 2000000, variableAnnual: 100000 };

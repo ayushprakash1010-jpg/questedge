@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, IndianRupee, Trophy } from "lucide-react";
+import { ConfirmJoiningDialog, formatDay } from "@/components/confirm-joining-dialog";
 import { useProfile } from "@/hooks/use-profile";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface Reward {
@@ -17,6 +19,9 @@ interface Reward {
   candidateName: string;
   candidateEmail: string;
   hiredAt?: string;
+  joinedAt?: string | null;
+  payableFrom?: string | null;
+  tenureDays?: number;
   paidAt?: string;
   paymentRef?: string | null;
   createdAt: string;
@@ -32,6 +37,7 @@ const statusColors: Record<string, string> = {
   DISPUTED: "bg-red-100 text-red-600",
 };
 
+const AWAITING_PAYOUT = ["PENDING_APPROVAL", "ELIGIBLE", "APPROVED"];
 const STATUSES = ["POTENTIAL", "PENDING_APPROVAL", "ELIGIBLE", "APPROVED", "PAID", "CANCELLED", "DISPUTED"];
 
 export default function RewardsPage() {
@@ -50,6 +56,8 @@ export default function RewardsPage() {
   const [settleNotes, setSettleNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [settleError, setSettleError] = useState<string | null>(null);
+  const [joiningReward, setJoiningReward] = useState<Reward | null>(null);
+  const closeJoining = useCallback(() => setJoiningReward(null), []);
 
   useEffect(() => { setPage(1); }, [statusFilter]);
   useEffect(() => { fetchRewards(); }, [page, statusFilter]);
@@ -89,7 +97,7 @@ export default function RewardsPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json?.message || json?.error || "Failed to settle payout");
+        throw new Error(getApiErrorMessage(json, "Failed to settle payout"));
       }
       setSuccessMsg(json?.message || `Reward marked as paid (${json?.paymentRef || "PAID"})`);
       setSettlingReward(null);
@@ -131,6 +139,7 @@ export default function RewardsPage() {
           : rewards.length === 0 ? <div className="p-12 text-center text-sm text-muted-foreground">No rewards found.</div>
           : (
             <>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/30 text-xs uppercase text-muted-foreground">
                   <tr>
@@ -139,7 +148,7 @@ export default function RewardsPage() {
                     <th scope="col" className="px-4 py-3 text-left">Candidate</th>
                     <th scope="col" className="px-4 py-3 text-left">Status</th>
                     <th scope="col" className="px-4 py-3 text-left">Amount</th>
-                    <th scope="col" className="px-4 py-3 text-left">Hired</th>
+                    <th scope="col" className="px-4 py-3 text-left">Hired / Joined</th>
                     <th scope="col" className="px-4 py-3 text-right">Settlement</th>
                   </tr>
                 </thead>
@@ -167,7 +176,7 @@ export default function RewardsPage() {
                         {r.rewardAmount != null ? `₹${r.rewardAmount.toLocaleString()}` : <span className="text-muted-foreground text-xs">Hidden</span>}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {r.hiredAt ? new Date(r.hiredAt).toLocaleDateString() : "—"}
+                        <HireDatesCell reward={r} isAdmin={isAdmin} onEdit={() => setJoiningReward(r)} />
                       </td>
                       <td className="px-4 py-3 text-right">
                         {r.status === "PAID" ? (
@@ -200,6 +209,7 @@ export default function RewardsPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
               <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
                 <span>Page {page} of {totalPages} — {total.toLocaleString()} rewards</span>
                 <div className="flex gap-2">
@@ -286,6 +296,53 @@ export default function RewardsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {joiningReward && (
+        <ConfirmJoiningDialog
+          reward={joiningReward}
+          onClose={closeJoining}
+          onSaved={(message) => {
+            setSuccessMsg(message);
+            setJoiningReward(null);
+            fetchRewards();
+          }}
+          onOutdated={fetchRewards}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Hired, joined and payable-from dates, with Support Admin controls to set or correct the joining date. */
+function HireDatesCell({ reward, isAdmin, onEdit }: { reward: Reward; isAdmin: boolean; onEdit: () => void }) {
+  const awaitingPayout = AWAITING_PAYOUT.includes(reward.status);
+  const canEdit = isAdmin && (awaitingPayout || reward.status === "DISPUTED");
+
+  if (!reward.hiredAt && !reward.joinedAt && !canEdit) return <>—</>;
+  return (
+    <div className="whitespace-nowrap">
+      {reward.hiredAt && <p>Hired {formatDay(reward.hiredAt)}</p>}
+      {reward.joinedAt ? (
+        <>
+          <p className="font-medium text-foreground">Joined {formatDay(reward.joinedAt)}</p>
+          {awaitingPayout && reward.payableFrom && <p>Payable from {formatDay(reward.payableFrom)}</p>}
+          {canEdit && (
+            <button type="button" onClick={onEdit} className="text-indigo-600 underline hover:text-indigo-700">
+              Correct date
+            </button>
+          )}
+        </>
+      ) : canEdit ? (
+        <button
+          type="button"
+          onClick={onEdit}
+          className="mt-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition-colors"
+        >
+          Confirm joining date
+        </button>
+      ) : (
+        awaitingPayout && <p>Joining not confirmed</p>
       )}
     </div>
   );

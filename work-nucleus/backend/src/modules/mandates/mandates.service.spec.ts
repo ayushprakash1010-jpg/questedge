@@ -338,6 +338,95 @@ describe('MandatesService', () => {
     );
   });
 
+  describe('reward amount when a referral is hired', () => {
+    const offer = (currency: string) => ({
+      offer: {
+        compensation: { fixedAnnual: 2000000, variableAnnual: 0, currency },
+      },
+    });
+
+    async function hire(opts: { applications?: any[]; existingReward?: any }) {
+      const prisma = (service as any).prisma;
+      jest.spyOn(service as any, 'findOwnMandate').mockResolvedValue({});
+      jest
+        .spyOn(service as any, 'syncReferralApplication')
+        .mockResolvedValue(undefined);
+      jest
+        .spyOn(service as any, 'notifyCandidateReferralStatus')
+        .mockResolvedValue(undefined);
+      (service as any).emailService.sendReferralStatusUpdate = jest
+        .fn()
+        .mockResolvedValue(undefined);
+      prisma.referral = {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'ref-1',
+          recruiterId: 'rec-1',
+          status: 'SELECTED',
+          // 10% of the salary, or of the 1,500,000 midpoint when there is none
+          mandate: {
+            referralRewardAmount: 10,
+            referralRewardType: 'PERCENTAGE',
+            compensationMin: 1000000,
+            compensationMax: 2000000,
+            currency: 'INR',
+            status: 'FILLED',
+          },
+          candidateProfile: { applications: opts.applications ?? [] },
+        }),
+        update: jest.fn().mockResolvedValue({
+          recruiter: {},
+          candidateProfile: {},
+          mandate: {},
+        }),
+      };
+      prisma.rewardTracking = {
+        findUnique: jest.fn().mockResolvedValue(opts.existingReward ?? null),
+        create: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      };
+      await service.updateReferralStatus('org-1', 'm-1', 'ref-1', 'HIRED');
+      return prisma;
+    }
+
+    it("only reads the salary from this referral's own offer", async () => {
+      const prisma = await hire({ applications: [offer('INR')] });
+
+      const { include } = prisma.referral.findFirst.mock.calls[0][0];
+      expect(include.candidateProfile.include.applications.where).toEqual({
+        status: 'SELECTED',
+        referralId: 'ref-1',
+      });
+      expect(prisma.rewardTracking.create.mock.calls[0][0].data).toMatchObject({
+        rewardAmount: 200000,
+        currency: 'INR',
+      });
+    });
+
+    it('ignores an offer in a different currency from the mandate', async () => {
+      const prisma = await hire({ applications: [offer('USD')] });
+
+      expect(prisma.rewardTracking.create.mock.calls[0][0].data).toMatchObject({
+        rewardAmount: 150000,
+        currency: 'INR',
+      });
+    });
+
+    it('never reopens a reward that was approved after it was read', async () => {
+      const prisma = await hire({
+        existingReward: { id: 'rew-1', status: 'PENDING_APPROVAL' },
+      });
+
+      // The write itself is limited to open rewards, so it matches nothing here
+      expect(prisma.rewardTracking.updateMany.mock.calls[0][0].where).toEqual({
+        id: 'rew-1',
+        status: { in: ['POTENTIAL', 'PENDING_APPROVAL'] },
+      });
+      expect(prisma.rewardTracking.update).not.toHaveBeenCalled();
+      expect(prisma.rewardTracking.create).not.toHaveBeenCalled();
+    });
+  });
+
   it('calls ensureMandatePipelineSetup before looking up linked application in syncReferralApplication', async () => {
     const prisma = (service as any).prisma;
     const ensureSpy = jest

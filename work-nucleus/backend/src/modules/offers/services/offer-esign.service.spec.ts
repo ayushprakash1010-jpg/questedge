@@ -97,6 +97,91 @@ describe('OfferESignService hire sync', () => {
     );
   });
 
+  describe('reward amount', () => {
+    async function accept(opts: { currency: string; existingReward?: any }) {
+      const rewardTracking = {
+        findUnique: jest.fn().mockResolvedValue(opts.existingReward ?? null),
+        create: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      };
+      const mandate = {
+        // 10% of the salary, or of the 1,500,000 midpoint when there is none
+        referralRewardAmount: 10,
+        referralRewardType: 'PERCENTAGE',
+        compensationMin: 1000000,
+        compensationMax: 2000000,
+        currency: 'INR',
+        status: MandateStatus.FILLED,
+      };
+      const mockPrisma: any = {
+        offer: {
+          update: jest.fn(),
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'offer-1',
+            compensation: {
+              fixedAnnual: 2000000,
+              variableAnnual: 0,
+              currency: opts.currency,
+            },
+            application: { id: 'app-1', referralId: 'ref-1', status: 'SELECTED' },
+          }),
+        },
+        orgSettings: { findUnique: jest.fn().mockResolvedValue(null) },
+        referral: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'ref-1',
+            recruiterId: 'rec-1',
+            mandateId: 'm-1',
+            status: 'HIRED',
+            mandate,
+          }),
+        },
+        rewardTracking,
+      };
+      const service = new OfferESignService(
+        mockPrisma,
+        {} as any,
+        {} as any,
+        {} as any,
+        { enqueue: jest.fn() } as any,
+        { initiate: jest.fn() } as any,
+        undefined,
+      );
+      await (service as any).finalizeAcceptedOffer(
+        { id: 'offer-1', orgId: 'org-1', application: { candidateId: 'cand-1' } },
+        new Date('2026-12-25T10:00:00Z'),
+      );
+      return rewardTracking;
+    }
+
+    it('uses the accepted salary only when it is in the mandate currency', async () => {
+      const sameCurrency = await accept({ currency: 'INR' });
+      expect(sameCurrency.create.mock.calls[0][0].data.rewardAmount).toBe(200000);
+
+      const otherCurrency = await accept({ currency: 'USD' });
+      expect(otherCurrency.create.mock.calls[0][0].data).toMatchObject({
+        rewardAmount: 150000,
+        currency: 'INR',
+      });
+    });
+
+    it('never reopens a reward that was approved after it was read', async () => {
+      const rewardTracking = await accept({
+        currency: 'INR',
+        existingReward: { id: 'rew-1', status: 'PENDING_APPROVAL' },
+      });
+
+      // The write itself is limited to open rewards, so it matches nothing here
+      expect(rewardTracking.updateMany.mock.calls[0][0].where).toEqual({
+        id: 'rew-1',
+        status: { in: ['POTENTIAL', 'PENDING_APPROVAL'] },
+      });
+      expect(rewardTracking.update).not.toHaveBeenCalled();
+      expect(rewardTracking.create).not.toHaveBeenCalled();
+    });
+  });
+
   it('prevents duplicate finalization and logs error on late SIGNED after EXPIRED via atomic updateMany', async () => {
     const queue = { enqueue: jest.fn().mockResolvedValue(undefined) };
     const mockPrisma: any = {

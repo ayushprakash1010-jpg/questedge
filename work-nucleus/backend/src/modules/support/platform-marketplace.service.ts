@@ -9,7 +9,12 @@ import { AuditService } from '../audit/audit.service';
 import { MandateStatus, RewardStatus } from '@prisma/client';
 import { Auth0ManagementService } from '../../auth/auth0-management.service';
 import { syncAuth0ActivationState } from '../../auth/auth0-activation.util';
-import { getPayoutBlocker, rejectStaleReward } from '../rewards/rewards.service';
+import {
+  getPayableFrom,
+  getPayoutBlocker,
+  rejectStaleReward,
+  REWARD_TENURE_DAYS,
+} from '../rewards/rewards.service';
 
 @Injectable()
 export class PlatformMarketplaceService {
@@ -347,6 +352,8 @@ export class PlatformMarketplaceService {
         rewardAmount: isAdmin ? r.rewardAmount : null,
         hiredAt: r.hiredAt,
         joinedAt: r.joinedAt,
+        payableFrom: getPayableFrom(r.joinedAt),
+        tenureDays: REWARD_TENURE_DAYS,
         eligibleAt: r.eligibleAt,
         approvedAt: r.approvedAt,
         paidAt: r.paidAt,
