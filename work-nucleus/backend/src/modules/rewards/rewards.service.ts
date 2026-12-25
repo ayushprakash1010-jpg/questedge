@@ -7,7 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { RewardStatus, SecurityEventType } from '@prisma/client';
+import { RewardStatus, Role, SecurityEventType } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { AuditService } from '../audit/audit.service';
 import { SecurityService } from '../security/security.service';
@@ -63,6 +63,78 @@ export function calculateReferralReward(
   }
 
   return Math.round(rawAmount);
+}
+
+/**
+ * Annual pay from the hired candidate's offer, for percentage rewards.
+ * Returns null when the offer is in a different currency from the mandate, so a
+ * percentage of one currency is never recorded as an amount in another.
+ */
+export function getHiredAnnualSalary(
+  compensation:
+    | { fixedAnnual?: any; variableAnnual?: any; currency?: string | null }
+    | null
+    | undefined,
+  mandateCurrency?: string | null,
+): number | null {
+  if (!compensation?.fixedAnnual) return null;
+  if (
+    compensation.currency &&
+    compensation.currency !== (mandateCurrency || 'INR')
+  ) {
+    return null;
+  }
+  return (
+    Number(compensation.fixedAnnual) + Number(compensation.variableAnnual || 0)
+  );
+}
+
+/** Days a hired candidate must stay before the scout's reward can be paid. */
+export const REWARD_TENURE_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The payout gate. Returns why a reward can't be paid yet, or null when it can.
+ * Every path that makes a reward payable or paid must check this.
+ */
+export function getPayoutBlocker(
+  reward: { joinedAt?: Date | null; paidAt?: Date | null; rewardAmount?: any },
+  now: Date = new Date(),
+): string | null {
+  // paidAt is never cleared, so this holds even if the status was reset later
+  if (reward.paidAt) return 'This reward has already been paid.';
+  if (!(Number(reward.rewardAmount) > 0)) {
+    return 'This reward has no amount to pay.';
+  }
+  if (!reward.joinedAt) {
+    return 'The candidate has not been confirmed as joined yet. Confirm their joining date first.';
+  }
+  const payableFrom = new Date(
+    reward.joinedAt.getTime() + REWARD_TENURE_DAYS * DAY_MS,
+  );
+  if (payableFrom > now) {
+    const date = payableFrom.toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Kolkata',
+    });
+    return `This reward can be paid from ${date}, once the candidate completes ${REWARD_TENURE_DAYS} days in the role.`;
+  }
+  return null;
+}
+
+/**
+ * Status changes include the expected status in their `where`, so two requests
+ * can't both act on the same reward. The one that loses gets a 409.
+ */
+export function rejectStaleReward(err: any): never {
+  if (err?.code === 'P2025') {
+    throw new ConflictException(
+      'This reward was just updated by someone else. Refresh and try again.',
+    );
+  }
+  throw err;
 }
 
 @Injectable()
@@ -150,7 +222,8 @@ export class RewardsService {
         candidateProfile: {
           include: {
             applications: {
-              where: { status: 'SELECTED' },
+              // Only this referral's offer: the candidate may have others elsewhere
+              where: { status: 'SELECTED', referralId },
               include: { offer: { include: { compensation: true } } },
               take: 1,
             },
@@ -162,13 +235,10 @@ export class RewardsService {
     if (!referral) return null;
 
     // Check if an actual hired compensation exists on an associated offer
-    let actualSalary: number | null = null;
-    const appWithOffer = referral.candidateProfile?.applications?.[0];
-    if (appWithOffer?.offer?.compensation?.fixedAnnual) {
-      actualSalary =
-        Number(appWithOffer.offer.compensation.fixedAnnual) +
-        Number(appWithOffer.offer.compensation.variableAnnual || 0);
-    }
+    const actualSalary = getHiredAnnualSalary(
+      referral.candidateProfile?.applications?.[0]?.offer?.compensation,
+      referral.mandate.currency,
+    );
 
     const calculatedReward = calculateReferralReward(
       referral.mandate,
@@ -182,7 +252,7 @@ export class RewardsService {
     if (existing) {
       if (existing.status === 'POTENTIAL') {
         return this.prisma.rewardTracking.update({
-          where: { id: existing.id },
+          where: { id: existing.id, status: RewardStatus.POTENTIAL },
           data: {
             status: RewardStatus.PENDING_APPROVAL,
             rewardAmount: calculatedReward,
@@ -282,6 +352,99 @@ export class RewardsService {
   }
 
   /**
+   * Record the day a hired candidate actually started. The payout clock runs
+   * from this date, so nothing is payable until someone has confirmed it.
+   * The company sets it once; after that only a support admin can correct it.
+   */
+  async confirmJoining(
+    rewardId: string,
+    actor: {
+      userId: string;
+      orgId?: string;
+      role?: string;
+      supportRole?: string;
+    },
+    joinedAtInput: string,
+  ) {
+    const reward = await this.prisma.rewardTracking.findUnique({
+      where: { id: rewardId },
+      include: { referral: { select: { createdAt: true } } },
+    });
+    if (!reward) throw new NotFoundException('Reward not found');
+
+    const isSupportAdmin = hasSupportAdminPrivilege(actor);
+    const isOwnCompany =
+      (actor.role === Role.ADMIN || actor.role === Role.HR) &&
+      !!actor.orgId &&
+      actor.orgId === reward.orgId;
+    if (!isSupportAdmin && !isOwnCompany) {
+      throw new ForbiddenException(
+        "Only the hiring company's ADMIN or HR, or a Support Admin, can confirm joining.",
+      );
+    }
+
+    const openStatuses: RewardStatus[] = [
+      RewardStatus.PENDING_APPROVAL,
+      RewardStatus.ELIGIBLE,
+      RewardStatus.APPROVED,
+      RewardStatus.DISPUTED,
+    ];
+    if (!openStatuses.includes(reward.status)) {
+      throw new BadRequestException(
+        `Joining can't be confirmed on a ${reward.status} reward.`,
+      );
+    }
+
+    const joinedAt = new Date(joinedAtInput);
+    if (Number.isNaN(joinedAt.getTime())) {
+      throw new BadRequestException('The joining date is not valid.');
+    }
+    // One day of slack, because India's date runs ahead of UTC for part of the day
+    if (joinedAt.getTime() > Date.now() + DAY_MS) {
+      throw new BadRequestException("The joining date can't be in the future.");
+    }
+    const referredOn = new Date(reward.referral.createdAt);
+    referredOn.setUTCHours(0, 0, 0, 0);
+    if (joinedAt < referredOn) {
+      throw new BadRequestException(
+        "The joining date can't be before the candidate was referred.",
+      );
+    }
+
+    if (reward.joinedAt?.getTime() === joinedAt.getTime()) return reward;
+    if (reward.joinedAt && !isSupportAdmin) {
+      throw new ConflictException(
+        'Joining is already confirmed. Contact support to correct the date.',
+      );
+    }
+
+    const updated = await this.prisma.rewardTracking
+      .update({
+        where: {
+          id: rewardId,
+          status: reward.status,
+          joinedAt: reward.joinedAt,
+        },
+        data: { joinedAt },
+      })
+      .catch(rejectStaleReward);
+
+    await this.auditService?.logSafe({
+      orgId: reward.orgId,
+      userId: actor.userId,
+      action: 'REWARD_JOINING_CONFIRMED',
+      entityType: 'REWARD_TRACKING',
+      entityId: reward.id,
+      changes: {
+        before: { joinedAt: reward.joinedAt },
+        after: { joinedAt },
+      },
+    });
+
+    return updated;
+  }
+
+  /**
    * Company action to approve the payout
    */
   async approveReward(orgId: string, rewardId: string) {
@@ -301,14 +464,18 @@ export class RewardsService {
     ) {
       throw new BadRequestException('Reward is not pending approval');
     }
+    const blocker = getPayoutBlocker(reward);
+    if (blocker) throw new BadRequestException(blocker);
 
-    const updated = await this.prisma.rewardTracking.update({
-      where: { id: rewardId },
-      data: {
-        status: RewardStatus.APPROVED,
-        approvedAt: new Date(),
-      },
-    });
+    const updated = await this.prisma.rewardTracking
+      .update({
+        where: { id: rewardId, status: reward.status },
+        data: {
+          status: RewardStatus.APPROVED,
+          approvedAt: new Date(),
+        },
+      })
+      .catch(rejectStaleReward);
 
     const mandateTitle = reward.referral?.mandate?.title || 'your referred role';
     const amountText = `${reward.currency || 'INR'} ${Number(reward.rewardAmount || 0).toLocaleString('en-IN')}`;
@@ -341,7 +508,7 @@ export class RewardsService {
             recruiterId: ref.recruiterId,
             mandateId: ref.mandateId,
             orgId: ref.mandate.orgId,
-            rewardAmount: calculateReferralReward(ref.mandate) || 20000,
+            rewardAmount: calculateReferralReward(ref.mandate),
             currency: ref.mandate.currency || 'INR',
             status: 'PENDING_APPROVAL',
             hiredAt: ref.updatedAt,
@@ -386,16 +553,20 @@ export class RewardsService {
         `Reward is not available for withdrawal (current status: ${reward.status})`,
       );
     }
+    const blocker = getPayoutBlocker(reward);
+    if (blocker) throw new BadRequestException(blocker);
 
     const paymentRef = `PAY-${Date.now().toString().slice(-6)}`;
-    const updated = await this.prisma.rewardTracking.update({
-      where: { id: rewardId },
-      data: {
-        status: RewardStatus.PAID,
-        paidAt: new Date(),
-        paymentRef,
-      },
-    });
+    const updated = await this.prisma.rewardTracking
+      .update({
+        where: { id: rewardId, status: RewardStatus.APPROVED },
+        data: {
+          status: RewardStatus.PAID,
+          paidAt: new Date(),
+          paymentRef,
+        },
+      })
+      .catch(rejectStaleReward);
 
     const mandateTitle = reward.referral?.mandate?.title || 'your referred role';
     const amountText = `${reward.currency || 'INR'} ${Number(reward.rewardAmount || 0).toLocaleString('en-IN')}`;
@@ -515,22 +686,24 @@ export class RewardsService {
       reason: dto.reason,
     });
 
-    const updated = await this.prisma.rewardTracking.update({
-      where: { id: rewardId },
-      data: {
-        status: RewardStatus.DISPUTED,
-        notes: JSON.stringify(existingMeta),
-      },
-      include: {
-        recruiter: { select: { name: true, email: true } },
-        referral: {
-          select: {
-            candidateProfile: { select: { name: true, email: true } },
-            mandate: { select: { title: true } },
+    const updated = await this.prisma.rewardTracking
+      .update({
+        where: { id: rewardId, status: reward.status },
+        data: {
+          status: RewardStatus.DISPUTED,
+          notes: JSON.stringify(existingMeta),
+        },
+        include: {
+          recruiter: { select: { name: true, email: true } },
+          referral: {
+            select: {
+              candidateProfile: { select: { name: true, email: true } },
+              mandate: { select: { title: true } },
+            },
           },
         },
-      },
-    });
+      })
+      .catch(rejectStaleReward);
 
     // 1. Audit log (AuditLog.userId references users.id, so only record Company User IDs here)
     if (this.auditService && actor.userId && actor.userType !== 'RECRUITER') {
@@ -633,6 +806,8 @@ export class RewardsService {
    * - UPHELD: Reward cancelled / clawed back.
    * - REJECTED: Dispute dismissed, reward restored to APPROVED for payout.
    * - SETTLED: Revised mutual agreed reward amount, set to APPROVED.
+   * A reward that can't be paid yet goes to ELIGIBLE instead of APPROVED, and
+   * one that was already paid goes back to PAID so it is never paid twice.
    */
   async resolveDispute(
     rewardId: string,
@@ -651,6 +826,7 @@ export class RewardsService {
         recruiter: { select: { id: true, name: true, email: true } },
         referral: {
           select: {
+            status: true,
             mandate: { select: { title: true } },
           },
         },
@@ -676,14 +852,38 @@ export class RewardsService {
     let newStatus: RewardStatus;
     let newAmount: any = reward.rewardAmount;
 
+    // Disputed before any hire, and there still isn't one
+    const isNotHired =
+      existingMeta.dispute?.priorStatus === RewardStatus.POTENTIAL &&
+      !['SELECTED', 'HIRED'].includes(reward.referral?.status);
+
     if (dto.decision === DisputeDecision.UPHELD) {
       newStatus = RewardStatus.CANCELLED;
-    } else if (dto.decision === DisputeDecision.REJECTED) {
-      newStatus = RewardStatus.APPROVED;
     } else {
-      newStatus = RewardStatus.APPROVED;
-      if (dto.settlementAmount !== undefined && dto.settlementAmount >= 0) {
+      if (dto.decision === DisputeDecision.SETTLED) {
+        if (reward.paidAt || isNotHired) {
+          throw new BadRequestException(
+            `This reward ${reward.paidAt ? 'was already paid' : 'has no confirmed hire yet'}, so its amount can't be changed. Uphold or reject the dispute instead.`,
+          );
+        }
+        if (!(Number(dto.settlementAmount) > 0)) {
+          throw new BadRequestException(
+            'Enter a settlement amount above zero. To pay nothing, uphold the dispute instead.',
+          );
+        }
         newAmount = dto.settlementAmount;
+      }
+
+      if (reward.paidAt) {
+        newStatus = RewardStatus.PAID;
+      } else if (isNotHired) {
+        newStatus = RewardStatus.POTENTIAL;
+      } else if (getPayoutBlocker({ ...reward, rewardAmount: newAmount })) {
+        // Not PENDING_APPROVAL: hire updates recalculate that amount, which
+        // would silently undo a settlement
+        newStatus = RewardStatus.ELIGIBLE;
+      } else {
+        newStatus = RewardStatus.APPROVED;
       }
     }
 
@@ -707,25 +907,29 @@ export class RewardsService {
       timestamp: new Date().toISOString(),
     });
 
-    const updated = await this.prisma.rewardTracking.update({
-      where: { id: rewardId },
-      data: {
-        status: newStatus,
-        rewardAmount: newAmount,
-        notes: JSON.stringify(existingMeta),
-        approvedAt:
-          newStatus === RewardStatus.APPROVED ? new Date() : reward.approvedAt,
-      },
-      include: {
-        recruiter: { select: { name: true, email: true } },
-        referral: {
-          select: {
-            candidateProfile: { select: { name: true, email: true } },
-            mandate: { select: { title: true } },
+    const updated = await this.prisma.rewardTracking
+      .update({
+        where: { id: rewardId, status: RewardStatus.DISPUTED },
+        data: {
+          status: newStatus,
+          rewardAmount: newAmount,
+          notes: JSON.stringify(existingMeta),
+          approvedAt:
+            newStatus === RewardStatus.APPROVED
+              ? new Date()
+              : reward.approvedAt,
+        },
+        include: {
+          recruiter: { select: { name: true, email: true } },
+          referral: {
+            select: {
+              candidateProfile: { select: { name: true, email: true } },
+              mandate: { select: { title: true } },
+            },
           },
         },
-      },
-    });
+      })
+      .catch(rejectStaleReward);
 
     // 1. Audit log
     if (this.auditService) {

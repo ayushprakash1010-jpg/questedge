@@ -10,7 +10,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { HireDetectionService } from './hire-detection.service';
+import { BYPASS_RESOLUTIONS, HireDetectionService } from './hire-detection.service';
 import { Public } from '../../auth/decorators/public.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
@@ -20,7 +20,7 @@ import {
   isPlatformSupportRole,
 } from '../../auth/support-role.util';
 import { StatusCheckResponse, Role } from '@prisma/client';
-import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 // ── DTOs ─────────────────────────────────────────────────────────
 
@@ -35,9 +35,8 @@ export class CandidateStatusResponseDto {
 }
 
 export class ResolveBypassFlagDto {
-  @IsString()
-  @IsNotEmpty()
-  resolution: string; // CONFIRMED_HIRE | FALSE_POSITIVE | UNDER_REVIEW
+  @IsIn(BYPASS_RESOLUTIONS)
+  resolution: string;
 
   @IsString()
   @IsNotEmpty()

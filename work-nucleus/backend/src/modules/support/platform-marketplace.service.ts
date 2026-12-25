@@ -9,6 +9,7 @@ import { AuditService } from '../audit/audit.service';
 import { MandateStatus, RewardStatus } from '@prisma/client';
 import { Auth0ManagementService } from '../../auth/auth0-management.service';
 import { syncAuth0ActivationState } from '../../auth/auth0-activation.util';
+import { getPayoutBlocker, rejectStaleReward } from '../rewards/rewards.service';
 
 @Injectable()
 export class PlatformMarketplaceService {
@@ -382,6 +383,9 @@ export class PlatformMarketplaceService {
         `Only APPROVED rewards can be settled as PAID (current status: ${reward.status})`,
       );
     }
+    // Checked again here because older approvals were never tenure-gated
+    const blocker = getPayoutBlocker(reward);
+    if (blocker) throw new BadRequestException(blocker);
 
     const settledAt = new Date();
     const resolvedRef =
@@ -410,15 +414,17 @@ export class PlatformMarketplaceService {
     });
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      const saved = await tx.rewardTracking.update({
-        where: { id: rewardId },
-        data: {
-          status: RewardStatus.PAID,
-          paidAt: settledAt,
-          paymentRef: resolvedRef,
-          notes: JSON.stringify(existingMeta),
-        },
-      });
+      const saved = await tx.rewardTracking
+        .update({
+          where: { id: rewardId, status: RewardStatus.APPROVED },
+          data: {
+            status: RewardStatus.PAID,
+            paidAt: settledAt,
+            paymentRef: resolvedRef,
+            notes: JSON.stringify(existingMeta),
+          },
+        })
+        .catch(rejectStaleReward);
 
       await tx.auditLog.create({
         data: {

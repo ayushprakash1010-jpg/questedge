@@ -1,6 +1,12 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { RewardStatus } from '@prisma/client';
 import { PlatformMarketplaceService } from './platform-marketplace.service';
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 86400000);
 
 describe('PlatformMarketplaceService - Reward Settlement', () => {
   function buildService() {
@@ -28,6 +34,8 @@ describe('PlatformMarketplaceService - Reward Settlement', () => {
       id: 'rew-1',
       orgId: 'org-1',
       status: RewardStatus.APPROVED,
+      rewardAmount: 50000,
+      joinedAt: daysAgo(90),
       notes: JSON.stringify({ history: [{ action: 'APPROVED' }] }),
       recruiter: { id: 'rec-1', name: 'Chandra Pradhan', email: 'chandra@example.com' },
     });
@@ -72,6 +80,8 @@ describe('PlatformMarketplaceService - Reward Settlement', () => {
       id: 'rew-2',
       orgId: 'org-1',
       status: RewardStatus.APPROVED,
+      rewardAmount: 50000,
+      joinedAt: daysAgo(90),
       notes: null,
       recruiter: { id: 'rec-1', name: 'Chandra', email: 'c@example.com' },
     });
@@ -98,5 +108,48 @@ describe('PlatformMarketplaceService - Reward Settlement', () => {
     await expect(svc.settleReward('rew-3', 'admin-1', {})).rejects.toThrow(
       BadRequestException,
     );
+  });
+
+  describe('payout gate', () => {
+    const approved = (over: any = {}) => ({
+      id: 'rew-1',
+      orgId: 'org-1',
+      status: RewardStatus.APPROVED,
+      rewardAmount: 50000,
+      joinedAt: daysAgo(90),
+      paidAt: null,
+      notes: null,
+      recruiter: null,
+      ...over,
+    });
+
+    it.each([
+      ['joining was never confirmed', { joinedAt: null }],
+      ['tenure is one day short', { joinedAt: daysAgo(89) }],
+      ['the reward was already paid once', { paidAt: daysAgo(2) }],
+      ['the amount is zero', { rewardAmount: 0 }],
+      ['the amount is negative', { rewardAmount: -100 }],
+    ])('refuses to settle when %s', async (_name, over) => {
+      const { svc, prisma } = buildService();
+      prisma.rewardTracking.findUnique.mockResolvedValue(approved(over));
+      await expect(svc.settleReward('rew-1', 'admin-1', {})).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.rewardTracking.update).not.toHaveBeenCalled();
+    });
+
+    it('pays only from APPROVED, and logs nothing for the request that loses a race', async () => {
+      const { svc, prisma } = buildService();
+      prisma.rewardTracking.findUnique.mockResolvedValue(approved());
+      prisma.rewardTracking.update.mockRejectedValue({ code: 'P2025' });
+      await expect(svc.settleReward('rew-1', 'admin-1', {})).rejects.toThrow(
+        ConflictException,
+      );
+      expect(prisma.rewardTracking.update.mock.calls[0][0].where).toEqual({
+        id: 'rew-1',
+        status: RewardStatus.APPROVED,
+      });
+      expect(prisma.auditLog.create).not.toHaveBeenCalled();
+    });
   });
 });
