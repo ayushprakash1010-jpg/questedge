@@ -1,17 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, DollarSign, Clock, AlertCircle, ArrowUpRight } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
+import {
+  ConfirmJoiningModal,
+  RewardJoiningCell,
+  type JoiningReward,
+} from "@/components/rewards/reward-joining";
+import { useProfile } from "@/hooks/use-profile";
 import { apiClient } from "@/lib/api";
 
 export default function CompanyRewardsDashboard() {
   const [rewards, setRewards] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
+  const [joiningReward, setJoiningReward] = useState<JoiningReward | null>(null);
+  const closeJoining = useCallback(() => setJoiningReward(null), []);
+  const { profile } = useProfile();
+  const canConfirmJoining = profile?.role === "ADMIN" || profile?.role === "HR";
 
   useEffect(() => {
     fetchRewards();
@@ -134,6 +144,7 @@ export default function CompanyRewardsDashboard() {
                   <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Mandate</th>
                   <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Talent Scout (Payee)</th>
                   <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Amount</th>
+                  <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Joining Date</th>
                   <th className="p-4 text-xs font-semibold text-slate-500 uppercase">Status</th>
                   <th className="p-4 text-xs font-semibold text-slate-500 uppercase text-right">Action</th>
                 </tr>
@@ -154,6 +165,13 @@ export default function CompanyRewardsDashboard() {
                     </td>
                     <td className="p-4 font-bold text-emerald-600">
                       {formatCurrency(Number(reward.rewardAmount))}
+                    </td>
+                    <td className="p-4 text-sm">
+                      <RewardJoiningCell
+                        reward={reward}
+                        canConfirm={canConfirmJoining}
+                        onConfirm={() => setJoiningReward(reward)}
+                      />
                     </td>
                     <td className="p-4">
                       <span className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium border
@@ -189,6 +207,14 @@ export default function CompanyRewardsDashboard() {
           </div>
         )}
       </div>
+
+      {joiningReward && (
+        <ConfirmJoiningModal
+          reward={joiningReward}
+          onClose={closeJoining}
+          onChanged={fetchRewards}
+        />
+      )}
     </div>
   );
 }

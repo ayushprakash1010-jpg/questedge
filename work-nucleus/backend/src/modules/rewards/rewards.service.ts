@@ -93,6 +93,13 @@ export function getHiredAnnualSalary(
 export const REWARD_TENURE_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The first moment a joined candidate's reward can be paid, or null before joining is confirmed. */
+export function getPayableFrom(joinedAt?: Date | null): Date | null {
+  return joinedAt
+    ? new Date(joinedAt.getTime() + REWARD_TENURE_DAYS * DAY_MS)
+    : null;
+}
+
 /**
  * The payout gate. Returns why a reward can't be paid yet, or null when it can.
  * Every path that makes a reward payable or paid must check this.
@@ -106,12 +113,10 @@ export function getPayoutBlocker(
   if (!(Number(reward.rewardAmount) > 0)) {
     return 'This reward has no amount to pay.';
   }
-  if (!reward.joinedAt) {
+  const payableFrom = getPayableFrom(reward.joinedAt);
+  if (!payableFrom) {
     return 'The candidate has not been confirmed as joined yet. Confirm their joining date first.';
   }
-  const payableFrom = new Date(
-    reward.joinedAt.getTime() + REWARD_TENURE_DAYS * DAY_MS,
-  );
   if (payableFrom > now) {
     const date = payableFrom.toLocaleDateString('en-IN', {
       day: 'numeric',
@@ -286,7 +291,7 @@ export class RewardsService {
   async getCompanyRewards(orgId: string, limit = 200, offset = 0) {
     const take = Math.min(Math.max(limit || 200, 1), 500);
     const skip = Math.max(offset || 0, 0);
-    return this.prisma.rewardTracking.findMany({
+    const rewards = await this.prisma.rewardTracking.findMany({
       where: { orgId },
       take,
       skip,
@@ -301,6 +306,11 @@ export class RewardsService {
       },
       orderBy: { eligibleAt: 'desc' },
     });
+    return rewards.map((reward) => ({
+      ...reward,
+      payableFrom: getPayableFrom(reward.joinedAt),
+      tenureDays: REWARD_TENURE_DAYS,
+    }));
   }
 
   /**

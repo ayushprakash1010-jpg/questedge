@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import Link from "next/link";
 import {
   getCompanyRewards,
@@ -21,6 +21,12 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { RewardAuditModal } from "@/components/rewards/reward-audit-modal";
 import { RewardDisputeModal } from "@/components/rewards/reward-dispute-modal";
+import {
+  ConfirmJoiningModal,
+  RewardJoiningCell,
+  type JoiningReward,
+} from "@/components/rewards/reward-joining";
+import { useProfile } from "@/hooks/use-profile";
 
 export default function CompanyFinancialsPage() {
   const [rewards, setRewards] = useState<any[]>([]);
@@ -29,6 +35,10 @@ export default function CompanyFinancialsPage() {
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [auditRewardId, setAuditRewardId] = useState<string | null>(null);
   const [disputeReward, setDisputeReward] = useState<any | null>(null);
+  const [joiningReward, setJoiningReward] = useState<JoiningReward | null>(null);
+  const closeJoining = useCallback(() => setJoiningReward(null), []);
+  const { profile } = useProfile();
+  const canConfirmJoining = profile?.role === "ADMIN" || profile?.role === "HR";
 
   const exportLedgerCsv = () => {
     const header = ["Date", "Candidate", "Mandate", "Talent Scout", "AmountINR", "Status"];
@@ -210,6 +220,7 @@ export default function CompanyFinancialsPage() {
                     <th className="px-6 py-4 font-semibold">Hire Details</th>
                     <th className="px-6 py-4 font-semibold">Talent Scout</th>
                     <th className="px-6 py-4 font-semibold">Amount</th>
+                    <th className="px-6 py-4 font-semibold">Joining Date</th>
                     <th className="px-6 py-4 font-semibold">Action</th>
                   </tr>
                 </thead>
@@ -233,6 +244,13 @@ export default function CompanyFinancialsPage() {
                       </td>
                       <td className="px-6 py-4 font-bold text-slate-900 dark:text-slate-100">
                         ₹{Number(reward.rewardAmount || 0).toLocaleString("en-IN")}
+                      </td>
+                      <td className="px-6 py-4">
+                        <RewardJoiningCell
+                          reward={reward}
+                          canConfirm={canConfirmJoining}
+                          onConfirm={() => setJoiningReward(reward)}
+                        />
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -312,6 +330,14 @@ export default function CompanyFinancialsPage() {
         onClose={() => setDisputeReward(null)}
         onDisputeRaised={() => fetchData()}
       />
+
+      {joiningReward && (
+        <ConfirmJoiningModal
+          reward={joiningReward}
+          onClose={closeJoining}
+          onChanged={fetchData}
+        />
+      )}
     </div>
   );
 }

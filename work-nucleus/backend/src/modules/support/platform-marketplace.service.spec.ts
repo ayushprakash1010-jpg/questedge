@@ -110,6 +110,28 @@ describe('PlatformMarketplaceService - Reward Settlement', () => {
     );
   });
 
+  it('lists the joining date and when each reward becomes payable', async () => {
+    const { svc, prisma } = buildService();
+    const row = {
+      recruiter: {},
+      referral: { mandate: { organization: {} }, candidateProfile: {} },
+    };
+    prisma.rewardTracking.findMany.mockResolvedValue([
+      { ...row, id: 'joined', joinedAt: new Date('2026-09-01') },
+      { ...row, id: 'not-joined', joinedAt: null },
+    ]);
+    prisma.rewardTracking.count.mockResolvedValue(2);
+
+    const { data } = await svc.listRewards({ isAdmin: true });
+
+    expect(data[0]).toMatchObject({
+      joinedAt: new Date('2026-09-01'),
+      payableFrom: new Date('2026-11-30'),
+      tenureDays: 90,
+    });
+    expect(data[1]).toMatchObject({ joinedAt: null, payableFrom: null });
+  });
+
   describe('payout gate', () => {
     const approved = (over: any = {}) => ({
       id: 'rew-1',

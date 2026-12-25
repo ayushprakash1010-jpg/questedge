@@ -453,6 +453,19 @@ export async function approveReward(token: string, rewardId: string): Promise<an
   return apiClient(`/api/v1/rewards/company/${rewardId}/approve`, { method: "POST", token });
 }
 
+/** `joinedAt` is the candidate's first day at work, as YYYY-MM-DD. */
+export async function confirmRewardJoining(
+  token: string,
+  rewardId: string,
+  joinedAt: string,
+): Promise<any> {
+  return apiClient(`/api/v1/rewards/${rewardId}/confirm-joining`, {
+    method: "POST",
+    token,
+    body: JSON.stringify({ joinedAt }),
+  });
+}
+
 // ── P4-01: Verification & Trust Profile APIs ─────────────────────
 
 export interface TrustScoreBreakdown {

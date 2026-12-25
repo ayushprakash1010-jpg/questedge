@@ -31,7 +31,10 @@ import {
   renderMandatePipelinePdfBuffer,
 } from './pipeline-report.util';
 import { UPDATABLE_REFERRAL_STATUSES } from './dto/update-referral-status.dto';
-import { calculateReferralReward } from '../rewards/rewards.service';
+import {
+  calculateReferralReward,
+  getHiredAnnualSalary,
+} from '../rewards/rewards.service';
 import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
@@ -2117,7 +2120,8 @@ export class MandatesService {
         candidateProfile: {
           include: {
             applications: {
-              where: { status: 'SELECTED' },
+              // Only this referral's offer: the candidate may have others elsewhere
+              where: { status: 'SELECTED', referralId },
               include: { offer: { include: { compensation: true } } },
               take: 1,
             },
@@ -2162,13 +2166,10 @@ export class MandatesService {
     };
 
     if (newStatus === 'HIRED' || newStatus === 'SELECTED') {
-      let actualSalary: number | null = null;
-      const appWithOffer = referral.candidateProfile?.applications?.[0];
-      if (appWithOffer?.offer?.compensation?.fixedAnnual) {
-        actualSalary =
-          Number(appWithOffer.offer.compensation.fixedAnnual) +
-          Number(appWithOffer.offer.compensation.variableAnnual || 0);
-      }
+      const actualSalary = getHiredAnnualSalary(
+        referral.candidateProfile?.applications?.[0]?.offer?.compensation,
+        referral.mandate?.currency,
+      );
 
       const calculatedReward = calculateReferralReward(
         referral.mandate,
@@ -2205,11 +2206,14 @@ export class MandatesService {
             ...(notes ? { notes } : {}),
           },
         });
-      } else if (
-        ['POTENTIAL', 'PENDING_APPROVAL'].includes(existingReward.status)
-      ) {
-        await this.prisma.rewardTracking.update({
-          where: { id: existingReward.id },
+      } else {
+        // The status is checked in the write itself, so a reward approved,
+        // paid or disputed in the meantime is left alone
+        await this.prisma.rewardTracking.updateMany({
+          where: {
+            id: existingReward.id,
+            status: { in: ['POTENTIAL', 'PENDING_APPROVAL'] },
+          },
           data: {
             status: 'PENDING_APPROVAL',
             rewardAmount: calculatedReward,

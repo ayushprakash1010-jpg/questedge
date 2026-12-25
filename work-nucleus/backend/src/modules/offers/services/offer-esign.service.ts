@@ -13,7 +13,10 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { ESignService } from '../../../integrations/esign/esign.service';
 import { BgvService } from '../../bgv/bgv.service';
 import { NotificationsService } from '../../notifications/notifications.service';
-import { calculateReferralReward } from '../../rewards/rewards.service';
+import {
+  calculateReferralReward,
+  getHiredAnnualSalary,
+} from '../../rewards/rewards.service';
 import { OfferRenderService } from './offer-render.service';
 import { assertOfferCanRespond } from '../offer-status.util';
 
@@ -438,10 +441,11 @@ export class OfferESignService {
         });
       }
 
-      const actualSalary = fullOffer.compensation?.fixedAnnual
-        ? Number(fullOffer.compensation.fixedAnnual) +
-          Number(fullOffer.compensation.variableAnnual || 0)
-        : null;
+      // Already this referral's own offer: `ref` was loaded from its application
+      const actualSalary = getHiredAnnualSalary(
+        fullOffer.compensation,
+        ref.mandate?.currency,
+      );
       const calculatedReward = ref.mandate
         ? calculateReferralReward(ref.mandate, actualSalary)
         : 0;
@@ -451,17 +455,20 @@ export class OfferESignService {
       });
 
       if (existingReward) {
-        if (['POTENTIAL', 'PENDING_APPROVAL'].includes(existingReward.status)) {
-          await this.prisma.rewardTracking.update({
-            where: { id: existingReward.id },
-            data: {
-              status: 'PENDING_APPROVAL',
-              rewardAmount: calculatedReward || existingReward.rewardAmount,
-              eligibleAt: existingReward.eligibleAt || acceptedAt,
-              hiredAt: existingReward.hiredAt || acceptedAt,
-            },
-          });
-        }
+        // The status is checked in the write itself, so a reward approved,
+        // paid or disputed in the meantime is left alone
+        await this.prisma.rewardTracking.updateMany({
+          where: {
+            id: existingReward.id,
+            status: { in: ['POTENTIAL', 'PENDING_APPROVAL'] },
+          },
+          data: {
+            status: 'PENDING_APPROVAL',
+            rewardAmount: calculatedReward || existingReward.rewardAmount,
+            eligibleAt: existingReward.eligibleAt || acceptedAt,
+            hiredAt: existingReward.hiredAt || acceptedAt,
+          },
+        });
       } else if (ref.mandateId) {
         await this.prisma.rewardTracking.create({
           data: {
