@@ -109,7 +109,7 @@ function VelocityAreaSvg() {
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
-      className="h-[190px] w-full"
+      className="h-[175px] w-full"
       role="img"
       aria-label="6-month referral velocity chart"
     >
@@ -262,10 +262,10 @@ export function ScoutDashboardPreview({
   return (
     <div className="mt-9 overflow-hidden rounded-[17px] border border-[#d6e3dd] bg-white text-[14px] shadow-[0_20px_50px_-24px_rgba(15,56,38,0.22)]">
       {/* Sample Frame Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#dce8e3] bg-[#f8fafc] px-4 py-2.5 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce8e3] bg-[#f8fafc] px-4 py-1.5 sm:px-5">
         <span className="flex items-center gap-2 text-[12px] font-semibold text-slate-700">
           <span className="h-2 w-2 rounded-full bg-teal-500" aria-hidden="true" />
-          Interactive sample · Dev’s dashboard
+          Interactive sample · Ayush’s dashboard
         </span>
         <div className="flex w-full items-center justify-between gap-2.5 sm:w-auto sm:justify-end">
           <select
@@ -277,7 +277,7 @@ export function ScoutDashboardPreview({
               onRoleFilterChange(e.target.value);
               setFunnelFilter(null);
             }}
-            className="cursor-pointer rounded-md border border-[#c9d8d1] bg-white px-2.5 py-1 text-[12px] font-medium text-slate-800"
+            className="cursor-pointer rounded-md border border-[#c9d8d1] bg-white px-2.5 py-0.5 text-[12px] font-medium text-slate-800"
           >
             <option value="">All roles</option>
             {jobs.map((j) => (
@@ -300,53 +300,53 @@ export function ScoutDashboardPreview({
       </div>
 
       {/* App Workspace Canvas — mirrors /recruiter/dashboard */}
-      <div className="space-y-4 bg-[#f8fafc]/75 p-4 sm:p-6">
+      <div className="space-y-3 bg-[#f8fafc]/75 p-3.5 sm:space-y-1.5 sm:px-5 sm:py-2">
         {/* Workspace Header + Trust Index Card */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0 space-y-2.5">
-            <div className="space-y-1">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-teal-700">
-                Talent Scouts portal
-              </span>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0 space-y-0.5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-teal-700">
+              Talent Scouts portal
+            </span>
+            <div className="grid grid-cols-1 gap-y-0.5 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-x-3">
               <h3
-                className="text-[22px] font-extrabold tracking-[-0.025em] text-slate-900 sm:text-[26px]"
+                className="order-1 text-[20px] font-extrabold leading-tight tracking-[-0.025em] text-slate-900 sm:text-[21px]"
                 style={{ fontFamily: "var(--font-display)" }}
               >
-                Welcome back, Dev
+                Welcome back, Ayush
               </h3>
-              <p className="max-w-lg text-[13px] text-slate-600">
+              <Link
+                href="/auth/login?returnTo=/recruiter/discover"
+                className="order-3 mt-1.5 inline-flex h-7 w-fit items-center gap-1.5 rounded-lg bg-emerald-700 px-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-800 sm:order-2 sm:mt-0"
+              >
+                <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                Discover mandates
+              </Link>
+              <p className="order-2 max-w-lg text-[12px] text-slate-600 sm:order-3 sm:col-span-2">
                 Discover high-reward mandates, refer top candidates, and track placements.
               </p>
             </div>
-            <Link
-              href="/auth/login?returnTo=/recruiter/discover"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-800"
-            >
-              <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-              Discover mandates
-            </Link>
           </div>
 
           {/* Trust Index Header Card — mirrors TrustProfileCard variant="header" */}
-          <div className="w-full shrink-0 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-xs md:w-[300px]">
+          <div className="w-full shrink-0 rounded-xl border border-slate-200/80 bg-white px-3 py-2 shadow-xs md:w-[300px]">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-slate-800">
-                <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                <ShieldCheck className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
                 Trust Index
               </span>
               <span
-                className="text-[14px] font-bold text-emerald-700"
+                className="text-[13px] font-bold text-emerald-700"
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >
                 86/100
               </span>
             </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
               <div className="h-full w-[86%] rounded-full bg-emerald-600" />
             </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
               <div className="flex items-center gap-1.5">
-                <span className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 font-semibold text-amber-900">
+                <span className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 font-semibold leading-none text-amber-900">
                   Trust tier: Gold
                 </span>
                 <span className="text-slate-500">Profile 90%</span>
@@ -365,7 +365,7 @@ export function ScoutDashboardPreview({
               </button>
             </div>
             {trustOpen && (
-              <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-2.5">
+              <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
                 {TRUST_FACTORS.map((f) => (
                   <div key={f.label} className="grid grid-cols-[1fr_auto] items-center gap-2 text-[11px]">
                     <span className="text-slate-600">
@@ -380,7 +380,7 @@ export function ScoutDashboardPreview({
         </div>
 
         {/* 4 KPI Cards */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           {[
             {
               title: "Total earned",
@@ -423,17 +423,17 @@ export function ScoutDashboardPreview({
             return (
               <div
                 key={kpi.title}
-                className={`rounded-xl border bg-white p-4 shadow-xs ${
+                className={`rounded-xl border bg-white px-3 py-1.5 shadow-xs ${
                   kpi.attention ? "border-amber-200" : "border-slate-200/70"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="min-h-[30px] text-[12px] font-medium leading-tight text-slate-600 sm:min-h-0">
+                    <p className="min-h-[28px] text-[11px] font-medium leading-tight text-slate-600 sm:min-h-0">
                       {kpi.title}
                     </p>
                     <p
-                      className="mt-1.5 text-[26px] font-bold leading-none tracking-tight text-slate-900"
+                      className="mt-1 text-[21px] font-bold leading-none tracking-tight text-slate-900 sm:text-[22px]"
                       style={{
                         fontFamily: "var(--font-display)",
                         fontVariantNumeric: "tabular-nums",
@@ -443,17 +443,17 @@ export function ScoutDashboardPreview({
                     </p>
                   </div>
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
                       kpi.attention
                         ? "bg-amber-100 text-amber-700"
                         : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"
                     }`}
                   >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 </div>
                 <p
-                  className={`mt-2.5 flex items-center gap-1.5 text-[11px] ${
+                  className={`mt-1 flex items-center gap-1.5 text-[11px] ${
                     kpi.attention ? "font-medium text-amber-800" : "text-slate-500"
                   }`}
                 >
@@ -468,22 +468,22 @@ export function ScoutDashboardPreview({
         </div>
 
         {/* Main 2-Column Workspace */}
-        <div className="grid items-stretch gap-4 lg:grid-cols-12">
+        <div className="grid items-stretch gap-3 lg:grid-cols-12">
           {/* Left: Referral Conversion */}
           <div className="flex min-w-0 flex-col rounded-xl border border-slate-200/70 bg-white lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2 sm:px-4">
               <div>
                 <h4
-                  className="text-[15px] font-bold text-slate-900"
+                  className="text-[14px] font-bold leading-tight text-slate-900"
                   style={{ fontFamily: "var(--font-display)" }}
                 >
                   Referral conversion
                 </h4>
-                <p className="text-[12px] text-slate-500">
+                <p className="text-[11px] text-slate-500">
                   {roleFiltered.length} referral{roleFiltered.length === 1 ? "" : "s"} · sample view
                 </p>
               </div>
-              <div className="flex items-center gap-1 rounded-lg bg-slate-100/90 p-1">
+              <div className="flex items-center gap-1 rounded-lg bg-slate-100/90 p-0.5">
                 {[
                   { id: "funnel" as const, label: "Funnel" },
                   { id: "velocity" as const, label: "Velocity · 6m" },
@@ -505,10 +505,10 @@ export function ScoutDashboardPreview({
               </div>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+            <div className="flex flex-1 flex-col justify-between p-3 sm:px-4 sm:py-2.5">
               {chartTab === "funnel" ? (
                 <>
-                  <div className="flex flex-1 flex-col justify-evenly gap-3.5 py-1">
+                  <div className="flex flex-1 flex-col justify-evenly gap-1.5 py-0.5">
                     {funnelSteps.map((step, i) => {
                       const pct =
                         roleFiltered.length > 0
@@ -523,11 +523,11 @@ export function ScoutDashboardPreview({
                           onClick={() =>
                             setFunnelFilter((prev) => (prev === step.id ? null : step.id))
                           }
-                          className={`rounded-lg px-2 py-1.5 text-left transition-colors ${
+                          className={`rounded-lg px-2 py-1 text-left transition-colors ${
                             isActive ? "bg-emerald-50 ring-1 ring-emerald-200" : "hover:bg-slate-50"
                           }`}
                         >
-                          <div className="mb-1.5 flex items-center justify-between gap-2 text-[12px]">
+                          <div className="mb-1 flex items-center justify-between gap-2 text-[12px]">
                             <span className="font-medium text-slate-700">{step.label}</span>
                             <span className="flex items-center gap-2">
                               {step.conversionRate && (
@@ -543,7 +543,7 @@ export function ScoutDashboardPreview({
                               </strong>
                             </span>
                           </div>
-                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                             <div
                               className="h-full rounded-full transition-all duration-300"
                               style={{
@@ -560,14 +560,14 @@ export function ScoutDashboardPreview({
                       );
                     })}
                   </div>
-                  <p className="mt-3 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
+                  <p className="mt-2 border-t border-slate-100 pt-1.5 text-[11px] text-slate-500">
                     Pass rate = share of the previous stage that moved forward. Click a row to filter referrals.
                   </p>
                 </>
               ) : (
                 <div className="flex flex-1 flex-col justify-center">
                   <VelocityAreaSvg />
-                  <p className="mt-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
+                  <p className="mt-1.5 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
                     Monthly referrals sent across your active mandates (sample data).
                   </p>
                 </div>
@@ -577,9 +577,9 @@ export function ScoutDashboardPreview({
 
           {/* Right: Recent Referrals */}
           <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200/70 bg-white lg:col-span-5">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2">
               <h4
-                className="text-[15px] font-bold text-slate-900"
+                className="text-[14px] font-bold leading-tight text-slate-900"
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 Recent referrals
@@ -597,7 +597,7 @@ export function ScoutDashboardPreview({
             </div>
 
             {awaitingConsent > 0 && (
-              <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-[12px] text-amber-900">
+              <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-3.5 py-1 text-[11px] text-amber-900">
                 <Clock className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
                 <span>
                   <strong className="font-semibold">
@@ -608,8 +608,8 @@ export function ScoutDashboardPreview({
               </div>
             )}
 
-            <div className="flex flex-1 flex-col gap-3 p-4">
-              <div className="max-h-[208px] space-y-2 overflow-y-auto pr-0.5">
+            <div className="flex flex-1 flex-col gap-1.5 p-2">
+              <div className="max-h-[168px] space-y-1.5 overflow-y-auto pr-0.5 sm:max-h-[120px]">
                 {visibleReferrals.length === 0 ? (
                   <p className="py-5 text-center text-[12px] text-slate-500">
                     No referrals match this filter.
@@ -624,20 +624,20 @@ export function ScoutDashboardPreview({
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => onChooseName(rec.name)}
-                        className={`flex w-full items-center gap-2.5 rounded-lg border p-2 text-left transition-colors ${
+                        className={`flex w-full items-center gap-2 rounded-lg border px-2 py-1 text-left transition-colors ${
                           isSelected
                             ? "border-emerald-200 bg-emerald-50/70"
                             : "border-slate-100 hover:bg-slate-50"
                         }`}
                       >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-50 text-[10px] font-bold uppercase text-teal-700">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-50 text-[10px] font-bold uppercase text-teal-700">
                           {getInitials(rec.name)}
                         </span>
-                        <span className="min-w-0 flex-1">
+                        <span className="min-w-0 flex-1 leading-tight">
                           <span className="block truncate text-[12px] font-semibold text-slate-900">
                             {rec.name}
                           </span>
-                          <span className="block truncate text-[11px] text-slate-500">
+                          <span className="block truncate text-[10.5px] text-slate-500">
                             {job.title} · {job.company}
                           </span>
                         </span>
@@ -655,14 +655,14 @@ export function ScoutDashboardPreview({
               {activeRecord && activeJob && (
                 <div
                   aria-live="polite"
-                  className="mt-auto rounded-lg border border-slate-200/80 bg-[#f8fafc] p-3"
+                  className="mt-auto rounded-lg border border-slate-200/80 bg-[#f8fafc] px-2.5 py-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-emerald-700">
+                    <span className="text-[10.5px] font-semibold text-emerald-700">
                       {states[activeRecord.status]} · {activeJob.company}
                     </span>
                     <span
-                      className="text-[11px] font-semibold text-slate-800"
+                      className="text-[10.5px] font-semibold text-slate-800"
                       style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                       {activeRecord.status === 6
@@ -676,30 +676,32 @@ export function ScoutDashboardPreview({
                           } · ${formatInr(activeJob.reward)}`}
                     </span>
                   </div>
-                  <p className="mt-1 text-[13px] font-bold text-slate-900">
-                    {activeRecord.name}
-                  </p>
-                  <ol className={`${styles.timeline} !my-2 !gap-1.5 text-[11px]`}>
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <p className="text-[12.5px] font-bold leading-tight text-slate-900">
+                      {activeRecord.name}
+                    </p>
+                    {activeRecord.status === 0 && activeContactIdx >= 0 && (
+                      <a
+                        href="#referrals"
+                        onClick={() =>
+                          onViewAsCandidate(activeRecord, activeContactIdx as 0 | 1)
+                        }
+                        className="shrink-0 text-[11px] font-semibold text-emerald-700 hover:underline hover:underline-offset-4"
+                      >
+                        View as candidate
+                      </a>
+                    )}
+                  </div>
+                  <ol className={`${styles.timeline} !my-1 !gap-1 text-[10.5px] leading-snug`}>
                     {timelineItems.map((label) => (
                       <li key={label} className={styles.timelineItem}>
                         {label}
                       </li>
                     ))}
                   </ol>
-                  <p className="text-[11px] leading-relaxed text-slate-600">
+                  <p className="text-[11px] leading-snug text-slate-600">
                     {statusNotes[activeRecord.status]}
                   </p>
-                  {activeRecord.status === 0 && activeContactIdx >= 0 && (
-                    <a
-                      href="#referrals"
-                      onClick={() =>
-                        onViewAsCandidate(activeRecord, activeContactIdx as 0 | 1)
-                      }
-                      className="mt-2 inline-block text-[12px] font-semibold text-emerald-700 hover:underline hover:underline-offset-4"
-                    >
-                      View as candidate
-                    </a>
-                  )}
                 </div>
               )}
             </div>
@@ -707,11 +709,11 @@ export function ScoutDashboardPreview({
         </div>
 
         {/* BountyStrip — mirrors /recruiter/dashboard */}
-        <div className="space-y-3 rounded-xl border border-slate-200/80 bg-white px-4 py-4 sm:px-5">
+        <div className="space-y-1 rounded-xl border border-slate-200/80 bg-white px-4 py-1.5 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h4
-                className="text-[14px] font-bold text-slate-900"
+                className="text-[13px] font-bold text-slate-900"
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 Referral bounty earnings
@@ -725,7 +727,7 @@ export function ScoutDashboardPreview({
               Sample amounts
             </span>
           </div>
-          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 lg:gap-0 lg:divide-x lg:divide-slate-100">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-5 lg:gap-0 lg:divide-x lg:divide-slate-100">
             {[
               { label: "Potential pool", val: bountySummary.potential, color: "text-slate-900" },
               { label: "Pending approval", val: bountySummary.pendingApproval, color: "text-amber-700" },
@@ -736,7 +738,7 @@ export function ScoutDashboardPreview({
               <div key={col.label} className="lg:px-5 lg:first:pl-0 lg:last:pr-0">
                 <dt className="text-[11px] text-slate-500">{col.label}</dt>
                 <dd
-                  className={`mt-1 font-mono text-[15px] font-semibold tabular-nums ${col.color}`}
+                  className={`mt-0.5 font-mono text-[14px] font-semibold leading-tight tabular-nums ${col.color}`}
                   title={formatInr(col.val)}
                 >
                   {formatCompactInr(col.val)}
