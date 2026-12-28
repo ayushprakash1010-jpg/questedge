@@ -1,7 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { ArrowRight, BarChart3, ChevronRight, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, ChevronRight, Sparkles } from "lucide-react";
+import {
+  CompanyDashboardPreview,
+  type CompanyPreviewPerson,
+} from "@/components/landing/companies/company-dashboard-preview";
 
 const ROLES = ["Product Designer", "Product Manager", "Frontend Engineer"] as const;
 const STAGES = [
@@ -80,14 +84,7 @@ const REVIEWS: [ReviewFinding, ReviewFinding, ReviewFinding][] = [
   ],
 ];
 
-interface SamplePerson {
-  name: string;
-  roleIndex: 0 | 1 | 2;
-  stageIndex: number;
-  source: string;
-  note?: string;
-  next?: string;
-}
+type SamplePerson = CompanyPreviewPerson;
 
 const INITIAL_PEOPLE: SamplePerson[] = [
   { name: "Maya Shah", roleIndex: 0, stageIndex: 1, source: "Direct application" },
@@ -191,50 +188,18 @@ export function CompanyInteractiveDemos() {
   const [stageFilter, setStageFilter] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
 
-  const listRef = useRef<HTMLDivElement>(null);
-  const detailRef = useRef<HTMLElement>(null);
-
   const activeFinding = REVIEWS[candidate][criterion];
   const candidateFirstName = people[candidate].name.split(" ")[0];
 
-  const roleFilteredIndices = useMemo(
-    () =>
-      people
-        .map((_, idx) => idx)
-        .filter((idx) => !roleFilter || ROLES[people[idx].roleIndex] === roleFilter),
-    [people, roleFilter],
-  );
-
-  const stageCounts = useMemo(
-    () =>
-      STAGES.map((_, stageIdx) =>
-        roleFilteredIndices.filter(
-          (idx) => stageIdx === 0 || people[idx].stageIndex === stageIdx,
-        ).length,
-      ),
-    [roleFilteredIndices, people],
-  );
-
-  const visibleIndices = useMemo(
-    () =>
-      roleFilteredIndices.filter(
-        (idx) => stageFilter === 0 || people[idx].stageIndex === stageFilter,
-      ),
-    [roleFilteredIndices, people, stageFilter],
-  );
-
-  const resolvedSelected = visibleIndices.includes(selectedIndex)
-    ? selectedIndex
-    : visibleIndices[0];
-
-  const selectedPerson =
-    resolvedSelected !== undefined ? people[resolvedSelected] : undefined;
-
-  const selectedInsight =
-    resolvedSelected !== undefined && resolvedSelected < 3
-      ? REVIEWS[resolvedSelected].find((r) => r.ask)?.reason ??
-        REVIEWS[resolvedSelected][0].reason
-      : selectedPerson?.note ?? "";
+  function getCandidateInsight(personIdx: number) {
+    if (personIdx < 3) {
+      return (
+        REVIEWS[personIdx].find((r) => r.ask)?.reason ??
+        REVIEWS[personIdx][0].reason
+      );
+    }
+    return people[personIdx]?.note ?? "";
+  }
 
   function decide(nextStage: 1 | 2) {
     setDecisions((prev) => {
@@ -250,7 +215,6 @@ export function CompanyInteractiveDemos() {
     setSelectedIndex(candidate);
     setStageFilter(0);
     setRoleFilter("");
-    if (listRef.current) listRef.current.scrollTop = 0;
   }
 
   function resetDemo() {
@@ -261,7 +225,6 @@ export function CompanyInteractiveDemos() {
     setRoleFilter("");
     setStageFilter(0);
     setSelectedIndex(0);
-    if (listRef.current) listRef.current.scrollTop = 0;
   }
 
   return (
@@ -454,218 +417,25 @@ export function CompanyInteractiveDemos() {
             feedback and next steps.
           </p>
 
-          <div className="mt-9 overflow-hidden rounded-[17px] border border-[#d6e3dd] bg-white text-[14px] shadow-[0_16px_42px_-22px_rgba(15,56,38,0.2)]">
-            <div className="flex flex-wrap items-center gap-2.5 border-b border-[#dce8e3] bg-white px-4 py-4 sm:px-6">
-              <strong
-                className="flex items-center gap-2.5 text-[16px] font-bold tracking-[-0.025em] text-[#0f172a] sm:text-[18px]"
-                style={{ fontFamily: "var(--font-display)" }}
-              >
-                <BarChart3 className="h-5 w-5 text-[#047857]" aria-hidden="true" />
-                <span>Studio Kite</span>
-              </strong>
-              <small className="order-3 w-full text-[13px] text-[#475569] sm:order-none sm:w-auto">
-                Sample hiring dashboard
-              </small>
-              <button
-                type="button"
-                onClick={resetDemo}
-                className="ml-auto text-[13px] font-semibold text-[#047857] hover:underline hover:underline-offset-4 sm:text-[14px]"
-              >
-                Reset demo
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3
-                  className="text-[19px] font-extrabold tracking-[-0.02em] text-[#0f172a] sm:text-[22px]"
-                  style={{ fontFamily: "var(--font-display)" }}
-                >
-                  Hiring overview
-                </h3>
-                <select
-                  id="company-demo-role-filter"
-                  name="companyDemoRole"
-                  aria-label="Filter by role"
-                  value={roleFilter}
-                  onChange={(e) => {
-                    setRoleFilter(e.target.value);
-                    setStageFilter(0);
-                    if (listRef.current) listRef.current.scrollTop = 0;
-                  }}
-                  className="w-full cursor-pointer rounded-[8px] border border-[#c9d8d1] bg-white px-3.5 py-2 text-[14px] text-[#0f172a] sm:w-auto"
-                >
-                  <option value="">All open roles</option>
-                  {ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div
-                role="group"
-                aria-label="Filter by stage"
-                className="my-5 grid grid-cols-2 gap-2 sm:flex"
-              >
-                {STAGES.map((stageLabel, idx) => {
-                  const active = stageFilter === idx;
-                  return (
-                    <button
-                      key={stageLabel}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setStageFilter(idx);
-                        if (listRef.current) listRef.current.scrollTop = 0;
-                      }}
-                      className={`rounded-[10px] border px-3 py-2.5 text-left text-[13px] font-medium transition-colors sm:flex-1 sm:px-4 sm:py-3.5 sm:text-[14px] ${
-                        idx === 0
-                          ? "col-span-2 flex items-center justify-between sm:col-span-1 sm:block"
-                          : ""
-                      } ${
-                        active
-                          ? "border-[#059669] bg-[#ecfdf5] text-[#065f46]"
-                          : "border-[#e2e8f0] bg-[#f8fafc] text-[#475569] hover:border-[#059669] hover:bg-[#ecfdf5] hover:text-[#065f46]"
-                      }`}
-                    >
-                      <span>{stageLabel}</span>
-                      <strong
-                        className={`text-[20px] font-bold sm:mt-1 sm:block sm:text-[25px] ${
-                          idx === 0 ? "block" : "mt-0.5 block"
-                        } ${
-                          active ? "text-[#065f46]" : "text-[#0f172a]"
-                        }`}
-                        style={{ fontVariantNumeric: "tabular-nums" }}
-                      >
-                        {stageCounts[idx]}
-                      </strong>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1.75fr)_minmax(260px,1fr)]">
-                <div className="min-w-0">
-                  <div className="hidden grid-cols-[1.2fr_1fr_0.8fr] gap-2 bg-[#f8fafc] px-3 py-2.5 text-[13px] font-semibold text-[#526478] sm:grid">
-                    <span>Candidate</span>
-                    <span>Role</span>
-                    <span>Stage</span>
-                  </div>
-                  <div ref={listRef} className="max-h-[340px] overflow-auto">
-                    {visibleIndices.length === 0 ? (
-                      <p className="px-3 py-6 text-[#475569]">
-                        No candidates in this stage for the selected role.
-                      </p>
-                    ) : (
-                      visibleIndices.map((personIdx) => {
-                        const p = people[personIdx];
-                        const isSelected = personIdx === resolvedSelected;
-                        return (
-                          <button
-                            key={p.name}
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() => {
-                              setSelectedIndex(personIdx);
-                              if (
-                                typeof window !== "undefined" &&
-                                window.matchMedia("(max-width: 970px)").matches
-                              ) {
-                                detailRef.current?.scrollIntoView({ block: "nearest" });
-                              }
-                            }}
-                            className={`grid w-full grid-cols-[1fr_auto] items-center gap-1.5 border-b border-[#dce8e3] px-3 py-3 text-left transition-colors sm:grid-cols-[1.2fr_1fr_0.8fr] ${
-                              isSelected
-                                ? "bg-[#f3fbf7] text-[#046748] shadow-[inset_3px_0_#059669]"
-                                : "hover:bg-[#f3fbf7] hover:text-[#046748]"
-                            }`}
-                          >
-                            <span className="flex items-center gap-2.5 text-[14px] font-semibold text-[#0f172a]">
-                              <span
-                                className={`inline-grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full text-[11px] font-bold ${AVATAR_TINTS[personIdx % 3]}`}
-                              >
-                                {getInitials(p.name)}
-                              </span>
-                              <span className="truncate">{p.name}</span>
-                            </span>
-                            <span className="pl-10 text-[12px] text-[#475569] sm:pl-0 sm:text-[13px]">
-                              {ROLES[p.roleIndex]}
-                            </span>
-                            <span className="col-start-2 row-span-2 row-start-1 text-[12px] font-medium text-[#0f172a] sm:col-auto sm:row-auto sm:text-[13px]">
-                              {STAGES[p.stageIndex]}
-                            </span>
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-
-                <aside
-                  ref={detailRef}
-                  aria-live="polite"
-                  className="self-start rounded-[12px] border border-[#e2e8f0] bg-[#f8fafc] p-4 sm:p-5"
-                >
-                  {!selectedPerson ? (
-                    <>
-                      <b className="font-semibold text-[#0f172a]">Try another stage</b>
-                      <p className="mt-1 text-[14px] text-[#475569]">
-                        Choose All candidates to see everyone who applied for
-                        this role.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <small className="text-[13px] font-semibold text-[#047857]">
-                        {STAGES[selectedPerson.stageIndex]} · {selectedPerson.source}
-                      </small>
-                      <h3
-                        className="mt-1.5 text-[22px] font-extrabold tracking-[-0.02em] text-[#0f172a]"
-                        style={{ fontFamily: "var(--font-display)" }}
-                      >
-                        {selectedPerson.name}
-                      </h3>
-                      <p className="mb-4 mt-1 text-[14px] text-[#475569]">
-                        {ROLES[selectedPerson.roleIndex]}
-                      </p>
-                      <b className="font-semibold text-[#0f172a]">
-                        {resolvedSelected !== undefined && resolvedSelected < 3
-                          ? "AI screening note"
-                          : "Team feedback"}
-                      </b>
-                      <p className="mb-4 mt-1 text-[14px] leading-relaxed text-[#475569]">
-                        {selectedInsight}
-                      </p>
-                      <b className="font-semibold text-[#0f172a]">Next step</b>
-                      <p className="mt-1 text-[14px] leading-relaxed text-[#475569]">
-                        {selectedPerson.next ||
-                          (selectedPerson.stageIndex === 2
-                            ? "Schedule a portfolio interview."
-                            : "Review the résumé against the role brief.")}
-                      </p>
-                      {resolvedSelected !== undefined && resolvedSelected < 3 && (
-                        <a
-                          href="#screening"
-                          onClick={() => {
-                            setCandidate(resolvedSelected);
-                            const askIdx = REVIEWS[resolvedSelected].findIndex(
-                              (r) => r.ask,
-                            );
-                            setCriterion(askIdx >= 0 ? askIdx : 0);
-                          }}
-                          className="mt-3 inline-block text-[14px] font-semibold text-[#047857] underline underline-offset-4"
-                        >
-                          Review screening
-                        </a>
-                      )}
-                    </>
-                  )}
-                </aside>
-              </div>
-            </div>
-          </div>
+          <CompanyDashboardPreview
+            roles={ROLES}
+            stages={STAGES}
+            people={people}
+            roleFilter={roleFilter}
+            onRoleFilterChange={setRoleFilter}
+            stageFilter={stageFilter}
+            onStageFilterChange={setStageFilter}
+            selectedIndex={selectedIndex}
+            onSelectPerson={setSelectedIndex}
+            decisions={decisions}
+            getInsight={getCandidateInsight}
+            onReviewScreening={(personIdx) => {
+              setCandidate(personIdx);
+              const askIdx = REVIEWS[personIdx].findIndex((r) => r.ask);
+              setCriterion(askIdx >= 0 ? askIdx : 0);
+            }}
+            onReset={resetDemo}
+          />
         </div>
       </section>
     </>

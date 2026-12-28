@@ -1,7 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { ArrowRight, BarChart3, Check, Lock, Mail } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Check, Lock, Mail } from "lucide-react";
+import {
+  ScoutDashboardPreview,
+  type ScoutPreviewRecord,
+} from "@/components/landing/scouts/scout-dashboard-preview";
 import styles from "@/components/landing/landing-marketing.module.css";
 
 interface ContactOption {
@@ -101,14 +105,6 @@ const STATES = [
   "Declined",
 ] as const;
 
-const FILTERS = [
-  "All referrals",
-  "Active",
-  "Interviews",
-  "Placements",
-  "Paid out",
-] as const;
-
 const TIMELINE_LABELS = [
   "Private invite sent",
   "Referral accepted",
@@ -128,11 +124,7 @@ const STATUS_NOTES = [
   "The invitation was declined. No reward is due.",
 ];
 
-interface ReferralRecord {
-  name: string;
-  jobIndex: number;
-  status: number;
-}
+type ReferralRecord = ScoutPreviewRecord;
 
 const SEED_RECORDS: ReferralRecord[] = [
   { name: "Zoya Khan", jobIndex: 0, status: 2 },
@@ -165,16 +157,6 @@ function getInitials(name: string) {
     .join("");
 }
 
-function filterGroup(records: ReferralRecord[], filterIdx: number) {
-  return records.filter((r) => {
-    if (filterIdx === 0) return true;
-    if (filterIdx === 1) return r.status <= 2;
-    if (filterIdx === 2) return r.status === 2;
-    if (filterIdx === 3) return r.status >= 3 && r.status <= 5;
-    return r.status === 5;
-  });
-}
-
 export function ScoutInteractiveDemos() {
   const [records, setRecords] = useState<ReferralRecord[]>(() =>
     SEED_RECORDS.map((r) => ({ ...r })),
@@ -183,32 +165,12 @@ export function ScoutInteractiveDemos() {
   const [personIndex, setPersonIndex] = useState<0 | 1>(0);
   const [mode, setMode] = useState<"choose" | "respond" | "result">("choose");
   const [roleFilter, setRoleFilter] = useState("");
-  const [stageFilter, setStageFilter] = useState(0);
   const [chosenName, setChosenName] = useState<string>("Zoya Khan");
-
-  const listRef = useRef<HTMLDivElement>(null);
-  const detailRef = useRef<HTMLElement>(null);
 
   const activeJob = SCOUT_JOBS[jobIndex];
   const activeContact = activeJob.contacts[personIndex];
   const firstName = activeContact.name.split(" ")[0];
   const activeEntry = records.find((r) => r.name === activeContact.name);
-
-  const roleFilteredRecords = useMemo(
-    () =>
-      records.filter(
-        (r) => !roleFilter || SCOUT_JOBS[r.jobIndex].title === roleFilter,
-      ),
-    [records, roleFilter],
-  );
-
-  const visibleRecords = useMemo(
-    () => filterGroup(roleFilteredRecords, stageFilter),
-    [roleFilteredRecords, stageFilter],
-  );
-
-  const resolvedRecord =
-    visibleRecords.find((r) => r.name === chosenName) ?? visibleRecords[0];
 
   const perspectiveLabel =
     mode === "choose"
@@ -219,9 +181,7 @@ export function ScoutInteractiveDemos() {
 
   function focusReferral(name: string) {
     setChosenName(name);
-    setStageFilter(0);
     setRoleFilter("");
-    if (listRef.current) listRef.current.scrollTop = 0;
   }
 
   function handleSendInvite() {
@@ -251,24 +211,8 @@ export function ScoutInteractiveDemos() {
     setPersonIndex(0);
     setMode("choose");
     setRoleFilter("");
-    setStageFilter(0);
     setChosenName("Zoya Khan");
-    if (listRef.current) listRef.current.scrollTop = 0;
   }
-
-  const timelineItems = resolvedRecord
-    ? resolvedRecord.status === 6
-      ? ["Private invite sent", "Invitation declined"]
-      : TIMELINE_LABELS.slice(0, resolvedRecord.status + 1)
-    : [];
-
-  const resolvedJob = resolvedRecord
-    ? SCOUT_JOBS[resolvedRecord.jobIndex]
-    : undefined;
-  const resolvedContactIdx =
-    resolvedRecord && resolvedJob
-      ? resolvedJob.contacts.findIndex((c) => c.name === resolvedRecord.name)
-      : -1;
 
   return (
     <>
@@ -576,243 +520,23 @@ export function ScoutInteractiveDemos() {
             reward is due.
           </p>
 
-          <div className="mt-9 overflow-hidden rounded-[17px] border border-[#d6e3dd] bg-white text-[14px] shadow-[0_16px_42px_-22px_rgba(15,56,38,0.2)]">
-            <div className="flex flex-wrap items-center gap-2.5 border-b border-[#dce8e3] bg-white px-4 py-4 sm:px-6">
-              <strong
-                className="flex items-center gap-2.5 text-[16px] font-bold tracking-[-0.025em] text-[#0f172a] sm:text-[18px]"
-                style={{ fontFamily: "var(--font-display)" }}
-              >
-                <BarChart3 className="h-5 w-5 text-[#047857]" aria-hidden="true" />
-                <span>Dev’s dashboard</span>
-              </strong>
-              <small className="order-3 w-full text-[13px] text-[#475569] sm:order-none sm:w-auto">
-                Sample referrals and rewards
-              </small>
-              <button
-                type="button"
-                onClick={resetDemo}
-                className="ml-auto text-[13px] font-semibold text-[#047857] hover:underline hover:underline-offset-4 sm:text-[14px]"
-              >
-                Reset demo
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3
-                  className="text-[19px] font-extrabold tracking-[-0.02em] text-[#0f172a] sm:text-[22px]"
-                  style={{ fontFamily: "var(--font-display)" }}
-                >
-                  Referral overview
-                </h3>
-                <select
-                  id="scout-demo-role-filter"
-                  name="scoutDemoRole"
-                  aria-label="Filter referrals by role"
-                  value={roleFilter}
-                  onChange={(e) => {
-                    setRoleFilter(e.target.value);
-                    setStageFilter(0);
-                    setChosenName("");
-                    if (listRef.current) listRef.current.scrollTop = 0;
-                  }}
-                  className="w-full cursor-pointer rounded-[8px] border border-[#c9d8d1] bg-white px-3.5 py-2 text-[14px] text-[#0f172a] sm:w-auto"
-                >
-                  <option value="">All roles</option>
-                  {SCOUT_JOBS.map((j) => (
-                    <option key={j.title} value={j.title}>
-                      {j.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div
-                role="group"
-                aria-label="Filter referrals"
-                className="my-5 grid grid-cols-2 gap-2 sm:flex"
-              >
-                {FILTERS.map((label, idx) => {
-                  const active = stageFilter === idx;
-                  const bucket = filterGroup(roleFilteredRecords, idx);
-                  const displayVal =
-                    idx === 4
-                      ? formatInr(
-                          bucket.reduce(
-                            (sum, r) => sum + SCOUT_JOBS[r.jobIndex].reward,
-                            0,
-                          ),
-                        )
-                      : String(bucket.length);
-                  return (
-                    <button
-                      key={label}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setStageFilter(idx);
-                        setChosenName("");
-                        if (listRef.current) listRef.current.scrollTop = 0;
-                      }}
-                      className={`rounded-[10px] border px-2.5 py-2.5 text-left text-[13px] font-medium transition-colors sm:flex-1 sm:px-4 sm:py-3.5 sm:text-[14px] ${
-                        idx === 0
-                          ? "col-span-2 flex items-center justify-between sm:col-span-1 sm:block"
-                          : ""
-                      } ${
-                        active
-                          ? "border-[#059669] bg-[#ecfdf5] text-[#065f46]"
-                          : "border-[#e2e8f0] bg-[#f8fafc] text-[#475569] hover:border-[#059669] hover:bg-[#ecfdf5] hover:text-[#065f46]"
-                      }`}
-                    >
-                      <span>{label}</span>
-                      <strong
-                        className={`text-[20px] font-bold sm:mt-1 sm:block sm:text-[25px] ${
-                          idx === 0 ? "block" : "mt-0.5 block"
-                        } ${
-                          active ? "text-[#065f46]" : "text-[#0f172a]"
-                        }`}
-                        style={{ fontVariantNumeric: "tabular-nums" }}
-                      >
-                        {displayVal}
-                      </strong>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1.75fr)_minmax(260px,1fr)]">
-                <div className="min-w-0">
-                  <div className="hidden grid-cols-[1.2fr_1fr_0.8fr] gap-2 bg-[#f8fafc] px-3 py-2.5 text-[13px] font-semibold text-[#526478] sm:grid">
-                    <span>Candidate</span>
-                    <span>Role</span>
-                    <span>Status</span>
-                  </div>
-                  <div ref={listRef} className="max-h-[340px] overflow-auto">
-                    {visibleRecords.length === 0 ? (
-                      <p className="px-3 py-6 text-[#475569]">
-                        No referrals in this view. Try another role or stage.
-                      </p>
-                    ) : (
-                      visibleRecords.map((rec, idx) => {
-                        const isSelected = resolvedRecord?.name === rec.name;
-                        return (
-                          <button
-                            key={rec.name}
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() => {
-                              setChosenName(rec.name);
-                              if (
-                                typeof window !== "undefined" &&
-                                window.matchMedia("(max-width: 970px)").matches
-                              ) {
-                                detailRef.current?.scrollIntoView({ block: "nearest" });
-                              }
-                            }}
-                            className={`grid w-full grid-cols-[1fr_auto] items-center gap-1.5 border-b border-[#dce8e3] px-3 py-3 text-left transition-colors sm:grid-cols-[1.2fr_1fr_0.8fr] ${
-                              isSelected
-                                ? "bg-[#f3fbf7] text-[#046748] shadow-[inset_3px_0_#059669]"
-                                : "hover:bg-[#f3fbf7] hover:text-[#046748]"
-                            }`}
-                          >
-                            <span className="flex items-center gap-2.5 text-[14px] font-semibold text-[#0f172a]">
-                              <span
-                                className={`inline-grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full text-[11px] font-bold ${AVATAR_TINTS[idx % 3]}`}
-                              >
-                                {getInitials(rec.name)}
-                              </span>
-                              <span className="truncate">{rec.name}</span>
-                            </span>
-                            <span className="pl-10 text-[12px] text-[#475569] sm:pl-0 sm:text-[13px]">
-                              {SCOUT_JOBS[rec.jobIndex].title}
-                            </span>
-                            <span className="col-start-2 row-span-2 row-start-1 max-w-[96px] text-right text-[12px] font-medium text-[#0f172a] sm:col-auto sm:row-auto sm:max-w-none sm:text-left sm:text-[13px]">
-                              {STATES[rec.status]}
-                            </span>
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-
-                <aside
-                  ref={detailRef}
-                  aria-live="polite"
-                  className="self-start rounded-[12px] border border-[#e2e8f0] bg-[#f8fafc] p-4 sm:p-5"
-                >
-                  {!resolvedRecord || !resolvedJob ? (
-                    <>
-                      <b className="font-semibold text-[#0f172a]">
-                        No referrals selected
-                      </b>
-                      <p className="mt-1 text-[14px] text-[#475569]">
-                        Choose All referrals to see the full list for this role.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <small className="text-[13px] font-semibold text-[#047857]">
-                        {STATES[resolvedRecord.status]} · {resolvedJob.company}
-                      </small>
-                      <h3
-                        className="mt-1.5 text-[22px] font-extrabold tracking-[-0.02em] text-[#0f172a]"
-                        style={{ fontFamily: "var(--font-display)" }}
-                      >
-                        {resolvedRecord.name}
-                      </h3>
-                      <p className="mt-1 text-[14px] text-[#475569]">
-                        {resolvedJob.title}
-                      </p>
-                      <ol className={styles.timeline}>
-                        {timelineItems.map((label) => (
-                          <li key={label} className={styles.timelineItem}>
-                            {label}
-                          </li>
-                        ))}
-                      </ol>
-                      <b
-                        className="font-semibold text-[#0f172a]"
-                        style={{ fontVariantNumeric: "tabular-nums" }}
-                      >
-                        {resolvedRecord.status === 6
-                          ? "Referral closed"
-                          : `${
-                              resolvedRecord.status === 5
-                                ? "Paid out"
-                                : resolvedRecord.status === 4
-                                  ? "Pending payout"
-                                  : "Potential reward"
-                            } · ${formatInr(resolvedJob.reward)}`}
-                      </b>
-                      <p className="mt-1.5 text-[14px] leading-relaxed text-[#475569]">
-                        {STATUS_NOTES[resolvedRecord.status]}
-                      </p>
-                      {resolvedRecord.status < 3 && (
-                        <p className="mt-3 text-[12px] text-[#475569]">
-                          Sample terms require 90 days of employment and company
-                          confirmation.
-                        </p>
-                      )}
-                      {resolvedRecord.status === 0 && resolvedContactIdx >= 0 && (
-                        <a
-                          href="#referrals"
-                          onClick={() => {
-                            setJobIndex(resolvedRecord.jobIndex);
-                            setPersonIndex(resolvedContactIdx as 0 | 1);
-                            setMode("respond");
-                          }}
-                          className="mt-3 inline-block text-[14px] font-semibold text-[#047857] underline underline-offset-4"
-                        >
-                          View as candidate
-                        </a>
-                      )}
-                    </>
-                  )}
-                </aside>
-              </div>
-            </div>
-          </div>
+          <ScoutDashboardPreview
+            jobs={SCOUT_JOBS}
+            records={records}
+            states={STATES}
+            timelineLabels={TIMELINE_LABELS}
+            statusNotes={STATUS_NOTES}
+            roleFilter={roleFilter}
+            onRoleFilterChange={setRoleFilter}
+            chosenName={chosenName}
+            onChooseName={setChosenName}
+            onViewAsCandidate={(record, contactIdx) => {
+              setJobIndex(record.jobIndex);
+              setPersonIndex(contactIdx);
+              setMode("respond");
+            }}
+            onReset={resetDemo}
+          />
         </div>
       </section>
     </>
