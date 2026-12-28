@@ -73,11 +73,13 @@ export function LandingHeader() {
 
   return (
     <header className="qe-public sticky top-0 z-40 border-b border-[var(--qe-border-subtle)] bg-[var(--qe-bg-canvas)]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-[76px] max-w-[1200px] items-center justify-between px-5 sm:px-8 xl:px-0">
-        <QuestEdgeLogo href="/" size="md" priority />
+      <div className="mx-auto flex h-[76px] max-w-[1200px] items-center justify-between px-5 sm:px-8 lg:grid lg:grid-cols-[1fr_auto_1fr] xl:px-0">
+        <div className="shrink-0 lg:justify-self-start">
+          <QuestEdgeLogo href="/" size="md" priority />
+        </div>
 
         {/* Desktop Audience Switcher */}
-        <nav className="hidden items-center gap-7 lg:flex xl:gap-9" aria-label="Main Navigation">
+        <nav className="hidden items-center gap-7 lg:flex lg:justify-self-center xl:gap-9" aria-label="Main Navigation">
           {NAV_LINKS.map((link) => {
             const active = isLinkActive(pathname, link.href);
             return (
@@ -85,10 +87,10 @@ export function LandingHeader() {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? "page" : undefined}
-                className={`shrink-0 whitespace-nowrap text-[15px] leading-5 transition-colors ${
+                className={`shrink-0 whitespace-nowrap text-[15px] font-medium leading-5 transition-colors ${
                   active
-                    ? "font-semibold text-[var(--qe-brand-primary)]"
-                    : "font-medium text-[var(--qe-text-secondary)] hover:text-[var(--qe-text-primary)]"
+                    ? "text-[var(--qe-brand-primary)]"
+                    : "text-[var(--qe-text-secondary)] hover:text-[var(--qe-text-primary)]"
                 }`}
               >
                 {link.label}
@@ -98,7 +100,7 @@ export function LandingHeader() {
         </nav>
 
         {/* Desktop Actions */}
-        <div className="hidden items-center gap-5 lg:flex xl:gap-6">
+        <div className="hidden items-center gap-5 lg:flex lg:justify-self-end xl:gap-6">
           <a
             href={signInHref}
             className="shrink-0 whitespace-nowrap text-[15px] font-medium leading-5 text-[var(--qe-text-primary)] transition-colors hover:text-[var(--qe-brand-primary)]"
@@ -107,7 +109,7 @@ export function LandingHeader() {
           </a>
           <a
             href={ctaHref}
-            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] bg-[var(--qe-brand-primary)] px-5 py-2.5 text-[15px] font-semibold leading-5 text-[var(--qe-text-inverse)] transition-colors hover:bg-[var(--qe-brand-primary-hover)]"
+            className="inline-flex min-w-[160px] shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] bg-[var(--qe-brand-primary)] px-5 py-2.5 text-[15px] font-semibold leading-5 text-[var(--qe-text-inverse)] transition-colors hover:bg-[var(--qe-brand-primary-hover)]"
           >
             {ctaLabel}
           </a>
@@ -117,7 +119,7 @@ export function LandingHeader() {
         <div className="flex items-center gap-2.5 lg:hidden">
           <a
             href={ctaHref}
-            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] bg-[var(--qe-brand-primary)] px-3.5 py-2 text-[13px] font-semibold leading-4 text-[var(--qe-text-inverse)]"
+            className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] bg-[var(--qe-brand-primary)] px-3.5 py-2 text-[13px] font-semibold leading-4 text-[var(--qe-text-inverse)] sm:min-w-[136px]"
           >
             {ctaLabel}
           </a>
