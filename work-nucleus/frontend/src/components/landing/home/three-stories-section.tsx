@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import styles from "@/components/landing/landing-story.module.css";
 
 interface StoryScene {
@@ -454,11 +454,10 @@ export function ThreeStoriesSection() {
   const selectorRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const [current, setCurrent] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [isCompleted, setIsCompleted] = useState(false);
 
   const currentRef = useRef(0);
   const playingRef = useRef(false);
+  const hoverCopyRef = useRef(false);
   const elapsedRef = useRef(0);
   const stampRef = useRef(0);
   const frameRef = useRef<number | null>(null);
@@ -590,39 +589,33 @@ export function ThreeStoriesSection() {
   const tick = useCallback(
     (now: number) => {
       if (!playingRef.current) return;
-      elapsedRef.current += Math.min(100, now - stampRef.current);
+      const dt = Math.min(100, now - stampRef.current);
       stampRef.current = now;
+      // Hold once copy and cards are visible if the visitor is hovering the text
+      if (hoverCopyRef.current && elapsedRef.current >= 2200) {
+        frameRef.current = requestAnimationFrame(tick);
+        return;
+      }
+      elapsedRef.current += dt;
       if (elapsedRef.current >= DURATION_MS) {
-        if (currentRef.current < TOTAL_SCENES - 1) {
-          const nextScene = currentRef.current + 1;
-          currentRef.current = nextScene;
-          elapsedRef.current = 0;
-          setCurrent(nextScene);
-          setIsCompleted(false);
-          frameRef.current = requestAnimationFrame(tick);
-          return;
-        }
-        elapsedRef.current = DURATION_MS;
-        playingRef.current = false;
-        setPlaying(false);
-        setIsCompleted(true);
-        paintProgress();
-        stopLoop();
+        const nextScene = (currentRef.current + 1) % TOTAL_SCENES;
+        currentRef.current = nextScene;
+        elapsedRef.current = 0;
+        setCurrent(nextScene);
+        frameRef.current = requestAnimationFrame(tick);
         return;
       }
       paintProgress();
       frameRef.current = requestAnimationFrame(tick);
     },
-    [paintProgress, stopLoop],
+    [paintProgress],
   );
 
   const setRunning = useCallback(
     (shouldPlay: boolean) => {
       stopLoop();
       playingRef.current = shouldPlay;
-      setPlaying(shouldPlay);
       if (shouldPlay) {
-        setIsCompleted(false);
         stampRef.current = performance.now();
         frameRef.current = requestAnimationFrame(tick);
       }
@@ -635,7 +628,6 @@ export function ThreeStoriesSection() {
       const normalized = (target + TOTAL_SCENES) % TOTAL_SCENES;
       currentRef.current = normalized;
       elapsedRef.current = shouldPlay ? 0 : 4600;
-      setIsCompleted(false);
       setCurrent(normalized);
       setRunning(shouldPlay);
     },
@@ -691,14 +683,6 @@ export function ThreeStoriesSection() {
     };
   }, [goToScene, paintProgress, setRunning, stopLoop]);
 
-  const handleToggle = () => {
-    if (elapsedRef.current >= DURATION_MS) {
-      goToScene(0, true);
-    } else {
-      setRunning(!playingRef.current);
-    }
-  };
-
   return (
     <section
       ref={sectionRef}
@@ -708,42 +692,18 @@ export function ThreeStoriesSection() {
       <div className={styles.sceneBody}>
         <div className={styles.sceneHeader}>
           <h1 className={styles.sceneTitle}>One job. Three stories.</h1>
-          <div className={styles.transport}>
-            <button
-              type="button"
-              className={styles.roundBtn}
-              aria-label="Previous scene"
-              onClick={() => goToScene(currentRef.current - 1, playingRef.current)}
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={`${styles.roundBtn} ${styles.toggleBtn}`}
-              aria-label={playing ? "Pause" : isCompleted ? "Replay" : "Play"}
-              onClick={handleToggle}
-            >
-              {playing ? (
-                <Pause className="h-4 w-4" aria-hidden="true" />
-              ) : isCompleted ? (
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Play className="h-4 w-4 translate-x-[1px]" aria-hidden="true" />
-              )}
-            </button>
-            <button
-              type="button"
-              className={styles.roundBtn}
-              aria-label="Next scene"
-              onClick={() => goToScene(currentRef.current + 1, playingRef.current)}
-            >
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
         </div>
 
         <div className={styles.stage}>
-          <div className={styles.copy}>
+          <div
+            className={styles.copy}
+            onMouseEnter={() => {
+              hoverCopyRef.current = true;
+            }}
+            onMouseLeave={() => {
+              hoverCopyRef.current = false;
+            }}
+          >
             <div className={styles.who}>{activeStory.whoLabel}</div>
             <div ref={wordsRef} className={styles.words}>
               <h2 className={styles.headline}>{activeScene.headline}</h2>
@@ -863,7 +823,7 @@ export function ThreeStoriesSection() {
               type="button"
               aria-current={storyIndex === idx ? "true" : undefined}
               className={styles.selectorBtn}
-              onClick={() => goToScene(idx * 3, playingRef.current)}
+              onClick={() => goToScene(idx * 3, !reduceMotionRef.current)}
             >
               <svg
                 aria-hidden="true"
