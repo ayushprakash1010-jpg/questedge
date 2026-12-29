@@ -46,6 +46,7 @@ export function matchesWhere(row: any, where: Row = {}): boolean {
       return String(value ?? '').toLowerCase() === String(condition.equals).toLowerCase();
     }
     if ('in' in condition) return condition.in.includes(value);
+    if ('notIn' in condition) return !condition.notIn.includes(value);
     if ('not' in condition) return value !== condition.not;
     if ('gte' in condition) return value !== null && value >= condition.gte;
     if ('gt' in condition) return value !== null && value > condition.gt;
@@ -64,7 +65,7 @@ export function prismaTable(rows: Row[]) {
     findUnique: findOne,
     count: jest.fn(async (args?: Row) => find(args).length),
     groupBy: jest.fn(async () => []),
-    create: jest.fn(async ({ data }: Row) => data),
+    create: jest.fn(async ({ data, select }: Row) => (select ? project(data, { select }) : data)),
     update: jest.fn(async ({ where, data, select, include }: Row) =>
       project(
         { ...rows.find((row) => matchesWhere(row, where)), ...data },
