@@ -199,7 +199,7 @@ export class OfferRenderService {
         data: {
           generatedDocUrl: key,
           // Offers from before the name was saved keep the one now on their letter
-          employerDisplayName: employerName,
+          ...(offer.employerDisplayName ? {} : { employerDisplayName: employerName }),
           ...(customBody !== undefined
             ? { customBody: effectiveCustomBody || null }
             : {}),

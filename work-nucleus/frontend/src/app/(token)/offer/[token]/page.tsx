@@ -22,8 +22,7 @@ interface OfferView {
   acceptedAt: string | null;
   declinedAt: string | null;
   customBody?: string | null;
-  organization: { id: string; name: string };
-  template: { id: string; name: string; brandingJson: Record<string, unknown> | null };
+  organization: { name: string };
   compensation: {
     fixedAnnual: string;
     variableAnnual: string;
@@ -33,7 +32,7 @@ interface OfferView {
   } | null;
   application: {
     candidate: { name: string; email: string };
-    hiringPlan: { title: string; designation: string; department: string };
+    hiringPlan: { designation: string; department: string };
   };
   signatureRequest: { status: string; sentAt: string | null; signedAt: string | null } | null;
 }

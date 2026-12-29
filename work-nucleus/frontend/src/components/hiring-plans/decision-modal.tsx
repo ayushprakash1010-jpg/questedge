@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { EligibleApplicationOption } from "@/components/offers/create-offer-dialog";
+import { LegalEmployerField, type OfferEmployerInfo } from "@/components/offers/legal-employer-field";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
 import { useProfile } from "@/hooks/use-profile";
@@ -55,6 +57,8 @@ export function DecisionModal({
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [creatingOffer, setCreatingOffer] = useState(false);
   const [createdOfferId, setCreatedOfferId] = useState<string | null>(null);
+  const [employer, setEmployer] = useState<OfferEmployerInfo | null>(null);
+  const [legalEmployer, setLegalEmployer] = useState("");
 
   useEffect(() => {
     fetch("/api/v2/offer-templates?activeOnly=true")
@@ -67,6 +71,22 @@ export function DecisionModal({
       })
       .catch(() => {});
   }, []);
+
+  // The application is only listed as eligible for an offer once the decision is saved
+  useEffect(() => {
+    if (!decisionMade || decision !== "SELECTED") return;
+    let cancelled = false;
+    fetch("/api/v2/offers/eligible-applications")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: EligibleApplicationOption[]) => {
+        if (cancelled || !Array.isArray(list)) return;
+        setEmployer(list.find((a) => a.id === applicationId)?.employer ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [applicationId, decision, decisionMade]);
 
   const handleSubmit = async () => {
     if (!decision) return;
@@ -167,6 +187,7 @@ export function DecisionModal({
           applicationId,
           templateId: selectedTemplateId,
           compensation: { fixedAnnual, currency: "INR" },
+          employerDisplayName: legalEmployer.trim() || undefined,
         }),
       });
       if (!res.ok) {
@@ -460,6 +481,11 @@ export function DecisionModal({
                           </option>
                         ))}
                       </Select>
+                      <LegalEmployerField
+                        employer={employer}
+                        value={legalEmployer}
+                        onChange={setLegalEmployer}
+                      />
                       <Button
                         type="button"
                         size="sm"

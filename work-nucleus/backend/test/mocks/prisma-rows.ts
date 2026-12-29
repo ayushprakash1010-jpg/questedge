@@ -4,7 +4,11 @@
  */
 type Row = Record<string, any>;
 
-const isRelation = (value: unknown) =>
+/** JSON columns these tests use. Prisma returns them whole, like any other column. */
+const JSON_COLUMNS = ['approvalChain', 'negotiationLog', 'breakup', 'brandingJson', 'items', 'submissions'];
+
+const isRelation = (key: string, value: unknown) =>
+  !JSON_COLUMNS.includes(key) &&
   value !== null &&
   typeof value === 'object' &&
   !(value instanceof Date) &&
@@ -16,10 +20,10 @@ export function project(row: any, args: { select?: Row; include?: Row } = {}): a
 
   const picked: Row = args.select
     ? {}
-    : Object.fromEntries(Object.entries(row).filter(([, value]) => !isRelation(value)));
+    : Object.fromEntries(Object.entries(row).filter(([key, value]) => !isRelation(key, value)));
   for (const [key, spec] of Object.entries(args.select ?? args.include ?? {})) {
     if (spec && key in row) {
-      picked[key] = isRelation(row[key])
+      picked[key] = isRelation(key, row[key])
         ? project(row[key], spec === true ? {} : (spec as Row))
         : row[key];
     }
@@ -49,7 +53,7 @@ export function matchesWhere(row: any, where: Row = {}): boolean {
   });
 }
 
-/** Read methods for one model, backed by full rows. */
+/** One model, backed by full rows. Writes return the new row but do not change `rows`. */
 export function prismaTable(rows: Row[]) {
   const find = (args: Row = {}) =>
     rows.filter((row) => matchesWhere(row, args.where)).map((row) => project(row, args));
@@ -61,7 +65,12 @@ export function prismaTable(rows: Row[]) {
     count: jest.fn(async (args?: Row) => find(args).length),
     groupBy: jest.fn(async () => []),
     create: jest.fn(async ({ data }: Row) => data),
-    update: jest.fn(async ({ data }: Row) => data),
+    update: jest.fn(async ({ where, data, select, include }: Row) =>
+      project(
+        { ...rows.find((row) => matchesWhere(row, where)), ...data },
+        { select, include },
+      ),
+    ),
     updateMany: jest.fn(async () => ({ count: 0 })),
   };
 }

@@ -204,14 +204,18 @@ function expectOnly(name: string, surfaces: Record<string, unknown>) {
   }
 }
 
-async function createOffer(mandate: any) {
+async function createOffer(mandate: any, employerDisplayName?: string) {
   const prisma: any = {
     candidateApplication: prismaTable([applicationTo(mandate)]),
     offerTemplate: prismaTable([{ id: 'tpl-1', orgId: 'org-1', isActive: true }]),
     offer: prismaTable([]),
   };
   const service = new OffersService(prisma, {} as any, { buildChain: async () => [] } as any);
-  return service.create('org-1', 'user-1', { applicationId: 'app-1', templateId: 'tpl-1' } as any);
+  return service.create('org-1', 'user-1', {
+    applicationId: 'app-1',
+    templateId: 'tpl-1',
+    employerDisplayName,
+  });
 }
 
 async function createBgv(applications: any[], offer?: any) {
@@ -294,9 +298,101 @@ describe('when the client or job is edited after the offer', () => {
   });
 });
 
-it('saves the name on an older offer when its letter is generated again', async () => {
-  const { saved } = await renderLetter(hireRecords(visibleMandate, null).offer);
-  expect(saved.employerDisplayName).toBe('Morag Finserve');
+it('saves the name on an older offer when its letter is generated again, but never replaces one', async () => {
+  const older = await renderLetter(hireRecords(visibleMandate, null).offer);
+  expect(older.saved.employerDisplayName).toBe('Morag Finserve');
+
+  const named = await renderLetter(hireRecords(visibleMandate, 'Morag Finserve').offer);
+  expect(named.saved).toHaveProperty('generatedDocUrl');
+  expect(named.saved).not.toHaveProperty('employerDisplayName');
+});
+
+describe('when HR enters the legal employer for a confidential job', () => {
+  const LEGAL_NAME = 'Bright Lending Pvt Ltd';
+
+  it('saves the entered name, and the masked name if it is left blank', async () => {
+    expect(await createOffer(hiddenMandate, `  ${LEGAL_NAME} `)).toMatchObject({
+      employerDisplayName: LEGAL_NAME,
+    });
+    for (const blank of [undefined, '', '   ']) {
+      expect(await createOffer(hiddenMandate, blank)).toMatchObject({
+        employerDisplayName: 'Confidential Lender',
+      });
+    }
+  });
+
+  it('shows it to the candidate everywhere, and later records inherit it', async () => {
+    const records = hireRecords(hiddenMandate, LEGAL_NAME);
+
+    expectOnly(LEGAL_NAME, await candidateSees(records));
+    for (const record of [await createBgv([], records.offer), await createJoining(records.offer)]) {
+      expect(record).toMatchObject({ employerDisplayName: LEGAL_NAME });
+    }
+  });
+
+  it('keeps the job masked for its scout and for other candidates', async () => {
+    const { application, offer, joining, bgv } = hireRecords(hiddenMandate, LEGAL_NAME);
+    const hired = {
+      ...application,
+      referralId: 'ref-1',
+      candidate: { ...candidateRow, bgvProfiles: [bgv] },
+      offer: { ...offer, joining, bgvProfile: bgv },
+    };
+    const other = applicationTo(hiddenMandate, {
+      id: 'app-2',
+      candidateProfileId: 'profile-2',
+      candidate: { ...candidateRow, id: 'cand-2', name: 'Ravi Shah', email: 'ravi@example.com' },
+    });
+    const referral = {
+      id: 'ref-1',
+      recruiterId: 'scout-1',
+      status: 'SELECTED',
+      candidateProfile: { name: 'Asha Rao' },
+      createdAt: at,
+      updatedAt: at,
+      mandate: { id: 'job-1', ...hiddenMandate },
+    };
+    const service = new NotificationsService(
+      {
+        candidateApplication: prismaTable([hired, other]),
+        referral: prismaTable([referral]),
+      } as any,
+      {} as any,
+    );
+
+    for (const reader of [
+      { id: 'scout-1', userType: 'RECRUITER' },
+      { id: 'profile-2', userType: 'CANDIDATE' },
+    ]) {
+      const text = JSON.stringify(await service.findAll(reader, { limit: 100 }));
+      expect(text).toContain('Confidential Lender');
+      expect(text).not.toContain(LEGAL_NAME);
+      expect(text).not.toMatch(SECRET);
+    }
+  });
+
+  it('rejects a name that contains an internal client code', async () => {
+    await expect(createOffer(hiddenMandate, 'CLT-0005 SMFG')).rejects.toThrow(
+      'Legal employer on this letter contains the internal code "CLT-0005".',
+    );
+  });
+});
+
+it.each([
+  ['a hidden client', hiddenMandate, { defaultName: 'Confidential Lender', isConfidential: true, hiddenClientName: 'QZCLIENT Finance' }],
+  ['a visible client', visibleMandate, { defaultName: 'Morag Finserve', isConfidential: false, hiddenClientName: null }],
+  ['a direct employer', directMandate, { defaultName: 'Neon Tech', isConfidential: false, hiddenClientName: null }],
+])('tells HR what a new letter will say for %s', async (_label, mandate, employer) => {
+  const service = new OffersService(
+    { candidateApplication: prismaTable([applicationTo(mandate)]) } as any,
+    {} as any,
+    {} as any,
+  );
+
+  const [application] = await service.listEligibleApplications('org-1');
+
+  expect(application.employer).toEqual(employer);
+  expect(application).not.toHaveProperty('mandate');
 });
 
 it('tells HR which name is on the letter without changing the account name', async () => {
