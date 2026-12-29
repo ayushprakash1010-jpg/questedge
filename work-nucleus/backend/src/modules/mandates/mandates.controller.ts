@@ -167,7 +167,7 @@ export class MandatesController {
     summary: 'Company: List own mandates with filters and pagination',
   })
   async findByOrg(@CurrentUser() user: any, @Query() filter: FilterMandateDto) {
-    return this.mandatesService.findByOrg(user.orgId, filter);
+    return this.mandatesService.findByOrg(user.orgId, filter, user.role);
   }
 
   // ── Recruiter: Discovery ─────────────────────────────────────
@@ -222,7 +222,7 @@ export class MandatesController {
         user.userType === UserType.RECRUITER ? user.id : undefined;
       return this.mandatesService.findForMarketplace(id, recruiterId);
     }
-    return this.mandatesService.findOne(user.orgId, id);
+    return this.mandatesService.findOne(user.orgId, id, user.role);
   }
 
   // ── Company: Update mandate ──────────────────────────────────

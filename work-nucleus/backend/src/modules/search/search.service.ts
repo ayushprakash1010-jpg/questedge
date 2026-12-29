@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  canViewClientDetails,
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  MandateEmployerLike,
+  sanitizeMandateEmployer,
+} from '../../common/organization-profile';
 
 export interface SearchUserContext {
   id?: string;
@@ -10,6 +17,33 @@ export interface SearchUserContext {
 
 const OFFER_ROLES = new Set(['ADMIN', 'HR', 'HIRING_MANAGER']);
 const BGV_ROLES = new Set(['ADMIN', 'HR']);
+
+/**
+ * Matches the employer name candidates and scouts are shown on a mandate. A hidden role only
+ * matches its public label: matching the client or the posting account would give it away.
+ */
+function shownEmployerMatches(query: string): Prisma.MandateWhereInput[] {
+  const name = { contains: query, mode: 'insensitive' as const };
+  const shownAsIs = { hideClientIdentity: false, displayCompanyName: null };
+  return [
+    { displayCompanyName: name },
+    { ...shownAsIs, clientCompany: { name } },
+    { ...shownAsIs, clientCompanyId: null, organization: { name } },
+  ];
+}
+
+/** Search results carry only the employer's public name, never the fields used to work it out. */
+function withPublicEmployerName<T extends MandateEmployerLike>(mandate: T) {
+  const safe = sanitizeMandateEmployer(mandate);
+  return {
+    ...safe,
+    organization: safe.organization ? { name: safe.organization.name } : null,
+  };
+}
+
+function withNestedEmployerName<T extends { mandate?: MandateEmployerLike | null }>(row: T) {
+  return { ...row, mandate: row.mandate ? withPublicEmployerName(row.mandate) : null };
+}
 
 @Injectable()
 export class SearchService {
@@ -78,6 +112,7 @@ export class SearchService {
     const role = user.role || '';
     const canViewOffers = OFFER_ROLES.has(role);
     const canViewBgv = BGV_ROLES.has(role);
+    const canSearchCodes = canViewClientDetails(role);
 
     const [candidates, mandates, hiringPlans, assessments, offers, bgvProfiles] =
       await Promise.all([
@@ -108,6 +143,23 @@ export class SearchService {
               { department: { contains: query, mode: 'insensitive' } },
               { location: { contains: query, mode: 'insensitive' } },
               { hiringManagerName: { contains: query, mode: 'insensitive' } },
+              { clientCompany: { name: { contains: query, mode: 'insensitive' } } },
+              { partnerAgency: { name: { contains: query, mode: 'insensitive' } } },
+              ...(canSearchCodes
+                ? [
+                    { internalRefCode: { contains: query, mode: 'insensitive' as const } },
+                    {
+                      clientCompany: {
+                        internalCode: { contains: query, mode: 'insensitive' as const },
+                      },
+                    },
+                    {
+                      partnerAgency: {
+                        internalCode: { contains: query, mode: 'insensitive' as const },
+                      },
+                    },
+                  ]
+                : []),
             ],
           },
           select: {
@@ -250,7 +302,7 @@ export class SearchService {
                 { title: { contains: query, mode: 'insensitive' } },
                 { department: { contains: query, mode: 'insensitive' } },
                 { location: { contains: query, mode: 'insensitive' } },
-                { organization: { name: { contains: query, mode: 'insensitive' } } },
+                ...shownEmployerMatches(query),
               ],
             },
           ],
@@ -261,7 +313,7 @@ export class SearchService {
           department: true,
           location: true,
           status: true,
-          organization: { select: { name: true } },
+          ...MANDATE_PUBLIC_EMPLOYER_SELECT,
         },
         orderBy: { publishedAt: 'desc' },
         take: 5,
@@ -288,7 +340,7 @@ export class SearchService {
             select: {
               id: true,
               title: true,
-              organization: { select: { name: true } },
+              ...MANDATE_PUBLIC_EMPLOYER_SELECT,
             },
           },
           candidateProfile: { select: { name: true, email: true } },
@@ -300,8 +352,8 @@ export class SearchService {
 
     return {
       ...this.emptyResult('recruiter'),
-      mandates,
-      referrals,
+      mandates: mandates.map(withPublicEmployerName),
+      referrals: referrals.map(withNestedEmployerName),
     };
   }
 
@@ -331,7 +383,7 @@ export class SearchService {
                 { title: { contains: query, mode: 'insensitive' } },
                 { department: { contains: query, mode: 'insensitive' } },
                 { location: { contains: query, mode: 'insensitive' } },
-                { organization: { name: { contains: query, mode: 'insensitive' } } },
+                ...shownEmployerMatches(query),
               ],
             },
           ],
@@ -342,7 +394,7 @@ export class SearchService {
           department: true,
           location: true,
           workModel: true,
-          organization: { select: { name: true } },
+          ...MANDATE_PUBLIC_EMPLOYER_SELECT,
         },
         orderBy: { publishedAt: 'desc' },
         take: 5,
@@ -352,11 +404,7 @@ export class SearchService {
           candidateProfileId,
           OR: [
             { mandate: { title: { contains: query, mode: 'insensitive' } } },
-            {
-              mandate: {
-                organization: { name: { contains: query, mode: 'insensitive' } },
-              },
-            },
+            { mandate: { OR: shownEmployerMatches(query) } },
             { hiringPlan: { title: { contains: query, mode: 'insensitive' } } },
           ],
         },
@@ -367,7 +415,7 @@ export class SearchService {
             select: {
               id: true,
               title: true,
-              organization: { select: { name: true } },
+              ...MANDATE_PUBLIC_EMPLOYER_SELECT,
             },
           },
           hiringPlan: { select: { title: true } },
@@ -380,11 +428,7 @@ export class SearchService {
           candidateProfileId,
           OR: [
             { mandate: { title: { contains: query, mode: 'insensitive' } } },
-            {
-              mandate: {
-                organization: { name: { contains: query, mode: 'insensitive' } },
-              },
-            },
+            { mandate: { OR: shownEmployerMatches(query) } },
             { recruiter: { name: { contains: query, mode: 'insensitive' } } },
           ],
         },
@@ -395,7 +439,7 @@ export class SearchService {
             select: {
               id: true,
               title: true,
-              organization: { select: { name: true } },
+              ...MANDATE_PUBLIC_EMPLOYER_SELECT,
             },
           },
           recruiter: { select: { name: true } },
@@ -407,9 +451,9 @@ export class SearchService {
 
     return {
       ...this.emptyResult('candidate'),
-      jobs,
-      applications,
-      referrals,
+      jobs: jobs.map(withPublicEmployerName),
+      applications: applications.map(withNestedEmployerName),
+      referrals: referrals.map(withNestedEmployerName),
     };
   }
 }

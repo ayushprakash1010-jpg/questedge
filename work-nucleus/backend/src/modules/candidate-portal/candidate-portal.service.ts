@@ -1961,6 +1961,7 @@ export class CandidatePortalService {
                 organization: { select: { id: true, name: true } },
               },
             },
+            mandate: { select: { orgId: true, ...MANDATE_PUBLIC_EMPLOYER_SELECT } },
           },
         },
         referrals: {
@@ -2015,6 +2016,15 @@ export class CandidatePortalService {
       throw new NotFoundException('Candidate profile not found');
     }
 
+    if (Array.isArray(profile.applications)) {
+      // The mandate is only loaded to work out the employer the candidate is allowed to see.
+      profile.applications = profile.applications.map(({ mandate, ...app }: any) => {
+        const employer = resolvePublicEmployer(mandate);
+        if (!employer || !app.hiringPlan) return app;
+        const organization = { id: employer.id, name: employer.name };
+        return { ...app, hiringPlan: { ...app.hiringPlan, organization } };
+      });
+    }
     if (Array.isArray(profile.referrals)) {
       profile.referrals = profile.referrals.map((r: any) =>
         sanitizeNestedMandateEmployer(r),

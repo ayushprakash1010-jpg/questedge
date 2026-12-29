@@ -410,12 +410,25 @@ function SkillTagInput({
 
 // ── Review summary row ────────────────────────────────────────────
 
-function ReviewRow({ label, value }: { label: string; value?: string | number | null }) {
+const HIDDEN_FROM_PUBLIC = "(hidden from candidates & scouts)";
+
+function ReviewRow({
+  label,
+  value,
+  note,
+}: {
+  label: string;
+  value?: string | number | null;
+  note?: string;
+}) {
   if (!value) return null;
   return (
     <div className="flex gap-4 py-2.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
       <span className="text-sm text-slate-500 dark:text-slate-400 w-44 shrink-0">{label}</span>
-      <span className="text-sm font-medium text-slate-800 dark:text-slate-200 whitespace-pre-wrap">{value}</span>
+      <span className="text-sm font-medium text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
+        {value}
+        {note && <span className="font-normal text-slate-500 dark:text-slate-400"> {note}</span>}
+      </span>
     </div>
   );
 }
@@ -618,6 +631,7 @@ function CreateMandateContent() {
     status: employerStatus,
     reload: reloadEmployers,
     addRecords: addEmployerRecords,
+    saveRecord: saveEmployerRecord,
   } = useClientCompanies(
     showEmployerSection || Boolean(form.clientCompanyId || form.partnerAgencyId),
   );
@@ -2272,7 +2286,7 @@ function CreateMandateContent() {
                     records={employerRecords}
                     status={employerStatus}
                     onReload={reloadEmployers}
-                    onRecordCreated={(record) => addEmployerRecords([record])}
+                    onRecordSaved={saveEmployerRecord}
                   />
                 </AccordionSection>
               </div>
@@ -2633,8 +2647,13 @@ function CreateMandateContent() {
                     value={[form.hiringManagerName, form.hiringManagerTitle, form.hiringManagerPhone]
                       .filter(Boolean)
                       .join(" · ")}
+                    note={form.hideClientIdentity ? HIDDEN_FROM_PUBLIC : undefined}
                   />
-                  <ReviewRow label="Team Overview" value={form.teamDescription} />
+                  <ReviewRow
+                    label="Team Overview"
+                    value={form.teamDescription}
+                    note={form.hideClientIdentity ? HIDDEN_FROM_PUBLIC : undefined}
+                  />
                   <ReviewRow
                     label="Company Shown Publicly"
                     value={

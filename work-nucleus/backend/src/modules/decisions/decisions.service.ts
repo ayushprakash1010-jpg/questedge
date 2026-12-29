@@ -18,6 +18,10 @@ import { AuditService } from '../audit/audit.service';
 import { RewardsService } from '../rewards/rewards.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { generateWithFailover } from '../../common/ai/llm-transport.util';
+import {
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  publicApplicationEmployerName,
+} from '../../common/organization-profile';
 
 @Injectable()
 export class DecisionsService {
@@ -71,7 +75,7 @@ export class DecisionsService {
             title: true,
             department: true,
             orgId: true,
-            organization: { select: { name: true } },
+            ...MANDATE_PUBLIC_EMPLOYER_SELECT,
           },
         },
         decision: true,
@@ -177,10 +181,7 @@ export class DecisionsService {
     application: any,
     dto: MakeDecisionDto,
   ) {
-    const companyName =
-      application.mandate?.organization?.name ||
-      application.hiringPlan?.organization?.name ||
-      'our company';
+    const companyName = publicApplicationEmployerName(application, 'our company');
     const departmentName =
       application.mandate?.department ||
       application.hiringPlan?.department ||
@@ -362,7 +363,7 @@ export class DecisionsService {
               select: {
                 orgId: true,
                 title: true,
-                organization: { select: { name: true } },
+                ...MANDATE_PUBLIC_EMPLOYER_SELECT,
               },
             },
           },
@@ -400,10 +401,7 @@ export class DecisionsService {
         app?.hiringPlan?.designation ||
         app?.hiringPlan?.title ||
         'the position';
-      const orgName =
-        app?.mandate?.organization?.name ||
-        app?.hiringPlan?.organization?.name ||
-        'the hiring team';
+      const orgName = publicApplicationEmployerName(app, 'the hiring team');
       const draft = (decision.communicationDraft as any) || {};
       const title =
         draft.subject ||

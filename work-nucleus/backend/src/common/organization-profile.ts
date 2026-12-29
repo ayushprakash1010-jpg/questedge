@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { Role } from '@prisma/client';
 
 /**
  * Public-safe organization projection returned in mandate, candidate,
@@ -56,7 +57,7 @@ export const MANDATE_PUBLIC_EMPLOYER_SELECT = {
 
 /** Internal company-portal projection for Mandate client/agency relations. */
 export const MANDATE_INTERNAL_EMPLOYER_INCLUDE = {
-  organization: { select: { id: true, name: true } },
+  organization: { select: { id: true, name: true, website: true } },
   clientCompany: {
     select: {
       id: true,
@@ -90,6 +91,39 @@ export const MANDATE_INTERNAL_EMPLOYER_INCLUDE = {
   },
 } as const;
 
+/** Company roles that manage clients and agencies, and so may see their codes, contacts and notes. */
+export const CLIENT_DETAIL_ROLES: Role[] = [Role.ADMIN, Role.HR, Role.HIRING_MANAGER];
+
+export function canViewClientDetails(role?: string | null): boolean {
+  return CLIENT_DETAIL_ROLES.includes(role as Role);
+}
+
+const CLIENT_DETAIL_KEYS = [
+  'internalCode',
+  'contactName',
+  'contactEmail',
+  'contactPhone',
+  'internalNotes',
+] as const;
+
+function omitKeys<T extends object>(value: T, keys: readonly string[]): T {
+  return Object.fromEntries(
+    Object.entries(value).filter(([key]) => !keys.includes(key)),
+  ) as T;
+}
+
+/**
+ * Removes ref codes, internal notes and client/agency contacts from a company-portal mandate,
+ * for roles that `canViewClientDetails` turns away. Client and agency names stay.
+ */
+export function stripClientDetails<T extends object>(mandate: T): T {
+  const copy: Record<string, any> = omitKeys(mandate, ['internalRefCode', 'internalNotes']);
+  for (const relation of ['clientCompany', 'partnerAgency']) {
+    if (copy[relation]) copy[relation] = omitKeys(copy[relation], CLIENT_DETAIL_KEYS);
+  }
+  return copy as T;
+}
+
 const INTERNAL_EMPLOYER_MANDATE_KEYS = [
   'clientCompany',
   'partnerAgency',
@@ -113,6 +147,7 @@ const CONFIDENTIAL_MANDATE_KEYS = [
 
 export interface MandateEmployerLike {
   orgId?: string | null;
+  clientCompanyId?: string | null;
   hideClientIdentity?: boolean | null;
   displayCompanyName?: string | null;
   displayCompanyDescription?: string | null;
@@ -123,8 +158,26 @@ export interface MandateEmployerLike {
 }
 
 /**
+ * Whether candidates and scouts must not learn who the employer is.
+ *
+ * Fails closed: a linked client is only shown when `hideClientIdentity` is explicitly `false`,
+ * so a query that forgets to load the flag masks the client instead of naming it.
+ */
+export function isEmployerHidden(mandate: {
+  hideClientIdentity?: boolean | null;
+  clientCompanyId?: string | null;
+  clientCompany?: unknown;
+}): boolean {
+  if (mandate.clientCompany || mandate.clientCompanyId) {
+    return mandate.hideClientIdentity !== false;
+  }
+  return Boolean(mandate.hideClientIdentity);
+}
+
+/**
  * Resolves the single public/candidate/scout/email-safe employer profile for a mandate.
- * - When `hideClientIdentity` is true, masks real client/org identity, website, HQ, and size.
+ * - When the employer is hidden (see `isEmployerHidden`), masks real client/org identity,
+ *   website, HQ, and size.
  * - When `clientCompany` is linked and not hidden, shows the client hiring company.
  * - Otherwise preserves `mandate.organization` identically to non-agency companies.
  */
@@ -141,7 +194,7 @@ export function resolvePublicEmployer(
   const overrideName = mandate.displayCompanyName?.trim() || null;
   const overrideDesc = mandate.displayCompanyDescription?.trim() || null;
 
-  if (mandate.hideClientIdentity) {
+  if (isEmployerHidden(mandate)) {
     return {
       id: mandate.orgId || org?.id || '',
       name: overrideName || 'Confidential Client',
@@ -195,6 +248,28 @@ export function resolvePublicEmployer(
 }
 
 /**
+ * Employer name for messages a candidate or scout reads about an application. Use this rather
+ * than `organization.name`, which is the account that posted the job and may not be the employer.
+ * The mandate must be loaded with `MANDATE_PUBLIC_EMPLOYER_SELECT`.
+ */
+export function publicApplicationEmployerName(
+  application:
+    | {
+        mandate?: unknown;
+        hiringPlan?: { organization?: { name?: string | null } | null } | null;
+      }
+    | null
+    | undefined,
+  fallback: string,
+): string {
+  return (
+    resolvePublicEmployer(application?.mandate as MandateEmployerLike)?.name ||
+    application?.hiringPlan?.organization?.name ||
+    fallback
+  );
+}
+
+/**
  * Replaces `mandate.organization` with `resolvePublicEmployer(mandate)` and strips
  * all raw client/agency/internal employer keys before returning a mandate externally.
  * When the client is hidden, hiring-manager and team details are blanked as well.
@@ -205,7 +280,7 @@ export function sanitizeMandateEmployer<T extends MandateEmployerLike>(
   if (!mandate || typeof mandate !== 'object') return mandate;
   const resolved = resolvePublicEmployer(mandate);
   const copy: Record<string, any> = { ...mandate };
-  if (mandate.hideClientIdentity) {
+  if (isEmployerHidden(mandate)) {
     for (const key of CONFIDENTIAL_MANDATE_KEYS) {
       if (key in copy) copy[key] = null;
     }

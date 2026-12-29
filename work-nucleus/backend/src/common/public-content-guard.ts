@@ -1,4 +1,8 @@
-import { MandateEmployerLike, resolvePublicEmployer } from './organization-profile';
+import {
+  isEmployerHidden,
+  MandateEmployerLike,
+  resolvePublicEmployer,
+} from './organization-profile';
 
 /**
  * Checks the text candidates and scouts can read on a mandate for internal details:
@@ -134,9 +138,9 @@ function internalCodes(mandate: GuardedMandate): string[] {
     .filter(isDistinctiveCode);
 }
 
-/** The company `hideClientIdentity` is hiding: the client, or the org itself if none is linked. */
+/** The company a hidden role must not name: the client, or the org itself if none is linked. */
 function hiddenCompany(mandate: GuardedMandate): GuardedCompany | null {
-  if (!mandate.hideClientIdentity) return null;
+  if (!isEmployerHidden(mandate)) return null;
   return mandate.clientCompany ?? mandate.organization ?? null;
 }
 
@@ -159,6 +163,7 @@ function listText(value: unknown): string {
 }
 
 function publicFields(mandate: GuardedMandate): Array<[string, string]> {
+  const hidden = isEmployerHidden(mandate);
   const fields: Array<[string, string | null | undefined]> = [
     ['Job title', mandate.title],
     ['Department', mandate.department],
@@ -172,20 +177,16 @@ function publicFields(mandate: GuardedMandate): Array<[string, string]> {
     ['Job description', mandate.description],
   ];
   // Hidden roles never show the team description (see `sanitizeMandateEmployer`).
-  if (!mandate.hideClientIdentity) {
+  if (!hidden) {
     fields.push(['Team description', mandate.teamDescription]);
   }
 
   // The org's own profile is not per-job text, so it is only checked when this job changes it.
   const employer = resolvePublicEmployer(mandate as MandateEmployerLike);
-  if (mandate.hideClientIdentity || mandate.clientCompany || mandate.displayCompanyName) {
+  if (hidden || mandate.clientCompany || mandate.displayCompanyName) {
     fields.push(['Public company name', employer?.name]);
   }
-  if (
-    mandate.hideClientIdentity ||
-    mandate.clientCompany ||
-    mandate.displayCompanyDescription
-  ) {
+  if (hidden || mandate.clientCompany || mandate.displayCompanyDescription) {
     fields.push(['Public company description', employer?.description]);
   }
   fields.push(['"Posted via" badge', employer?.postedVia]);

@@ -3,12 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ClientCompanyKind } from '@prisma/client';
+import { ClientCompany, ClientCompanyKind } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   normalizeOrganizationWebsite,
   trimNullableOrgField,
 } from '../../common/organization-profile';
+import { checkPublicMandateContent } from '../../common/public-content-guard';
 import {
   CreateClientCompanyDto,
   UpdateClientCompanyDto,
@@ -38,6 +39,32 @@ export class ClientCompaniesService {
       );
     }
     return parent.id;
+  }
+
+  /**
+   * A client's name and description appear on its live, non-hidden jobs as soon as they are
+   * saved, so an edit gets the same check as the job text itself.
+   */
+  private async assertSafeOnLiveJobs(orgId: string, client: ClientCompany) {
+    const { blockers } = checkPublicMandateContent({
+      hideClientIdentity: false,
+      clientCompany: client,
+    });
+    if (blockers.length === 0) return;
+    const visibleJobs = await this.prisma.mandate.count({
+      where: {
+        orgId,
+        clientCompanyId: client.id,
+        hideClientIdentity: false,
+        status: { not: 'DRAFT' },
+      },
+    });
+    if (visibleJobs === 0) return;
+    throw new BadRequestException(
+      `Changes not saved. Candidates and scouts would see internal details: ${blockers
+        .map((issue) => issue.message)
+        .join(' ')}`,
+    );
   }
 
   async list(
@@ -119,6 +146,13 @@ export class ClientCompaniesService {
       nextKind === ClientCompanyKind.PARTNER_AGENCY
         ? null
         : await this.assertValidParent(orgId, dto.parentId, id);
+
+    if (dto.name !== undefined || dto.description !== undefined) {
+      const changes = Object.fromEntries(
+        Object.entries(dto).filter(([, value]) => value !== undefined),
+      );
+      await this.assertSafeOnLiveJobs(orgId, { ...existing, ...changes });
+    }
 
     return this.prisma.clientCompany.update({
       where: { id },

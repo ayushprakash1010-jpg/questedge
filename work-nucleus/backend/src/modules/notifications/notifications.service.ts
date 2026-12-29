@@ -2,6 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
+import {
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  publicApplicationEmployerName,
+  resolvePublicEmployer,
+} from '../../common/organization-profile';
 
 const READ_ALL_SENTINEL = '__ALL_BEFORE__';
 
@@ -419,8 +424,9 @@ export class NotificationsService {
       mandate: {
         select: {
           id: true,
+          orgId: true,
           title: true,
-          organization: { select: { name: true } },
+          ...MANDATE_PUBLIC_EMPLOYER_SELECT,
         },
       },
       hiringPlan: {
@@ -518,10 +524,7 @@ export class NotificationsService {
         app.hiringPlan?.designation ||
         app.hiringPlan?.title ||
         'Role';
-      const orgName =
-        app.mandate?.organization?.name ||
-        app.hiringPlan?.organization?.name ||
-        'Company';
+      const orgName = publicApplicationEmployerName(app, 'Company');
 
       const history = Array.isArray(app.stageHistory) ? app.stageHistory : [];
       if (history.length === 0) {
@@ -816,8 +819,9 @@ export class NotificationsService {
                   mandate: {
                     select: {
                       id: true,
+                      orgId: true,
                       title: true,
-                      organization: { select: { name: true } },
+                      ...MANDATE_PUBLIC_EMPLOYER_SELECT,
                     },
                   },
                   candidateProfile: { select: { name: true } },
@@ -858,8 +862,9 @@ export class NotificationsService {
                   mandate: {
                     select: {
                       id: true,
+                      orgId: true,
                       title: true,
-                      organization: { select: { name: true } },
+                      ...MANDATE_PUBLIC_EMPLOYER_SELECT,
                     },
                   },
                 },
@@ -923,7 +928,7 @@ export class NotificationsService {
     for (const ref of referrals || []) {
       const cName = ref.candidateProfile?.name || 'Candidate';
       const mTitle = ref.mandate?.title || 'Mandate';
-      const orgName = ref.mandate?.organization?.name || 'Company';
+      const orgName = resolvePublicEmployer(ref.mandate)?.name || 'Company';
 
       if (
         ref.status === 'PENDING_CONSENT' ||
@@ -1084,7 +1089,7 @@ export class NotificationsService {
 
     for (const p of participations || []) {
       const mTitle = p.mandate?.title || 'Mandate';
-      const orgName = p.mandate?.organization?.name || 'Company';
+      const orgName = resolvePublicEmployer(p.mandate)?.name || 'Company';
       pushItem({
         id: `rec-mandate-${p.id}`,
         type: 'MANDATE',
@@ -1135,8 +1140,9 @@ export class NotificationsService {
                   include: {
                     mandate: {
                       select: {
+                        orgId: true,
                         title: true,
-                        organization: { select: { name: true } },
+                        ...MANDATE_PUBLIC_EMPLOYER_SELECT,
                       },
                     },
                     recruiter: { select: { name: true } },
@@ -1166,8 +1172,9 @@ export class NotificationsService {
                 mandate: {
                   select: {
                     id: true,
+                    orgId: true,
                     title: true,
-                    organization: { select: { name: true } },
+                    ...MANDATE_PUBLIC_EMPLOYER_SELECT,
                   },
                 },
                 recruiter: { select: { name: true } },
@@ -1182,7 +1189,7 @@ export class NotificationsService {
     for (const c of consents || []) {
       const recName = c.referral?.recruiter?.name || 'A recruiter';
       const mTitle = c.referral?.mandate?.title || 'Open Mandate';
-      const orgName = c.referral?.mandate?.organization?.name || 'Company';
+      const orgName = resolvePublicEmployer(c.referral?.mandate)?.name || 'Company';
 
       if (c.status === 'PENDING') {
         pushItem({
@@ -1243,7 +1250,7 @@ export class NotificationsService {
         continue;
       }
       const mTitle = ref.mandate?.title || 'Open Mandate';
-      const orgName = ref.mandate?.organization?.name || 'Company';
+      const orgName = resolvePublicEmployer(ref.mandate)?.name || 'Company';
       const statusLabel = this.formatStatusLabel(ref.status);
       const isDecision =
         ref.status === 'SELECTED' ||
