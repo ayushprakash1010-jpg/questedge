@@ -79,5 +79,5 @@ EXCEPTION
   WHEN duplicate_object THEN NULL;
 END $$;
 
-CREATE INDEX IF NOT EXISTS "mandates_org_id_client_company_id_idx" ON "mandates"("org_id", "client_company_id");
-CREATE INDEX IF NOT EXISTS "mandates_org_id_partner_agency_id_idx" ON "mandates"("org_id", "partner_agency_id");
+CREATE INDEX IF NOT EXISTS "mandates_orgId_client_company_id_idx" ON "mandates"("orgId", "client_company_id");
+CREATE INDEX IF NOT EXISTS "mandates_orgId_partner_agency_id_idx" ON "mandates"("orgId", "partner_agency_id");
