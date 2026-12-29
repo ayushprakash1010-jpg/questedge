@@ -43,6 +43,12 @@ import {
   sanitizeMandateEmployerList,
   trimNullableOrgField,
 } from '../../common/organization-profile';
+import {
+  checkPublicMandateContent,
+  GuardedMandate,
+  publicSlugRevealsInternalDetails,
+  PublicContentReport,
+} from '../../common/public-content-guard';
 import { ClientCompanyKind } from '@prisma/client';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
@@ -352,64 +358,96 @@ export class MandatesService {
     return where;
   }
 
+  /** Loads a client or agency from this org. Inactive ones are only allowed if already linked. */
+  private async findSelectableEmployer(
+    orgId: string,
+    id: string,
+    kind: ClientCompanyKind,
+    linkedId?: string | null,
+  ) {
+    const label =
+      kind === ClientCompanyKind.PARTNER_AGENCY ? 'partner agency' : 'client company';
+    const record = await this.prisma.clientCompany.findFirst({
+      where: { id, orgId, kind },
+      select: MANDATE_INTERNAL_EMPLOYER_INCLUDE.clientCompany.select,
+    });
+    if (!record) {
+      throw new BadRequestException(
+        `Selected ${label} does not belong to your organization.`,
+      );
+    }
+    if (!record.isActive && record.id !== linkedId) {
+      throw new BadRequestException(
+        `"${record.name}" is inactive. Choose an active ${label}.`,
+      );
+    }
+    return record;
+  }
+
+  /**
+   * Validates the client/agency selection and returns the columns to save, plus the
+   * records the mandate will have afterwards. `current` is null when creating.
+   */
   private async resolveMandateEmployerFields(
     orgId: string,
     dto: Partial<CreateMandateDto>,
-    isUpdate: boolean,
-  ): Promise<Record<string, any>> {
+    current: Awaited<ReturnType<MandatesService['findOwnMandate']>> | null,
+  ) {
     const patch: Record<string, any> = {};
+    const linkedClientId = current?.clientCompanyId ?? null;
+    const linkedAgencyId = current?.partnerAgencyId ?? null;
+    let clientCompany: (GuardedMandate['clientCompany'] & { parentId?: string | null }) | null =
+      current?.clientCompany ?? null;
+    let partnerAgency: GuardedMandate['partnerAgency'] = current?.partnerAgency ?? null;
 
     if (dto.clientCompanyId !== undefined) {
-      if (dto.clientCompanyId === null || dto.clientCompanyId === '') {
-        patch.clientCompanyId = null;
-      } else {
-        const client = await this.prisma.clientCompany.findFirst({
-          where: {
-            id: dto.clientCompanyId,
+      const client = dto.clientCompanyId
+        ? await this.findSelectableEmployer(
             orgId,
-            kind: ClientCompanyKind.CLIENT_COMPANY,
-          },
-          select: { id: true },
-        });
-        if (!client) {
-          throw new BadRequestException(
-            'Selected client company does not belong to your organization.',
-          );
-        }
-        patch.clientCompanyId = client.id;
-      }
+            dto.clientCompanyId,
+            ClientCompanyKind.CLIENT_COMPANY,
+            linkedClientId,
+          )
+        : null;
+      patch.clientCompanyId = client?.id ?? null;
+      clientCompany = client;
     }
 
     if (dto.partnerAgencyId !== undefined) {
-      if (dto.partnerAgencyId === null || dto.partnerAgencyId === '') {
-        patch.partnerAgencyId = null;
-      } else {
-        const agency = await this.prisma.clientCompany.findFirst({
-          where: {
-            id: dto.partnerAgencyId,
+      const agency = dto.partnerAgencyId
+        ? await this.findSelectableEmployer(
             orgId,
-            kind: ClientCompanyKind.PARTNER_AGENCY,
-          },
-          select: { id: true },
-        });
-        if (!agency) {
-          throw new BadRequestException(
-            'Selected partner agency does not belong to your organization.',
-          );
-        }
-        patch.partnerAgencyId = agency.id;
-      }
+            dto.partnerAgencyId,
+            ClientCompanyKind.PARTNER_AGENCY,
+            linkedAgencyId,
+          )
+        : null;
+      patch.partnerAgencyId = agency?.id ?? null;
+      partnerAgency = agency;
+    }
+
+    // Only checked when the selection changes, so unrelated edits to older mandates still save.
+    const clientId = patch.clientCompanyId !== undefined ? patch.clientCompanyId : linkedClientId;
+    const agencyId = patch.partnerAgencyId !== undefined ? patch.partnerAgencyId : linkedAgencyId;
+    if (
+      (clientId !== linkedClientId || agencyId !== linkedAgencyId) &&
+      clientCompany?.parentId &&
+      clientCompany.parentId !== agencyId
+    ) {
+      throw new BadRequestException(
+        `"${clientCompany.name}" belongs to a different partner agency. Select that agency or choose another client.`,
+      );
     }
 
     if (dto.hideClientIdentity !== undefined) {
       patch.hideClientIdentity = Boolean(dto.hideClientIdentity);
-    } else if (!isUpdate) {
+    } else if (!current) {
       patch.hideClientIdentity = false;
     }
 
     if (dto.showPostedVia !== undefined) {
       patch.showPostedVia = Boolean(dto.showPostedVia);
-    } else if (!isUpdate) {
+    } else if (!current) {
       patch.showPostedVia = false;
     }
 
@@ -424,7 +462,52 @@ export class MandatesService {
       }
     }
 
-    return patch;
+    return { patch, clientCompany, partnerAgency };
+  }
+
+  /** Company form check: what would stop this text going live, and what to double-check. */
+  async checkPublicContent(
+    orgId: string,
+    dto: UpdateMandateDto,
+  ): Promise<PublicContentReport> {
+    const loadCompany = (id?: string | null) =>
+      id
+        ? this.prisma.clientCompany.findFirst({
+            where: { id, orgId },
+            select: MANDATE_INTERNAL_EMPLOYER_INCLUDE.clientCompany.select,
+          })
+        : null;
+    const [organization, clientCompany, partnerAgency] = await Promise.all([
+      this.prisma.organization.findUnique({
+        where: { id: orgId },
+        select: { id: true, name: true },
+      }),
+      loadCompany(dto.clientCompanyId),
+      loadCompany(dto.partnerAgencyId),
+    ]);
+    return checkPublicMandateContent({ ...dto, orgId, organization, clientCompany, partnerAgency });
+  }
+
+  private assertPublicContentIsSafe(mandate: GuardedMandate, intro: string): void {
+    const { blockers } = checkPublicMandateContent(mandate);
+    if (blockers.length === 0) return;
+    throw new BadRequestException(
+      `${intro} Candidates and scouts would see internal details: ${blockers
+        .map((issue) => issue.message)
+        .join(' ')}`,
+    );
+  }
+
+  /**
+   * Public links are normally frozen at first publish. If the frozen link spells out an
+   * internal code or a hidden client's name, returns a clean replacement; otherwise undefined.
+   */
+  private replacementForRevealingSlug(
+    mandate: GuardedMandate & { id: string; title: string; publicSlug?: string | null },
+  ): string | undefined {
+    if (!publicSlugRevealsInternalDetails(mandate.publicSlug, mandate)) return undefined;
+    const replacement = this.buildMandatePublicSlug(mandate.title, mandate.id.slice(0, 8));
+    return publicSlugRevealsInternalDetails(replacement, mandate) ? undefined : replacement;
   }
 
   private async getMandateStats(mandateId: string): Promise<MandateStats> {
@@ -510,10 +593,10 @@ export class MandatesService {
       );
     }
 
-    const employerFields = await this.resolveMandateEmployerFields(
+    const { patch: employerFields } = await this.resolveMandateEmployerFields(
       orgId,
       dto,
-      false,
+      null,
     );
 
     return this.prisma.mandate.create({
@@ -609,25 +692,39 @@ export class MandatesService {
       dto.title.trim().length > 0 &&
       dto.title.trim() !== (mandate.title || '').trim();
 
-    const employerFields = await this.resolveMandateEmployerFields(
-      orgId,
-      dto,
-      true,
-    );
+    const {
+      patch: employerFields,
+      clientCompany,
+      partnerAgency,
+    } = await this.resolveMandateEmployerFields(orgId, dto, mandate);
+
+    let publicSlug = shouldRefreshDraftSlug
+      ? this.buildMandatePublicSlug(dto.title!.trim(), mandate.id.slice(0, 8))
+      : undefined;
+
+    // Drafts are private and checked at publish. Paused jobs keep their public page, so
+    // every edit after the first publish is checked here.
+    if (mandate.status !== 'DRAFT') {
+      const definedChanges = Object.fromEntries(
+        Object.entries(dto).filter(([, value]) => value !== undefined),
+      );
+      const next = {
+        ...mandate,
+        ...definedChanges,
+        ...employerFields,
+        clientCompany,
+        partnerAgency,
+      };
+      this.assertPublicContentIsSafe(next, 'Changes not saved.');
+      publicSlug = this.replacementForRevealingSlug(next);
+    }
 
     return this.prisma.mandate.update({
       where: { id },
       data: {
         ...dto,
         ...employerFields,
-        ...(shouldRefreshDraftSlug
-          ? {
-              publicSlug: this.buildMandatePublicSlug(
-                dto.title!.trim(),
-                mandate.id.slice(0, 8),
-              ),
-            }
-          : {}),
+        ...(publicSlug ? { publicSlug } : {}),
         compensationMin: dto.compensationMin ?? undefined,
         compensationMax: dto.compensationMax ?? undefined,
         referralRewardAmount: dto.referralRewardAmount ?? undefined,
@@ -825,21 +922,19 @@ export class MandatesService {
       );
     }
 
+    this.assertPublicContentIsSafe(mandate, 'Not published.');
+    const publicSlug = mandate.publicSlug
+      ? this.replacementForRevealingSlug(mandate)
+      : this.buildMandatePublicSlug(mandate.title, mandate.id.slice(0, 8));
+
     const updated = await this.prisma.mandate.update({
       where: { id },
       data: {
         status: 'ACTIVE',
         publishedAt: new Date(),
-        ...(mandate.publicSlug
-          ? {}
-          : {
-              publicSlug: this.buildMandatePublicSlug(
-                mandate.title,
-                mandate.id.slice(0, 8),
-              ),
-            }),
+        ...(publicSlug ? { publicSlug } : {}),
       },
-      include: { organization: { select: { id: true, name: true } } },
+      include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
     });
 
     if (updated.hiringManagerName) {
@@ -872,7 +967,7 @@ export class MandatesService {
     return this.prisma.mandate.update({
       where: { id },
       data: { status: 'PAUSED' },
-      include: { organization: { select: { id: true, name: true } } },
+      include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
     });
   }
 
@@ -882,7 +977,7 @@ export class MandatesService {
     const updated = await this.prisma.mandate.update({
       where: { id },
       data: { status: 'CLOSED' },
-      include: { organization: { select: { id: true, name: true } } },
+      include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
     });
 
     // Hire bypass detection: auto-trigger candidate check-ins
@@ -905,7 +1000,7 @@ export class MandatesService {
     const updated = await this.prisma.mandate.update({
       where: { id },
       data: { status: 'FILLED', filledAt: new Date() },
-      include: { organization: { select: { id: true, name: true } } },
+      include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
     });
 
     // Hire bypass detection: auto-trigger candidate check-ins for all active referrals

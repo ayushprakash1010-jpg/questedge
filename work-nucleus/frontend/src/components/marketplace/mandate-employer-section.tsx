@@ -1,16 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Building2, EyeOff, Lock, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import {
   createClientCompany,
-  listClientCompanies,
-  type ClientCompany,
   type ClientCompanyKind,
 } from "@/lib/client-companies-api";
+import type { ClientCompaniesStatus, EmployerRecord } from "@/hooks/use-client-companies";
 import {
   COMPANY_SIZE_OPTIONS,
   ORGANIZATION_INDUSTRY_OPTIONS,
@@ -33,11 +32,10 @@ interface MandateEmployerSectionProps {
     field: K,
     value: MandateEmployerFormValues[K],
   ) => void;
-  onResolvedNamesChange?: (names: {
-    clientName: string | null;
-    clientDescription: string | null;
-    agencyName: string | null;
-  }) => void;
+  records: EmployerRecord[];
+  status: ClientCompaniesStatus;
+  onReload: () => void;
+  onRecordCreated: (record: EmployerRecord) => void;
 }
 
 const SELECT_CLASS =
@@ -46,11 +44,11 @@ const SELECT_CLASS =
 export function MandateEmployerSection({
   values,
   onChange,
-  onResolvedNamesChange,
+  records,
+  status,
+  onReload,
+  onRecordCreated,
 }: MandateEmployerSectionProps) {
-  const [records, setRecords] = useState<ClientCompany[]>([]);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [creatingKind, setCreatingKind] = useState<ClientCompanyKind | null>(null);
   const [saving, setSaving] = useState(false);
   const [newName, setNewName] = useState("");
@@ -69,49 +67,42 @@ export function MandateEmployerSection({
     return json.accessToken as string;
   };
 
-  const loadCompanies = useCallback(async () => {
-    setLoading(true);
-    try {
-      const token = await fetchToken();
-      if (!token) return;
-      const data = await listClientCompanies(token);
-      setRecords(Array.isArray(data) ? data : []);
-    } catch {
-      // Non-blocking: normal direct-hiring orgs don't require this list
-    } finally {
-      setLoading(false);
-      setHasLoaded(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadCompanies();
-  }, [loadCompanies]);
-
+  const loading = status === "idle" || status === "loading";
   const agencies = records.filter((r) => r.kind === "PARTNER_AGENCY");
   const clients = records.filter((r) => r.kind === "CLIENT_COMPANY");
   const selectedClient = clients.find((c) => c.id === values.clientCompanyId);
   const selectedAgency = agencies.find((a) => a.id === values.partnerAgencyId);
-  const visibleClients = values.partnerAgencyId
-    ? clients.filter(
-        (c) => !c.parentId || c.parentId === values.partnerAgencyId,
-      )
-    : clients;
 
-  useEffect(() => {
-    if (!onResolvedNamesChange || !hasLoaded) return;
-    onResolvedNamesChange({
-      clientName: selectedClient?.name ?? null,
-      clientDescription: selectedClient?.description ?? null,
-      agencyName: selectedAgency?.name ?? null,
-    });
-  }, [
-    onResolvedNamesChange,
-    hasLoaded,
-    selectedClient?.name,
-    selectedClient?.description,
-    selectedAgency?.name,
-  ]);
+  // The saved selection is always listed, so the dropdown never shows something else.
+  const agencyOptions = agencies.filter(
+    (a) => a.isActive !== false || a.id === values.partnerAgencyId,
+  );
+  const clientOptions = clients.filter(
+    (c) =>
+      c.id === values.clientCompanyId ||
+      (c.isActive !== false &&
+        (!values.partnerAgencyId || !c.parentId || c.parentId === values.partnerAgencyId)),
+  );
+  const inactiveNames = [selectedAgency, selectedClient]
+    .filter((record) => record?.isActive === false)
+    .map((record) => record!.name);
+
+  const selectAgency = (agencyId: string) => {
+    onChange("partnerAgencyId", agencyId);
+    if (selectedClient?.parentId && selectedClient.parentId !== agencyId) {
+      onChange("clientCompanyId", "");
+      toast.info(
+        `Removed ${selectedClient.name} because it belongs to a different agency. Choose the client again.`,
+      );
+    }
+  };
+
+  const selectClient = (client: EmployerRecord | undefined) => {
+    onChange("clientCompanyId", client?.id ?? "");
+    if (client?.parentId && client.parentId !== values.partnerAgencyId) {
+      onChange("partnerAgencyId", client.parentId);
+    }
+  };
 
   const resetCreateForm = () => {
     setCreatingKind(null);
@@ -156,11 +147,11 @@ export function MandateEmployerSection({
         contactName: newContactName.trim() || null,
         contactPhone: newContactPhone.trim() || null,
       });
-      setRecords((prev) => [...prev, created]);
+      onRecordCreated(created);
       if (creatingKind === "PARTNER_AGENCY") {
-        onChange("partnerAgencyId", created.id);
+        selectAgency(created.id);
       } else {
-        onChange("clientCompanyId", created.id);
+        selectClient(created);
       }
       toast.success(
         creatingKind === "PARTNER_AGENCY"
@@ -194,15 +185,21 @@ export function MandateEmployerSection({
           </div>
           <select
             value={values.partnerAgencyId}
-            onChange={(e) => onChange("partnerAgencyId", e.target.value)}
+            onChange={(e) => selectAgency(e.target.value)}
             disabled={loading}
             className={SELECT_CLASS}
           >
             <option value="">None / Direct account</option>
-            {agencies.map((a) => (
+            {values.partnerAgencyId && !selectedAgency && (
+              <option value={values.partnerAgencyId}>
+                {loading ? "Loading agency..." : "Selected agency (name unavailable)"}
+              </option>
+            )}
+            {agencyOptions.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
                 {a.internalCode ? ` (${a.internalCode})` : ""}
+                {a.isActive === false ? " – inactive" : ""}
               </option>
             ))}
           </select>
@@ -224,20 +221,41 @@ export function MandateEmployerSection({
           </div>
           <select
             value={values.clientCompanyId}
-            onChange={(e) => onChange("clientCompanyId", e.target.value)}
+            onChange={(e) => selectClient(clients.find((c) => c.id === e.target.value))}
             disabled={loading}
             className={SELECT_CLASS}
           >
             <option value="">Use my organization profile</option>
-            {visibleClients.map((c) => (
+            {values.clientCompanyId && !selectedClient && (
+              <option value={values.clientCompanyId}>
+                {loading ? "Loading client..." : "Selected client (name unavailable)"}
+              </option>
+            )}
+            {clientOptions.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
                 {c.internalCode ? ` (${c.internalCode})` : ""}
+                {c.isActive === false ? " – inactive" : ""}
               </option>
             ))}
           </select>
         </div>
       </div>
+
+      {status === "error" && (
+        <p className="text-xs text-amber-800 dark:text-amber-300">
+          Couldn&apos;t load your clients and agencies.{" "}
+          <button type="button" onClick={onReload} className="font-semibold underline">
+            Try again
+          </button>
+        </p>
+      )}
+      {inactiveNames.length > 0 && (
+        <p className="text-xs text-amber-800 dark:text-amber-300">
+          {inactiveNames.join(" and ")} {inactiveNames.length > 1 ? "are" : "is"} inactive. A
+          mandate already using an inactive company can keep it, but a new one can&apos;t.
+        </p>
+      )}
 
       {/* Inline quick-create panel */}
       {creatingKind && (
@@ -365,6 +383,7 @@ export function MandateEmployerSection({
             </span>
             <span className="block text-[11px] text-slate-500 dark:text-slate-400">
               Masks real client name, website, HQ, and size everywhere outside your company portal.
+              Hiring manager and team details are hidden too.
             </span>
           </span>
         </label>

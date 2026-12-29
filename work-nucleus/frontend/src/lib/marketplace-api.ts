@@ -229,6 +229,30 @@ export async function updateMandate(token: string, id: string, payload: Partial<
   });
 }
 
+export interface PublicContentIssue {
+  field: string;
+  message: string;
+}
+
+export interface PublicContentReport {
+  /** Internal details that stop the mandate from being published. */
+  blockers: PublicContentIssue[];
+  /** Possible internal details worth a second look. */
+  warnings: PublicContentIssue[];
+}
+
+/** Checks unsaved mandate text for internal details candidates and scouts would see. */
+export async function checkMandatePublicContent(
+  token: string,
+  payload: Partial<CreateMandatePayload>,
+): Promise<PublicContentReport> {
+  return apiClient("/api/v1/mandates/check-public-content", {
+    method: "POST",
+    token,
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function publishMandate(token: string, id: string): Promise<Mandate> {
   return apiClient(`/api/v1/mandates/${id}/publish`, { method: "POST", token });
 }

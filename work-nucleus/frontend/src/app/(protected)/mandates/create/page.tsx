@@ -9,16 +9,22 @@ import {
   publishMandate,
   updateMandate,
   deleteMandate,
+  checkMandatePublicContent,
   formatMandateRewardLabel,
   Mandate,
+  type PublicContentReport,
 } from "@/lib/marketplace-api";
+import { useClientCompanies } from "@/hooks/use-client-companies";
 import { useProfile } from "@/hooks/use-profile";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 import { DepartmentCombobox } from "@/components/ui/department-combobox";
-import { MandateEmployerSection } from "@/components/marketplace/mandate-employer-section";
+import {
+  MandateEmployerSection,
+  type MandateEmployerFormValues,
+} from "@/components/marketplace/mandate-employer-section";
 import {
   canManageCompanyMandates,
   formatCompensationRange,
@@ -256,6 +262,19 @@ function hasAnyDraftContent(form: MandateFormState): boolean {
   );
 }
 
+function hasEmployerDetails(form: MandateFormState): boolean {
+  return Boolean(
+    form.clientCompanyId ||
+    form.partnerAgencyId ||
+    form.hideClientIdentity ||
+    form.displayCompanyName.trim() ||
+    form.displayCompanyDescription.trim() ||
+    form.showPostedVia ||
+    form.internalRefCode.trim() ||
+    form.internalNotes.trim()
+  );
+}
+
 // ── Reusable UI helpers ───────────────────────────────────────────
 
 function FormField({
@@ -401,6 +420,43 @@ function ReviewRow({ label, value }: { label: string; value?: string | number | 
   );
 }
 
+function ContentIssueList({
+  tone,
+  title,
+  issues,
+  onEdit,
+}: {
+  tone: "error" | "warning";
+  title: string;
+  issues: PublicContentReport["blockers"];
+  onEdit: () => void;
+}) {
+  return (
+    <div
+      role={tone === "error" ? "alert" : "status"}
+      className={cn(
+        "rounded-xl border px-4 py-3 text-xs",
+        tone === "error"
+          ? "border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/40 text-red-900 dark:text-red-200"
+          : "border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200",
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-semibold">{title}</p>
+        <button type="button" onClick={onEdit} className="shrink-0 font-semibold underline">
+          Edit Details
+        </button>
+      </div>
+      <p className="mt-0.5">Candidates and talent scouts can read this text.</p>
+      <ul className="mt-2 list-disc space-y-1 pl-4">
+        {issues.map((issue) => (
+          <li key={issue.message}>{issue.message}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 const MAX_JOB_DESCRIPTION_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_JOB_DESCRIPTION_TEXT_LENGTH = 40_000;
 const MAX_JOB_DESCRIPTION_PDF_PAGES = 50;
@@ -525,6 +581,8 @@ function CreateMandateContent() {
   const hydratedRef = useRef(false);
   const rankerLoadedRef = useRef(false);
   const locationPrefilledRef = useRef(false);
+  // The office location we filled in ourselves, until the user or a JD provides one.
+  const autoFilledLocationRef = useRef<string | null>(null);
   const submitLockRef = useRef(false);
 
   const [step, setStep] = useState(1);
@@ -547,17 +605,24 @@ function CreateMandateContent() {
   const [showQualifications, setShowQualifications] = useState(false);
   const [showHiringTeam, setShowHiringTeam] = useState(false);
   const [showEmployerSection, setShowEmployerSection] = useState(false);
-  const [resolvedEmployerNames, setResolvedEmployerNames] = useState<{
-    clientName: string | null;
-    clientDescription: string | null;
-    agencyName: string | null;
-  }>({ clientName: null, clientDescription: null, agencyName: null });
   const [showAdvancedScout, setShowAdvancedScout] = useState(false);
 
   const [jobDescriptionFileName, setJobDescriptionFileName] = useState("");
   const [isReadingJobDescription, setIsReadingJobDescription] = useState(false);
 
   const [form, setForm] = useState<MandateFormState>(DEFAULT_FORM);
+  const [contentReport, setContentReport] = useState<PublicContentReport | null>(null);
+
+  const {
+    records: employerRecords,
+    status: employerStatus,
+    reload: reloadEmployers,
+    addRecords: addEmployerRecords,
+  } = useClientCompanies(
+    showEmployerSection || Boolean(form.clientCompanyId || form.partnerAgencyId),
+  );
+  const selectedClient = employerRecords.find((r) => r.id === form.clientCompanyId);
+  const selectedAgency = employerRecords.find((r) => r.id === form.partnerAgencyId);
 
   const update = <K extends keyof MandateFormState>(key: K, value: MandateFormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -634,11 +699,7 @@ function CreateMandateContent() {
 
           const mapped = mapMandateToForm(mandate as ExtendedMandate, isDuplicateMode);
           setForm(mapped.form);
-          setResolvedEmployerNames({
-            clientName: mandate.clientCompany?.name ?? null,
-            clientDescription: mandate.clientCompany?.description ?? null,
-            agencyName: mandate.partnerAgency?.name ?? null,
-          });
+          addEmployerRecords([mandate.clientCompany, mandate.partnerAgency]);
           setExpiredDeadlineCleared(mapped.expiredDeadlineCleared);
           setShowQualifications(
             Boolean(
@@ -655,18 +716,7 @@ function CreateMandateContent() {
               mapped.form.teamDescription.trim()
             )
           );
-          setShowEmployerSection(
-            Boolean(
-              mapped.form.clientCompanyId ||
-              mapped.form.partnerAgencyId ||
-              mapped.form.hideClientIdentity ||
-              mapped.form.displayCompanyName.trim() ||
-              mapped.form.displayCompanyDescription.trim() ||
-              mapped.form.showPostedVia ||
-              mapped.form.internalRefCode.trim() ||
-              mapped.form.internalNotes.trim()
-            )
-          );
+          setShowEmployerSection(hasEmployerDetails(mapped.form));
           setShowAdvancedScout(
             mapped.form.participationType !== "OPEN" ||
             Number(mapped.form.ownershipPeriodDays) !== 180
@@ -766,7 +816,7 @@ function CreateMandateContent() {
     return () => {
       cancelled = true;
     };
-  }, [sourceMandateId, isEditMode, isDuplicateMode, router]);
+  }, [sourceMandateId, isEditMode, isDuplicateMode, router, addEmployerRecords]);
 
   // Auto-prefill Location from company HQ profile once when blank in fresh create mode
   useEffect(() => {
@@ -775,8 +825,35 @@ function CreateMandateContent() {
       return;
     }
     locationPrefilledRef.current = true;
-    setForm((prev) => (prev.location.trim() ? prev : { ...prev, location: hqLocation }));
-  }, [profile?.organization?.location, sourceMandateId, loadingMandate]);
+    if (form.location.trim() || form.clientCompanyId || form.partnerAgencyId) return;
+    autoFilledLocationRef.current = hqLocation;
+    setForm((prev) => ({ ...prev, location: hqLocation }));
+  }, [
+    profile?.organization?.location,
+    sourceMandateId,
+    loadingMandate,
+    form.location,
+    form.clientCompanyId,
+    form.partnerAgencyId,
+  ]);
+
+  // A client's role is rarely at our own office, so drop the auto-filled location.
+  const handleEmployerChange = <K extends keyof MandateEmployerFormValues>(
+    field: K,
+    value: MandateEmployerFormValues[K],
+  ) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    const choseCompany = (field === "clientCompanyId" || field === "partnerAgencyId") && value;
+    if (
+      choseCompany &&
+      autoFilledLocationRef.current &&
+      form.location.trim() === autoFilledLocationRef.current
+    ) {
+      autoFilledLocationRef.current = null;
+      setForm((prev) => ({ ...prev, location: "" }));
+      toast.info("Cleared your office location. Enter where this client's role is based.");
+    }
+  };
 
   // Autosave fresh mandate progress to localStorage
   useEffect(() => {
@@ -819,6 +896,7 @@ function CreateMandateContent() {
   const handleRestoreSavedDraft = () => {
     if (!pendingSavedDraft) return;
     setForm(pendingSavedDraft.form);
+    setShowEmployerSection(hasEmployerDetails(pendingSavedDraft.form));
     setStep(pendingSavedDraft.step);
     if (pendingSavedDraft.savedId) {
       setSavedId(pendingSavedDraft.savedId);
@@ -837,6 +915,7 @@ function CreateMandateContent() {
     clearAutosavedDraft();
     const hqLocation = profile?.organization?.location?.trim() || "";
     setForm({ ...DEFAULT_FORM, location: hqLocation });
+    autoFilledLocationRef.current = hqLocation || null;
     setStep(1);
     setAiPrompt("");
     setJobDescriptionFileName("");
@@ -911,6 +990,7 @@ function CreateMandateContent() {
         ? NaN
         : Number(data?.numberOfOpenings);
 
+    if (getText(data?.location, 200)) autoFilledLocationRef.current = null;
     setForm((current) => ({
       ...current,
       title: getText(data?.title, 200) || current.title,
@@ -994,6 +1074,15 @@ function CreateMandateContent() {
       toast.info("Enter a Job Title, at least one skill, or rough notes first to draft a JD on the spot.");
       return;
     }
+    if (form.clientCompanyId && !selectedClient && !form.hideClientIdentity) {
+      toast.info(
+        employerStatus === "error" || employerStatus === "ready"
+          ? "Couldn't load the selected client. Check it in the client section, then try again."
+          : "Still loading the selected client. Try again in a moment.",
+      );
+      if (employerStatus === "error") void reloadEmployers();
+      return;
+    }
 
     setIsDraftingJd(true);
     const snapshot = form.description;
@@ -1001,14 +1090,14 @@ function CreateMandateContent() {
       const aiCompanyName = form.hideClientIdentity
         ? form.displayCompanyName.trim() || "Confidential Client"
         : form.displayCompanyName.trim() ||
-          (form.clientCompanyId ? resolvedEmployerNames.clientName : null) ||
-          profile?.organization?.name ||
+          (form.clientCompanyId ? selectedClient?.name : profile?.organization?.name) ||
           "";
       const aiCompanyOverview = form.hideClientIdentity
         ? form.displayCompanyDescription.trim()
         : form.displayCompanyDescription.trim() ||
-          (form.clientCompanyId ? resolvedEmployerNames.clientDescription : null) ||
-          profile?.organization?.description ||
+          (form.clientCompanyId
+            ? selectedClient?.description
+            : profile?.organization?.description) ||
           "";
 
       const promptParts = [
@@ -1267,6 +1356,26 @@ function CreateMandateContent() {
     internalNotes: form.internalNotes.trim() || null,
   });
 
+  // Public text is only editable on earlier steps, so check it each time Review opens.
+  useEffect(() => {
+    setContentReport(null);
+    if (step !== STEPS.length) return;
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const report = await checkMandatePublicContent(await getToken(), buildMandatePayload());
+        if (!cancelled) setContentReport(report);
+      } catch {
+        // Advisory only: the server runs the same check when publishing.
+      }
+    };
+    void check();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
   const persistPendingRanking = (mandateId: string, jobTitle: string) => {
     if (!importedRankingData?.evaluatedCandidates?.length) return;
     try {
@@ -1441,17 +1550,21 @@ function CreateMandateContent() {
   const previewExperience =
     formatRequiredExperience(form.requiredExperience) || form.requiredExperience.trim();
 
+  // Never fall back to our own name while a selected client or agency is unresolved.
+  const unresolvedName =
+    employerStatus === "error" || employerStatus === "ready" ? "Name unavailable" : "Loading...";
+  const clientName = form.clientCompanyId ? selectedClient?.name || unresolvedName : null;
+  const agencyName = form.partnerAgencyId ? selectedAgency?.name || unresolvedName : null;
+
   const previewEmployerName = form.hideClientIdentity
     ? form.displayCompanyName.trim() || "Confidential Client"
     : form.displayCompanyName.trim() ||
-      (form.clientCompanyId ? resolvedEmployerNames.clientName : null) ||
+      clientName ||
       profile?.organization?.name ||
       "Your Company";
 
   const previewPostedVia = form.showPostedVia
-    ? (form.partnerAgencyId ? resolvedEmployerNames.agencyName : null) ||
-      profile?.organization?.name ||
-      null
+    ? agencyName || profile?.organization?.name || null
     : null;
 
   const hasCoreIdentity = Boolean(form.title.trim() && form.location.trim() && form.workModel);
@@ -1927,7 +2040,10 @@ function CreateMandateContent() {
                   <FormField label="Location">
                     <Input
                       value={form.location}
-                      onChange={(e) => update("location", e.target.value)}
+                      onChange={(e) => {
+                        autoFilledLocationRef.current = null;
+                        update("location", e.target.value);
+                      }}
                       placeholder="Bangalore, India"
                     />
                   </FormField>
@@ -2152,10 +2268,11 @@ function CreateMandateContent() {
                       internalRefCode: form.internalRefCode,
                       internalNotes: form.internalNotes,
                     }}
-                    onChange={(field, value) =>
-                      setForm((prev) => ({ ...prev, [field]: value }))
-                    }
-                    onResolvedNamesChange={setResolvedEmployerNames}
+                    onChange={handleEmployerChange}
+                    records={employerRecords}
+                    status={employerStatus}
+                    onReload={reloadEmployers}
+                    onRecordCreated={(record) => addEmployerRecords([record])}
                   />
                 </AccordionSection>
               </div>
@@ -2419,6 +2536,23 @@ function CreateMandateContent() {
           {/* Step 3: Review & Publish */}
           {step === 3 && (
             <div className="space-y-5">
+              {contentReport && contentReport.blockers.length > 0 && (
+                <ContentIssueList
+                  tone="error"
+                  title="Remove these internal details before publishing"
+                  issues={contentReport.blockers}
+                  onEdit={() => setStep(1)}
+                />
+              )}
+              {contentReport && contentReport.warnings.length > 0 && (
+                <ContentIssueList
+                  tone="warning"
+                  title="Check these before publishing"
+                  issues={contentReport.warnings}
+                  onEdit={() => setStep(1)}
+                />
+              )}
+
               {/* Gentle 1-click Referral Reward nudge if unset */}
               {form.acceptsReferrals && !form.referralRewardAmount && (
                 <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2501,16 +2635,32 @@ function CreateMandateContent() {
                       .join(" · ")}
                   />
                   <ReviewRow label="Team Overview" value={form.teamDescription} />
-                  {(form.hideClientIdentity || form.displayCompanyName.trim()) && (
-                    <ReviewRow
-                      label="Public Employer Label"
-                      value={
-                        form.hideClientIdentity
-                          ? `${form.displayCompanyName.trim() || "Confidential Client"} (Identity hidden)`
-                          : form.displayCompanyName.trim()
-                      }
-                    />
-                  )}
+                  <ReviewRow
+                    label="Company Shown Publicly"
+                    value={
+                      form.hideClientIdentity
+                        ? `${previewEmployerName} (real name hidden)`
+                        : previewEmployerName
+                    }
+                  />
+                  <ReviewRow
+                    label="Client Company"
+                    value={
+                      clientName &&
+                      (form.hideClientIdentity
+                        ? `${clientName} (internal only)`
+                        : clientName)
+                    }
+                  />
+                  <ReviewRow
+                    label="Partner Agency"
+                    value={
+                      agencyName &&
+                      (form.showPostedVia
+                        ? `${agencyName} (shown as "Posted via")`
+                        : `${agencyName} (internal only)`)
+                    }
+                  />
                   {form.internalRefCode.trim() && (
                     <ReviewRow label="Internal Ref Code" value={form.internalRefCode.trim()} />
                   )}
