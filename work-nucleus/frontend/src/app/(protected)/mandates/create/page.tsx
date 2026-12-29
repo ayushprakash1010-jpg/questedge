@@ -547,6 +547,11 @@ function CreateMandateContent() {
   const [showQualifications, setShowQualifications] = useState(false);
   const [showHiringTeam, setShowHiringTeam] = useState(false);
   const [showEmployerSection, setShowEmployerSection] = useState(false);
+  const [resolvedEmployerNames, setResolvedEmployerNames] = useState<{
+    clientName: string | null;
+    clientDescription: string | null;
+    agencyName: string | null;
+  }>({ clientName: null, clientDescription: null, agencyName: null });
   const [showAdvancedScout, setShowAdvancedScout] = useState(false);
 
   const [jobDescriptionFileName, setJobDescriptionFileName] = useState("");
@@ -629,6 +634,11 @@ function CreateMandateContent() {
 
           const mapped = mapMandateToForm(mandate as ExtendedMandate, isDuplicateMode);
           setForm(mapped.form);
+          setResolvedEmployerNames({
+            clientName: mandate.clientCompany?.name ?? null,
+            clientDescription: mandate.clientCompany?.description ?? null,
+            agencyName: mandate.partnerAgency?.name ?? null,
+          });
           setExpiredDeadlineCleared(mapped.expiredDeadlineCleared);
           setShowQualifications(
             Boolean(
@@ -988,6 +998,19 @@ function CreateMandateContent() {
     setIsDraftingJd(true);
     const snapshot = form.description;
     try {
+      const aiCompanyName = form.hideClientIdentity
+        ? form.displayCompanyName.trim() || "Confidential Client"
+        : form.displayCompanyName.trim() ||
+          (form.clientCompanyId ? resolvedEmployerNames.clientName : null) ||
+          profile?.organization?.name ||
+          "";
+      const aiCompanyOverview = form.hideClientIdentity
+        ? form.displayCompanyDescription.trim()
+        : form.displayCompanyDescription.trim() ||
+          (form.clientCompanyId ? resolvedEmployerNames.clientDescription : null) ||
+          profile?.organization?.description ||
+          "";
+
       const promptParts = [
         "[QUESTEDGE_INLINE_JD_REQUEST]",
         hasExistingNotes
@@ -996,9 +1019,12 @@ function CreateMandateContent() {
         "<role_context>",
         `Title: ${form.title.trim() || "Open Role"}`,
         form.department.trim() ? `Department: ${form.department.trim()}` : "",
-        profile?.organization?.name ? `Company: ${profile.organization.name}` : "",
-        profile?.organization?.description
-          ? `Company Overview: ${profile.organization.description.slice(0, 500)}`
+        aiCompanyName ? `Company: ${aiCompanyName}` : "",
+        form.hideClientIdentity
+          ? "Confidentiality: Do not reveal or invent the real employer name; refer to the company only as the label above."
+          : "",
+        aiCompanyOverview
+          ? `Company Overview: ${aiCompanyOverview.slice(0, 500)}`
           : "",
         form.workModel ? `Work Model: ${form.workModel}` : "",
         form.location.trim() ? `Location: ${form.location.trim()}` : "",
@@ -1414,6 +1440,19 @@ function CreateMandateContent() {
   );
   const previewExperience =
     formatRequiredExperience(form.requiredExperience) || form.requiredExperience.trim();
+
+  const previewEmployerName = form.hideClientIdentity
+    ? form.displayCompanyName.trim() || "Confidential Client"
+    : form.displayCompanyName.trim() ||
+      (form.clientCompanyId ? resolvedEmployerNames.clientName : null) ||
+      profile?.organization?.name ||
+      "Your Company";
+
+  const previewPostedVia = form.showPostedVia
+    ? (form.partnerAgencyId ? resolvedEmployerNames.agencyName : null) ||
+      profile?.organization?.name ||
+      null
+    : null;
 
   const hasCoreIdentity = Boolean(form.title.trim() && form.location.trim() && form.workModel);
   const hasCompAndBounty = Boolean(
@@ -2116,6 +2155,7 @@ function CreateMandateContent() {
                     onChange={(field, value) =>
                       setForm((prev) => ({ ...prev, [field]: value }))
                     }
+                    onResolvedNamesChange={setResolvedEmployerNames}
                   />
                 </AccordionSection>
               </div>
@@ -2730,7 +2770,12 @@ function CreateMandateContent() {
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-slate-600 dark:text-slate-300 truncate">
-                      {profile?.organization?.name || "Your Company"}
+                      {previewEmployerName}
+                      {previewPostedVia && (
+                        <span className="ml-1.5 font-normal text-slate-400">
+                          · via {previewPostedVia}
+                        </span>
+                      )}
                     </span>
                     <span className="rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 shrink-0 tabular-nums">
                       {Number(form.numberOfOpenings) > 1

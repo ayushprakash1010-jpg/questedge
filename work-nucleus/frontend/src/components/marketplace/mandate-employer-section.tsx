@@ -33,6 +33,11 @@ interface MandateEmployerSectionProps {
     field: K,
     value: MandateEmployerFormValues[K],
   ) => void;
+  onResolvedNamesChange?: (names: {
+    clientName: string | null;
+    clientDescription: string | null;
+    agencyName: string | null;
+  }) => void;
 }
 
 const SELECT_CLASS =
@@ -41,8 +46,10 @@ const SELECT_CLASS =
 export function MandateEmployerSection({
   values,
   onChange,
+  onResolvedNamesChange,
 }: MandateEmployerSectionProps) {
   const [records, setRecords] = useState<ClientCompany[]>([]);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [creatingKind, setCreatingKind] = useState<ClientCompanyKind | null>(null);
   const [saving, setSaving] = useState(false);
@@ -73,6 +80,7 @@ export function MandateEmployerSection({
       // Non-blocking: normal direct-hiring orgs don't require this list
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   }, []);
 
@@ -83,11 +91,27 @@ export function MandateEmployerSection({
   const agencies = records.filter((r) => r.kind === "PARTNER_AGENCY");
   const clients = records.filter((r) => r.kind === "CLIENT_COMPANY");
   const selectedClient = clients.find((c) => c.id === values.clientCompanyId);
+  const selectedAgency = agencies.find((a) => a.id === values.partnerAgencyId);
   const visibleClients = values.partnerAgencyId
     ? clients.filter(
         (c) => !c.parentId || c.parentId === values.partnerAgencyId,
       )
     : clients;
+
+  useEffect(() => {
+    if (!onResolvedNamesChange || !hasLoaded) return;
+    onResolvedNamesChange({
+      clientName: selectedClient?.name ?? null,
+      clientDescription: selectedClient?.description ?? null,
+      agencyName: selectedAgency?.name ?? null,
+    });
+  }, [
+    onResolvedNamesChange,
+    hasLoaded,
+    selectedClient?.name,
+    selectedClient?.description,
+    selectedAgency?.name,
+  ]);
 
   const resetCreateForm = () => {
     setCreatingKind(null);
@@ -409,19 +433,28 @@ export function MandateEmployerSection({
           <Lock className="h-3.5 w-3.5" />
           Internal only — never shown to candidates or talent scouts
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Input
-            value={values.internalRefCode}
-            onChange={(e) => onChange("internalRefCode", e.target.value)}
-            placeholder="Job / Client ref (e.g. DNSYN278)"
-            className="bg-white dark:bg-slate-900"
-          />
-          <div className="md:col-span-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          <div className="space-y-1 sm:col-span-4">
+            <label className="block text-[11px] font-medium text-amber-900 dark:text-amber-200">
+              Job / Client Ref Code
+            </label>
             <Input
+              value={values.internalRefCode}
+              onChange={(e) => onChange("internalRefCode", e.target.value)}
+              placeholder="e.g. DNSYN278"
+              className="bg-white dark:bg-slate-900"
+            />
+          </div>
+          <div className="space-y-1 sm:col-span-8">
+            <label className="block text-[11px] font-medium text-amber-900 dark:text-amber-200">
+              Internal Remarks &amp; Sourcing Notes
+            </label>
+            <textarea
               value={values.internalNotes}
               onChange={(e) => onChange("internalNotes", e.target.value)}
-              placeholder="Vendor remarks, Boolean search string, mandatory screening questions..."
-              className="bg-white dark:bg-slate-900"
+              rows={2}
+              placeholder="Vendor remarks, Boolean string, screening questions..."
+              className="w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
             />
           </div>
         </div>
