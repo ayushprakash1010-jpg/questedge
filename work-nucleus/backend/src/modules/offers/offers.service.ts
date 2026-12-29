@@ -13,6 +13,7 @@ import {
   publicApplicationEmployerName,
 } from '../../common/organization-profile';
 import { offerEmployerName } from '../../common/employer-snapshot';
+import { withCurrentJobTitle } from '../../common/job-title';
 import { checkPublicMandateContent } from '../../common/public-content-guard';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CompensationService } from '../compensation/compensation.service';
@@ -25,14 +26,14 @@ import {
 import { OfferApprovalService } from './services/offer-approval.service';
 
 /**
- * Sets `employerDisplayName` to the name on the letter, also for offers created before it was
- * saved, and drops the job data that is only loaded to work it out.
+ * Sets the employer name and job title to the ones on the letter, also for offers created before
+ * the name was saved, and drops the job data that is only loaded to work them out.
  */
-function withEmployerName<T extends { application?: object | null }>(offer: T) {
+function asOnLetter<T extends { application?: object | null }>(offer: T) {
   return {
     ...offer,
     employerDisplayName: offerEmployerName(offer),
-    application: { ...offer.application, mandate: undefined } as Omit<
+    application: { ...withCurrentJobTitle(offer.application), mandate: undefined } as Omit<
       NonNullable<T['application']>,
       'mandate'
     >,
@@ -201,7 +202,7 @@ export class OffersService {
         application: {
           include: {
             candidate: true,
-            mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
+            mandate: { select: { title: true, ...MANDATE_PUBLIC_EMPLOYER_SELECT } },
             hiringPlan: {
               select: {
                 id: true,
@@ -219,7 +220,7 @@ export class OffersService {
       },
     });
     if (!offer) throw new NotFoundException('Offer not found');
-    return withEmployerName(offer);
+    return asOnLetter(offer);
   }
 
   /**
@@ -250,7 +251,7 @@ export class OffersService {
         application: {
           select: {
             candidate: { select: { name: true, email: true } },
-            mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
+            mandate: { select: { title: true, ...MANDATE_PUBLIC_EMPLOYER_SELECT } },
             hiringPlan: { select: { designation: true, department: true } },
           },
         },
@@ -260,7 +261,7 @@ export class OffersService {
       },
     });
     if (!offer) throw new NotFoundException('Offer not found');
-    const shown = withEmployerName(offer);
+    const shown = asOnLetter(offer);
     return expireOfferIfNeeded(this.prisma, {
       ...shown,
       organization: { name: shown.employerDisplayName },
@@ -318,7 +319,7 @@ export class OffersService {
       },
       include: {
         candidate: { select: { id: true, name: true, email: true } },
-        mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
+        mandate: { select: { title: true, ...MANDATE_PUBLIC_EMPLOYER_SELECT } },
         hiringPlan: {
           select: {
             id: true,
@@ -340,7 +341,8 @@ export class OffersService {
       },
       orderBy: { completedAt: 'desc' },
     });
-    return applications.map(({ mandate, ...application }) => {
+    return applications.map((row) => {
+      const { mandate, ...application } = withCurrentJobTitle(row);
       const isConfidential = mandate ? isEmployerHidden(mandate) : false;
       return {
         ...application,

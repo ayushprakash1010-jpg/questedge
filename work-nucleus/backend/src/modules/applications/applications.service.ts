@@ -18,6 +18,7 @@ import { RewardsService } from '../rewards/rewards.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { formatEducationSummary } from '../../common/candidate-profile.util';
+import { withCurrentJobTitle } from '../../common/job-title';
 import {
   MANDATE_PUBLIC_EMPLOYER_SELECT,
   publicApplicationEmployerName,
@@ -580,7 +581,7 @@ export class ApplicationsService {
       candidateObj.noticePeriodDays = cp.noticePeriodDays;
     }
 
-    return app;
+    return withCurrentJobTitle(app);
   }
 
   async getPipelineStats(hiringPlanId: string, orgId?: string) {

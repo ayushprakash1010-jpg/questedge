@@ -30,6 +30,7 @@ interface Joining {
     application: {
       mandateId?: string | null;
       candidate: { id: string; name: string };
+      mandate?: { title: string } | null;
       hiringPlan: { designation: string };
     };
   };
@@ -169,7 +170,7 @@ export default function HRCandidateJoiningPage() {
             Joining: {data.offer.application.candidate.name}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {data.offer.application.hiringPlan.designation} · Join date {new Date(data.joinDate).toLocaleDateString()}
+            {data.offer.application.mandate?.title || data.offer.application.hiringPlan.designation} · Join date {new Date(data.joinDate).toLocaleDateString()}
           </p>
           <Badge className="mt-2">{data.status}</Badge>
         </div>

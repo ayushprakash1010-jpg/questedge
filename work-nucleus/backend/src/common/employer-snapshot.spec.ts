@@ -73,8 +73,9 @@ const applicationTo = (mandate: any, overrides: Record<string, unknown> = {}) =>
   candidate: candidateRow,
   hiringPlan: {
     orgId: 'org-1',
-    title: 'Area Manager',
-    designation: 'Area Manager',
+    // The job was renamed after its pipeline opened
+    title: 'QZ-0004 Area Manager',
+    designation: 'QZ-0004 Area Manager',
     department: 'Sales',
     organization: mandate.organization,
   },
@@ -179,7 +180,7 @@ async function candidateSees({ application, offer, joining, bgv }: ReturnType<ty
   const feedItem = (type: string) => feed.data.find((item: any) => item.type === type)?.body;
 
   return {
-    'letter heading': letter.orgName,
+    'letter heading': `${letter.roleTitle}, ${letter.orgName}`,
     'letter text': letter.bodyHtml,
     'drafted letter': await new OfferAiService(offers, { get: () => undefined } as any).draftOfferBody(offer.id),
     'offer email': await sentMessage(offer),
@@ -415,6 +416,7 @@ it.each([
 
   expect(application.employer).toEqual(employer);
   expect(application).not.toHaveProperty('mandate');
+  expect(application.hiringPlan).toMatchObject({ title: 'Area Manager', designation: 'Area Manager' });
 });
 
 it('tells HR which name is on the letter without changing the account name', async () => {
@@ -426,6 +428,54 @@ it('tells HR which name is on the letter without changing the account name', asy
   expect(result.employerDisplayName).toBe('Confidential Lender');
   expect(result.organization.name).toBe('QZACCOUNT');
   expect(JSON.stringify(result)).not.toContain('QZCLIENT');
+});
+
+describe('the job title on an offer', () => {
+  const titlesFor = async (application: any) => {
+    const offer = { ...hireRecords(visibleMandate, 'Morag Finserve').offer, application };
+    const prisma = { offer: prismaTable([offer]) } as any;
+    const service = new OffersService(prisma, {} as any, {} as any);
+    const { letter } = await renderLetter(offer);
+    return {
+      'letter heading': letter.roleTitle,
+      'letter text': letter.bodyHtml,
+      'HR page': (await service.findOne('org-1', 'offer-1')).application.hiringPlan,
+      'candidate page': (await service.findByToken('offer-token')).application.hiringPlan,
+    };
+  };
+
+  it('is the current one if the job was renamed after its pipeline opened', async () => {
+    expect(await titlesFor(applicationTo(visibleMandate))).toEqual({
+      'letter heading': 'Area Manager',
+      'letter text': '<p>Join Morag Finserve as Area Manager.</p>',
+      'HR page': { title: 'Area Manager', designation: 'Area Manager', department: 'Sales' },
+      'candidate page': { designation: 'Area Manager', department: 'Sales' },
+    });
+  });
+
+  it("is the hiring plan's own if there is no mandate", async () => {
+    const plan = { title: 'Backend hiring 2026', designation: 'Staff Engineer', department: 'Engineering' };
+
+    expect(await titlesFor({ ...applicationTo(visibleMandate), mandate: null, hiringPlan: plan })).toEqual({
+      'letter heading': 'Staff Engineer',
+      'letter text': '<p>Join Morag Finserve as Staff Engineer.</p>',
+      'HR page': plan,
+      'candidate page': { designation: 'Staff Engineer', department: 'Engineering' },
+    });
+  });
+});
+
+it('gives HR the current job title on the joining record', async () => {
+  const { joining } = hireRecords(visibleMandate, 'Morag Finserve');
+  const row = { ...joining, offer: { ...joining.offer, applicationId: 'app-1' } };
+  const service = new JoiningService({ candidateJoining: prismaTable([row]) } as any, {} as any);
+
+  for (const record of [
+    await service.findOneForOrg('org-1', 'join-1'),
+    await service.findByCandidateApp('org-1', 'app-1'),
+  ]) {
+    expect(record?.offer.application).toMatchObject({ mandate: { title: 'Area Manager' } });
+  }
 });
 
 describe('a background check without an offer', () => {

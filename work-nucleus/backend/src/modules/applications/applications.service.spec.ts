@@ -63,6 +63,31 @@ describe('ApplicationsService.getDetail background backfill', () => {
   });
 });
 
+describe('ApplicationsService.getDetail job title', () => {
+  // The decision form starts with this title and saves it as the offered designation
+  const hiringPlan = {
+    id: 'hp-1',
+    title: 'CLT-0004 Area Manager',
+    designation: 'CLT-0004 Area Manager',
+    department: 'Sales',
+  };
+  const planShown = async (mandate: object | null) => {
+    const row = { id: 'app-1', candidate: {}, candidateProfile: null, mandate, hiringPlan };
+    const prisma: any = { candidateApplication: { findFirst: jest.fn().mockResolvedValue(row) } };
+    return (await new ApplicationsService(prisma, {} as any, {} as any).getDetail('app-1', 'org-1'))
+      .hiringPlan;
+  };
+
+  it('is the current one if the job was renamed, or the plan title without a mandate', async () => {
+    expect(await planShown({ id: 'm-1', title: 'Area Manager' })).toEqual({
+      ...hiringPlan,
+      title: 'Area Manager',
+      designation: 'Area Manager',
+    });
+    expect(await planShown(null)).toEqual(hiringPlan);
+  });
+});
+
 describe('ApplicationsService.generateInterviewQuestions', () => {
   const ai = mockLlmProviders(mockGenerateContent);
   const questions = [

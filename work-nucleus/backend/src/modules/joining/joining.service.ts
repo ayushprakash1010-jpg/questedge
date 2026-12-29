@@ -232,6 +232,7 @@ export class JoiningService implements OnModuleInit {
             application: {
               include: {
                 candidate: true,
+                mandate: { select: { title: true } },
                 hiringPlan: { select: { designation: true } },
               },
             },
@@ -254,6 +255,7 @@ export class JoiningService implements OnModuleInit {
           application: {
             include: {
               candidate: { select: { id: true, name: true, email: true } },
+              mandate: { select: { title: true } },
               hiringPlan: {
                 select: {
                   id: true,
