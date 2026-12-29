@@ -9,6 +9,8 @@ import {
 import { ESignProvider, ESignStatus, MandateStatus, OfferStatus } from '@prisma/client';
 import { FileUploadService } from '../../file-upload/file-upload.service';
 import { JobQueueService } from '../../job-queue/job-queue.service';
+import { offerEmployerName } from '../../../common/employer-snapshot';
+import { MANDATE_PUBLIC_EMPLOYER_SELECT } from '../../../common/organization-profile';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ESignService } from '../../../integrations/esign/esign.service';
 import { BgvService } from '../../bgv/bgv.service';
@@ -47,10 +49,7 @@ export class OfferESignService {
       app?.hiringPlan?.designation ||
       app?.hiringPlan?.title ||
       'the role';
-    const orgName =
-      app?.mandate?.organization?.name ||
-      app?.hiringPlan?.organization?.name ||
-      'the company';
+    const employerName = offerEmployerName(offer, 'the company');
     const actionUrl = offer?.candidateToken
       ? `/offer/${offer.candidateToken}`
       : '/candidate/applications';
@@ -61,7 +60,7 @@ export class OfferESignService {
         orgId,
         type: 'OFFER_SENT',
         title: `Offer Letter Ready: ${roleTitle}`,
-        body: `${orgName} sent you an offer letter for ${roleTitle}. Review your compensation summary and respond online.`,
+        body: `${employerName} sent you an offer letter for ${roleTitle}. Review your compensation summary and respond online.`,
         entityType: 'OFFER',
         entityId: offer.id,
         actionUrl,
@@ -74,11 +73,12 @@ export class OfferESignService {
     const offer = await this.prisma.offer.findFirst({
       where: { id: offerId, orgId },
       include: {
+        organization: { select: { name: true } },
         application: {
           include: {
             candidate: true,
-            mandate: { include: { organization: { select: { name: true } } } },
-            hiringPlan: { include: { organization: { select: { name: true } } } },
+            mandate: { select: { title: true, ...MANDATE_PUBLIC_EMPLOYER_SELECT } },
+            hiringPlan: { select: { title: true, designation: true } },
           },
         },
         signatureRequest: true,

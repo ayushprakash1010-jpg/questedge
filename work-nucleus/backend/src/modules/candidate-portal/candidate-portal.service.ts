@@ -37,6 +37,11 @@ import { FilterMandateDto } from '../mandates/dto/filter-mandate.dto';
 import { PaginatedResult } from '../mandates/mandates.service';
 import { calculateReferralReward } from '../rewards/rewards.service';
 import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
+import {
+  BGV_EMPLOYER_SELECT,
+  bgvEmployerName,
+  OFFER_EMPLOYER_SELECT,
+} from '../../common/employer-snapshot';
 import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
 import {
   MANDATE_PUBLIC_EMPLOYER_INCLUDE,
@@ -1588,12 +1593,15 @@ export class CandidatePortalService {
               retentionDays: true,
               offerId: true,
               createdAt: true,
-              organization: { select: { name: true } },
+              ...BGV_EMPLOYER_SELECT,
               offer: {
                 select: {
+                  ...OFFER_EMPLOYER_SELECT,
                   application: {
                     select: {
-                      mandate: { select: { title: true } },
+                      mandate: {
+                        select: { title: true, ...MANDATE_PUBLIC_EMPLOYER_SELECT },
+                      },
                     },
                   },
                 },
@@ -1648,7 +1656,7 @@ export class CandidatePortalService {
         consentedAt: b.consentedAt,
         retentionDays: b.retentionDays,
         offerId: b.offerId ?? null,
-        company: b.organization?.name || 'Company',
+        company: bgvEmployerName(b),
         roleTitle: b.offer?.application?.mandate?.title || null,
         createdAt: b.createdAt,
       }),

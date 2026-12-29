@@ -27,6 +27,11 @@ import {
 } from './services/discrepancy-detector';
 import { BgvAiService, BgvAiSummary } from './services/bgv-ai.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
+import {
+  BGV_EMPLOYER_SELECT,
+  bgvEmployerName,
+  OFFER_EMPLOYER_SELECT,
+} from '../../common/employer-snapshot';
 
 @Injectable()
 export class BgvService {
@@ -83,15 +88,20 @@ export class BgvService {
   async initiate(orgId: string, dto: InitiateBgvDto) {
     const candidate = await this.prisma.candidate.findFirst({
       where: { id: dto.candidateId, orgId },
+      include: {
+        organization: { select: { name: true } },
+        ...BGV_EMPLOYER_SELECT.candidate.select,
+      },
     });
     if (!candidate) throw new NotFoundException('Candidate not found');
 
-    if (dto.offerId) {
-      const offer = await this.prisma.offer.findFirst({
-        where: { id: dto.offerId, orgId },
-      });
-      if (!offer) throw new NotFoundException('Offer not found');
-    }
+    const offer = dto.offerId
+      ? await this.prisma.offer.findFirst({
+          where: { id: dto.offerId, orgId },
+          select: OFFER_EMPLOYER_SELECT,
+        })
+      : null;
+    if (dto.offerId && !offer) throw new NotFoundException('Offer not found');
 
     const existing = await this.prisma.bgvProfile.findFirst({
       where: {
@@ -120,6 +130,11 @@ export class BgvService {
         vendor: vendorEnum,
         status: BgvProfileStatus.CONSENT_PENDING,
         consentToken,
+        employerDisplayName: bgvEmployerName({
+          organization: candidate.organization,
+          offer,
+          candidate,
+        }),
         retentionDays: dto.retentionDays ?? 90,
         checks: {
           create: dto.checkTypes.map((type) => ({
@@ -264,8 +279,15 @@ export class BgvService {
       where: { consentToken: token },
       include: {
         organization: { select: { id: true, name: true } },
+        offer: BGV_EMPLOYER_SELECT.offer,
         candidate: {
-          select: { id: true, name: true, email: true, phone: true },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            ...BGV_EMPLOYER_SELECT.candidate.select,
+          },
         },
         checks: { select: { type: true } },
       },
@@ -281,7 +303,7 @@ export class BgvService {
       status: p.status,
       retentionDays: p.retentionDays,
       vendor: p.vendor,
-      organization: p.organization ? { name: p.organization.name } : undefined,
+      organization: { name: bgvEmployerName(p) },
       candidate: p.candidate
         ? {
             name: p.candidate.name,

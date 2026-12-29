@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AiCostService } from '../../ai-cost/ai-cost.service';
 import { generateWithFailover } from '../../../common/ai/llm-transport.util';
+import { offerEmployerName } from '../../../common/employer-snapshot';
+import { MANDATE_PUBLIC_EMPLOYER_SELECT } from '../../../common/organization-profile';
 
 export interface OfferBodyDraft {
   body: string;
@@ -84,7 +86,7 @@ export class OfferAiService {
               select: {
                 title: true,
                 department: true,
-                organization: { select: { name: true } },
+                ...MANDATE_PUBLIC_EMPLOYER_SELECT,
               },
             },
             hiringPlan: { select: { designation: true, department: true } },
@@ -105,10 +107,7 @@ export class OfferAiService {
       offer.application.mandate?.department ||
       offer.application.hiringPlan.department ||
       'our team';
-    const companyName =
-      offer.organization?.name ||
-      offer.application.mandate?.organization?.name ||
-      'our company';
+    const companyName = offerEmployerName(offer, 'our company');
 
     const safeTone: AllowedTone = ALLOWED_TONES.includes(
       tone?.toLowerCase() as AllowedTone,

@@ -3,13 +3,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ClientCompany, ClientCompanyKind } from '@prisma/client';
+import { ClientCompany, ClientCompanyKind, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   normalizeOrganizationWebsite,
   trimNullableOrgField,
 } from '../../common/organization-profile';
-import { checkPublicMandateContent } from '../../common/public-content-guard';
+import {
+  checkPublicMandateContent,
+  PublicContentReport,
+} from '../../common/public-content-guard';
 import {
   CreateClientCompanyDto,
   UpdateClientCompanyDto,
@@ -46,20 +49,33 @@ export class ClientCompaniesService {
    * saved, so an edit gets the same check as the job text itself.
    */
   private async assertSafeOnLiveJobs(orgId: string, client: ClientCompany) {
-    const { blockers } = checkPublicMandateContent({
-      hideClientIdentity: false,
-      clientCompany: client,
-    });
-    if (blockers.length === 0) return;
-    const visibleJobs = await this.prisma.mandate.count({
-      where: {
-        orgId,
-        clientCompanyId: client.id,
+    await this.assertNoLiveJobShows(
+      checkPublicMandateContent({ hideClientIdentity: false, clientCompany: client }),
+      { orgId, clientCompanyId: client.id, hideClientIdentity: false },
+    );
+  }
+
+  /** An agency's name is the "Posted via" badge, which also shows on jobs that hide the client. */
+  private async assertSafeAsPostedVia(orgId: string, agency: ClientCompany) {
+    await this.assertNoLiveJobShows(
+      checkPublicMandateContent({
         hideClientIdentity: false,
-        status: { not: 'DRAFT' },
-      },
+        partnerAgency: agency,
+        showPostedVia: true,
+      }),
+      { orgId, partnerAgencyId: agency.id, showPostedVia: true },
+    );
+  }
+
+  private async assertNoLiveJobShows(
+    { blockers }: PublicContentReport,
+    jobs: Prisma.MandateWhereInput,
+  ) {
+    if (blockers.length === 0) return;
+    const liveJobs = await this.prisma.mandate.count({
+      where: { ...jobs, status: { not: 'DRAFT' } },
     });
-    if (visibleJobs === 0) return;
+    if (liveJobs === 0) return;
     throw new BadRequestException(
       `Changes not saved. Candidates and scouts would see internal details: ${blockers
         .map((issue) => issue.message)
@@ -151,7 +167,9 @@ export class ClientCompaniesService {
       const changes = Object.fromEntries(
         Object.entries(dto).filter(([, value]) => value !== undefined),
       );
-      await this.assertSafeOnLiveJobs(orgId, { ...existing, ...changes });
+      const edited = { ...existing, ...changes };
+      await this.assertSafeOnLiveJobs(orgId, edited);
+      if (dto.name !== undefined) await this.assertSafeAsPostedVia(orgId, edited);
     }
 
     return this.prisma.clientCompany.update({
