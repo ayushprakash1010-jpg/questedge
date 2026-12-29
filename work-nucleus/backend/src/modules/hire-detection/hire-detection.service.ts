@@ -19,6 +19,10 @@ import {
   calculateReferralReward,
   getHiredAnnualSalary,
 } from '../rewards/rewards.service';
+import {
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  resolvePublicEmployer,
+} from '../../common/organization-profile';
 
 // ── Signal types for stale referral detection ────────────────────
 
@@ -489,7 +493,7 @@ export class HireDetectionService {
             title: true,
             orgId: true,
             status: true,
-            organization: { select: { name: true } },
+            ...MANDATE_PUBLIC_EMPLOYER_SELECT,
           },
         },
         candidateProfile: { select: { id: true, name: true, email: true } },
@@ -520,7 +524,9 @@ export class HireDetectionService {
             ? 'MANDATE_CLOSED'
             : 'PERIODIC';
 
-      const orgName = referral.mandate.organization.name;
+      const orgName =
+        resolvePublicEmployer(referral.mandate as any)?.name ||
+        referral.mandate.organization.name;
       const mandateTitle = referral.mandate.title;
 
       await this.prisma.candidateStatusCheck.create({
@@ -725,8 +731,9 @@ export class HireDetectionService {
           select: {
             mandate: {
               select: {
+                orgId: true,
                 title: true,
-                organization: { select: { name: true } },
+                ...MANDATE_PUBLIC_EMPLOYER_SELECT,
               },
             },
           },
@@ -740,7 +747,9 @@ export class HireDetectionService {
     return {
       id: check.id,
       candidateName: check.candidateProfile.name,
-      companyName: check.referral.mandate.organization.name,
+      companyName:
+        resolvePublicEmployer(check.referral.mandate as any)?.name ||
+        check.referral.mandate.organization.name,
       mandateTitle: check.referral.mandate.title,
       question: check.question,
       hasResponded: !!check.response,
@@ -959,8 +968,9 @@ export class HireDetectionService {
         candidateProfile: { select: { id: true, name: true, email: true } },
         mandate: {
           select: {
+            orgId: true,
             title: true,
-            organization: { select: { name: true } },
+            ...MANDATE_PUBLIC_EMPLOYER_SELECT,
           },
         },
       },
@@ -970,13 +980,16 @@ export class HireDetectionService {
       const token = randomBytes(32).toString('hex');
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 14);
+      const companyName =
+        resolvePublicEmployer(referral.mandate as any)?.name ||
+        referral.mandate.organization.name;
 
       await this.prisma.candidateStatusCheck.create({
         data: {
           referralId: referral.id,
           candidateProfileId: referral.candidateProfile.id,
           checkType: newStatus === 'FILLED' ? 'MANDATE_FILLED' : 'MANDATE_CLOSED',
-          question: `Hi ${referral.candidateProfile.name}, the position "${referral.mandate.title}" at ${referral.mandate.organization.name} has been ${newStatus.toLowerCase()}. Were you hired for this role?`,
+          question: `Hi ${referral.candidateProfile.name}, the position "${referral.mandate.title}" at ${companyName} has been ${newStatus.toLowerCase()}. Were you hired for this role?`,
           checkToken: token,
           expiresAt,
         },
@@ -986,7 +999,7 @@ export class HireDetectionService {
         .sendCandidateStatusCheckEmail({
           toEmail: referral.candidateProfile.email,
           candidateName: referral.candidateProfile.name,
-          companyName: referral.mandate.organization.name,
+          companyName,
           mandateTitle: referral.mandate.title,
           checkToken: token,
         })

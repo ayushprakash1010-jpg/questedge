@@ -364,7 +364,11 @@ export class MandatesService {
         patch.clientCompanyId = null;
       } else {
         const client = await this.prisma.clientCompany.findFirst({
-          where: { id: dto.clientCompanyId, orgId },
+          where: {
+            id: dto.clientCompanyId,
+            orgId,
+            kind: ClientCompanyKind.CLIENT_COMPANY,
+          },
           select: { id: true },
         });
         if (!client) {
@@ -2570,7 +2574,11 @@ export class MandatesService {
         include: {
           candidateProfile: { select: { id: true, email: true, name: true } },
           mandate: {
-            select: { title: true, organization: { select: { name: true } } },
+            select: {
+              orgId: true,
+              title: true,
+              ...MANDATE_PUBLIC_EMPLOYER_SELECT,
+            },
           },
         },
       });
@@ -2579,7 +2587,10 @@ export class MandatesService {
       if (!email || !cpId) return;
 
       const roleTitle = ref?.mandate?.title || 'the role';
-      const orgName = ref?.mandate?.organization?.name || 'the hiring team';
+      const orgName =
+        resolvePublicEmployer(ref?.mandate as any)?.name ||
+        ref?.mandate?.organization?.name ||
+        'the hiring team';
       const isSelected = newStatus === 'SELECTED' || newStatus === 'HIRED';
       const statusText = newStatus.replace(/_/g, ' ').toLowerCase();
 

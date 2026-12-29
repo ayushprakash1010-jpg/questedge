@@ -21,6 +21,11 @@ import {
   ResolveRewardDisputeDto,
   DisputeDecision,
 } from './dto/reward-dispute.dto';
+import {
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  resolvePublicEmployer,
+  sanitizeMandateEmployer,
+} from '../../common/organization-profile';
 
 /**
  * P2-03: Calculates referral reward amount based on mandate reward type (FIXED or PERCENTAGE).
@@ -331,7 +336,11 @@ export class RewardsService {
           select: {
             candidateProfile: { select: { name: true } },
             mandate: {
-              select: { title: true, organization: { select: { name: true } } },
+              select: {
+                orgId: true,
+                title: true,
+                ...MANDATE_PUBLIC_EMPLOYER_SELECT,
+              },
             },
           },
         },
@@ -353,7 +362,17 @@ export class RewardsService {
     });
 
     return {
-      rewards,
+      rewards: rewards.map((r: any) =>
+        r?.referral?.mandate
+          ? {
+              ...r,
+              referral: {
+                ...r.referral,
+                mandate: sanitizeMandateEmployer(r.referral.mandate),
+              },
+            }
+          : r,
+      ),
       pipelinePotential: pipeline.reduce(
         (sum, ref) => sum + Number(ref.mandate?.referralRewardAmount || 0),
         0,
@@ -1028,8 +1047,9 @@ export class RewardsService {
             candidateProfile: { select: { name: true, email: true } },
             mandate: {
               select: {
+                orgId: true,
                 title: true,
-                organization: { select: { id: true, name: true } },
+                ...MANDATE_PUBLIC_EMPLOYER_SELECT,
               },
             },
           },
@@ -1104,7 +1124,11 @@ export class RewardsService {
       currency: reward.currency,
       status: reward.status,
       orgId: reward.orgId,
-      orgName: reward.referral?.mandate?.organization?.name,
+      orgName:
+        actor?.userType === 'RECRUITER'
+          ? resolvePublicEmployer(reward.referral?.mandate as any)?.name ||
+            reward.referral?.mandate?.organization?.name
+          : reward.referral?.mandate?.organization?.name,
       recruiterName: reward.recruiter?.name,
       recruiterEmail: reward.recruiter?.email,
       candidateName: reward.referral?.candidateProfile?.name,
@@ -1162,8 +1186,9 @@ export class RewardsService {
               mandate: {
                 select: {
                   id: true,
+                  orgId: true,
                   title: true,
-                  organization: { select: { id: true, name: true } },
+                  ...MANDATE_PUBLIC_EMPLOYER_SELECT,
                 },
               },
             },
@@ -1193,7 +1218,10 @@ export class RewardsService {
         updatedAt: r.updatedAt,
         recruiter: r.recruiter,
         candidate: r.referral?.candidateProfile,
-        mandate: r.referral?.mandate,
+        mandate:
+          recruiterId && r.referral?.mandate
+            ? sanitizeMandateEmployer(r.referral.mandate as any)
+            : r.referral?.mandate,
         dispute: disputeData,
       };
     });
