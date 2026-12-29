@@ -309,6 +309,17 @@ it('saves the name on an older offer when its letter is generated again, but nev
 
 describe('when HR enters the legal employer for a confidential job', () => {
   const LEGAL_NAME = 'Bright Lending Pvt Ltd';
+  /** Codes in the agency's own style, so only the saved values can give them away. */
+  const codedMandate = {
+    ...hiddenMandate,
+    internalRefCode: 'REF2026-19',
+    clientCompany: {
+      ...hiddenMandate.clientCompany,
+      internalCode: 'DN/4471',
+      contactName: 'Ramesh Kumar',
+    },
+    partnerAgency: { ...hiddenMandate.partnerAgency, internalCode: 'VISMAY-88' },
+  };
 
   it('saves the entered name, and the masked name if it is left blank', async () => {
     expect(await createOffer(hiddenMandate, `  ${LEGAL_NAME} `)).toMatchObject({
@@ -371,10 +382,21 @@ describe('when HR enters the legal employer for a confidential job', () => {
     }
   });
 
-  it('rejects a name that contains an internal client code', async () => {
-    await expect(createOffer(hiddenMandate, 'CLT-0005 SMFG')).rejects.toThrow(
-      'Legal employer on this letter contains the internal code "CLT-0005".',
+  it.each([
+    ['CLT-0005 SMFG', 'CLT-0005'],
+    ['Bright Lending (DN/4471)', 'DN/4471'],
+    ['vismay-88 Bright Lending', 'VISMAY-88'],
+    ['Bright Lending REF2026-19', 'REF2026-19'],
+  ])('rejects "%s", which contains an internal code', async (entered, code) => {
+    await expect(createOffer(codedMandate, entered)).rejects.toThrow(
+      `Legal employer on this letter contains the internal code "${code}".`,
     );
+  });
+
+  it("accepts the hidden client's own name, and a firm named after its contact person", async () => {
+    for (const entered of ['QZCLIENT Finance', 'Ramesh Kumar & Sons']) {
+      expect(await createOffer(codedMandate, entered)).toMatchObject({ employerDisplayName: entered });
+    }
   });
 });
 

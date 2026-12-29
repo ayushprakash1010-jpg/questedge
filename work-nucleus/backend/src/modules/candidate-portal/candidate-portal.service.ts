@@ -26,6 +26,7 @@ import {
   CandidateProfile,
   ConsentStatus,
   OwnershipStatus,
+  Prisma,
   Role,
   SourceType,
 } from '@prisma/client';
@@ -50,6 +51,18 @@ import {
   sanitizeMandateEmployer,
   sanitizeNestedMandateEmployer,
 } from '../../common/organization-profile';
+
+/**
+ * What candidates may read about their own applications. The row also holds HR's notes and
+ * rejection reason and the AI score, so never return it whole.
+ */
+const CANDIDATE_APPLICATION_SELECT = {
+  id: true,
+  status: true,
+  appliedAt: true,
+  mandateId: true,
+  coverLetter: true,
+} satisfies Prisma.CandidateApplicationSelect;
 
 @Injectable()
 export class CandidatePortalService {
@@ -1362,6 +1375,7 @@ export class CandidatePortalService {
         coverLetter: dto.coverLetter,
         status: 'ACTIVE',
       },
+      select: CANDIDATE_APPLICATION_SELECT,
     });
 
     if (firstStage) {
@@ -1466,7 +1480,8 @@ export class CandidatePortalService {
     const [applications, referrals] = await Promise.all([
       this.prisma.candidateApplication.findMany({
         where: { candidateProfileId: { in: candidateIds }, referralId: null },
-        include: {
+        select: {
+          ...CANDIDATE_APPLICATION_SELECT,
           mandate: {
             select: {
               id: true,
@@ -1492,7 +1507,13 @@ export class CandidatePortalService {
             ],
           },
         },
-        include: {
+        // The row also holds AI summaries and bypass risk scores
+        select: {
+          id: true,
+          status: true,
+          mandateId: true,
+          createdAt: true,
+          updatedAt: true,
           mandate: {
             select: {
               id: true,
@@ -1685,9 +1706,16 @@ export class CandidatePortalService {
         status: 'PENDING',
         expiresAt: { gt: new Date() },
       },
-      include: {
+      select: {
+        id: true,
+        status: true,
+        consentToken: true,
+        requestedAt: true,
+        expiresAt: true,
         referral: {
-          include: {
+          select: {
+            id: true,
+            recruiterNote: true, // the scout writes this for the candidate
             mandate: {
               select: CANDIDATE_MANDATE_SELECT,
             },
@@ -1714,12 +1742,17 @@ export class CandidatePortalService {
     );
   }
 
+  /** Anyone with the link can read this, so it returns only what the consent page shows. */
   async previewConsent(consentToken: string) {
     const consent = await this.prisma.candidateConsent.findUnique({
       where: { consentToken },
-      include: {
+      select: {
+        id: true,
+        status: true,
+        expiresAt: true,
         referral: {
-          include: {
+          select: {
+            recruiterNote: true,
             mandate: {
               select: CANDIDATE_MANDATE_SELECT,
             },
@@ -1969,7 +2002,7 @@ export class CandidatePortalService {
                 organization: { select: { id: true, name: true } },
               },
             },
-            mandate: { select: { orgId: true, ...MANDATE_PUBLIC_EMPLOYER_SELECT } },
+            mandate: { select: { orgId: true, title: true, ...MANDATE_PUBLIC_EMPLOYER_SELECT } },
           },
         },
         referrals: {
@@ -2025,12 +2058,15 @@ export class CandidatePortalService {
     }
 
     if (Array.isArray(profile.applications)) {
-      // The mandate is only loaded to work out the employer the candidate is allowed to see.
+      // The mandate is only loaded for the employer and job title the candidate is allowed to
+      // see. The plan keeps the title the job had when its first candidate was added.
       profile.applications = profile.applications.map(({ mandate, ...app }: any) => {
         const employer = resolvePublicEmployer(mandate);
         if (!employer || !app.hiringPlan) return app;
         const organization = { id: employer.id, name: employer.name };
-        return { ...app, hiringPlan: { ...app.hiringPlan, organization } };
+        const title = mandate.title || app.hiringPlan.title;
+        const designation = mandate.title || app.hiringPlan.designation;
+        return { ...app, hiringPlan: { ...app.hiringPlan, title, designation, organization } };
       });
     }
     if (Array.isArray(profile.referrals)) {

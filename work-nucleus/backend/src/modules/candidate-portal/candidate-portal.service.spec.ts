@@ -989,7 +989,7 @@ describe('CandidatePortalService', () => {
       await service.getPendingConsents('profile-uuid-1');
 
       const pendingCall = (prisma.candidateConsent.findMany as jest.Mock).mock.calls[0][0];
-      const pendingMandateSelect = pendingCall.include.referral.include.mandate.select;
+      const pendingMandateSelect = pendingCall.select.referral.select.mandate.select;
       expect(pendingMandateSelect).toBe(CANDIDATE_MANDATE_SELECT);
       expect(pendingMandateSelect.referralRewardAmount).toBeUndefined();
       expect(pendingMandateSelect.referralRewardType).toBeUndefined();
@@ -1002,7 +1002,7 @@ describe('CandidatePortalService', () => {
       await service.previewConsent('tok-prev-1');
 
       const previewCall = prisma.candidateConsent.findUnique.mock.calls[0][0];
-      const previewMandateSelect = previewCall.include.referral.include.mandate.select;
+      const previewMandateSelect = previewCall.select.referral.select.mandate.select;
       expect(previewMandateSelect).toBe(CANDIDATE_MANDATE_SELECT);
       expect(previewMandateSelect.referralRewardAmount).toBeUndefined();
       expect(previewMandateSelect.referralRewardType).toBeUndefined();

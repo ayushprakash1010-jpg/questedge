@@ -9,6 +9,7 @@ import { randomBytes } from 'crypto';
 import {
   isEmployerHidden,
   MANDATE_PUBLIC_EMPLOYER_SELECT,
+  PUBLIC_ORG_SELECT,
   publicApplicationEmployerName,
 } from '../../common/organization-profile';
 import { offerEmployerName } from '../../common/employer-snapshot';
@@ -38,16 +39,31 @@ function withEmployerName<T extends { application?: object | null }>(offer: T) {
   };
 }
 
+interface JobInternalCodes {
+  internalRefCode?: string | null;
+  clientCompany?: { internalCode?: string | null } | null;
+  partnerAgency?: { internalCode?: string | null } | null;
+}
+
 /**
  * The legal employer HR entered for the letter, or undefined to use the job's public name.
  * Only the candidate who gets this offer sees it; the job itself stays masked.
+ *
+ * The name may be the hidden client's, but it must not contain the codes saved for this job, its
+ * client or its agency. Contact names are not checked: a firm can be named after its owner.
  */
-function enteredEmployerName(value?: string | null): string | undefined {
+function enteredEmployerName(
+  value: string | null | undefined,
+  job: JobInternalCodes | null,
+): string | undefined {
   const name = value?.trim();
   if (!name) return undefined;
   const { blockers } = checkPublicMandateContent({
     hideClientIdentity: false,
     displayCompanyName: name,
+    internalRefCode: job?.internalRefCode,
+    clientCompany: { internalCode: job?.clientCompany?.internalCode },
+    partnerAgency: { internalCode: job?.partnerAgency?.internalCode },
   });
   if (blockers.length > 0) {
     throw new BadRequestException(
@@ -102,13 +118,19 @@ export class OffersService {
   }
 
   async create(orgId: string, userId: string, dto: CreateOfferDto) {
-    const enteredEmployer = enteredEmployerName(dto.employerDisplayName);
     const application = await this.prisma.candidateApplication.findFirst({
       where: { id: dto.applicationId, hiringPlan: { orgId } },
       include: {
         offer: true,
         decision: true,
-        mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
+        mandate: {
+          select: {
+            ...MANDATE_PUBLIC_EMPLOYER_SELECT,
+            internalRefCode: true,
+            clientCompany: { select: { ...PUBLIC_ORG_SELECT, internalCode: true } },
+            partnerAgency: { select: { name: true, internalCode: true } },
+          },
+        },
         hiringPlan: { select: { organization: { select: { name: true } } } },
       },
     });
@@ -125,6 +147,7 @@ export class OffersService {
         'Cannot create offer: application is not in SELECTED state',
       );
     }
+    const enteredEmployer = enteredEmployerName(dto.employerDisplayName, application.mandate);
 
     const template = await this.prisma.offerTemplate.findFirst({
       where: { id: dto.templateId, orgId, isActive: true },
