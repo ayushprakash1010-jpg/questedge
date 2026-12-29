@@ -38,7 +38,13 @@ import { PaginatedResult } from '../mandates/mandates.service';
 import { calculateReferralReward } from '../rewards/rewards.service';
 import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
 import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
-import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
+import {
+  MANDATE_PUBLIC_EMPLOYER_INCLUDE,
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  resolvePublicEmployer,
+  sanitizeMandateEmployer,
+  sanitizeNestedMandateEmployer,
+} from '../../common/organization-profile';
 
 @Injectable()
 export class CandidatePortalService {
@@ -1012,6 +1018,12 @@ export class CandidatePortalService {
         OR: [
           { title: { contains: filter.q, mode: 'insensitive' } },
           { description: { contains: filter.q, mode: 'insensitive' } },
+          {
+            hideClientIdentity: false,
+            clientCompany: {
+              name: { contains: filter.q, mode: 'insensitive' },
+            },
+          },
         ],
       });
     }
@@ -1039,7 +1051,10 @@ export class CandidatePortalService {
     const savedSet = new Set(savedJobIds.map((s) => s.mandateId));
 
     return {
-      data: mandates.map((m) => ({ ...m, isSaved: savedSet.has(m.id) })),
+      data: mandates.map((m) => ({
+        ...sanitizeMandateEmployer(m),
+        isSaved: savedSet.has(m.id),
+      })),
       meta: {
         total,
         page,
@@ -1084,7 +1099,7 @@ export class CandidatePortalService {
 
   async getSavedJobs(candidateId: string) {
     const candidateIds = await this.consolidateCandidateProfiles(candidateId).catch(() => [candidateId]);
-    return this.prisma.savedJob.findMany({
+    const rows = await this.prisma.savedJob.findMany({
       where: { candidateProfileId: { in: candidateIds } },
       orderBy: { savedAt: 'desc' },
       include: {
@@ -1093,6 +1108,7 @@ export class CandidatePortalService {
         },
       },
     });
+    return rows.map((row) => sanitizeNestedMandateEmployer(row));
   }
 
   async applyDirectly(
@@ -1104,7 +1120,7 @@ export class CandidatePortalService {
     const [mandate, candidateProfile, existingApp] = await Promise.all([
       this.prisma.mandate.findUnique({
         where: { id: mandateId },
-        include: { organization: true },
+        include: MANDATE_PUBLIC_EMPLOYER_INCLUDE,
       }),
       this.prisma.candidateProfile.findUnique({
         where: { id: candidateProfileId },
@@ -1415,7 +1431,8 @@ export class CandidatePortalService {
         .sendApplicationConfirmation({
           toEmail: candidateProfile.email,
           candidateName: candidateProfile.name || 'there',
-          companyName: mandate.organization?.name || 'the hiring team',
+          companyName:
+            resolvePublicEmployer(mandate as any)?.name || 'the hiring team',
           mandateTitle: mandate.title || 'this role',
         })
         ?.catch((err) =>
@@ -1448,8 +1465,9 @@ export class CandidatePortalService {
           mandate: {
             select: {
               id: true,
+              orgId: true,
               title: true,
-              organization: { select: PUBLIC_ORG_SELECT },
+              ...MANDATE_PUBLIC_EMPLOYER_SELECT,
               location: true,
               workModel: true,
             },
@@ -1473,8 +1491,9 @@ export class CandidatePortalService {
           mandate: {
             select: {
               id: true,
+              orgId: true,
               title: true,
-              organization: { select: PUBLIC_ORG_SELECT },
+              ...MANDATE_PUBLIC_EMPLOYER_SELECT,
               location: true,
               workModel: true,
             },
@@ -1637,11 +1656,11 @@ export class CandidatePortalService {
 
     return {
       applications: applications.map((a) => ({
-        ...a,
+        ...sanitizeNestedMandateEmployer(a),
         offer: offerByAppId.get(a.id) ?? null,
       })),
       referrals: referrals.map((r) => ({
-        ...r,
+        ...sanitizeNestedMandateEmployer(r),
         offer: offerByReferralId.get(r.id) ?? null,
       })),
       bgvRequests,
@@ -1652,7 +1671,7 @@ export class CandidatePortalService {
 
   async getPendingConsents(candidateId: string) {
     const candidateIds = await this.consolidateCandidateProfiles(candidateId).catch(() => [candidateId]);
-    return this.prisma.candidateConsent.findMany({
+    const consents = await this.prisma.candidateConsent.findMany({
       where: {
         candidateProfileId: { in: candidateIds },
         status: 'PENDING',
@@ -1677,6 +1696,14 @@ export class CandidatePortalService {
       },
       orderBy: { requestedAt: 'desc' },
     });
+    return consents.map((c: any) =>
+      c?.referral?.mandate
+        ? {
+            ...c,
+            referral: sanitizeNestedMandateEmployer(c.referral),
+          }
+        : c,
+    );
   }
 
   async previewConsent(consentToken: string) {
@@ -1700,7 +1727,12 @@ export class CandidatePortalService {
     if (consent.expiresAt < new Date())
       throw new GoneException('Consent request has expired.');
 
-    return consent;
+    return consent.referral?.mandate
+      ? {
+          ...consent,
+          referral: sanitizeNestedMandateEmployer(consent.referral),
+        }
+      : consent;
   }
 
   async respondToConsent(
@@ -1940,8 +1972,9 @@ export class CandidatePortalService {
             mandate: {
               select: {
                 id: true,
+                orgId: true,
                 title: true,
-                organization: { select: { id: true, name: true } },
+                ...MANDATE_PUBLIC_EMPLOYER_SELECT,
               },
             },
             recruiter: {
@@ -1968,8 +2001,9 @@ export class CandidatePortalService {
             mandate: {
               select: {
                 id: true,
+                orgId: true,
                 title: true,
-                organization: { select: { id: true, name: true } },
+                ...MANDATE_PUBLIC_EMPLOYER_SELECT,
               },
             },
           },
@@ -1979,6 +2013,17 @@ export class CandidatePortalService {
 
     if (!profile) {
       throw new NotFoundException('Candidate profile not found');
+    }
+
+    if (Array.isArray(profile.referrals)) {
+      profile.referrals = profile.referrals.map((r: any) =>
+        sanitizeNestedMandateEmployer(r),
+      );
+    }
+    if (Array.isArray(profile.savedJobs)) {
+      profile.savedJobs = profile.savedJobs.map((s: any) =>
+        sanitizeNestedMandateEmployer(s),
+      );
     }
 
     return {

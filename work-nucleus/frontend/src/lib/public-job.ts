@@ -71,6 +71,8 @@ export function normalizeMandateToPublicJob(m: Mandate): UnifiedPublicJob {
           website: m.organization.website ?? undefined,
           location: m.organization.location ?? undefined,
           companySize: m.organization.companySize ?? undefined,
+          isConfidential: m.organization.isConfidential ?? undefined,
+          postedVia: m.organization.postedVia ?? undefined,
         }
       : undefined,
     department: m.department ?? null,

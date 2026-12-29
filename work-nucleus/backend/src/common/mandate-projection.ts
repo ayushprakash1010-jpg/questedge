@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { PUBLIC_ORG_SELECT } from './organization-profile';
+import { MANDATE_PUBLIC_EMPLOYER_SELECT } from './organization-profile';
 
 /**
  * Candidate-safe mandate projection shared across candidate job discovery,
@@ -7,8 +7,11 @@ import { PUBLIC_ORG_SELECT } from './organization-profile';
  *
  * Referral bounty details (`referralRewardAmount`, `referralRewardType`),
  * recruiter attribution windows (`ownershipPeriodDays`, `participationType`),
- * internal hiring-manager contacts (`hiringManagerPhone`), and pipeline/scout
+ * internal hiring-manager contacts (`hiringManagerPhone`), internal agency/client
+ * metadata (`internalRefCode`, `internalNotes`, `contact*`), and pipeline/scout
  * counts must NEVER be exposed on candidate-facing routes.
+ *
+ * Always pass queried mandates through `sanitizeMandateEmployer` before returning.
  */
 export const CANDIDATE_MANDATE_SELECT = {
   id: true,
@@ -36,7 +39,7 @@ export const CANDIDATE_MANDATE_SELECT = {
   publishedAt: true,
   createdAt: true,
   updatedAt: true,
-  organization: { select: PUBLIC_ORG_SELECT },
+  ...MANDATE_PUBLIC_EMPLOYER_SELECT,
 } satisfies Prisma.MandateSelect;
 
 export type CandidateMandate = Prisma.MandateGetPayload<{

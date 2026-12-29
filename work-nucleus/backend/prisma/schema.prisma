@@ -429,6 +429,11 @@ enum MandateParticipationType {
   INVITE_ONLY
 }
 
+enum ClientCompanyKind {
+  CLIENT_COMPANY
+  PARTNER_AGENCY
+}
+
 enum ReferralStatus {
   PENDING_CONSENT
   CONSENT_REQUESTED
@@ -540,8 +545,9 @@ model Organization {
   aiCallLogs            AiCallLog[]
 
   // ── Referral Hire Marketplace Relations ──
-  mandates   Mandate[]
-  trustScore CompanyTrustScore?
+  mandates        Mandate[]
+  clientCompanies ClientCompany[]
+  trustScore      CompanyTrustScore?
 
   // -- Assessment Engine Relations --
   hiringAssessments   HiringAssessment[]
@@ -1829,13 +1835,55 @@ model RecruiterProfile {
   @@map("recruiter_profiles")
 }
 
+// ── Referral Hire: Client Company / Partner Agency ──────────────
+
+model ClientCompany {
+  id            String            @id @default(uuid()) @db.Uuid
+  orgId         String            @map("org_id") @db.Uuid
+  kind          ClientCompanyKind @default(CLIENT_COMPANY)
+  parentId      String?           @map("parent_id") @db.Uuid
+  name          String
+  industry      String?
+  description   String?           @db.Text
+  website       String?
+  location      String?
+  companySize   String?           @map("company_size")
+  internalCode  String?           @map("internal_code")
+  contactName   String?           @map("contact_name")
+  contactEmail  String?           @map("contact_email")
+  contactPhone  String?           @map("contact_phone")
+  internalNotes String?           @map("internal_notes") @db.Text
+  isActive      Boolean           @default(true) @map("is_active")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  organization   Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  parent         ClientCompany?  @relation("ClientCompanyHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children       ClientCompany[] @relation("ClientCompanyHierarchy")
+  clientMandates Mandate[]       @relation("MandateClientCompany")
+  agencyMandates Mandate[]       @relation("MandatePartnerAgency")
+
+  @@index([orgId, kind])
+  @@index([orgId, isActive])
+  @@index([parentId])
+  @@map("client_companies")
+}
+
 // ── Referral Hire: Mandate (Public Job Posting, BRD §5) ─────────
 
 model Mandate {
-  id                   String                   @id @default(uuid()) @db.Uuid
-  orgId                String                   @db.Uuid
-  publicSlug           String?                  @unique @map("public_slug")
-  title                String
+  id                        String                   @id @default(uuid()) @db.Uuid
+  orgId                     String                   @db.Uuid
+  publicSlug                String?                  @unique @map("public_slug")
+  clientCompanyId           String?                  @map("client_company_id") @db.Uuid
+  partnerAgencyId           String?                  @map("partner_agency_id") @db.Uuid
+  hideClientIdentity        Boolean                  @default(false) @map("hide_client_identity")
+  displayCompanyName        String?                  @map("display_company_name")
+  displayCompanyDescription String?                  @map("display_company_description") @db.Text
+  showPostedVia             Boolean                  @default(false) @map("show_posted_via")
+  internalRefCode           String?                  @map("internal_ref_code")
+  internalNotes             String?                  @map("internal_notes") @db.Text
+  title                     String
   department           String?
   description          String                   @db.Text
   requiredExperience   String?                  @map("required_experience")
@@ -1870,6 +1918,8 @@ model Mandate {
   updatedAt            DateTime                 @updatedAt
 
   organization     Organization           @relation(fields: [orgId], references: [id])
+  clientCompany    ClientCompany?         @relation("MandateClientCompany", fields: [clientCompanyId], references: [id], onDelete: SetNull)
+  partnerAgency    ClientCompany?         @relation("MandatePartnerAgency", fields: [partnerAgencyId], references: [id], onDelete: SetNull)
   participations   MandateParticipation[]
   referrals        Referral[]
   applications     CandidateApplication[]
@@ -1884,6 +1934,8 @@ model Mandate {
   resumeRankingSessions ResumeRankingSession[]
 
   @@index([orgId, status])
+  @@index([orgId, clientCompanyId])
+  @@index([orgId, partnerAgencyId])
   @@index([status])
   @@map("mandates")
 }

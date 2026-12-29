@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getOrgMandates, deleteMandate, formatMandateRewardLabel, Mandate } from "@/lib/marketplace-api";
+import { listClientCompanies, type ClientCompany } from "@/lib/client-companies-api";
 import {
   canManageCompanyMandates,
   formatCompensationRange,
@@ -115,6 +116,9 @@ export default function MandatesPage() {
   const [locationFilter, setLocationFilter] = useState("");
   const [debouncedLocation, setDebouncedLocation] = useState("");
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [clientCompanies, setClientCompanies] = useState<ClientCompany[]>([]);
+  const [clientCompanyFilter, setClientCompanyFilter] = useState("");
+  const [partnerAgencyFilter, setPartnerAgencyFilter] = useState("");
   const [sortOption, setSortOption] = useState<string>("newest");
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -141,6 +145,8 @@ export default function MandatesPage() {
     (employmentTypeFilter ? 1 : 0) +
     (departmentFilter.trim() ? 1 : 0) +
     (locationFilter.trim() ? 1 : 0) +
+    (clientCompanyFilter ? 1 : 0) +
+    (partnerAgencyFilter ? 1 : 0) +
     selectedSkills.length;
 
   const hasAnyFilter = Boolean(searchQuery.trim() || statusFilter || advancedFilterCount > 0);
@@ -155,6 +161,8 @@ export default function MandatesPage() {
     setDebouncedDepartment("");
     setLocationFilter("");
     setDebouncedLocation("");
+    setClientCompanyFilter("");
+    setPartnerAgencyFilter("");
     setSelectedSkills([]);
     setPage(1);
   };
@@ -178,6 +186,8 @@ export default function MandatesPage() {
         department: debouncedDepartment.trim() || undefined,
         location: debouncedLocation.trim() || undefined,
         skills: selectedSkills.length > 0 ? selectedSkills.join(",") : undefined,
+        clientCompanyId: clientCompanyFilter || undefined,
+        partnerAgencyId: partnerAgencyFilter || undefined,
         sortBy: sort.sortBy,
         sortOrder: sort.sortOrder,
         page,
@@ -203,6 +213,8 @@ export default function MandatesPage() {
     employmentTypeFilter,
     debouncedDepartment,
     debouncedLocation,
+    clientCompanyFilter,
+    partnerAgencyFilter,
     selectedSkills,
     sortOption,
     page,
@@ -211,6 +223,27 @@ export default function MandatesPage() {
   useEffect(() => {
     fetchMandates();
   }, [fetchMandates]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const tokenRes = await fetch("/api/auth/token");
+        const { accessToken } = await tokenRes.json();
+        if (!accessToken) return;
+        const rows = await listClientCompanies(accessToken, { includeInactive: true });
+        if (!cancelled && Array.isArray(rows)) setClientCompanies(rows);
+      } catch {
+        // Ignore — direct-hiring orgs don't need client company filters
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const agencyOptions = clientCompanies.filter((c) => c.kind === "PARTNER_AGENCY");
+  const clientOptions = clientCompanies.filter((c) => c.kind === "CLIENT_COMPANY");
 
   useEffect(() => {
     const onVisibilityChange = () => {
@@ -581,6 +614,55 @@ export default function MandatesPage() {
                     onChange={(e) => setLocationFilter(e.target.value)}
                   />
                 </div>
+
+                {agencyOptions.length > 0 && (
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
+                      Partner Agency
+                    </label>
+                    <select
+                      aria-label="Filter by partner agency"
+                      value={partnerAgencyFilter}
+                      onChange={(e) => {
+                        setPartnerAgencyFilter(e.target.value);
+                        setPage(1);
+                      }}
+                      className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-200"
+                    >
+                      <option value="">All Agencies</option>
+                      {agencyOptions.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {clientOptions.length > 0 && (
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
+                      Client Company
+                    </label>
+                    <select
+                      aria-label="Filter by client company"
+                      value={clientCompanyFilter}
+                      onChange={(e) => {
+                        setClientCompanyFilter(e.target.value);
+                        setPage(1);
+                      }}
+                      className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-700 dark:text-slate-200"
+                    >
+                      <option value="">All Clients</option>
+                      {clientOptions.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                          {c.internalCode ? ` (${c.internalCode})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -748,6 +830,30 @@ export default function MandatesPage() {
                             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                               {[m.department, m.location, m.workModel, exp].filter(Boolean).join(" · ")}
                             </p>
+                            {(m.partnerAgency?.name || m.clientCompany?.name || m.hideClientIdentity || m.internalRefCode) && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                {m.partnerAgency?.name && (
+                                  <span className="inline-flex items-center rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:text-slate-300">
+                                    Agency: {m.partnerAgency.name}
+                                  </span>
+                                )}
+                                {m.clientCompany?.name && (
+                                  <span className="inline-flex items-center rounded bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 dark:text-emerald-300">
+                                    {m.clientCompany.name}
+                                  </span>
+                                )}
+                                {m.hideClientIdentity && (
+                                  <span className="inline-flex items-center rounded bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300">
+                                    Confidential
+                                  </span>
+                                )}
+                                {m.internalRefCode && (
+                                  <span className="inline-flex items-center rounded border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                    {m.internalRefCode}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <span

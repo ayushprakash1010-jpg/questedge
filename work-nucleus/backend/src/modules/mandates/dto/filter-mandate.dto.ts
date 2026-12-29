@@ -5,6 +5,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Min,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -79,6 +80,16 @@ export class FilterMandateDto {
   @IsOptional()
   @IsString()
   employmentType?: string;
+
+  @ApiPropertyOptional({ description: 'Internal org filter: client company UUID' })
+  @IsOptional()
+  @IsUUID()
+  clientCompanyId?: string;
+
+  @ApiPropertyOptional({ description: 'Internal org filter: partner agency UUID' })
+  @IsOptional()
+  @IsUUID()
+  partnerAgencyId?: string;
 
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()

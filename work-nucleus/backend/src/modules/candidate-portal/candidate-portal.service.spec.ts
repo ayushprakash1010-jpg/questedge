@@ -276,6 +276,12 @@ describe('CandidatePortalService', () => {
       expect(callArg.where.AND[1].OR).toEqual([
         { title: { contains: 'Backend', mode: 'insensitive' } },
         { description: { contains: 'Backend', mode: 'insensitive' } },
+        {
+          hideClientIdentity: false,
+          clientCompany: {
+            name: { contains: 'Backend', mode: 'insensitive' },
+          },
+        },
       ]);
       expect(callArg.select).toBe(CANDIDATE_MANDATE_SELECT);
       expect(callArg.include).toBeUndefined();

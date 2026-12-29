@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 import { DepartmentCombobox } from "@/components/ui/department-combobox";
+import { MandateEmployerSection } from "@/components/marketplace/mandate-employer-section";
 import {
   canManageCompanyMandates,
   formatCompensationRange,
@@ -109,6 +110,14 @@ interface MandateFormState {
   hiringManagerTitle: string;
   hiringManagerPhone: string;
   teamDescription: string;
+  clientCompanyId: string;
+  partnerAgencyId: string;
+  hideClientIdentity: boolean;
+  displayCompanyName: string;
+  displayCompanyDescription: string;
+  showPostedVia: boolean;
+  internalRefCode: string;
+  internalNotes: string;
 }
 
 const DEFAULT_FORM: MandateFormState = {
@@ -139,6 +148,14 @@ const DEFAULT_FORM: MandateFormState = {
   hiringManagerTitle: "",
   hiringManagerPhone: "",
   teamDescription: "",
+  clientCompanyId: "",
+  partnerAgencyId: "",
+  hideClientIdentity: false,
+  displayCompanyName: "",
+  displayCompanyDescription: "",
+  showPostedVia: false,
+  internalRefCode: "",
+  internalNotes: "",
 };
 
 type ExtendedMandate = Mandate & {
@@ -195,6 +212,14 @@ function mapMandateToForm(
       hiringManagerTitle: mandate.hiringManagerTitle || "",
       hiringManagerPhone: mandate.hiringManagerPhone || "",
       teamDescription: mandate.teamDescription || "",
+      clientCompanyId: mandate.clientCompanyId || "",
+      partnerAgencyId: mandate.partnerAgencyId || "",
+      hideClientIdentity: Boolean(mandate.hideClientIdentity),
+      displayCompanyName: mandate.displayCompanyName || "",
+      displayCompanyDescription: mandate.displayCompanyDescription || "",
+      showPostedVia: Boolean(mandate.showPostedVia),
+      internalRefCode: mandate.internalRefCode || "",
+      internalNotes: mandate.internalNotes || "",
     },
   };
 }
@@ -224,7 +249,10 @@ function hasAnyDraftContent(form: MandateFormState): boolean {
     form.compensationMax ||
     form.referralRewardAmount ||
     form.hiringManagerName.trim() ||
-    form.teamDescription.trim()
+    form.teamDescription.trim() ||
+    form.clientCompanyId ||
+    form.partnerAgencyId ||
+    form.internalRefCode.trim()
   );
 }
 
@@ -518,6 +546,7 @@ function CreateMandateContent() {
 
   const [showQualifications, setShowQualifications] = useState(false);
   const [showHiringTeam, setShowHiringTeam] = useState(false);
+  const [showEmployerSection, setShowEmployerSection] = useState(false);
   const [showAdvancedScout, setShowAdvancedScout] = useState(false);
 
   const [jobDescriptionFileName, setJobDescriptionFileName] = useState("");
@@ -614,6 +643,18 @@ function CreateMandateContent() {
               mapped.form.hiringManagerTitle.trim() ||
               mapped.form.hiringManagerPhone.trim() ||
               mapped.form.teamDescription.trim()
+            )
+          );
+          setShowEmployerSection(
+            Boolean(
+              mapped.form.clientCompanyId ||
+              mapped.form.partnerAgencyId ||
+              mapped.form.hideClientIdentity ||
+              mapped.form.displayCompanyName.trim() ||
+              mapped.form.displayCompanyDescription.trim() ||
+              mapped.form.showPostedVia ||
+              mapped.form.internalRefCode.trim() ||
+              mapped.form.internalNotes.trim()
             )
           );
           setShowAdvancedScout(
@@ -1190,6 +1231,14 @@ function CreateMandateContent() {
     hiringManagerTitle: form.hiringManagerTitle || undefined,
     hiringManagerPhone: form.hiringManagerPhone || undefined,
     teamDescription: form.teamDescription || undefined,
+    clientCompanyId: form.clientCompanyId || null,
+    partnerAgencyId: form.partnerAgencyId || null,
+    hideClientIdentity: form.hideClientIdentity,
+    displayCompanyName: form.displayCompanyName.trim() || null,
+    displayCompanyDescription: form.displayCompanyDescription.trim() || null,
+    showPostedVia: form.showPostedVia,
+    internalRefCode: form.internalRefCode.trim() || null,
+    internalNotes: form.internalNotes.trim() || null,
   });
 
   const persistPendingRanking = (mandateId: string, jobTitle: string) => {
@@ -1335,6 +1384,17 @@ function CreateMandateContent() {
     form.hiringManagerTitle.trim(),
     form.hiringManagerPhone.trim(),
     form.teamDescription.trim(),
+  ].filter(Boolean).length;
+
+  const employerFilledCount = [
+    form.partnerAgencyId,
+    form.clientCompanyId,
+    form.hideClientIdentity ? "hidden" : "",
+    form.displayCompanyName.trim(),
+    form.displayCompanyDescription.trim(),
+    form.showPostedVia ? "via" : "",
+    form.internalRefCode.trim(),
+    form.internalNotes.trim(),
   ].filter(Boolean).length;
 
   const hasCustomScoutSettings =
@@ -2034,6 +2094,30 @@ function CreateMandateContent() {
                     />
                   </FormField>
                 </AccordionSection>
+
+                <AccordionSection
+                  title="Hiring for a Client or Partner Agency?"
+                  subtitle="Optional — show a client company profile, mask confidential employers, or save internal vendor notes"
+                  badge={employerFilledCount > 0 ? `${employerFilledCount} set` : null}
+                  open={showEmployerSection}
+                  onToggle={() => setShowEmployerSection((v) => !v)}
+                >
+                  <MandateEmployerSection
+                    values={{
+                      clientCompanyId: form.clientCompanyId,
+                      partnerAgencyId: form.partnerAgencyId,
+                      hideClientIdentity: form.hideClientIdentity,
+                      displayCompanyName: form.displayCompanyName,
+                      displayCompanyDescription: form.displayCompanyDescription,
+                      showPostedVia: form.showPostedVia,
+                      internalRefCode: form.internalRefCode,
+                      internalNotes: form.internalNotes,
+                    }}
+                    onChange={(field, value) =>
+                      setForm((prev) => ({ ...prev, [field]: value }))
+                    }
+                  />
+                </AccordionSection>
               </div>
             </>
           )}
@@ -2377,6 +2461,19 @@ function CreateMandateContent() {
                       .join(" · ")}
                   />
                   <ReviewRow label="Team Overview" value={form.teamDescription} />
+                  {(form.hideClientIdentity || form.displayCompanyName.trim()) && (
+                    <ReviewRow
+                      label="Public Employer Label"
+                      value={
+                        form.hideClientIdentity
+                          ? `${form.displayCompanyName.trim() || "Confidential Client"} (Identity hidden)`
+                          : form.displayCompanyName.trim()
+                      }
+                    />
+                  )}
+                  {form.internalRefCode.trim() && (
+                    <ReviewRow label="Internal Ref Code" value={form.internalRefCode.trim()} />
+                  )}
                 </div>
 
                 <div className="px-5 py-3">

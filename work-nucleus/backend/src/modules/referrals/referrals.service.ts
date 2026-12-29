@@ -19,7 +19,12 @@ import {
   SourceType,
   ConsentStatus,
 } from '@prisma/client';
-import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
+import {
+  MANDATE_PUBLIC_EMPLOYER_INCLUDE,
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  resolvePublicEmployer,
+  sanitizeNestedMandateEmployer,
+} from '../../common/organization-profile';
 
 @Injectable()
 export class ReferralsService {
@@ -91,7 +96,7 @@ export class ReferralsService {
     // 2. Get mandate
     const mandate = await this.prisma.mandate.findUnique({
       where: { id: dto.mandateId },
-      include: { organization: true },
+      include: MANDATE_PUBLIC_EMPLOYER_INCLUDE,
     });
     if (!mandate) {
       throw new BadRequestException('Mandate not found');
@@ -408,13 +413,16 @@ export class ReferralsService {
       return referral;
     });
 
+    const resolvedEmployerName =
+      resolvePublicEmployer(mandate as any)?.name || mandate.organization.name;
+
     // 7. Dispatch Email (Fire and forget, don't await so the frontend doesn't hang)
     this.emailService
       .sendConsentRequest({
         toEmail: dto.candidateEmail || candidate.email,
         candidateName: dto.candidateName || candidate.name,
         recruiterName: recruiter.name,
-        companyName: mandate.organization.name,
+        companyName: resolvedEmployerName,
         mandateTitle: mandate.title,
         consentToken: token,
       })
@@ -427,7 +435,7 @@ export class ReferralsService {
         orgId: mandate.orgId,
         type: 'CONSENT_REQUESTED',
         title: 'New Referral Request',
-        body: `${recruiter.name} has referred you for ${mandate.title} at ${mandate.organization.name}.`,
+        body: `${recruiter.name} has referred you for ${mandate.title} at ${resolvedEmployerName}.`,
         entityType: 'REFERRAL',
         entityId: result.id,
         actionUrl: `/candidate/referrals`,
@@ -476,15 +484,16 @@ export class ReferralsService {
     const recruiter = await this.findRecruiter(recruiterId);
     const resolvedRecruiterId = recruiter ? recruiter.id : recruiterId;
 
-    return this.prisma.referral.findMany({
+    const rows = await this.prisma.referral.findMany({
       where: { recruiterId: resolvedRecruiterId },
       take,
       skip,
       include: {
         mandate: {
           select: {
+            orgId: true,
             title: true,
-            organization: { select: PUBLIC_ORG_SELECT },
+            ...MANDATE_PUBLIC_EMPLOYER_SELECT,
             compensationMin: true,
             compensationMax: true,
             referralRewardAmount: true,
@@ -498,6 +507,7 @@ export class ReferralsService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    return rows.map((row) => sanitizeNestedMandateEmployer(row));
   }
 
   async resendConsent(recruiterIdOrSub: string, referralId: string) {
@@ -510,7 +520,7 @@ export class ReferralsService {
       where: { id: referralId, recruiterId: recruiter.id },
       omit: { consentToken: false }, // needed for the email below, never returned
       include: {
-        mandate: { include: { organization: true } },
+        mandate: { include: MANDATE_PUBLIC_EMPLOYER_INCLUDE },
         candidateProfile: true,
         consent: true,
       },
@@ -566,7 +576,9 @@ export class ReferralsService {
         toEmail: referral.candidateProfile.email,
         candidateName: referral.candidateProfile.name,
         recruiterName: recruiter.name,
-        companyName: referral.mandate.organization.name,
+        companyName:
+          resolvePublicEmployer(referral.mandate as any)?.name ||
+          referral.mandate.organization.name,
         mandateTitle: referral.mandate.title,
         consentToken,
       })
@@ -605,7 +617,11 @@ export class ReferralsService {
         consent: true,
         candidateProfile: { select: { name: true, email: true } },
         mandate: {
-          select: { title: true, organization: { select: { name: true } } },
+          select: {
+            orgId: true,
+            title: true,
+            ...MANDATE_PUBLIC_EMPLOYER_SELECT,
+          },
         },
       },
     });
@@ -652,7 +668,10 @@ export class ReferralsService {
           toEmail: referral.candidateProfile.email,
           candidateName: referral.candidateProfile.name || 'there',
           recruiterName: recruiter.name || 'A talent scout',
-          companyName: referral.mandate?.organization?.name || 'the company',
+          companyName:
+            resolvePublicEmployer(referral.mandate as any)?.name ||
+            referral.mandate?.organization?.name ||
+            'the company',
           mandateTitle: referral.mandate?.title || 'the role',
         })
         ?.catch((e) => console.error('Withdrawal email failed:', e));
