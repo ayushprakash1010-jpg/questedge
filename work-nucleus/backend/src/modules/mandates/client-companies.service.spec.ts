@@ -133,4 +133,48 @@ describe('ClientCompaniesService', () => {
       expect(prisma.mandate.count).not.toHaveBeenCalled();
     });
   });
+
+  describe('renaming an agency that live jobs show as "Posted via"', () => {
+    const postedVia = {
+      orgId: 'org-ignova',
+      partnerAgencyId: 'a-1',
+      showPostedVia: true,
+      status: { not: 'DRAFT' },
+    };
+
+    beforeEach(() => {
+      prisma.clientCompany.findFirst.mockResolvedValue({
+        id: 'a-1',
+        orgId: 'org-ignova',
+        kind: ClientCompanyKind.PARTNER_AGENCY,
+        name: 'DENSi Nexus',
+        internalCode: 'AGY-2041',
+        contactName: 'Test Contact',
+      });
+      prisma.clientCompany.update.mockImplementation(async ({ data }: any) => data);
+      prisma.mandate.count.mockImplementation(async ({ where }: any) =>
+        where.partnerAgencyId ? 1 : 0,
+      );
+    });
+
+    it.each(['DENSi CLT-0004', 'DENSi (AGY-2041)', 'DENSi - Test Contact'])(
+      'rejects "%s", including when the jobs hide their client',
+      async (name) => {
+        await expect(service.update('org-ignova', 'a-1', { name })).rejects.toThrow(
+          /Changes not saved.*"Posted via" badge/,
+        );
+        // No `hideClientIdentity` filter: hidden jobs show the badge too
+        expect(prisma.mandate.count).toHaveBeenCalledWith({ where: postedVia });
+        expect(prisma.clientCompany.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('allows clean names, and any name while no live job shows the badge', async () => {
+      await service.update('org-ignova', 'a-1', { name: 'DENSi Nexus India' });
+      expect(prisma.mandate.count).not.toHaveBeenCalled();
+      prisma.mandate.count.mockResolvedValue(0);
+      await service.update('org-ignova', 'a-1', { name: 'DENSi CLT-0004' });
+      expect(prisma.clientCompany.update).toHaveBeenCalledTimes(2);
+    });
+  });
 });

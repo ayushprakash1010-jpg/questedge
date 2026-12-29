@@ -1188,6 +1188,7 @@ model Offer {
   approvalChain   Json        @default("[]") @map("approval_chain")
   negotiationLog  Json        @default("[]") @map("negotiation_log")
   candidateToken  String?     @unique @map("candidate_token")
+  employerDisplayName String? @map("employer_display_name") // Public name saved at creation; null on older rows
   createdById     String      @map("created_by_id") @db.Uuid
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
@@ -1291,6 +1292,7 @@ model CandidateJoining {
   buddyUserId    String?       @map("buddy_user_id") @db.Uuid
   reportingMgrId String?       @map("reporting_mgr_id") @db.Uuid
   candidateToken String        @unique @map("candidate_token")
+  employerDisplayName String? @map("employer_display_name") // Public name saved at creation; null on older rows
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -1325,6 +1327,7 @@ model BgvProfile {
   riskScore      BgvRiskScore?    @map("risk_score")
   aiSummary      Json?            @map("ai_summary")
   retentionDays  Int              @default(90) @map("retention_days")
+  employerDisplayName String? @map("employer_display_name") // Public name saved at creation; null on older rows
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 

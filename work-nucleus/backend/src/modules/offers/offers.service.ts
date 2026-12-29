@@ -6,6 +6,11 @@ import {
 } from '@nestjs/common';
 import { OfferStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
+import {
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  publicApplicationEmployerName,
+} from '../../common/organization-profile';
+import { offerEmployerName } from '../../common/employer-snapshot';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CompensationService } from '../compensation/compensation.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -15,6 +20,21 @@ import {
   expireOfferIfNeeded,
 } from './offer-status.util';
 import { OfferApprovalService } from './services/offer-approval.service';
+
+/**
+ * Sets `employerDisplayName` to the name on the letter, also for offers created before it was
+ * saved, and drops the job data that is only loaded to work it out.
+ */
+function withEmployerName<T extends { application?: object | null }>(offer: T) {
+  return {
+    ...offer,
+    employerDisplayName: offerEmployerName(offer),
+    application: { ...offer.application, mandate: undefined } as Omit<
+      NonNullable<T['application']>,
+      'mandate'
+    >,
+  };
+}
 
 @Injectable()
 export class OffersService {
@@ -61,7 +81,12 @@ export class OffersService {
   async create(orgId: string, userId: string, dto: CreateOfferDto) {
     const application = await this.prisma.candidateApplication.findFirst({
       where: { id: dto.applicationId, hiringPlan: { orgId } },
-      include: { offer: true, decision: true },
+      include: {
+        offer: true,
+        decision: true,
+        mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
+        hiringPlan: { select: { organization: { select: { name: true } } } },
+      },
     });
     if (!application) throw new NotFoundException('Application not found');
     if (application.offer)
@@ -101,6 +126,7 @@ export class OffersService {
         status: OfferStatus.DRAFT,
         approvalChain: chain as any,
         candidateToken,
+        employerDisplayName: publicApplicationEmployerName(application, 'Company'),
         expiresAt: dto.expiresAt,
         createdById: userId,
       },
@@ -127,6 +153,7 @@ export class OffersService {
         application: {
           include: {
             candidate: true,
+            mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
             hiringPlan: {
               select: {
                 id: true,
@@ -144,7 +171,7 @@ export class OffersService {
       },
     });
     if (!offer) throw new NotFoundException('Offer not found');
-    return offer;
+    return withEmployerName(offer);
   }
 
   async findByToken(token: string) {
@@ -155,8 +182,9 @@ export class OffersService {
         template: { select: { id: true, name: true, brandingJson: true } },
         compensation: true,
         application: {
-          include: {
+          select: {
             candidate: { select: { id: true, name: true, email: true } },
+            mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
             hiringPlan: {
               select: {
                 id: true,
@@ -173,7 +201,11 @@ export class OffersService {
       },
     });
     if (!offer) throw new NotFoundException('Offer not found');
-    return expireOfferIfNeeded(this.prisma, offer);
+    const shown = withEmployerName(offer);
+    return expireOfferIfNeeded(this.prisma, {
+      ...shown,
+      organization: { ...offer.organization, name: shown.employerDisplayName },
+    });
   }
 
   async list(

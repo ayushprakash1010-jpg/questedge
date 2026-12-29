@@ -6,6 +6,8 @@ import {
   GetObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { offerEmployerName } from '../../../common/employer-snapshot';
+import { MANDATE_PUBLIC_EMPLOYER_SELECT } from '../../../common/organization-profile';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { stripTrailingOfferSignOff } from './offer-ai.service';
 import { renderOfferPdfBuffer } from './offer-pdf-renderer';
@@ -81,6 +83,7 @@ export class OfferRenderService {
         application: {
           include: {
             candidate: true,
+            mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
             hiringPlan: {
               select: { title: true, designation: true, department: true },
             },
@@ -90,6 +93,7 @@ export class OfferRenderService {
       },
     });
     if (!offer) throw new NotFoundException('Offer not found');
+    const employerName = offerEmployerName(offer);
 
     const fmtAmount = (d: { toString(): string } | undefined | null) => {
       const n = Number(d?.toString() ?? 0);
@@ -120,7 +124,7 @@ export class OfferRenderService {
         title: offer.application.hiringPlan.designation,
         department: offer.application.hiringPlan.department,
       },
-      org: { name: offer.organization.name },
+      org: { name: employerName },
       offer: {
         expiresAt: formattedExpiry,
         body: effectiveCustomBody,
@@ -162,7 +166,7 @@ export class OfferRenderService {
       : null;
 
     const pdfBuffer = await renderOfferPdfBuffer({
-      orgName: offer.organization.name,
+      orgName: employerName,
       candidateName: offer.application.candidate.name,
       candidateEmail: offer.application.candidate.email,
       roleTitle: offer.application.hiringPlan.designation,
@@ -194,6 +198,8 @@ export class OfferRenderService {
         where: { id: offer.id },
         data: {
           generatedDocUrl: key,
+          // Offers from before the name was saved keep the one now on their letter
+          employerDisplayName: employerName,
           ...(customBody !== undefined
             ? { customBody: effectiveCustomBody || null }
             : {}),

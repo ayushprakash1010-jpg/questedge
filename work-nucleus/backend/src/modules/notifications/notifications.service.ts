@@ -445,6 +445,7 @@ export class NotificationsService {
               id: true,
               status: true,
               consentToken: true,
+              employerDisplayName: true,
               createdAt: true,
               updatedAt: true,
             },
@@ -476,6 +477,7 @@ export class NotificationsService {
           id: true,
           status: true,
           candidateToken: true,
+          employerDisplayName: true,
           expiresAt: true,
           acceptedAt: true,
           declinedAt: true,
@@ -486,6 +488,7 @@ export class NotificationsService {
               id: true,
               status: true,
               candidateToken: true,
+              employerDisplayName: true,
               joinDate: true,
               createdAt: true,
               updatedAt: true,
@@ -496,6 +499,7 @@ export class NotificationsService {
               id: true,
               status: true,
               consentToken: true,
+              employerDisplayName: true,
               createdAt: true,
               updatedAt: true,
             },
@@ -525,6 +529,8 @@ export class NotificationsService {
         app.hiringPlan?.title ||
         'Role';
       const orgName = publicApplicationEmployerName(app, 'Company');
+      // Offer messages keep the name on the letter, even if the client is renamed later
+      const offerOrgName = app.offer?.employerDisplayName || orgName;
 
       const history = Array.isArray(app.stageHistory) ? app.stageHistory : [];
       if (history.length === 0) {
@@ -622,7 +628,7 @@ export class NotificationsService {
             id: `${idPrefix}-offer-sent-${offer.id}`,
             type: 'OFFER',
             title: `Offer Letter Ready: ${roleTitle}`,
-            body: `${orgName} sent you an offer letter for ${roleTitle}. Review compensation details and respond online.`,
+            body: `${offerOrgName} sent you an offer letter for ${roleTitle}. Review compensation details and respond online.`,
             entityType: 'OFFER',
             entityId: offer.id,
             actionUrl: offerUrl,
@@ -633,7 +639,7 @@ export class NotificationsService {
             id: `${idPrefix}-offer-accepted-${offer.id}`,
             type: 'OFFER',
             title: `Offer Accepted: ${roleTitle}`,
-            body: `You accepted the employment offer for ${roleTitle} at ${orgName}.`,
+            body: `You accepted the employment offer for ${roleTitle} at ${offerOrgName}.`,
             entityType: 'OFFER',
             entityId: offer.id,
             actionUrl: offer.joining?.candidateToken
@@ -646,7 +652,7 @@ export class NotificationsService {
             id: `${idPrefix}-offer-declined-${offer.id}`,
             type: 'OFFER',
             title: `Offer Declined: ${roleTitle}`,
-            body: `You declined the offer for ${roleTitle} at ${orgName}.`,
+            body: `You declined the offer for ${roleTitle} at ${offerOrgName}.`,
             entityType: 'OFFER',
             entityId: offer.id,
             actionUrl: defaultAppsUrl,
@@ -659,7 +665,7 @@ export class NotificationsService {
             id: `${idPrefix}-offer-${offer.status.toLowerCase()}-${offer.id}`,
             type: 'OFFER',
             title: `Offer ${statusWord}: ${roleTitle}`,
-            body: `Your offer for ${roleTitle} at ${orgName} is now ${statusWord.toLowerCase()}.`,
+            body: `Your offer for ${roleTitle} at ${offerOrgName} is now ${statusWord.toLowerCase()}.`,
             entityType: 'OFFER',
             entityId: offer.id,
             actionUrl: defaultAppsUrl,
@@ -669,6 +675,7 @@ export class NotificationsService {
 
         if (offer.joining && offer.joining.status !== 'CANCELLED') {
           const j = offer.joining;
+          const joiningOrgName = j.employerDisplayName || offerOrgName;
           const isReady =
             j.status === 'READY_TO_JOIN' || j.status === 'JOINED';
           pushItem({
@@ -682,10 +689,10 @@ export class NotificationsService {
                   : `Joining Checklist Ready: ${roleTitle}`,
             body:
               j.status === 'JOINED'
-                ? `Your joining at ${orgName} is marked completed.`
+                ? `Your joining at ${joiningOrgName} is marked completed.`
                 : isReady
-                  ? `All onboarding documents for ${roleTitle} at ${orgName} have been verified.`
-                  : `Complete your joining tasks and document uploads for ${roleTitle} at ${orgName}.`,
+                  ? `All onboarding documents for ${roleTitle} at ${joiningOrgName} have been verified.`
+                  : `Complete your joining tasks and document uploads for ${roleTitle} at ${joiningOrgName}.`,
             entityType: 'JOINING',
             entityId: j.id,
             actionUrl: j.candidateToken
@@ -708,6 +715,7 @@ export class NotificationsService {
         }
         seenBgvIds.add(bgv.id);
         const needsConsent = bgv.status === 'CONSENT_PENDING';
+        const bgvOrgName = bgv.employerDisplayName || orgName;
         const statusLabel = this.formatStatusLabel(bgv.status);
         pushItem({
           id: `${idPrefix}-bgv-${bgv.id}-${bgv.status}`,
@@ -716,8 +724,8 @@ export class NotificationsService {
             ? `Background Verification Consent Needed: ${roleTitle}`
             : `Background Verification ${statusLabel}: ${roleTitle}`,
           body: needsConsent
-            ? `${orgName} initiated background verification. Provide consent to proceed.`
-            : `Your background verification for ${orgName} is currently ${statusLabel.toLowerCase()}.`,
+            ? `${bgvOrgName} initiated background verification. Provide consent to proceed.`
+            : `Your background verification for ${bgvOrgName} is currently ${statusLabel.toLowerCase()}.`,
           entityType: 'BGV',
           entityId: bgv.id,
           actionUrl:

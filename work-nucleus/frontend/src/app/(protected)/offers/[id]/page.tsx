@@ -54,6 +54,8 @@ interface OfferDetail {
     currency: string;
   } | null;
   organization?: { id: string; name: string } | null;
+  /** Employer name on the letter; differs from `organization` on client roles. */
+  employerDisplayName?: string | null;
   application: {
     id: string;
     candidate: { id: string; name: string; email: string };
@@ -948,7 +950,8 @@ function LetterPreviewColumn({
   const hasOneTimeBonus = comp
     ? Number(comp.joiningBonus || 0) > 0 || Number(comp.retentionBonus || 0) > 0
     : false;
-  const orgDisplayName = offer.organization?.name || "our team";
+  const employerName = offer.employerDisplayName || offer.organization?.name;
+  const orgDisplayName = employerName || "our team";
   const cleanCustomBody = offer.customBody
     ? stripTrailingOfferSignOff(offer.customBody)
     : null;
@@ -975,13 +978,13 @@ function LetterPreviewColumn({
 
           {/* Header */}
           <header className="mb-8 flex items-center gap-3">
-            {offer.organization?.name ? (
+            {employerName ? (
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white">
-                  {offer.organization.name.charAt(0).toUpperCase()}
+                  {employerName.charAt(0).toUpperCase()}
                 </div>
                 <span className="text-base font-bold tracking-tight text-slate-900">
-                  {offer.organization.name}
+                  {employerName}
                 </span>
               </div>
             ) : (
@@ -1146,7 +1149,7 @@ function LetterPreviewColumn({
               <p className="text-sm leading-loose text-slate-700">
                 We are delighted to extend this offer of employment to you for the
                 position of <strong>{plan.designation}</strong> at{" "}
-                {offer.organization?.name || "our organization"}. This offer is
+                {employerName || "our organization"}. This offer is
                 contingent upon successful completion of background verification and
                 submission of relevant documents.
               </p>
@@ -1232,12 +1235,12 @@ function LetterPreviewColumn({
             >
               Authorised Signatory
             </p>
-            {offer.organization?.name && (
+            {employerName && (
               <p
                 className="text-xs text-slate-400"
                 style={{ fontFamily: "var(--font-sans)" }}
               >
-                {offer.organization.name}
+                {employerName}
               </p>
             )}
           </div>

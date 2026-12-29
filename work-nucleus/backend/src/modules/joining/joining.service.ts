@@ -9,6 +9,12 @@ import {
 } from '@nestjs/common';
 import { JoiningStatus, OfferStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
+import {
+  joiningEmployerName,
+  OFFER_EMPLOYER_SELECT,
+  offerEmployerName,
+} from '../../common/employer-snapshot';
+import { MANDATE_PUBLIC_EMPLOYER_SELECT } from '../../common/organization-profile';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
@@ -158,7 +164,11 @@ export class JoiningService implements OnModuleInit {
   async autoCreateForOffer(offerId: string) {
     const offer = await this.prisma.offer.findUnique({
       where: { id: offerId },
-      include: { joining: true, application: { include: { candidate: true } } },
+      include: {
+        joining: true,
+        organization: OFFER_EMPLOYER_SELECT.organization,
+        application: OFFER_EMPLOYER_SELECT.application,
+      },
     });
     if (!offer) throw new NotFoundException('Offer not found');
     if (offer.status !== OfferStatus.ACCEPTED) {
@@ -180,6 +190,7 @@ export class JoiningService implements OnModuleInit {
         joinDate,
         status: JoiningStatus.IN_PROGRESS,
         candidateToken: randomBytes(24).toString('hex'),
+        employerDisplayName: offerEmployerName(offer),
         submissions: {
           offer_signed: {
             status: 'COMPLETED',
@@ -349,15 +360,18 @@ export class JoiningService implements OnModuleInit {
 
   // ── Candidate-facing (token) ──────────────────────────────────
 
-  async findByToken(token: string) {
+  private async findRawByToken(token: string) {
     const j = await this.prisma.candidateJoining.findFirst({
       where: { candidateToken: token },
       include: {
         offer: {
-          include: {
-            organization: { select: { name: true } },
+          select: {
+            ...OFFER_EMPLOYER_SELECT,
             application: {
-              include: { candidate: { select: { name: true, email: true } } },
+              select: {
+                candidate: { select: { name: true, email: true } },
+                mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
+              },
             },
           },
         },
@@ -368,8 +382,19 @@ export class JoiningService implements OnModuleInit {
     return j;
   }
 
+  async findByToken(token: string) {
+    const j = await this.findRawByToken(token);
+    return {
+      ...j,
+      offer: {
+        organization: { name: joiningEmployerName(j) },
+        application: { candidate: j.offer.application.candidate },
+      },
+    };
+  }
+
   async submitDocument(token: string, dto: SubmitDocumentDto) {
-    const j = await this.findByToken(token);
+    const j = await this.findRawByToken(token);
     const items = (j.checklist.items as any[]) ?? [];
     const item = items.find((i) => i.key === dto.itemKey);
     if (!item) throw new BadRequestException('Unknown checklist item');
@@ -432,7 +457,7 @@ export class JoiningService implements OnModuleInit {
   }
 
   async uploadDocument(token: string, file: Express.Multer.File) {
-    await this.findByToken(token);
+    await this.findRawByToken(token);
     if (!this.fileUpload) {
       throw new ServiceUnavailableException('File upload service is not configured');
     }
