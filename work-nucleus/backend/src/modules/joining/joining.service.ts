@@ -382,10 +382,37 @@ export class JoiningService implements OnModuleInit {
     return j;
   }
 
+  /**
+   * The public joining page. Anyone with the link can read this, so it lists the fields the page
+   * shows and leaves out HR's own checklist items and staff ids.
+   */
   async findByToken(token: string) {
     const j = await this.findRawByToken(token);
+    const submissions = (j.submissions as Record<string, any>) ?? {};
+    const items = ((j.checklist.items as any[]) ?? []).filter(
+      (item) => item.owner === 'CANDIDATE',
+    );
     return {
-      ...j,
+      id: j.id,
+      status: j.status,
+      joinDate: j.joinDate,
+      checklist: {
+        items: items.map(({ key, label, required, docTypes, owner }) => ({
+          key,
+          label,
+          required,
+          docTypes,
+          owner,
+        })),
+      },
+      submissions: Object.fromEntries(
+        items
+          .filter(({ key }) => submissions[key])
+          .map(({ key }) => {
+            const { status, submittedAt, reviewStatus, reviewerNotes } = submissions[key];
+            return [key, { status, submittedAt, reviewStatus, reviewerNotes }];
+          }),
+      ),
       offer: {
         organization: { name: joiningEmployerName(j) },
         application: { candidate: j.offer.application.candidate },
@@ -439,6 +466,7 @@ export class JoiningService implements OnModuleInit {
             status: JoiningStatus.DOCUMENTS_PENDING,
           }),
       },
+      select: { id: true, status: true },
     });
   }
 

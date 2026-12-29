@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Offer } from '@prisma/client';
 import { Public } from '../../auth/decorators/public.decorator';
 import {
   AcceptOfferDto,
@@ -9,6 +10,17 @@ import {
 import { OffersService } from './offers.service';
 import { OfferESignService } from './services/offer-esign.service';
 import { OfferRenderService } from './services/offer-render.service';
+
+/** What the page needs after an action. The full row holds approver comments and HR data. */
+function candidateResponse(
+  offer: Pick<Offer, 'status' | 'acceptedAt' | 'declinedAt'> | null,
+) {
+  return {
+    status: offer?.status,
+    acceptedAt: offer?.acceptedAt,
+    declinedAt: offer?.declinedAt,
+  };
+}
 
 @ApiTags('Public Offer Portal (v2)')
 @Public()
@@ -29,36 +41,39 @@ export class OffersPublicController {
   @Get(':token/document')
   @ApiOperation({ summary: 'Get a signed URL to the latest offer document' })
   async document(@Param('token') token: string) {
-    const offer = await this.service.findByToken(token);
-    if (!offer.generatedDocUrl) return { url: null };
-    return { url: await this.render.signedUrl(offer.generatedDocUrl) };
+    const key = await this.service.findDocumentKeyByToken(token);
+    return { url: key ? await this.render.signedUrl(key) : null };
   }
 
   @Post(':token/viewed')
   @ApiOperation({ summary: 'Track that the candidate has viewed the offer' })
-  viewed(@Param('token') token: string) {
-    return this.service.markViewed(token);
+  async viewed(@Param('token') token: string) {
+    return candidateResponse(await this.service.markViewed(token));
   }
 
   @Post(':token/accept')
   @ApiOperation({
     summary: 'Candidate accepts and electronically signs the offer via portal',
   })
-  accept(@Param('token') token: string, @Body() dto: AcceptOfferDto) {
-    return this.offerESign.acceptViaPortal(token, dto.signerName);
+  async accept(@Param('token') token: string, @Body() dto: AcceptOfferDto) {
+    return candidateResponse(await this.offerESign.acceptViaPortal(token, dto.signerName));
   }
 
   @Post(':token/decline')
   @ApiOperation({ summary: 'Candidate declines the offer with a reason' })
-  decline(@Param('token') token: string, @Body() dto: DeclineOfferDto) {
-    return this.service.candidateDecline(token, dto.reason, dto.comment);
+  async decline(@Param('token') token: string, @Body() dto: DeclineOfferDto) {
+    return candidateResponse(
+      await this.service.candidateDecline(token, dto.reason, dto.comment),
+    );
   }
 
   @Post(':token/negotiate')
   @ApiOperation({
     summary: 'Candidate sends a counter-proposal — HR is notified',
   })
-  negotiate(@Param('token') token: string, @Body() dto: NegotiateOfferDto) {
-    return this.service.candidateNegotiate(token, dto.comment, dto.counter);
+  async negotiate(@Param('token') token: string, @Body() dto: NegotiateOfferDto) {
+    return candidateResponse(
+      await this.service.candidateNegotiate(token, dto.comment, dto.counter),
+    );
   }
 }

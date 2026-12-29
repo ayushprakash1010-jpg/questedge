@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { prismaTable } from '../../../test/mocks/prisma-rows';
 import { JoiningService } from './joining.service';
 import { BgvWorkers } from '../bgv/services/bgv.workers';
 
@@ -140,5 +141,76 @@ describe('Joining & BGV Worker Retry Propagation', () => {
         }),
       }),
     );
+  });
+});
+
+describe('the public joining page', () => {
+  /** Every value the page must never receive contains "QZ". */
+  const SECRET = /qz/i;
+  const joinDate = new Date('2027-01-20T00:00:00Z');
+  const panItem = { key: 'pan', label: 'PAN card', required: true, docTypes: ['application/pdf'], owner: 'CANDIDATE' };
+  const record = {
+    id: 'join-1',
+    offerId: 'QZ-offer',
+    checklistId: 'QZ-list',
+    status: 'IN_PROGRESS',
+    candidateToken: 'tok',
+    joinDate,
+    buddyUserId: 'QZ-buddy',
+    reportingMgrId: 'QZ-manager',
+    employerDisplayName: 'Confidential Lender',
+    checklist: {
+      id: 'QZ-list',
+      orgId: 'QZ-org',
+      name: 'QZCLIENT onboarding',
+      items: [panItem, { key: 'invoice', label: 'Raise QZCLIENT invoice', owner: 'HR' }],
+    },
+    submissions: {
+      pan: {
+        status: 'SUBMITTED',
+        fileUrl: 'joining/tok/QZ.pdf',
+        submittedAt: '2026-12-29',
+        reviewStatus: 'NEEDS_REVISION',
+        reviewedAt: 'QZ',
+        reviewerNotes: 'Please upload a clearer copy',
+      },
+      invoice: { status: 'COMPLETED', reviewerNotes: 'QZCLIENT billed' },
+    },
+    offer: {
+      employerDisplayName: 'Confidential Lender',
+      organization: { name: 'QZACCOUNT' },
+      application: { candidate: { id: 'QZ-cand', name: 'Asha Rao', email: 'asha@example.com' }, mandate: null },
+    },
+  };
+  const service = new JoiningService({ candidateJoining: prismaTable([record]) } as any, {} as any);
+
+  it('returns only what the page shows, without the checklist items HR handles', async () => {
+    const view = await service.findByToken('tok');
+
+    expect(view).toEqual({
+      id: 'join-1',
+      status: 'IN_PROGRESS',
+      joinDate,
+      checklist: { items: [panItem] },
+      submissions: {
+        pan: {
+          status: 'SUBMITTED',
+          submittedAt: '2026-12-29',
+          reviewStatus: 'NEEDS_REVISION',
+          reviewerNotes: 'Please upload a clearer copy',
+        },
+      },
+      offer: {
+        organization: { name: 'Confidential Lender' },
+        application: { candidate: { name: 'Asha Rao', email: 'asha@example.com' } },
+      },
+    });
+    expect(JSON.stringify(view)).not.toMatch(SECRET);
+  });
+
+  it('returns only the status after a document is submitted', async () => {
+    expect(
+      await service.submitDocument('tok', { itemKey: 'pan', fileUrl: 'joining/tok/new.pdf' }),
+    ).toEqual({ id: 'join-1', status: 'DOCUMENTS_PENDING' });
   });
 });

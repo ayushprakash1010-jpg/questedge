@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 import { CreateCompensationDto } from '../../compensation/dto/create-compensation.dto';
 
@@ -42,6 +43,15 @@ export class CreateOfferDto {
   @IsOptional()
   @IsObject({ each: true })
   approverChain?: Array<{ role: string; userId?: string }>;
+
+  @ApiPropertyOptional({
+    description:
+      "Legal employer to name on this letter. If blank, the job's public company name is used, which is masked on confidential jobs.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  employerDisplayName?: string;
 
   @ApiPropertyOptional({
     description: 'Free-text body content from AI drafter merged into template',

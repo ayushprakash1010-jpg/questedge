@@ -7,10 +7,12 @@ import {
 import { OfferStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import {
+  isEmployerHidden,
   MANDATE_PUBLIC_EMPLOYER_SELECT,
   publicApplicationEmployerName,
 } from '../../common/organization-profile';
 import { offerEmployerName } from '../../common/employer-snapshot';
+import { checkPublicMandateContent } from '../../common/public-content-guard';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CompensationService } from '../compensation/compensation.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -34,6 +36,27 @@ function withEmployerName<T extends { application?: object | null }>(offer: T) {
       'mandate'
     >,
   };
+}
+
+/**
+ * The legal employer HR entered for the letter, or undefined to use the job's public name.
+ * Only the candidate who gets this offer sees it; the job itself stays masked.
+ */
+function enteredEmployerName(value?: string | null): string | undefined {
+  const name = value?.trim();
+  if (!name) return undefined;
+  const { blockers } = checkPublicMandateContent({
+    hideClientIdentity: false,
+    displayCompanyName: name,
+  });
+  if (blockers.length > 0) {
+    throw new BadRequestException(
+      blockers
+        .map(({ field, message }) => message.replace(field, 'Legal employer on this letter'))
+        .join(' '),
+    );
+  }
+  return name;
 }
 
 @Injectable()
@@ -79,6 +102,7 @@ export class OffersService {
   }
 
   async create(orgId: string, userId: string, dto: CreateOfferDto) {
+    const enteredEmployer = enteredEmployerName(dto.employerDisplayName);
     const application = await this.prisma.candidateApplication.findFirst({
       where: { id: dto.applicationId, hiringPlan: { orgId } },
       include: {
@@ -126,7 +150,8 @@ export class OffersService {
         status: OfferStatus.DRAFT,
         approvalChain: chain as any,
         candidateToken,
-        employerDisplayName: publicApplicationEmployerName(application, 'Company'),
+        employerDisplayName:
+          enteredEmployer ?? publicApplicationEmployerName(application, 'Company'),
         expiresAt: dto.expiresAt,
         createdById: userId,
       },
@@ -174,25 +199,36 @@ export class OffersService {
     return withEmployerName(offer);
   }
 
+  /**
+   * The public offer page. Anyone with the link can read this, so it lists the fields the page
+   * shows. The offer also holds approver comments, HR notes and staff ids: never `include` it.
+   */
   async findByToken(token: string) {
     const offer = await this.prisma.offer.findFirst({
       where: { candidateToken: token },
-      include: {
-        organization: { select: { id: true, name: true } },
-        template: { select: { id: true, name: true, brandingJson: true } },
-        compensation: true,
+      select: {
+        id: true,
+        status: true,
+        expiresAt: true,
+        acceptedAt: true,
+        declinedAt: true,
+        customBody: true,
+        employerDisplayName: true,
+        organization: { select: { name: true } },
+        compensation: {
+          select: {
+            fixedAnnual: true,
+            variableAnnual: true,
+            joiningBonus: true,
+            retentionBonus: true,
+            currency: true,
+          },
+        },
         application: {
           select: {
-            candidate: { select: { id: true, name: true, email: true } },
+            candidate: { select: { name: true, email: true } },
             mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
-            hiringPlan: {
-              select: {
-                id: true,
-                title: true,
-                designation: true,
-                department: true,
-              },
-            },
+            hiringPlan: { select: { designation: true, department: true } },
           },
         },
         signatureRequest: {
@@ -204,8 +240,18 @@ export class OffersService {
     const shown = withEmployerName(offer);
     return expireOfferIfNeeded(this.prisma, {
       ...shown,
-      organization: { ...offer.organization, name: shown.employerDisplayName },
+      organization: { name: shown.employerDisplayName },
     });
+  }
+
+  /** Storage key of the latest letter, for the server to sign. Null until one is generated. */
+  async findDocumentKeyByToken(token: string): Promise<string | null> {
+    const offer = await this.prisma.offer.findFirst({
+      where: { candidateToken: token },
+      select: { generatedDocUrl: true },
+    });
+    if (!offer) throw new NotFoundException('Offer not found');
+    return offer.generatedDocUrl;
   }
 
   async list(
@@ -241,7 +287,7 @@ export class OffersService {
   }
 
   async listEligibleApplications(orgId: string) {
-    return this.prisma.candidateApplication.findMany({
+    const applications = await this.prisma.candidateApplication.findMany({
       where: {
         hiringPlan: { orgId },
         offer: null,
@@ -249,12 +295,14 @@ export class OffersService {
       },
       include: {
         candidate: { select: { id: true, name: true, email: true } },
+        mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
         hiringPlan: {
           select: {
             id: true,
             title: true,
             designation: true,
             department: true,
+            organization: { select: { name: true } },
           },
         },
         decision: {
@@ -268,6 +316,22 @@ export class OffersService {
         },
       },
       orderBy: { completedAt: 'desc' },
+    });
+    return applications.map(({ mandate, ...application }) => {
+      const isConfidential = mandate ? isEmployerHidden(mandate) : false;
+      return {
+        ...application,
+        employer: {
+          /** On the letter unless HR enters a legal employer. */
+          defaultName: publicApplicationEmployerName(
+            { mandate, hiringPlan: application.hiringPlan },
+            'Company',
+          ),
+          isConfidential,
+          /** For HR to pick on purpose. The form must never fill it in by itself. */
+          hiddenClientName: isConfidential ? (mandate?.clientCompany?.name ?? null) : null,
+        },
+      };
     });
   }
 

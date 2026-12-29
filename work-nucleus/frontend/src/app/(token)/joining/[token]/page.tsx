@@ -23,7 +23,6 @@ interface ChecklistItem {
 
 interface SubmissionRecord {
   status?: string;
-  fileUrl?: string;
   submittedAt?: string;
   reviewStatus?: string;
   reviewerNotes?: string;
@@ -34,7 +33,7 @@ interface JoiningView {
   status: string;
   joinDate: string;
   submissions: Record<string, SubmissionRecord>;
-  checklist: { id: string; name: string; items: ChecklistItem[] };
+  checklist: { items: ChecklistItem[] };
   offer: {
     organization: { name: string };
     application: { candidate: { name: string; email: string } };

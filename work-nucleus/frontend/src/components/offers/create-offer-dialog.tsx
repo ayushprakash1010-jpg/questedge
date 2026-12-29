@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
+import { LegalEmployerField, type OfferEmployerInfo } from "./legal-employer-field";
 
 export interface EligibleApplicationOption {
   id: string;
@@ -21,6 +22,7 @@ export interface EligibleApplicationOption {
     offerDesignation: string | null;
     joiningDate: string | null;
   } | null;
+  employer?: OfferEmployerInfo;
 }
 
 export interface OfferTemplateOption {
@@ -56,12 +58,14 @@ export function CreateOfferDialog({
   const [joiningBonus, setJoiningBonus] = useState("0");
   const [currency, setCurrency] = useState("INR");
   const [expiresAt, setExpiresAt] = useState("");
+  const [legalEmployer, setLegalEmployer] = useState("");
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setLegalEmployer("");
 
     Promise.all([
       fetch("/api/v2/offers/eligible-applications").then(async (r) => {
@@ -106,6 +110,8 @@ export function CreateOfferDialog({
 
   const handleSelectApplication = (nextId: string) => {
     setApplicationId(nextId);
+    // One candidate's employer must never carry over to another candidate's letter
+    setLegalEmployer("");
     const matched = applications.find((a) => a.id === nextId);
     if (matched?.decision?.offerCtc) {
       setFixedAnnual(String(matched.decision.offerCtc));
@@ -136,6 +142,9 @@ export function CreateOfferDialog({
       };
       if (expiresAt) {
         payload.expiresAt = new Date(expiresAt).toISOString();
+      }
+      if (legalEmployer.trim()) {
+        payload.employerDisplayName = legalEmployer.trim();
       }
 
       const res = await fetch("/api/v2/offers", {
@@ -222,6 +231,14 @@ export function CreateOfferDialog({
                   </Select>
                 )}
               </div>
+
+              {applicationId && (
+                <LegalEmployerField
+                  employer={applications.find((a) => a.id === applicationId)?.employer}
+                  value={legalEmployer}
+                  onChange={setLegalEmployer}
+                />
+              )}
 
               <div>
                 <div className="flex items-center justify-between mb-1">
