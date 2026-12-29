@@ -35,7 +35,15 @@ import {
   calculateReferralReward,
   getHiredAnnualSalary,
 } from '../rewards/rewards.service';
-import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
+import {
+  MANDATE_INTERNAL_EMPLOYER_INCLUDE,
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  resolvePublicEmployer,
+  sanitizeMandateEmployer,
+  sanitizeMandateEmployerList,
+  trimNullableOrgField,
+} from '../../common/organization-profile';
+import { ClientCompanyKind } from '@prisma/client';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { SubmitApplicationDto } from '../public-apply/dto/submit-application.dto';
@@ -81,7 +89,7 @@ export const PUBLIC_MANDATE_SELECT = {
   publishedAt: true,
   createdAt: true,
   updatedAt: true,
-  organization: { select: PUBLIC_ORG_SELECT },
+  ...MANDATE_PUBLIC_EMPLOYER_SELECT,
 } satisfies Prisma.MandateSelect;
 
 export type PublicMandate = Prisma.MandateGetPayload<{
@@ -218,14 +226,45 @@ export class MandatesService {
   private buildWhereClause(
     filter: FilterMandateDto,
     extraWhere: Prisma.MandateWhereInput = {},
+    options?: { isInternalOrgQuery?: boolean },
   ): Prisma.MandateWhereInput {
+    const isInternal = Boolean(options?.isInternalOrgQuery);
     const where: Prisma.MandateWhereInput = { ...extraWhere };
+    const andClauses: Prisma.MandateWhereInput[] = [];
 
     if (filter.q) {
       where.OR = [
         { title: { contains: filter.q, mode: 'insensitive' } },
         { description: { contains: filter.q, mode: 'insensitive' } },
         { department: { contains: filter.q, mode: 'insensitive' } },
+        ...(isInternal
+          ? [
+              {
+                clientCompany: {
+                  name: { contains: filter.q, mode: 'insensitive' as const },
+                },
+              },
+              {
+                partnerAgency: {
+                  name: { contains: filter.q, mode: 'insensitive' as const },
+                },
+              },
+              {
+                internalRefCode: {
+                  contains: filter.q,
+                  mode: 'insensitive' as const,
+                },
+              },
+            ]
+          : [
+              // Never allow probing confidential client names via public/candidate/scout search
+              {
+                hideClientIdentity: false,
+                clientCompany: {
+                  name: { contains: filter.q, mode: 'insensitive' as const },
+                },
+              },
+            ]),
       ];
     }
 
@@ -242,9 +281,29 @@ export class MandatesService {
     }
 
     if (filter.industry) {
-      where.organization = {
-        industry: { equals: filter.industry, mode: 'insensitive' },
-      };
+      andClauses.push({
+        OR: [
+          {
+            clientCompany: {
+              industry: { equals: filter.industry, mode: 'insensitive' },
+            },
+          },
+          {
+            clientCompanyId: null,
+            organization: {
+              industry: { equals: filter.industry, mode: 'insensitive' },
+            },
+          },
+        ],
+      });
+    }
+
+    if (isInternal && filter.clientCompanyId) {
+      where.clientCompanyId = filter.clientCompanyId;
+    }
+
+    if (isInternal && filter.partnerAgencyId) {
+      where.partnerAgencyId = filter.partnerAgencyId;
     }
 
     if (filter.status) {
@@ -280,13 +339,88 @@ export class MandatesService {
         .filter(Boolean);
       if (skillsList.length > 0) {
         // JSON contains check — check if any mandatory skill matches
-        where.AND = skillsList.map((skill) => ({
-          mandatorySkills: { array_contains: skill },
-        }));
+        for (const skill of skillsList) {
+          andClauses.push({ mandatorySkills: { array_contains: skill } });
+        }
       }
     }
 
+    if (andClauses.length > 0) {
+      where.AND = andClauses;
+    }
+
     return where;
+  }
+
+  private async resolveMandateEmployerFields(
+    orgId: string,
+    dto: Partial<CreateMandateDto>,
+    isUpdate: boolean,
+  ): Promise<Record<string, any>> {
+    const patch: Record<string, any> = {};
+
+    if (dto.clientCompanyId !== undefined) {
+      if (dto.clientCompanyId === null || dto.clientCompanyId === '') {
+        patch.clientCompanyId = null;
+      } else {
+        const client = await this.prisma.clientCompany.findFirst({
+          where: { id: dto.clientCompanyId, orgId },
+          select: { id: true },
+        });
+        if (!client) {
+          throw new BadRequestException(
+            'Selected client company does not belong to your organization.',
+          );
+        }
+        patch.clientCompanyId = client.id;
+      }
+    }
+
+    if (dto.partnerAgencyId !== undefined) {
+      if (dto.partnerAgencyId === null || dto.partnerAgencyId === '') {
+        patch.partnerAgencyId = null;
+      } else {
+        const agency = await this.prisma.clientCompany.findFirst({
+          where: {
+            id: dto.partnerAgencyId,
+            orgId,
+            kind: ClientCompanyKind.PARTNER_AGENCY,
+          },
+          select: { id: true },
+        });
+        if (!agency) {
+          throw new BadRequestException(
+            'Selected partner agency does not belong to your organization.',
+          );
+        }
+        patch.partnerAgencyId = agency.id;
+      }
+    }
+
+    if (dto.hideClientIdentity !== undefined) {
+      patch.hideClientIdentity = Boolean(dto.hideClientIdentity);
+    } else if (!isUpdate) {
+      patch.hideClientIdentity = false;
+    }
+
+    if (dto.showPostedVia !== undefined) {
+      patch.showPostedVia = Boolean(dto.showPostedVia);
+    } else if (!isUpdate) {
+      patch.showPostedVia = false;
+    }
+
+    for (const field of [
+      'displayCompanyName',
+      'displayCompanyDescription',
+      'internalRefCode',
+      'internalNotes',
+    ] as const) {
+      if (dto[field] !== undefined) {
+        patch[field] = trimNullableOrgField(dto[field]) ?? null;
+      }
+    }
+
+    return patch;
   }
 
   private async getMandateStats(mandateId: string): Promise<MandateStats> {
@@ -372,10 +506,17 @@ export class MandatesService {
       );
     }
 
+    const employerFields = await this.resolveMandateEmployerFields(
+      orgId,
+      dto,
+      false,
+    );
+
     return this.prisma.mandate.create({
       data: {
         orgId,
         publicSlug: this.buildMandatePublicSlug(dto.title),
+        ...employerFields,
         title: dto.title,
         department: dto.department,
         description: dto.description,
@@ -408,7 +549,7 @@ export class MandatesService {
         teamDescription: dto.teamDescription,
         status: 'DRAFT',
       },
-      include: { organization: { select: { id: true, name: true } } },
+      include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
     });
   }
 
@@ -464,10 +605,17 @@ export class MandatesService {
       dto.title.trim().length > 0 &&
       dto.title.trim() !== (mandate.title || '').trim();
 
+    const employerFields = await this.resolveMandateEmployerFields(
+      orgId,
+      dto,
+      true,
+    );
+
     return this.prisma.mandate.update({
       where: { id },
       data: {
         ...dto,
+        ...employerFields,
         ...(shouldRefreshDraftSlug
           ? {
               publicSlug: this.buildMandatePublicSlug(
@@ -482,7 +630,7 @@ export class MandatesService {
         applicationDeadline: this.parseApplicationDeadline(dto.applicationDeadline),
         interviewProcess: dto.interviewProcess ?? undefined,
       },
-      include: { organization: { select: { id: true, name: true } } },
+      include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
     });
   }
 
@@ -491,7 +639,7 @@ export class MandatesService {
     filter: FilterMandateDto,
   ): Promise<PaginatedResult<Mandate>> {
     await this.autoCloseExpiredMandates(orgId);
-    const where = this.buildWhereClause(filter, { orgId });
+    const where = this.buildWhereClause(filter, { orgId }, { isInternalOrgQuery: true });
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
@@ -503,7 +651,7 @@ export class MandatesService {
         take: limit,
         orderBy: this.resolveOrderBy(filter.sortBy, filter.sortOrder, 'createdAt'),
         include: {
-          organization: { select: { id: true, name: true } },
+          ...MANDATE_INTERNAL_EMPLOYER_INCLUDE,
           _count: {
             select: {
               referrals: true,
@@ -597,8 +745,42 @@ export class MandatesService {
   async findForMarketplace(id: string, recruiterId?: string) {
     const mandate = await this.prisma.mandate.findUnique({
       where: { id, status: 'ACTIVE' },
-      include: {
-        organization: { select: PUBLIC_ORG_SELECT },
+      select: {
+        id: true,
+        orgId: true,
+        publicSlug: true,
+        title: true,
+        department: true,
+        description: true,
+        requiredExperience: true,
+        educationRequirement: true,
+        mandatorySkills: true,
+        preferredSkills: true,
+        numberOfOpenings: true,
+        location: true,
+        workModel: true,
+        employmentType: true,
+        compensationMin: true,
+        compensationMax: true,
+        currency: true,
+        noticePeriodPref: true,
+        interviewProcess: true,
+        expectedTimeline: true,
+        hiringManagerName: true,
+        hiringManagerTitle: true,
+        teamDescription: true,
+        applicationDeadline: true,
+        acceptsDirectApply: true,
+        acceptsReferrals: true,
+        participationType: true,
+        referralRewardAmount: true,
+        referralRewardType: true,
+        ownershipPeriodDays: true,
+        status: true,
+        publishedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        ...MANDATE_PUBLIC_EMPLOYER_SELECT,
         _count: { select: { participations: true } },
       },
     });
@@ -617,7 +799,7 @@ export class MandatesService {
       }
     }
 
-    return { ...mandate, isJoined };
+    return { ...sanitizeMandateEmployer(mandate), isJoined };
   }
 
   async publish(orgId: string, id: string): Promise<Mandate> {
@@ -780,7 +962,7 @@ export class MandatesService {
     ]);
 
     return {
-      data: mandates,
+      data: sanitizeMandateEmployerList(mandates),
       meta: {
         total,
         page,
@@ -832,7 +1014,8 @@ export class MandatesService {
   }
 
   async findPublicMandate(idOrSlug: string): Promise<PublicMandate> {
-    return this.queryPublicMandate(idOrSlug, PUBLIC_MANDATE_SELECT);
+    const mandate = await this.queryPublicMandate(idOrSlug, PUBLIC_MANDATE_SELECT);
+    return sanitizeMandateEmployer(mandate);
   }
 
   private validateResumeFile(file: Express.Multer.File): void {
@@ -1210,7 +1393,7 @@ export class MandatesService {
         toEmail: dto.email.trim().toLowerCase(),
         candidateName: dto.name.trim(),
         companyName:
-          (mandate as any).organization?.name || 'the hiring team',
+          resolvePublicEmployer(mandate as any)?.name || 'the hiring team',
         mandateTitle: mandate.title,
       })
       ?.catch((err) =>
@@ -1308,8 +1491,39 @@ export class MandatesService {
         skip,
         take: limit,
         orderBy: this.resolveOrderBy(filter.sortBy, filter.sortOrder, 'publishedAt'),
-        include: {
-          organization: { select: PUBLIC_ORG_SELECT },
+        select: {
+          id: true,
+          orgId: true,
+          publicSlug: true,
+          title: true,
+          department: true,
+          description: true,
+          requiredExperience: true,
+          educationRequirement: true,
+          mandatorySkills: true,
+          preferredSkills: true,
+          numberOfOpenings: true,
+          location: true,
+          workModel: true,
+          employmentType: true,
+          compensationMin: true,
+          compensationMax: true,
+          currency: true,
+          noticePeriodPref: true,
+          interviewProcess: true,
+          expectedTimeline: true,
+          applicationDeadline: true,
+          acceptsDirectApply: true,
+          acceptsReferrals: true,
+          participationType: true,
+          referralRewardAmount: true,
+          referralRewardType: true,
+          ownershipPeriodDays: true,
+          status: true,
+          publishedAt: true,
+          createdAt: true,
+          updatedAt: true,
+          ...MANDATE_PUBLIC_EMPLOYER_SELECT,
           _count: { select: { referrals: true, participations: true } },
         },
       }),
@@ -1323,7 +1537,10 @@ export class MandatesService {
     const joinedSet = new Set(joinedMandateIds.map((p) => p.mandateId));
 
     return {
-      data: mandates.map((m) => ({ ...m, isJoined: joinedSet.has(m.id) })),
+      data: mandates.map((m) => ({
+        ...sanitizeMandateEmployer(m),
+        isJoined: joinedSet.has(m.id),
+      })) as any,
       meta: {
         total,
         page,
@@ -1356,8 +1573,36 @@ export class MandatesService {
         orderBy: { joinedAt: 'desc' },
         include: {
           mandate: {
-            include: {
-              organization: { select: PUBLIC_ORG_SELECT },
+            select: {
+              id: true,
+              orgId: true,
+              publicSlug: true,
+              title: true,
+              department: true,
+              description: true,
+              requiredExperience: true,
+              educationRequirement: true,
+              mandatorySkills: true,
+              preferredSkills: true,
+              numberOfOpenings: true,
+              location: true,
+              workModel: true,
+              employmentType: true,
+              compensationMin: true,
+              compensationMax: true,
+              currency: true,
+              applicationDeadline: true,
+              acceptsDirectApply: true,
+              acceptsReferrals: true,
+              participationType: true,
+              referralRewardAmount: true,
+              referralRewardType: true,
+              ownershipPeriodDays: true,
+              status: true,
+              publishedAt: true,
+              createdAt: true,
+              updatedAt: true,
+              ...MANDATE_PUBLIC_EMPLOYER_SELECT,
               _count: { select: { referrals: true } },
             },
           },
@@ -1367,7 +1612,7 @@ export class MandatesService {
     ]);
 
     return {
-      data: participations.map((p) => p.mandate),
+      data: participations.map((p) => sanitizeMandateEmployer(p.mandate)) as any,
       meta: {
         total,
         page,
@@ -1468,7 +1713,7 @@ export class MandatesService {
   private async findOwnMandate(orgId: string, id: string) {
     const mandate = await this.prisma.mandate.findFirst({
       where: { id, orgId },
-      include: { organization: { select: { id: true, name: true } } },
+      include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
     });
 
     if (!mandate)

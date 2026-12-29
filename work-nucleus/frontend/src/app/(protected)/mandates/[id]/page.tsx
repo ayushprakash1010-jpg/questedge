@@ -824,6 +824,83 @@ export default function MandateDetailPage() {
                   )}
                 </div>
 
+                {(mandate.partnerAgency ||
+                  mandate.clientCompany ||
+                  mandate.hideClientIdentity ||
+                  mandate.displayCompanyName ||
+                  mandate.internalRefCode ||
+                  mandate.internalNotes) && (
+                  <div className="bg-white dark:bg-slate-900 rounded-xl border border-amber-200/80 dark:border-amber-900/50 p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+                        Client &amp; Agency <span className="text-xs font-normal text-amber-700 dark:text-amber-400">(Internal)</span>
+                      </h3>
+                      {mandate.hideClientIdentity && (
+                        <span className="inline-flex items-center rounded-full border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                          Identity hidden
+                        </span>
+                      )}
+                    </div>
+                    {mandate.partnerAgency && (
+                      <div>
+                        <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">Partner Agency</span>
+                        <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {mandate.partnerAgency.name}
+                          {mandate.partnerAgency.contactName && (
+                            <span className="font-normal text-slate-500 dark:text-slate-400">
+                              {" "}· SPOC: {mandate.partnerAgency.contactName}
+                              {mandate.partnerAgency.contactPhone ? ` (${mandate.partnerAgency.contactPhone})` : ""}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {mandate.clientCompany && (
+                      <div>
+                        <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">Real Hiring Client</span>
+                        <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {mandate.clientCompany.name}
+                          {mandate.clientCompany.internalCode && (
+                            <span className="ml-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+                              ({mandate.clientCompany.internalCode})
+                            </span>
+                          )}
+                        </div>
+                        {mandate.clientCompany.contactName && (
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            SPOC: {mandate.clientCompany.contactName}
+                            {mandate.clientCompany.contactPhone ? ` · ${mandate.clientCompany.contactPhone}` : ""}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {(mandate.hideClientIdentity || mandate.displayCompanyName) && (
+                      <div>
+                        <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">Public Label</span>
+                        <div className="text-sm text-slate-700 dark:text-slate-300">
+                          {mandate.displayCompanyName || "Confidential Client"}
+                        </div>
+                      </div>
+                    )}
+                    {mandate.internalRefCode && (
+                      <div>
+                        <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">Internal Ref Code</span>
+                        <div className="font-mono text-xs text-slate-700 dark:text-slate-300">
+                          {mandate.internalRefCode}
+                        </div>
+                      </div>
+                    )}
+                    {mandate.internalNotes && (
+                      <div>
+                        <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-0.5">Internal Notes</span>
+                        <div className="text-xs text-slate-600 dark:text-slate-400 whitespace-pre-wrap">
+                          {mandate.internalNotes}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {(mandate.hiringManagerName || mandate.teamDescription) && (
                   <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
                     <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-3">Team &amp; Reporting</h3>

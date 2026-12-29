@@ -31,11 +31,23 @@ export function OrganizationOverviewCard({
   const industry = organization?.industry?.trim() || "";
   const location = organization?.location?.trim() || "";
   const companySize = organization?.companySize?.trim() || "";
-  const safeWebsite = getSafeExternalUrl(organization?.website);
+  const isConfidential = Boolean(organization?.isConfidential);
+  const postedVia = organization?.postedVia?.trim() || "";
+  const safeWebsite = isConfidential
+    ? null
+    : getSafeExternalUrl(organization?.website);
 
   const showIndustryBadge = Boolean(industry && industry.toLowerCase() !== "general");
 
-  if (!description && !safeWebsite && !location && !companySize && !showIndustryBadge) {
+  if (
+    !description &&
+    !safeWebsite &&
+    !location &&
+    !companySize &&
+    !showIndustryBadge &&
+    !isConfidential &&
+    !postedVia
+  ) {
     return null;
   }
 
@@ -79,8 +91,18 @@ export function OrganizationOverviewCard({
         )}
       </div>
 
-      {(showIndustryBadge || companySize || location) && (
+      {(showIndustryBadge || companySize || location || isConfidential || postedVia) && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+          {isConfidential && (
+            <span className="inline-flex items-center rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 font-medium text-amber-800 dark:text-amber-300">
+              Confidential client
+            </span>
+          )}
+          {postedVia && (
+            <span className="inline-flex items-center rounded-md border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 font-medium text-emerald-800 dark:text-emerald-300">
+              Posted via {postedVia}
+            </span>
+          )}
           {showIndustryBadge && (
             <span className="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium text-slate-700 dark:text-slate-300">
               {industry}

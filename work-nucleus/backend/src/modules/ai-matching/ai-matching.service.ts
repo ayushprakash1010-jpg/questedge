@@ -17,7 +17,10 @@ import {
   LlmRequest,
 } from '../../common/ai/llm-transport.util';
 import { formatEducationSummary } from '../../common/candidate-profile.util';
-import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
+import {
+  MANDATE_PUBLIC_EMPLOYER_INCLUDE,
+  sanitizeMandateEmployer,
+} from '../../common/organization-profile';
 import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
 import {
   MatchEvaluationResult,
@@ -173,7 +176,7 @@ export class AiMatchingService {
       }),
       this.prisma.mandate.findUnique({
         where: { id: mandateId },
-        include: { organization: { select: { id: true, name: true } } },
+        include: MANDATE_PUBLIC_EMPLOYER_INCLUDE,
       }),
     ]);
 
@@ -234,7 +237,9 @@ export class AiMatchingService {
     const aiDeadline = Date.now() + AI_RECOMMENDATION_BUDGET_MS;
     let consecutiveAiFallbacks = 0;
 
-    const toMandateDto = (mandate: any) => ({
+    const toMandateDto = (rawMandate: any) => {
+      const mandate = sanitizeMandateEmployer(rawMandate);
+      return {
       id: mandate.id,
       publicSlug: mandate.publicSlug ?? null,
       title: mandate.title,
@@ -261,7 +266,8 @@ export class AiMatchingService {
         : null,
       currency: mandate.currency || 'INR',
       organization: mandate.organization,
-    });
+      };
+    };
 
     const matches: MandateMatchItem[] = [];
     const CHUNK_SIZE = 2;
@@ -335,7 +341,7 @@ export class AiMatchingService {
   ): Promise<CandidateMatchItem[]> {
     const mandate = await this.prisma.mandate.findUnique({
       where: { id: mandateId },
-      include: { organization: { select: PUBLIC_ORG_SELECT } },
+      include: MANDATE_PUBLIC_EMPLOYER_INCLUDE,
     });
 
     if (!mandate) {
@@ -410,7 +416,7 @@ export class AiMatchingService {
   ): Promise<MatchEvaluationResult> {
     const mandate = await this.prisma.mandate.findUnique({
       where: { id: dto.mandateId },
-      include: { organization: { select: { id: true, name: true } } },
+      include: MANDATE_PUBLIC_EMPLOYER_INCLUDE,
     });
 
     if (!mandate) {
@@ -493,7 +499,7 @@ export class AiMatchingService {
       where: { id: referralId },
       include: {
         mandate: {
-          include: { organization: { select: { id: true, name: true } } },
+          include: MANDATE_PUBLIC_EMPLOYER_INCLUDE,
         },
         recruiter: { select: { id: true, auth0Sub: true } },
         candidateProfile: true,

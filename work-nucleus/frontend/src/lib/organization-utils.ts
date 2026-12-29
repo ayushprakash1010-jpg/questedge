@@ -6,6 +6,8 @@ export interface PublicOrganizationProfile {
   website?: string | null;
   location?: string | null;
   companySize?: string | null;
+  isConfidential?: boolean;
+  postedVia?: string | null;
 }
 
 export const ORGANIZATION_INDUSTRY_OPTIONS = [

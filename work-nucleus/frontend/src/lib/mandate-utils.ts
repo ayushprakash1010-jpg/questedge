@@ -218,10 +218,10 @@ export interface StripRecruiterSectionResult {
 }
 
 const INTERNAL_RECRUITER_HEADER_PATTERN =
-  /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(recruiter\s+screening\s+inputs?|internal\s+recruiter\s+(?:notes?|inputs?)|agency\s+screening\s+(?:inputs?|notes?))(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
+  /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(recruiter\s+screening\s+inputs?|internal\s+recruiter\s+(?:notes?|inputs?)|agency\s+screening\s+(?:inputs?|notes?)|recruiter\s+information(?:\s*[–—\-:]\s*.*)?|prepared\s+by\s+[a-z0-9 &.,'-]+)(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
 
 const INTERNAL_SOURCING_MARKER_PATTERN =
-  /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(?:search\s+keywords(?:\s*\([^)]*\))?|boolean\s+string(?:\s*\([^)]*\))?|shortlisting\s+questions(?:\s*\([^)]*\))?)(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
+  /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(?:search\s+keywords(?:\s*\([^)]*\))?|boolean\s+(?:search\s+)?string(?:\s*\([^)]*\))?|shortlisting\s+questions(?:\s*\([^)]*\))?|mandatory\s+screening\s+questions(?:\s*[–—\-:]\s*.*)?)(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
 
 /**
  * Removes trailing internal agency/recruiter sourcing blocks (e.g., "Recruiter Screening Inputs",
@@ -252,7 +252,7 @@ export function stripInternalRecruiterSection(raw: string): StripRecruiterSectio
     if (INTERNAL_SOURCING_MARKER_PATTERN.test(lines[i])) {
       const lookahead = lines.slice(i + 1, i + 26).join("\n");
       if (
-        /\b(?:excel\s+tracker|boolean\s+string|search\s+keywords|answer\s+type:|shortlisting\s+questions)\b/i.test(
+        /\b(?:excel\s+tracker|boolean\s+(?:search\s+)?string|search\s+keywords|answer\s+type:|response\s+type:|shortlisting\s+questions?|shortlisting\s+guidance:)\b/i.test(
           lookahead,
         )
       ) {

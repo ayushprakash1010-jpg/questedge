@@ -76,7 +76,14 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
           >
             {mandate.title}
           </Link>
-          <p className="text-sm text-[var(--qe-text-muted)]">{mandate.organization.name}</p>
+          <p className="text-sm text-[var(--qe-text-muted)]">
+            {mandate.organization.name}
+            {mandate.organization.postedVia && (
+              <span className="ml-1.5 text-xs text-slate-400">
+                · via {mandate.organization.postedVia}
+              </span>
+            )}
+          </p>
         </div>
         <ShareMandateButton variant="icon" mandate={mandate} className="shrink-0" />
       </div>

@@ -88,7 +88,45 @@ export interface Mandate {
     website?: string | null;
     location?: string | null;
     companySize?: string | null;
+    isConfidential?: boolean;
+    postedVia?: string | null;
   };
+  // Internal company-portal agency/client fields (stripped from public/candidate/scout responses)
+  clientCompanyId?: string | null;
+  partnerAgencyId?: string | null;
+  hideClientIdentity?: boolean;
+  displayCompanyName?: string | null;
+  displayCompanyDescription?: string | null;
+  showPostedVia?: boolean;
+  internalRefCode?: string | null;
+  internalNotes?: string | null;
+  clientCompany?: {
+    id: string;
+    kind: "CLIENT_COMPANY" | "PARTNER_AGENCY";
+    parentId?: string | null;
+    name: string;
+    industry?: string | null;
+    description?: string | null;
+    website?: string | null;
+    location?: string | null;
+    companySize?: string | null;
+    internalCode?: string | null;
+    contactName?: string | null;
+    contactEmail?: string | null;
+    contactPhone?: string | null;
+    internalNotes?: string | null;
+    isActive?: boolean;
+  } | null;
+  partnerAgency?: {
+    id: string;
+    kind: "CLIENT_COMPANY" | "PARTNER_AGENCY";
+    name: string;
+    internalCode?: string | null;
+    contactName?: string | null;
+    contactEmail?: string | null;
+    contactPhone?: string | null;
+    isActive?: boolean;
+  } | null;
   _count?: { referrals: number; applications: number; participations: number };
   // Recruiter view additions
   isJoined?: boolean;
@@ -117,6 +155,8 @@ export interface MandateFilters {
   industry?: string;
   skills?: string;
   status?: string;
+  clientCompanyId?: string;
+  partnerAgencyId?: string;
   minReward?: number;
   maxReward?: number;
   sortBy?: string;
@@ -147,6 +187,14 @@ export interface CreateMandatePayload {
   referralRewardAmount?: number;
   referralRewardType?: string;
   ownershipPeriodDays?: number;
+  clientCompanyId?: string | null;
+  partnerAgencyId?: string | null;
+  hideClientIdentity?: boolean;
+  displayCompanyName?: string | null;
+  displayCompanyDescription?: string | null;
+  showPostedVia?: boolean;
+  internalRefCode?: string | null;
+  internalNotes?: string | null;
 }
 
 // ── Company Mandate APIs ─────────────────────────────────────────

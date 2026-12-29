@@ -14,7 +14,11 @@ import {
   UpdateRecruiterProfileDto,
 } from './dto/recruiter-profile.dto';
 import { Prisma, RecruiterProfile } from '@prisma/client';
-import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
+import {
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  sanitizeMandateEmployer,
+  sanitizeNestedMandateEmployer,
+} from '../../common/organization-profile';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
 import { averageDays, dateReferredHires } from '../analytics/analytics.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
@@ -445,8 +449,9 @@ export class RecruiterService {
           mandate: {
             select: {
               id: true,
+              orgId: true,
               title: true,
-              organization: { select: PUBLIC_ORG_SELECT },
+              ...MANDATE_PUBLIC_EMPLOYER_SELECT,
             },
           },
           candidateProfile: {
@@ -463,6 +468,7 @@ export class RecruiterService {
           mandate: {
             select: {
               id: true,
+              orgId: true,
               title: true,
               compensationMin: true,
               compensationMax: true,
@@ -470,7 +476,7 @@ export class RecruiterService {
               referralRewardType: true,
               currency: true,
               status: true,
-              organization: { select: PUBLIC_ORG_SELECT },
+              ...MANDATE_PUBLIC_EMPLOYER_SELECT,
               _count: { select: { referrals: true } },
             },
           },
@@ -672,8 +678,10 @@ export class RecruiterService {
               )
             : 0,
       },
-      recentReferrals,
-      topMandates: topMandates.map((p) => p.mandate),
+      recentReferrals: recentReferrals.map((r) =>
+        sanitizeNestedMandateEmployer(r),
+      ),
+      topMandates: topMandates.map((p) => sanitizeMandateEmployer(p.mandate)),
       monthlyReferrals,
     };
   }

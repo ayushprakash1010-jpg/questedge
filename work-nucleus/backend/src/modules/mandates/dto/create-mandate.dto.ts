@@ -8,6 +8,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   Min,
   IsIn,
@@ -211,4 +212,67 @@ export class CreateMandateDto {
   @IsOptional()
   @IsString()
   teamDescription?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional ClientCompany UUID representing the actual hiring company',
+  })
+  @IsOptional()
+  @IsUUID()
+  clientCompanyId?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Optional ClientCompany UUID (kind=PARTNER_AGENCY) for agency attribution',
+  })
+  @IsOptional()
+  @IsUUID()
+  partnerAgencyId?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'When true, hide real client/org name, website, HQ, and size from candidates & scouts',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  hideClientIdentity?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Public display name override (e.g. "Confidential BFSI Client")',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  displayCompanyName?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Public "About the company" override (used for blind postings or per-mandate copy)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  displayCompanyDescription?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'When true, show a subtle "Posted via <agency/org>" badge publicly',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  showPostedVia?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Internal job/client reference code (never exposed to candidates or scouts)',
+    example: 'DNSYN278',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  internalRefCode?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Internal recruiter-only remarks, Boolean strings, screening notes (never exposed publicly)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  internalNotes?: string | null;
 }
