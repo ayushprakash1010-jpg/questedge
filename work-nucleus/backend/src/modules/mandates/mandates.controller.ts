@@ -121,6 +121,23 @@ export class MandatesController {
     return this.aiScreening.generateMandate(body.prompt, orgId);
   }
 
+  // ── Company: Check public text before publishing ─────────────
+
+  @Post('check-public-content')
+  @UserTypes(UserType.COMPANY_ADMIN, UserType.COMPANY_USER)
+  @Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Company: Check unsaved mandate text for internal details (saves nothing)',
+  })
+  async checkPublicContent(
+    @CurrentUser('orgId') orgId: string,
+    @Body() dto: UpdateMandateDto,
+  ) {
+    return this.mandatesService.checkPublicContent(orgId, dto);
+  }
+
   // ── Company: Create ──────────────────────────────────────────
 
   @Post()

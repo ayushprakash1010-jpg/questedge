@@ -218,15 +218,17 @@ export interface StripRecruiterSectionResult {
 }
 
 const INTERNAL_RECRUITER_HEADER_PATTERN =
-  /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(recruiter\s+screening\s+inputs?|internal\s+recruiter\s+(?:notes?|inputs?)|agency\s+screening\s+(?:inputs?|notes?)|recruiter\s+information(?:\s*[–—\-:]\s*.*)?|prepared\s+by\s+[a-z0-9 &.,'-]+)(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
+  /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(recruiter\s+screening\s+inputs?|internal\s+recruiter\s+(?:notes?|inputs?)|agency\s+screening\s+(?:inputs?|notes?)|recruiter\s+information(?:\s*[–—\-:]\s*.*)?)(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
 
 const INTERNAL_SOURCING_MARKER_PATTERN =
   /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(?:search\s+keywords(?:\s*\([^)]*\))?|boolean\s+(?:search\s+)?string(?:\s*\([^)]*\))?|shortlisting\s+questions(?:\s*\([^)]*\))?|mandatory\s+screening\s+questions(?:\s*[–—\-:]\s*.*)?)(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
 
 /**
  * Removes trailing internal agency/recruiter sourcing blocks (e.g., "Recruiter Screening Inputs",
- * Excel tracker notes, Boolean strings, vendor attribution) from uploaded JD text before
+ * Excel tracker notes, Boolean strings) from uploaded JD text before
  * populating the public Job Description or sending it to extraction.
+ * A "Prepared by ..." line alone is not a cut point: it often sits above or between normal
+ * JD sections. The backend content check flags it for review instead.
  * Refuses to truncate if the remaining JD body would be too short (< 80 chars).
  */
 export function stripInternalRecruiterSection(raw: string): StripRecruiterSectionResult {

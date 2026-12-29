@@ -5,7 +5,10 @@ import {
   filterAndSortPipelineApps,
   renderMandatePipelinePdfBuffer,
 } from './pipeline-report.util';
-import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
+import {
+  MANDATE_INTERNAL_EMPLOYER_INCLUDE,
+  PUBLIC_ORG_SELECT,
+} from '../../common/organization-profile';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -1161,5 +1164,225 @@ describe('MandatesService', () => {
       title: 'Senior AI Engineer',
     });
     expect(prisma.mandate.update.mock.calls[1][0].data.publicSlug).toBeUndefined();
+  });
+
+  describe('client and agency mandates', () => {
+    const FI = { id: 'agency-fi', orgId: 'org-1', kind: 'PARTNER_AGENCY', name: 'Agency One', parentId: null, isActive: true };
+    const DN = { ...FI, id: 'agency-dn', name: 'Agency Two' };
+    const oldAgency = { ...FI, id: 'agency-old', name: 'Old Agency', isActive: false };
+    const morag = { id: 'client-1', orgId: 'org-1', kind: 'CLIENT_COMPANY', name: 'Harbour Finserve', parentId: FI.id, isActive: true };
+    const independent = { ...morag, id: 'client-free', name: 'Independent Co', parentId: null };
+    const inactive = { ...morag, id: 'client-old', name: 'Old Client', isActive: false };
+    const companies = [FI, DN, oldAgency, morag, independent, inactive];
+
+    const stored = (overrides: Record<string, any> = {}) => ({
+      id: '12345678-0000-4000-8000-000000000001',
+      orgId: 'org-1',
+      status: 'DRAFT',
+      title: 'Sales Manager',
+      description: 'Lead the sales team.',
+      mandatorySkills: ['Sales'],
+      publicSlug: 'sales-manager-12345678',
+      organization: { id: 'org-1', name: 'Agency Account' },
+      clientCompanyId: null,
+      partnerAgencyId: null,
+      clientCompany: null,
+      partnerAgency: null,
+      hideClientIdentity: false,
+      ...overrides,
+    });
+    let prisma: any;
+    const useMandate = (mandate: any) =>
+      (prisma.mandate.findFirst = jest.fn().mockResolvedValue(mandate));
+    const savedData = () => prisma.mandate.update.mock.calls[0][0].data;
+
+    beforeEach(() => {
+      prisma = (service as any).prisma;
+      prisma.clientCompany = {
+        findFirst: jest.fn(async ({ where }: any) =>
+          companies.find(
+            (c) =>
+              c.id === where.id &&
+              c.orgId === where.orgId &&
+              (!where.kind || c.kind === where.kind),
+          ) ?? null,
+        ),
+      };
+      prisma.organization = {
+        findUnique: jest.fn().mockResolvedValue({ id: 'org-1', name: 'Agency Account' }),
+      };
+      prisma.mandate.create = jest.fn(async ({ data }: any) => data);
+      prisma.mandate.update = jest.fn(async ({ data }: any) => ({ ...stored(), ...data }));
+    });
+
+    describe('selection rules', () => {
+      const create = (fields: any) =>
+        service.create('org-1', {
+          title: 'Sales Manager',
+          description: 'Lead the sales team.',
+          mandatorySkills: ['Sales'],
+          ...fields,
+        });
+
+      it('accepts a client under its own agency, or an unassigned client under any', async () => {
+        await create({ clientCompanyId: morag.id, partnerAgencyId: FI.id });
+        await create({ clientCompanyId: independent.id, partnerAgencyId: DN.id });
+        await create({ clientCompanyId: independent.id });
+        expect(prisma.mandate.create).toHaveBeenCalledTimes(3);
+      });
+
+      it("rejects a client that belongs to another agency, or whose agency isn't selected", async () => {
+        await expect(
+          create({ clientCompanyId: morag.id, partnerAgencyId: DN.id }),
+        ).rejects.toThrow(/different partner agency/i);
+        await expect(create({ clientCompanyId: morag.id })).rejects.toThrow(
+          /different partner agency/i,
+        );
+        expect(prisma.mandate.create).not.toHaveBeenCalled();
+      });
+
+      it('checks a partial edit against the stored selection', async () => {
+        useMandate(
+          stored({ clientCompanyId: morag.id, clientCompany: morag, partnerAgencyId: FI.id, partnerAgency: FI }),
+        );
+        await expect(
+          service.update('org-1', stored().id, { partnerAgencyId: DN.id }),
+        ).rejects.toThrow(/different partner agency/i);
+        await service.update('org-1', stored().id, { partnerAgencyId: DN.id, clientCompanyId: null });
+        expect(savedData()).toMatchObject({ partnerAgencyId: DN.id, clientCompanyId: null });
+      });
+
+      it('rejects newly selected inactive companies', async () => {
+        await expect(
+          create({ clientCompanyId: inactive.id, partnerAgencyId: FI.id }),
+        ).rejects.toThrow(/"Old Client" is inactive/);
+        useMandate(stored());
+        await expect(
+          service.update('org-1', stored().id, { partnerAgencyId: oldAgency.id }),
+        ).rejects.toThrow(/"Old Agency" is inactive/);
+      });
+
+      it('keeps already linked inactive or mismatched companies on unrelated edits', async () => {
+        useMandate(
+          stored({ clientCompanyId: inactive.id, clientCompany: inactive, partnerAgencyId: oldAgency.id, partnerAgency: oldAgency }),
+        );
+        // The form always sends both ids back.
+        await service.update('org-1', stored().id, {
+          location: 'Mumbai',
+          clientCompanyId: inactive.id,
+          partnerAgencyId: oldAgency.id,
+        });
+        expect(savedData()).toMatchObject({ location: 'Mumbai', clientCompanyId: inactive.id });
+      });
+
+      it("still rejects another organization's company", async () => {
+        await expect(
+          service.create('org-2', {
+            title: 'Sales Manager',
+            description: 'x',
+            mandatorySkills: [],
+            clientCompanyId: independent.id,
+          }),
+        ).rejects.toThrow(/does not belong/i);
+      });
+    });
+
+    describe('internal details in public text', () => {
+      const secret = { ...independent, name: 'Harbour Credit' };
+      const confidential = (overrides: Record<string, any> = {}) =>
+        stored({ hideClientIdentity: true, clientCompanyId: secret.id, clientCompany: secret, ...overrides });
+
+      it('saves a draft with internal text but refuses to publish it', async () => {
+        const title = 'CLT-0005 – Credit – Sales Manager';
+        useMandate(stored());
+        await service.update('org-1', stored().id, { title });
+        expect(prisma.mandate.update).toHaveBeenCalledTimes(1);
+
+        useMandate(stored({ title }));
+        await expect(service.publish('org-1', stored().id)).rejects.toThrow(
+          /Not published.*Job title contains the internal code "CLT-0005"/,
+        );
+        expect(prisma.mandate.update).toHaveBeenCalledTimes(1);
+      });
+
+      it.each(['ACTIVE', 'PAUSED'])('checks edits to a published %s mandate', async (status) => {
+        useMandate(stored({ status }));
+        await expect(
+          service.update('org-1', stored().id, { description: 'Internal Remarks: margin' }),
+        ).rejects.toThrow(/Changes not saved/);
+        await service.update('org-1', stored().id, { description: 'Lead the team.' });
+        expect(prisma.mandate.update).toHaveBeenCalledTimes(1);
+      });
+
+      it('checks existing text when a live mandate becomes hidden', async () => {
+        useMandate(
+          confidential({ status: 'ACTIVE', hideClientIdentity: false, title: 'Harbour Credit Manager' }),
+        );
+        await expect(
+          service.update('org-1', stored().id, { hideClientIdentity: true }),
+        ).rejects.toThrow(/mentions "Harbour Credit"/);
+      });
+
+      it('replaces a frozen link that names the hidden client, and only then', async () => {
+        useMandate(
+          confidential({ status: 'ACTIVE', publicSlug: 'harbour-credit-manager-ab12cd34' }),
+        );
+        await service.update('org-1', stored().id, { title: 'Credit Manager' });
+        expect(savedData().publicSlug).toBe('credit-manager-12345678');
+
+        prisma.mandate.update.mockClear();
+        useMandate(confidential({ publicSlug: 'harbour-credit-manager-ab12cd34' }));
+        await service.publish('org-1', stored().id);
+        expect(savedData().publicSlug).toBe('sales-manager-12345678');
+
+        prisma.mandate.update.mockClear();
+        useMandate(confidential({ publicSlug: 'old-title-ab12cd34' }));
+        await service.publish('org-1', stored().id);
+        expect(savedData().publicSlug).toBeUndefined();
+      });
+
+      it("checks unsaved text using only this organization's companies", async () => {
+        const dto = { title: 'Harbour Finserve – Sales', hideClientIdentity: true, clientCompanyId: morag.id };
+        const own = await service.checkPublicContent('org-1', dto);
+        expect(own.blockers.map((b) => b.field)).toEqual(['Job title']);
+        const other = await service.checkPublicContent('org-2', dto);
+        expect(other.blockers).toEqual([]);
+      });
+    });
+
+    it('returns client and agency details from publish, pause, close and fill', async () => {
+      for (const [action, status] of [
+        ['publish', 'DRAFT'],
+        ['pause', 'ACTIVE'],
+        ['close', 'ACTIVE'],
+        ['fill', 'ACTIVE'],
+      ] as const) {
+        prisma.mandate.update.mockClear();
+        useMandate(stored({ status }));
+        await service[action]('org-1', stored().id);
+        expect(prisma.mandate.update.mock.calls[0][0].include).toBe(
+          MANDATE_INTERNAL_EMPLOYER_INCLUDE,
+        );
+      }
+    });
+
+    it('hides hiring manager and team details from scouts and candidates on hidden mandates', async () => {
+      const people = {
+        hiringManagerName: 'Test Manager',
+        hiringManagerTitle: 'Head of Harbour Credit',
+        teamDescription: 'The Harbour Credit sales team',
+      };
+      prisma.mandate.findUnique = jest.fn().mockResolvedValue(stored({ status: 'ACTIVE', ...people }));
+      expect(await service.findForMarketplace(stored().id)).toMatchObject(people);
+
+      prisma.mandate.findUnique = jest.fn().mockResolvedValue(
+        stored({ status: 'ACTIVE', hideClientIdentity: true, ...people }),
+      );
+      expect(await service.findForMarketplace(stored().id)).toMatchObject({
+        hiringManagerName: null,
+        hiringManagerTitle: null,
+        teamDescription: null,
+      });
+    });
   });
 });

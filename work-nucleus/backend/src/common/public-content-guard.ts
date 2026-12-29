@@ -1,0 +1,309 @@
+import { MandateEmployerLike, resolvePublicEmployer } from './organization-profile';
+
+/**
+ * Checks the text candidates and scouts can read on a mandate for internal details:
+ * vendor remarks, Boolean strings, client codes, client contacts, and the name of a
+ * client that is meant to be hidden.
+ *
+ * - `blockers` are clear internal markers. A mandate that has any cannot go live.
+ * - `warnings` could be legitimate job text, so they are only shown to the company user.
+ *
+ * This only reports. It never edits or removes text.
+ */
+export interface PublicContentIssue {
+  field: string;
+  message: string;
+}
+
+export interface PublicContentReport {
+  blockers: PublicContentIssue[];
+  warnings: PublicContentIssue[];
+}
+
+interface GuardedCompany {
+  name?: string | null;
+  website?: string | null;
+  internalCode?: string | null;
+  contactName?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+}
+
+export interface GuardedMandate
+  extends Omit<MandateEmployerLike, 'organization' | 'clientCompany' | 'partnerAgency'> {
+  title?: string | null;
+  department?: string | null;
+  description?: string | null;
+  location?: string | null;
+  requiredExperience?: string | null;
+  educationRequirement?: string | null;
+  noticePeriodPref?: string | null;
+  expectedTimeline?: string | null;
+  teamDescription?: string | null;
+  mandatorySkills?: unknown;
+  preferredSkills?: unknown;
+  interviewProcess?: unknown;
+  internalRefCode?: string | null;
+  organization?: { name?: string | null; website?: string | null } | null;
+  clientCompany?: GuardedCompany | null;
+  partnerAgency?: GuardedCompany | null;
+}
+
+// Bullets, numbering, emoji or markdown in front of a heading, e.g. "**3. ".
+const LINE_DECORATION = /^[^\p{L}\p{N}("“]*(?:\d{1,2}[.)]\s*)?[^\p{L}\p{N}("“]*/u;
+
+// Must be a heading (label alone, or followed by a separator), so sentences such as
+// "Maintain internal notes in the CRM" are not matched.
+const INTERNAL_HEADING =
+  /^(internal\s+(?:remarks?|notes?|comments?)|(?:for\s+)?internal\s+use\s+only|(?:internal\s+)?recruiter\s+(?:notes?|remarks?|information|(?:screening\s+)?inputs?)|agency\s+screening\s+(?:notes?|inputs?)|vendor\s+(?:remarks?|notes?)|sourcing\s+(?:notes?|remarks?))\s*(?:\([^)]{0,80}\)\s*)?[*_]*\s*(?:[:–—]|-\s|$)/i;
+
+// Unambiguous wherever they appear, including when an upload has lost its line breaks.
+const INTERNAL_PHRASES: RegExp[] = [
+  /\binternal\s+remarks?\b/i,
+  /\brecruiter\s+screening\s+inputs?\b/i,
+  /\bvendors?\s+(?:cannot|can\s?not|can['’]t|should\s+not)\s+see\b/i,
+  /\bnot\s+visible\s+to\s+(?:vendors?|candidates?)\b/i,
+  /\bnot\s+be\s+included\s+in\s+candidate[-\s]facing\b/i,
+  /\bdo\s+not\s+(?:share|disclose|reveal)\s+(?:this\s+|it\s+)?(?:to|with)\s+(?:the\s+)?candidates?\b/i,
+  /\bdo\s+not\s+(?:share|disclose|reveal)\s+(?:the\s+)?client(?:['’]s)?\s+(?:name|identity)\b/i,
+];
+
+const QUOTED = '["“”][^"“”\\n]{1,60}["“”]';
+const BOOLEAN_SEARCH: RegExp[] = [
+  // "B2B Sales" OR "Inside Sales"
+  new RegExp(`${QUOTED}\\s*\\)?\\s+(?:AND|OR|NOT)\\s+\\(?\\s*${QUOTED}`),
+  // (Java OR Kotlin) AND (Spring OR Micronaut)
+  /\([^()\n]{0,150}\sOR\s[^()\n]{0,150}\)\s+AND\s+\([^()\n]{0,150}\sOR\s[^()\n]{0,150}\)/,
+];
+
+// DENSi's client-code format, e.g. CLT-0005. Often pasted without filling the code field.
+const CLIENT_CODE = /(?<![\p{L}\p{N}])CLT[-–\s]?\d{3,6}(?!\p{N})/iu;
+
+const WARNING_HEADINGS: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /^prepared\s+by\s+\S/i, label: 'a "Prepared by" line' },
+  { pattern: /^(?:spoc|contact\s+person)\b[^:\n]{0,20}:/i, label: 'a contact person line' },
+  {
+    pattern: /^(?:(?:vendor|agency)\s+)?(?:payout|commission)\b[^:\n]{0,20}:/i,
+    label: 'a payout line',
+  },
+  {
+    pattern: /^(?:boolean\s+(?:search\s+)?strings?|search\s+keywords)\s*[*_]*\s*:?\s*$/i,
+    label: 'a sourcing keywords heading',
+  },
+];
+const PHONE_NUMBER = /(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/;
+const BRACKETED_CANDIDATE_HINT = /\[[^\]\n]{0,80}\bcandidates?\b[^\]\n]{0,80}\]/i;
+
+const LEGAL_SUFFIX =
+  /[\s,]+(?:private|pvt|limited|ltd|llp|llc|inc|plc|corp|corporation|co|company)\.?$/i;
+
+// A client's "website" is sometimes a profile page; these hosts don't identify anyone.
+const SHARED_HOSTS = /(?:^|\.)(?:linkedin|facebook|instagram|google|github|twitter|x)\.com$/i;
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Matches `term` as whole words, allowing any run of whitespace between its words. */
+function wholeWords(term: string, flags = 'u'): RegExp {
+  const body = term.trim().split(/\s+/).map(escapeRegExp).join('\\s+');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, flags);
+}
+
+/** The name as saved, plus the name without "Pvt Ltd", "LLP" and similar. */
+function nameVariants(name?: string | null): string[] {
+  const full = (name ?? '').trim();
+  let core = full;
+  while (LEGAL_SUFFIX.test(core)) core = core.replace(LEGAL_SUFFIX, '').trim();
+  return [...new Set([core, full])].filter((variant) => variant.length >= 3);
+}
+
+/** Codes such as "FY24" or "2024" are too ordinary to search for safely. */
+function isDistinctiveCode(code: string): boolean {
+  const digits = code.replace(/\D/g, '').length;
+  return code.length >= 5 && digits > 0 && (/\p{L}/u.test(code) || digits >= 6);
+}
+
+function internalCodes(mandate: GuardedMandate): string[] {
+  return [
+    mandate.internalRefCode,
+    mandate.clientCompany?.internalCode,
+    mandate.partnerAgency?.internalCode,
+  ]
+    .map((code) => (code ?? '').trim())
+    .filter(isDistinctiveCode);
+}
+
+/** The company `hideClientIdentity` is hiding: the client, or the org itself if none is linked. */
+function hiddenCompany(mandate: GuardedMandate): GuardedCompany | null {
+  if (!mandate.hideClientIdentity) return null;
+  return mandate.clientCompany ?? mandate.organization ?? null;
+}
+
+function websiteHost(website?: string | null): string | null {
+  const value = (website ?? '').trim();
+  if (!value) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+    const host = url.hostname.replace(/^www\./i, '');
+    return host.includes('.') && !SHARED_HOSTS.test(host) ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+function listText(value: unknown): string {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string').join('\n')
+    : '';
+}
+
+function publicFields(mandate: GuardedMandate): Array<[string, string]> {
+  const fields: Array<[string, string | null | undefined]> = [
+    ['Job title', mandate.title],
+    ['Department', mandate.department],
+    ['Location', mandate.location],
+    ['Experience', mandate.requiredExperience],
+    ['Education', mandate.educationRequirement],
+    ['Skills', [listText(mandate.mandatorySkills), listText(mandate.preferredSkills)].join('\n')],
+    ['Notice period', mandate.noticePeriodPref],
+    ['Hiring timeline', mandate.expectedTimeline],
+    ['Interview process', listText(mandate.interviewProcess)],
+    ['Job description', mandate.description],
+  ];
+  // Hidden roles never show the team description (see `sanitizeMandateEmployer`).
+  if (!mandate.hideClientIdentity) {
+    fields.push(['Team description', mandate.teamDescription]);
+  }
+
+  // The org's own profile is not per-job text, so it is only checked when this job changes it.
+  const employer = resolvePublicEmployer(mandate as MandateEmployerLike);
+  if (mandate.hideClientIdentity || mandate.clientCompany || mandate.displayCompanyName) {
+    fields.push(['Public company name', employer?.name]);
+  }
+  if (
+    mandate.hideClientIdentity ||
+    mandate.clientCompany ||
+    mandate.displayCompanyDescription
+  ) {
+    fields.push(['Public company description', employer?.description]);
+  }
+  fields.push(['"Posted via" badge', employer?.postedVia]);
+
+  return fields
+    .map(([label, text]): [string, string] => [label, (text ?? '').trim()])
+    .filter(([, text]) => text.length > 0);
+}
+
+function headings(text: string): string[] {
+  return text.split(/\r?\n/).map((line) => line.replace(LINE_DECORATION, '').trim());
+}
+
+function findBlockers(text: string, mandate: GuardedMandate): string[] {
+  const found: string[] = [];
+
+  const heading = headings(text)
+    .map((line) => line.match(INTERNAL_HEADING)?.[1])
+    .find(Boolean);
+  const phrase = heading ?? INTERNAL_PHRASES.map((p) => text.match(p)?.[0]).find(Boolean);
+  if (phrase) found.push(`contains an internal section or note ("${phrase}")`);
+
+  if (BOOLEAN_SEARCH.some((pattern) => pattern.test(text))) {
+    found.push('contains a Boolean search string');
+  }
+
+  const savedCode = internalCodes(mandate).find((code) => wholeWords(code, 'iu').test(text));
+  const code = savedCode ?? text.match(CLIENT_CODE)?.[0];
+  if (code) found.push(`contains the internal code "${code}"`);
+
+  const digits = (text.match(/\+?\d[\d\s-]{8,}\d/g) ?? []).map((run) => run.replace(/\D/g, ''));
+  for (const company of [mandate.clientCompany, mandate.partnerAgency]) {
+    const name = (company?.contactName ?? '').trim();
+    if (name.includes(' ') && wholeWords(name, 'iu').test(text)) {
+      found.push(`names the internal contact "${name}"`);
+    }
+    const email = (company?.contactEmail ?? '').trim().toLowerCase();
+    if (email && text.toLowerCase().includes(email)) {
+      found.push(`contains the internal contact email "${email}"`);
+    }
+    const phone = (company?.contactPhone ?? '').replace(/\D/g, '').slice(-10);
+    if (phone.length === 10 && digits.some((run) => run.includes(phone))) {
+      found.push('contains the internal contact phone number');
+    }
+  }
+
+  const hidden = hiddenCompany(mandate);
+  if (hidden) {
+    // Exact or upper case only: "Beyond Wealth" is the client, "beyond wealth" may not be.
+    const name = nameVariants(hidden.name).find(
+      (variant) =>
+        wholeWords(variant).test(text) || wholeWords(variant.toUpperCase()).test(text),
+    );
+    const host = websiteHost(hidden.website);
+    if (name) {
+      found.push(`mentions "${name}", but this job hides the company name`);
+    } else if (host && text.toLowerCase().includes(host.toLowerCase())) {
+      found.push(`contains "${host}", but this job hides the company name`);
+    }
+  }
+
+  return found;
+}
+
+function findWarnings(text: string, mandate: GuardedMandate): string[] {
+  const found: string[] = [];
+  const lines = headings(text);
+
+  for (const { pattern, label } of WARNING_HEADINGS) {
+    if (lines.some((line) => pattern.test(line))) found.push(`has ${label}`);
+  }
+  if (PHONE_NUMBER.test(text)) found.push('contains a phone number');
+  const hint = text.match(BRACKETED_CANDIDATE_HINT)?.[0];
+  if (hint) found.push(`contains a sourcing hint (${hint})`);
+
+  const hidden = hiddenCompany(mandate);
+  if (hidden) {
+    const variant = nameVariants(hidden.name)[0];
+    const acronym = variant?.match(/^[A-Z]{3,}(?=\s)/)?.[0];
+    if (variant && wholeWords(variant, 'iu').test(text)) {
+      found.push(`may mention the hidden company "${variant}"`);
+    } else if (acronym && wholeWords(acronym).test(text)) {
+      found.push(`mentions "${acronym}", which may identify the hidden company`);
+    }
+  }
+
+  return found;
+}
+
+export function checkPublicMandateContent(mandate: GuardedMandate): PublicContentReport {
+  const report: PublicContentReport = { blockers: [], warnings: [] };
+
+  for (const [field, text] of publicFields(mandate)) {
+    const blockers = [...new Set(findBlockers(text, mandate))];
+    for (const problem of blockers) {
+      report.blockers.push({ field, message: `${field} ${problem}.` });
+    }
+    // A field that already has to be fixed doesn't need softer hints as well.
+    if (blockers.length === 0) {
+      for (const problem of findWarnings(text, mandate)) {
+        report.warnings.push({ field, message: `${field} ${problem}.` });
+      }
+    }
+  }
+
+  return report;
+}
+
+/** Whether a public job link spells out an internal code or the hidden company's name. */
+export function publicSlugRevealsInternalDetails(
+  slug: string | null | undefined,
+  mandate: GuardedMandate,
+): boolean {
+  if (!slug) return false;
+  if (/(?:^|-)clt-?\d{3,6}(?=-|$)/i.test(slug)) return true;
+
+  const hidden = hiddenCompany(mandate);
+  return [...internalCodes(mandate), ...(hidden ? nameVariants(hidden.name) : [])]
+    .map((term) => term.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''))
+    .some((term) => term.length > 0 && `-${slug.toLowerCase()}-`.includes(`-${term}-`));
+}

@@ -103,6 +103,14 @@ const INTERNAL_EMPLOYER_MANDATE_KEYS = [
   'internalNotes',
 ] as const;
 
+/** Free-text fields that can identify the employer, so they are blanked on hidden mandates. */
+const CONFIDENTIAL_MANDATE_KEYS = [
+  'hiringManagerName',
+  'hiringManagerTitle',
+  'hiringManagerPhone',
+  'teamDescription',
+] as const;
+
 export interface MandateEmployerLike {
   orgId?: string | null;
   hideClientIdentity?: boolean | null;
@@ -189,6 +197,7 @@ export function resolvePublicEmployer(
 /**
  * Replaces `mandate.organization` with `resolvePublicEmployer(mandate)` and strips
  * all raw client/agency/internal employer keys before returning a mandate externally.
+ * When the client is hidden, hiring-manager and team details are blanked as well.
  */
 export function sanitizeMandateEmployer<T extends MandateEmployerLike>(
   mandate: T,
@@ -196,6 +205,11 @@ export function sanitizeMandateEmployer<T extends MandateEmployerLike>(
   if (!mandate || typeof mandate !== 'object') return mandate;
   const resolved = resolvePublicEmployer(mandate);
   const copy: Record<string, any> = { ...mandate };
+  if (mandate.hideClientIdentity) {
+    for (const key of CONFIDENTIAL_MANDATE_KEYS) {
+      if (key in copy) copy[key] = null;
+    }
+  }
   for (const key of INTERNAL_EMPLOYER_MANDATE_KEYS) {
     if (key in copy) delete copy[key];
   }

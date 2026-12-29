@@ -156,11 +156,12 @@ export default function MandateDetailPage() {
         text: "Mandate published to the marketplace and is now active.",
         type: "ok",
       });
+      setTimeout(() => setActionMsg(null), 5000);
     } catch (err: any) {
+      // Stays on screen: it can list several things to fix.
       setActionMsg({ text: err?.message || "Failed to publish mandate.", type: "err" });
     } finally {
       setIsPublishing(false);
-      setTimeout(() => setActionMsg(null), 5000);
     }
   };
 
