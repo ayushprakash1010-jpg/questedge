@@ -1,12 +1,19 @@
-# QuestEdge — Referral-Based Hiring Marketplace
+# QuestEdge
 
-> **⚠️ Security Notice:** Never commit credentials or secrets anywhere in this repository. All credentials must be configured via environment variables or secret managers. See [`work-nucleus/DEPLOYMENT.md`](work-nucleus/DEPLOYMENT.md) for configuration instructions.
+A hiring marketplace built on referrals, for companies, recruiters and candidates. Nothing moves until the candidate says yes.
 
----
+**[See it at questedge.in](https://www.questedge.in)**
 
-## 🌟 Overview
+<picture>
+  <source media="(max-width: 640px) and (prefers-color-scheme:dark)" srcset="docs/images/questedge-narrow-dark.svg">
+  <source media="(max-width: 640px)" srcset="docs/images/questedge-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/questedge-dark.svg">
+  <img src="docs/images/questedge-light.svg" width="100%" alt="A plan of five rooms in a row: asked first, under review, shortlisted, interview, hired. The door out of the first room is shut until the candidate agrees to be referred. One candidate says yes and walks through to hired. The next says no, and the door never opens.">
+</picture>
 
-QuestEdge is an enterprise-grade, referral-driven hiring marketplace connecting companies, recruiters, and candidates with automated screening, talent pipelines, offer management, appraisal cycles, and background verification.
+- **The candidate decides first.** A referral starts as a question to the candidate. Until they accept, a company cannot move it forward, and [the server enforces that](work-nucleus/backend/src/modules/mandates/mandates.service.ts), not just the screen.
+- **AI advises, people decide.** It can score a match or sum up a background check, but a person makes every hiring decision.
+- **It covers the rest of the hire too.** Interviews, offers with e-signature, background checks and joining, and appraisals after that.
 
 ---
 
@@ -18,7 +25,7 @@ The monorepo contains the following core services:
 work-nucleus-ai/
 ├── .github/workflows/          # Continuous Integration pipeline (type-check, build, test)
 ├── work-nucleus/
-│   ├── backend/                # NestJS 10 REST API (PostgreSQL + Prisma, Auth0, Redis, BullMQ)
+│   ├── backend/                # NestJS 10 REST API (PostgreSQL + Prisma, Auth0, pg-boss)
 │   ├── frontend/               # Next.js 14 Web Application (App Router, TailwindCSS, Lucide)
 │   ├── support-admin/          # Platform Support Portal (Next.js 14, system administration)
 │   ├── ai-service/             # Python FastAPI service for advanced AI screening & JD tasks
@@ -31,8 +38,7 @@ work-nucleus-ai/
 
 ### Prerequisites
 - Node.js `>= 20.x`
-- PostgreSQL `>= 15.x`
-- Redis (optional, for background job queues)
+- PostgreSQL `>= 15.x` (background jobs run on it too, through pg-boss)
 
 ### 1. Backend Setup
 ```bash
@@ -62,6 +68,8 @@ The administration portal opens at `http://localhost:3002`.
 ---
 
 ## 🔒 Security & Architecture Highlights
+
+> **Never commit credentials or secrets to this repository.** Set them through environment variables or a secret manager. See [`work-nucleus/DEPLOYMENT.md`](work-nucleus/DEPLOYMENT.md).
 
 - **Multi-Tenant Isolation:** All candidate pipelines, decisions, feedback, offers, and JDs are scoped by tenant organization ID (`orgId`).
 - **Fail-Fast Environment Validation:** In production (`NODE_ENV=production`), the backend verifies required secrets and blocks insecure placeholder defaults at boot time.
