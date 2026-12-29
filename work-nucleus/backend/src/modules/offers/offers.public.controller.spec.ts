@@ -36,7 +36,7 @@ const offerRow = {
     id: 'QZ-app',
     selectionNotes: 'QZCLIENT liked them',
     candidate: { id: 'QZ-cand', name: 'Asha Rao', email: 'asha@example.com', phone: 'QZ' },
-    hiringPlan: { id: 'QZ-plan', title: 'QZCLIENT plan', designation: 'Area Manager', department: 'Sales' },
+    hiringPlan: { id: 'QZ-plan', title: 'QZCLIENT plan', designation: 'QZ-0004 Area Manager', department: 'Sales' },
     mandate: {
       title: 'Area Manager',
       hideClientIdentity: true,

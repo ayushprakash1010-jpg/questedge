@@ -83,7 +83,7 @@ export class OfferRenderService {
         application: {
           include: {
             candidate: true,
-            mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
+            mandate: { select: { title: true, ...MANDATE_PUBLIC_EMPLOYER_SELECT } },
             hiringPlan: {
               select: { title: true, designation: true, department: true },
             },
@@ -94,6 +94,8 @@ export class OfferRenderService {
     });
     if (!offer) throw new NotFoundException('Offer not found');
     const employerName = offerEmployerName(offer);
+    const roleTitle =
+      offer.application.mandate?.title || offer.application.hiringPlan.designation;
 
     const fmtAmount = (d: { toString(): string } | undefined | null) => {
       const n = Number(d?.toString() ?? 0);
@@ -121,7 +123,7 @@ export class OfferRenderService {
         email: offer.application.candidate.email,
       },
       role: {
-        title: offer.application.hiringPlan.designation,
+        title: roleTitle,
         department: offer.application.hiringPlan.department,
       },
       org: { name: employerName },
@@ -169,7 +171,7 @@ export class OfferRenderService {
       orgName: employerName,
       candidateName: offer.application.candidate.name,
       candidateEmail: offer.application.candidate.email,
-      roleTitle: offer.application.hiringPlan.designation,
+      roleTitle,
       department: offer.application.hiringPlan.department,
       expiresAt: formattedExpiry,
       bodyHtml,

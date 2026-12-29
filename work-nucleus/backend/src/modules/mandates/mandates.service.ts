@@ -733,7 +733,7 @@ export class MandatesService {
       publicSlug = this.replacementForRevealingSlug(next);
     }
 
-    return this.prisma.mandate.update({
+    const updateMandate = this.prisma.mandate.update({
       where: { id },
       data: {
         ...dto,
@@ -747,6 +747,18 @@ export class MandatesService {
       },
       include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
     });
+    if (!dto.title) return updateMandate;
+
+    // The pipeline's own hiring plan holds a copy of the title. Also done when the title is sent
+    // unchanged, so saving a job that was renamed earlier repairs its plan.
+    const [updated] = await this.prisma.$transaction([
+      updateMandate,
+      this.prisma.hiringPlan.updateMany({
+        where: { orgId, notes: this.buildMandatePipelineNote(id) },
+        data: { title: dto.title, designation: dto.title },
+      }),
+    ]);
+    return updated;
   }
 
   /** `role` is the caller's: without a role that manages clients, client details are left out. */

@@ -31,6 +31,8 @@ describe('MandatesService', () => {
               create: jest.fn(),
               update: jest.fn(),
             },
+            hiringPlan: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+            $transaction: jest.fn((writes: any[]) => Promise.all(writes)),
           },
         },
         {
@@ -1164,6 +1166,52 @@ describe('MandatesService', () => {
       title: 'Senior AI Engineer',
     });
     expect(prisma.mandate.update.mock.calls[1][0].data.publicSlug).toBeUndefined();
+  });
+
+  describe("the title on the pipeline's own hiring plan", () => {
+    const id = '87654321-0000-4000-8000-000000000002';
+    const setup = () => {
+      const prisma = (service as any).prisma;
+      prisma.mandate.findFirst = jest.fn().mockResolvedValue({
+        id,
+        orgId: 'org-1',
+        status: 'ACTIVE',
+        title: 'Area Manager',
+      });
+      prisma.mandate.update = jest.fn(async ({ data }: any) => ({ id, ...data }));
+      return prisma;
+    };
+
+    it.each([
+      ['is renamed with the job', 'Regional Manager'],
+      ['is repaired when the job is saved with the same title', 'Area Manager'],
+    ])('%s', async (_label, title) => {
+      const prisma = setup();
+
+      await expect(service.update('org-1', id, { title })).resolves.toMatchObject({ id, title });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.hiringPlan.updateMany.mock.calls).toEqual([
+        [
+          {
+            // Only this job's own plan, never one that a user made
+            where: { orgId: 'org-1', notes: `[MANDATE_PIPELINE:${id}]` },
+            data: { title, designation: title },
+          },
+        ],
+      ]);
+    });
+
+    it('is left alone when the edit has no title or is refused', async () => {
+      const prisma = setup();
+
+      await service.update('org-1', id, { location: 'Mumbai' });
+      await expect(service.update('org-1', id, { title: 'CLT-0004 Area Manager' })).rejects.toThrow(
+        /CLT-0004/,
+      );
+
+      expect(prisma.hiringPlan.updateMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('client and agency mandates', () => {
