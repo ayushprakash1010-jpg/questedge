@@ -1,19 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, EyeOff, Lock, Plus, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { EyeOff, Lock, Pencil, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
-import {
-  createClientCompany,
-  type ClientCompanyKind,
-} from "@/lib/client-companies-api";
+import type { ClientCompanyKind } from "@/lib/client-companies-api";
 import type { ClientCompaniesStatus, EmployerRecord } from "@/hooks/use-client-companies";
 import {
-  COMPANY_SIZE_OPTIONS,
-  ORGANIZATION_INDUSTRY_OPTIONS,
-} from "@/lib/organization-utils";
+  ClientCompanyForm,
+  ClientCompanyList,
+  EMPLOYER_SELECT_CLASS,
+} from "@/components/marketplace/client-company-manager";
 
 export interface MandateEmployerFormValues {
   clientCompanyId: string;
@@ -35,11 +32,15 @@ interface MandateEmployerSectionProps {
   records: EmployerRecord[];
   status: ClientCompaniesStatus;
   onReload: () => void;
-  onRecordCreated: (record: EmployerRecord) => void;
+  /** A client or agency was added, edited, deactivated or reactivated. */
+  onRecordSaved: (record: EmployerRecord) => void;
 }
 
-const SELECT_CLASS =
-  "flex h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600";
+/** What is open under the two dropdowns. */
+type OpenPanel =
+  | { type: "create"; kind: ClientCompanyKind }
+  | { type: "manage" }
+  | { type: "edit"; id: string };
 
 export function MandateEmployerSection({
   values,
@@ -47,31 +48,17 @@ export function MandateEmployerSection({
   records,
   status,
   onReload,
-  onRecordCreated,
+  onRecordSaved,
 }: MandateEmployerSectionProps) {
-  const [creatingKind, setCreatingKind] = useState<ClientCompanyKind | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [newIndustry, setNewIndustry] = useState("");
-  const [newLocation, setNewLocation] = useState("");
-  const [newWebsite, setNewWebsite] = useState("");
-  const [newCompanySize, setNewCompanySize] = useState("");
-  const [newDescription, setNewDescription] = useState("");
-  const [newInternalCode, setNewInternalCode] = useState("");
-  const [newContactName, setNewContactName] = useState("");
-  const [newContactPhone, setNewContactPhone] = useState("");
-
-  const fetchToken = async () => {
-    const res = await fetch("/api/auth/token");
-    const json = await res.json();
-    return json.accessToken as string;
-  };
+  const [panel, setPanel] = useState<OpenPanel | null>(null);
 
   const loading = status === "idle" || status === "loading";
   const agencies = records.filter((r) => r.kind === "PARTNER_AGENCY");
   const clients = records.filter((r) => r.kind === "CLIENT_COMPANY");
   const selectedClient = clients.find((c) => c.id === values.clientCompanyId);
   const selectedAgency = agencies.find((a) => a.id === values.partnerAgencyId);
+  const editing =
+    panel?.type === "edit" ? records.find((record) => record.id === panel.id) : undefined;
 
   // The saved selection is always listed, so the dropdown never shows something else.
   const agencyOptions = agencies.filter(
@@ -104,68 +91,6 @@ export function MandateEmployerSection({
     }
   };
 
-  const resetCreateForm = () => {
-    setCreatingKind(null);
-    setNewName("");
-    setNewIndustry("");
-    setNewLocation("");
-    setNewWebsite("");
-    setNewCompanySize("");
-    setNewDescription("");
-    setNewInternalCode("");
-    setNewContactName("");
-    setNewContactPhone("");
-  };
-
-  const handleSaveNew = async () => {
-    if (!creatingKind) return;
-    if (!newName.trim()) {
-      toast.error(
-        creatingKind === "PARTNER_AGENCY"
-          ? "Enter a partner agency name."
-          : "Enter a client company name.",
-      );
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const token = await fetchToken();
-      const created = await createClientCompany(token, {
-        kind: creatingKind,
-        parentId:
-          creatingKind === "CLIENT_COMPANY" && values.partnerAgencyId
-            ? values.partnerAgencyId
-            : null,
-        name: newName.trim(),
-        industry: newIndustry.trim() || null,
-        location: newLocation.trim() || null,
-        website: newWebsite.trim() || null,
-        companySize: newCompanySize.trim() || null,
-        description: newDescription.trim() || null,
-        internalCode: newInternalCode.trim() || null,
-        contactName: newContactName.trim() || null,
-        contactPhone: newContactPhone.trim() || null,
-      });
-      onRecordCreated(created);
-      if (creatingKind === "PARTNER_AGENCY") {
-        selectAgency(created.id);
-      } else {
-        selectClient(created);
-      }
-      toast.success(
-        creatingKind === "PARTNER_AGENCY"
-          ? `Added partner agency "${created.name}".`
-          : `Added client company "${created.name}".`,
-      );
-      resetCreateForm();
-    } catch (err: any) {
-      toast.error(err?.message || "Could not save company profile.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -177,7 +102,7 @@ export function MandateEmployerSection({
             </label>
             <button
               type="button"
-              onClick={() => setCreatingKind("PARTNER_AGENCY")}
+              onClick={() => setPanel({ type: "create", kind: "PARTNER_AGENCY" })}
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
             >
               <Plus className="h-3 w-3" /> Add agency
@@ -187,7 +112,7 @@ export function MandateEmployerSection({
             value={values.partnerAgencyId}
             onChange={(e) => selectAgency(e.target.value)}
             disabled={loading}
-            className={SELECT_CLASS}
+            className={EMPLOYER_SELECT_CLASS}
           >
             <option value="">None / Direct account</option>
             {values.partnerAgencyId && !selectedAgency && (
@@ -213,7 +138,7 @@ export function MandateEmployerSection({
             </label>
             <button
               type="button"
-              onClick={() => setCreatingKind("CLIENT_COMPANY")}
+              onClick={() => setPanel({ type: "create", kind: "CLIENT_COMPANY" })}
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
             >
               <Plus className="h-3 w-3" /> Add client
@@ -223,7 +148,7 @@ export function MandateEmployerSection({
             value={values.clientCompanyId}
             onChange={(e) => selectClient(clients.find((c) => c.id === e.target.value))}
             disabled={loading}
-            className={SELECT_CLASS}
+            className={EMPLOYER_SELECT_CLASS}
           >
             <option value="">Use my organization profile</option>
             {values.clientCompanyId && !selectedClient && (
@@ -257,114 +182,49 @@ export function MandateEmployerSection({
         </p>
       )}
 
-      {/* Inline quick-create panel */}
-      {creatingKind && (
-        <div className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/30 p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
-              <Building2 className="h-3.5 w-3.5" />
-              New {creatingKind === "PARTNER_AGENCY" ? "Partner Agency" : "Hiring Client Company"}
-            </span>
-            <button
-              type="button"
-              onClick={resetCreateForm}
-              className="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-              aria-label="Cancel creating company"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+      {status === "ready" && records.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setPanel(panel?.type === "manage" ? null : { type: "manage" })}
+          aria-expanded={panel?.type === "manage"}
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+        >
+          <Pencil className="h-3 w-3" /> Manage clients &amp; agencies
+        </button>
+      )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder={
-                creatingKind === "PARTNER_AGENCY"
-                  ? "e.g. DENSi Nexus / FundsIndia / Vismay"
-                  : "e.g. Morag Finserve"
-              }
-            />
-            <Input
-              value={newInternalCode}
-              onChange={(e) => setNewInternalCode(e.target.value)}
-              placeholder="Internal code (hidden), e.g. CLT-0004"
-            />
-            {creatingKind === "CLIENT_COMPANY" && (
-              <>
-                <select
-                  value={newIndustry}
-                  onChange={(e) => setNewIndustry(e.target.value)}
-                  className={SELECT_CLASS}
-                >
-                  <option value="">Industry (optional)</option>
-                  {ORGANIZATION_INDUSTRY_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-                <Input
-                  value={newLocation}
-                  onChange={(e) => setNewLocation(e.target.value)}
-                  placeholder="Headquarters (optional), e.g. Mumbai"
-                />
-                <Input
-                  value={newWebsite}
-                  onChange={(e) => setNewWebsite(e.target.value)}
-                  placeholder="Website (optional), e.g. https://..."
-                />
-                <select
-                  value={newCompanySize}
-                  onChange={(e) => setNewCompanySize(e.target.value)}
-                  className={SELECT_CLASS}
-                >
-                  <option value="">Company size (optional)</option>
-                  {COMPANY_SIZE_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-            <Input
-              value={newContactName}
-              onChange={(e) => setNewContactName(e.target.value)}
-              placeholder="Internal SPOC name (hidden)"
-            />
-            <Input
-              value={newContactPhone}
-              onChange={(e) => setNewContactPhone(e.target.value)}
-              placeholder="Internal SPOC phone (hidden)"
-            />
-          </div>
-
-          {creatingKind === "CLIENT_COMPANY" && (
-            <textarea
-              value={newDescription}
-              onChange={(e) => setNewDescription(e.target.value)}
-              rows={2}
-              placeholder="Public-safe About this company description (hidden automatically when 'Hide client identity' is on)"
-              className="w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
-            />
-          )}
-
-          <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={resetCreateForm}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={saving}
-              onClick={handleSaveNew}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white"
-            >
-              {saving ? "Saving..." : "Save & Select"}
-            </Button>
-          </div>
-        </div>
+      {panel?.type === "manage" && (
+        <ClientCompanyList
+          records={records}
+          onEdit={(record) => setPanel({ type: "edit", id: record.id })}
+          onChanged={onRecordSaved}
+        />
+      )}
+      {panel?.type === "create" && (
+        <ClientCompanyForm
+          key={panel.kind}
+          kind={panel.kind}
+          parentId={panel.kind === "CLIENT_COMPANY" ? values.partnerAgencyId : null}
+          onSaved={(created) => {
+            onRecordSaved(created);
+            if (created.kind === "PARTNER_AGENCY") selectAgency(created.id);
+            else selectClient(created);
+            setPanel(null);
+          }}
+          onCancel={() => setPanel(null)}
+        />
+      )}
+      {editing && (
+        <ClientCompanyForm
+          key={editing.id}
+          kind={editing.kind}
+          record={editing}
+          onSaved={(saved) => {
+            onRecordSaved(saved);
+            setPanel({ type: "manage" });
+          }}
+          onCancel={() => setPanel({ type: "manage" })}
+        />
       )}
 
       {/* Visibility & Confidentiality controls */}

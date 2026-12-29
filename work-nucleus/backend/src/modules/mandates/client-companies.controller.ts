@@ -11,12 +11,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { ClientCompanyKind, Role, UserType } from '@prisma/client';
+import { ClientCompanyKind, UserType } from '@prisma/client';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserTypes } from '../../auth/decorators/user-types.decorator';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
+import { CLIENT_DETAIL_ROLES } from '../../common/organization-profile';
 import { ClientCompaniesService } from './client-companies.service';
 import {
   CreateClientCompanyDto,
@@ -27,7 +28,7 @@ import {
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @UserTypes(UserType.COMPANY_ADMIN, UserType.COMPANY_USER)
-@Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER)
+@Roles(...CLIENT_DETAIL_ROLES)
 @Controller('api/v1/client-companies')
 export class ClientCompaniesController {
   constructor(private readonly clientCompanies: ClientCompaniesService) {}

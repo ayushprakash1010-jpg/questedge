@@ -1,4 +1,5 @@
 import {
+  publicApplicationEmployerName,
   resolvePublicEmployer,
   sanitizeMandateEmployer,
   sanitizeNestedMandateEmployer,
@@ -138,6 +139,35 @@ describe('organization-profile employer resolution', () => {
       companySize: null,
       isConfidential: true,
     });
+  });
+
+  it.each([undefined, null])(
+    'masks a linked client when hideClientIdentity was not loaded (%s)',
+    (hideClientIdentity) => {
+      const sanitized = sanitizeMandateEmployer({
+        orgId: baseOrg.id,
+        organization: baseOrg,
+        clientCompany: clientSecret,
+        hiringManagerName: 'SMFG Hiring Lead',
+        hideClientIdentity,
+      });
+      expect(sanitized.organization).toMatchObject({
+        id: baseOrg.id,
+        name: 'Confidential Client',
+        isConfidential: true,
+      });
+      expect(JSON.stringify(sanitized)).not.toContain('SMFG');
+    },
+  );
+
+  it('names the public employer of an application, then its plan organization, then the fallback', () => {
+    const hiringPlan = { organization: baseOrg };
+    const visible = { hideClientIdentity: false, organization: baseOrg, clientCompany: clientMorag };
+    const hidden = { ...visible, hideClientIdentity: true };
+    expect(publicApplicationEmployerName({ mandate: visible, hiringPlan }, 'us')).toBe('Morag Finserve');
+    expect(publicApplicationEmployerName({ mandate: hidden, hiringPlan }, 'us')).toBe('Confidential Client');
+    expect(publicApplicationEmployerName({ mandate: null, hiringPlan }, 'us')).toBe('Ignova');
+    expect(publicApplicationEmployerName(null, 'us')).toBe('us');
   });
 
   it('sanitizes nested mandate inside referrals, applications, and savedJobs', () => {

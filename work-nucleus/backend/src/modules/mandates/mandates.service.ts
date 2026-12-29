@@ -36,11 +36,13 @@ import {
   getHiredAnnualSalary,
 } from '../rewards/rewards.service';
 import {
+  canViewClientDetails,
   MANDATE_INTERNAL_EMPLOYER_INCLUDE,
   MANDATE_PUBLIC_EMPLOYER_SELECT,
   resolvePublicEmployer,
   sanitizeMandateEmployer,
   sanitizeMandateEmployerList,
+  stripClientDetails,
   trimNullableOrgField,
 } from '../../common/organization-profile';
 import {
@@ -232,7 +234,7 @@ export class MandatesService {
   private buildWhereClause(
     filter: FilterMandateDto,
     extraWhere: Prisma.MandateWhereInput = {},
-    options?: { isInternalOrgQuery?: boolean },
+    options?: { isInternalOrgQuery?: boolean; matchInternalCodes?: boolean },
   ): Prisma.MandateWhereInput {
     const isInternal = Boolean(options?.isInternalOrgQuery);
     const where: Prisma.MandateWhereInput = { ...extraWhere };
@@ -255,12 +257,17 @@ export class MandatesService {
                   name: { contains: filter.q, mode: 'insensitive' as const },
                 },
               },
-              {
-                internalRefCode: {
-                  contains: filter.q,
-                  mode: 'insensitive' as const,
-                },
-              },
+              // Only for roles that are shown the code, or a search could be used to guess it
+              ...(options?.matchInternalCodes
+                ? [
+                    {
+                      internalRefCode: {
+                        contains: filter.q,
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                  ]
+                : []),
             ]
           : [
               // Never allow probing confidential client names via public/candidate/scout search
@@ -480,12 +487,19 @@ export class MandatesService {
     const [organization, clientCompany, partnerAgency] = await Promise.all([
       this.prisma.organization.findUnique({
         where: { id: orgId },
-        select: { id: true, name: true },
+        select: MANDATE_INTERNAL_EMPLOYER_INCLUDE.organization.select,
       }),
       loadCompany(dto.clientCompanyId),
       loadCompany(dto.partnerAgencyId),
     ]);
-    return checkPublicMandateContent({ ...dto, orgId, organization, clientCompany, partnerAgency });
+    return checkPublicMandateContent({
+      ...dto,
+      hideClientIdentity: Boolean(dto.hideClientIdentity), // a new mandate is saved as not hidden
+      orgId,
+      organization,
+      clientCompany,
+      partnerAgency,
+    });
   }
 
   private assertPublicContentIsSafe(mandate: GuardedMandate, intro: string): void {
@@ -735,12 +749,19 @@ export class MandatesService {
     });
   }
 
+  /** `role` is the caller's: without a role that manages clients, client details are left out. */
   async findByOrg(
     orgId: string,
     filter: FilterMandateDto,
+    role?: string | null,
   ): Promise<PaginatedResult<Mandate>> {
     await this.autoCloseExpiredMandates(orgId);
-    const where = this.buildWhereClause(filter, { orgId }, { isInternalOrgQuery: true });
+    const showClientDetails = canViewClientDetails(role);
+    const where = this.buildWhereClause(
+      filter,
+      { orgId },
+      { isInternalOrgQuery: true, matchInternalCodes: showClientDetails },
+    );
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
@@ -815,7 +836,7 @@ export class MandatesService {
     });
 
     return {
-      data: enrichedData,
+      data: showClientDetails ? enrichedData : enrichedData.map(stripClientDetails),
       meta: {
         total,
         page,
@@ -827,9 +848,11 @@ export class MandatesService {
     };
   }
 
-  async findOne(orgId: string, id: string): Promise<MandateWithStats> {
+  /** `role` is the caller's: without a role that manages clients, client details are left out. */
+  async findOne(orgId: string, id: string, role?: string | null): Promise<MandateWithStats> {
     await this.autoCloseExpiredMandates(orgId);
-    const mandate = await this.findOwnMandate(orgId, id);
+    const ownMandate = await this.findOwnMandate(orgId, id);
+    const mandate = canViewClientDetails(role) ? ownMandate : stripClientDetails(ownMandate);
     const stats = await this.getMandateStats(id);
 
     return {

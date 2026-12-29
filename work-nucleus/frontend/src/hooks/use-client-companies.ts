@@ -33,7 +33,7 @@ export function useClientCompanies(enabled: boolean) {
     }
   }, []);
 
-  /** Adds records known from elsewhere (a loaded mandate, or one just created). */
+  /** Adds records known from elsewhere, such as a loaded mandate, without replacing any. */
   const addRecords = useCallback((items: Array<EmployerRecord | null | undefined>) => {
     setRecords((prev) => [
       ...prev,
@@ -44,9 +44,18 @@ export function useClientCompanies(enabled: boolean) {
     ]);
   }, []);
 
+  /** Puts a record that was just created or changed in the list. */
+  const saveRecord = useCallback((record: EmployerRecord) => {
+    setRecords((prev) =>
+      prev.some((known) => known.id === record.id)
+        ? prev.map((known) => (known.id === record.id ? { ...known, ...record } : known))
+        : [...prev, record],
+    );
+  }, []);
+
   useEffect(() => {
     if (enabled && status === "idle") void reload();
   }, [enabled, status, reload]);
 
-  return { records, status, reload, addRecords };
+  return { records, status, reload, addRecords, saveRecord };
 }

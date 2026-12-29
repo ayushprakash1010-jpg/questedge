@@ -19,6 +19,10 @@ import { AiCostService } from '../ai-cost/ai-cost.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { formatEducationSummary } from '../../common/candidate-profile.util';
 import {
+  MANDATE_PUBLIC_EMPLOYER_SELECT,
+  publicApplicationEmployerName,
+} from '../../common/organization-profile';
+import {
   generateWithFailover,
   MAX_SOURCE_CHARS,
 } from '../../common/ai/llm-transport.util';
@@ -228,7 +232,7 @@ export class ApplicationsService {
             id: true,
             orgId: true,
             title: true,
-            organization: { select: { name: true } },
+            ...MANDATE_PUBLIC_EMPLOYER_SELECT,
           },
         },
       },
@@ -329,10 +333,7 @@ export class ApplicationsService {
         application.hiringPlan?.designation ||
         application.hiringPlan?.title ||
         'your applied role';
-      const orgName =
-        application.mandate?.organization?.name ||
-        application.hiringPlan?.organization?.name ||
-        'the hiring team';
+      const orgName = publicApplicationEmployerName(application, 'the hiring team');
       this.notifyCandidateApplicationUpdate(application, {
         orgId,
         type: 'PIPELINE_STAGE_MOVED',
@@ -367,7 +368,7 @@ export class ApplicationsService {
             id: true,
             orgId: true,
             title: true,
-            organization: { select: { name: true } },
+            ...MANDATE_PUBLIC_EMPLOYER_SELECT,
           },
         },
       },
@@ -455,10 +456,7 @@ export class ApplicationsService {
       application.hiringPlan?.designation ||
       application.hiringPlan?.title ||
       'the role';
-    const orgName =
-      application.mandate?.organization?.name ||
-      application.hiringPlan?.organization?.name ||
-      'the hiring team';
+    const orgName = publicApplicationEmployerName(application, 'the hiring team');
 
     if (dto.status === ApplicationStatus.REJECTED) {
       this.notifyCandidateApplicationUpdate(application, {

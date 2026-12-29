@@ -26,6 +26,7 @@ const mandate = (overrides: Partial<GuardedMandate> = {}): GuardedMandate => ({
   description: JD,
   mandatorySkills: ['Sales'],
   organization: { name: 'Agency Account' },
+  hideClientIdentity: false,
   ...overrides,
 });
 const hidden = (overrides: Partial<GuardedMandate> = {}) =>
@@ -133,6 +134,16 @@ describe('checkPublicMandateContent', () => {
       '"Posted via" badge mentions "Agency Account", but this job hides the company name.',
     ]);
     expect(blockers(hidden({ showPostedVia: true }))).toEqual([]);
+
+    const organization = { name: 'Agency Account', website: 'https://agencyaccount.example' };
+    const withLink = { organization, description: `${JD}\nApply at agencyaccount.example/jobs` };
+    expect(blockers(mandate({ ...direct, ...withLink }))).toHaveLength(1);
+    expect(blockers(mandate(withLink))).toEqual([]);
+  });
+
+  it('treats a linked client as hidden when nothing says it may be shown', () => {
+    const unknown = { hideClientIdentity: undefined, clientCompany: client };
+    expect(blockers(mandate({ ...unknown, title: 'Northwind Credit India – Lead' }))).toHaveLength(1);
   });
 
   it('blocks a visible client that is only known by its code', () => {
