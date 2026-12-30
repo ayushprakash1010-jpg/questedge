@@ -395,6 +395,11 @@ export function appendInternalNotes(existing: string, text: string): { notes: st
   return { notes: start + addition.slice(0, room).trimEnd(), cut: addition.length > room };
 }
 
+/** The user's own notes: what is left without the block an earlier upload added. */
+export function withoutImportedNotes(notes: string, imported: string): string {
+  return imported ? notes.replace(imported, () => "").trim() : notes;
+}
+
 /** Returns whether a company user role can manage or delete unpublished DRAFT mandates. */
 export function canManageCompanyMandates(
   profile?: { userType?: string | null; role?: string | null } | null,

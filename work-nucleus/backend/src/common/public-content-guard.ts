@@ -24,7 +24,7 @@ export interface PublicContentReport {
   warnings: PublicContentIssue[];
 }
 
-interface GuardedCompany {
+export interface GuardedCompany {
   name?: string | null;
   website?: string | null;
   internalCode?: string | null;
@@ -57,6 +57,8 @@ export interface GuardedMandate
   partnerAgency?: GuardedCompany | null;
   /** Every client and agency the org has saved. Only used for a hidden job with no client linked. */
   savedCompanies?: SavedCompany[];
+  /** An employer found in the uploaded JD that the user hasn't linked or dismissed yet. */
+  detectedEmployer?: GuardedCompany | null;
 }
 
 // Bullets, numbering, emoji or markdown in front of a heading, e.g. "**3. ".
@@ -87,7 +89,7 @@ const BOOLEAN_SEARCH: RegExp[] = [
 ];
 
 // DENSi's client-code format, e.g. CLT-0005. Often pasted without filling the code field.
-const CLIENT_CODE = /(?<![\p{L}\p{N}])CLT[-–\s]?\d{3,6}(?!\p{N})/iu;
+export const CLIENT_CODE = /(?<![\p{L}\p{N}])CLT[-–\s]?\d{3,6}(?!\p{N})/iu;
 
 const WARNING_HEADINGS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /^prepared\s+by\s+\S/i, label: 'a "Prepared by" line' },
@@ -120,13 +122,13 @@ function escapeRegExp(value: string): string {
 }
 
 /** Matches `term` as whole words, allowing any run of whitespace between its words. */
-function wholeWords(term: string, flags = 'u'): RegExp {
+export function wholeWords(term: string, flags = 'u'): RegExp {
   const body = term.trim().split(/\s+/).map(escapeRegExp).join('\\s+');
   return new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, flags);
 }
 
 /** The name as saved, plus the name without "Pvt Ltd", "LLP" and similar. */
-function nameVariants(name?: string | null): string[] {
+export function nameVariants(name?: string | null): string[] {
   const full = (name ?? '').trim();
   let core = full;
   while (LEGAL_SUFFIX.test(core)) core = core.replace(LEGAL_SUFFIX, '').trim();
@@ -138,11 +140,23 @@ const GENERIC_FIRST_WORD =
   /^(?:the|new|first|next|one|all|india|indian|global|national|international|united|general|digital|smart|modern|advanced|data|cloud|tech|technology|software|sales|credit|finance|capital|health|human|talent|people|north|south|east|west|green|blue|great|prime)$/i;
 
 /** The word people shorten a company name to: "Farrow" for "Farrow Technologies". */
-function shortName(name: string): string | null {
+export function shortName(name: string): string | null {
   const [first, ...rest] = name.split(/\s+/);
   if (rest.length === 0 || GENERIC_FIRST_WORD.test(first)) return null;
   const isAcronym = first.length === 3 && /^[A-Z][A-Za-z0-9]*[A-Z0-9][A-Za-z0-9]*$/.test(first);
   return first.length >= 4 || isAcronym ? first : null;
+}
+
+/**
+ * Whether the short name is clearly used as a name. "Join Farrow" and "Farrow is hiring" are; a
+ * word that only has a capital because it starts a line may be ordinary: "Beyond sales targets".
+ */
+function usesShortName(text: string, short: string): boolean {
+  const words = [...new Set([short, short.toUpperCase()])].map(escapeRegExp).join('|');
+  const name = `(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`;
+  const midSentence = `(?<=[\\p{L}\\p{N},;&(/"“'’][ \\t]*)${name}`;
+  const asSubject = `${name}(?=['’]s|\\s+(?:is|are|was|has|offers|provides|operates|builds|helps|serves|seeks|needs)\\s)`;
+  return new RegExp(`${midSentence}|${asSubject}`, 'u').test(text);
 }
 
 /** Codes such as "FY24" or "2024" are too ordinary to search for safely. */
@@ -167,20 +181,29 @@ function internalCodes(mandate: GuardedMandate): string[] {
     .filter(isDistinctiveCode);
 }
 
+/** A hidden role's actual client: the one linked, or named in its JD. */
+function hiddenClients(mandate: GuardedMandate): GuardedCompany[] {
+  if (!isEmployerHidden(mandate)) return [];
+  return [mandate.clientCompany, mandate.detectedEmployer].filter(
+    (company): company is GuardedCompany => Boolean(company),
+  );
+}
+
 /**
- * The companies a hidden role must not name: its client or, if none is linked, the org itself and
- * every saved client. Agencies are left out because the "Posted via" badge may name them.
+ * The companies a hidden role must not name: its client and, if none is linked, the org itself
+ * and every saved client. Agencies are left out because the "Posted via" badge may name them.
  */
 function hiddenCompanies(mandate: GuardedMandate): GuardedCompany[] {
   if (!isEmployerHidden(mandate)) return [];
-  if (mandate.clientCompany) return [mandate.clientCompany];
+  if (mandate.clientCompany) return hiddenClients(mandate);
   return [
+    ...hiddenClients(mandate),
     ...(mandate.organization ? [mandate.organization] : []),
     ...unlinkedCompanies(mandate).filter((company) => company.kind !== 'PARTNER_AGENCY'),
   ];
 }
 
-function websiteHost(website?: string | null): string | null {
+export function websiteHost(website?: string | null): string | null {
   const value = (website ?? '').trim();
   if (!value) return null;
   try {
@@ -236,7 +259,10 @@ function headings(text: string): string[] {
   return text.split(/\r?\n/).map((line) => line.replace(LINE_DECORATION, '').trim());
 }
 
-function findBlockers(text: string, mandate: GuardedMandate): string[] {
+/** Fields so short that the hidden client's short name can't be an ordinary word there. */
+const NAME_FIELDS = ['Job title', 'Public company name'];
+
+function findBlockers(field: string, text: string, mandate: GuardedMandate): string[] {
   const found: string[] = [];
 
   const heading = headings(text)
@@ -280,10 +306,19 @@ function findBlockers(text: string, mandate: GuardedMandate): string[] {
         wholeWords(variant).test(text) || wholeWords(variant.toUpperCase()).test(text),
     );
     const host = websiteHost(hidden.website);
+    const [variant] = nameVariants(hidden.name);
+    const short = hiddenClients(mandate).includes(hidden) && variant ? shortName(variant) : null;
     if (name) {
       found.push(`mentions "${name}", but this job hides the company name`);
     } else if (host && text.toLowerCase().includes(host.toLowerCase())) {
       found.push(`contains "${host}", but this job hides the company name`);
+    } else if (
+      short &&
+      (NAME_FIELDS.includes(field)
+        ? wholeWords(short, 'iu').test(text)
+        : usesShortName(text, short))
+    ) {
+      found.push(`mentions "${short}", but this job hides "${variant}"`);
     }
   }
 
@@ -321,7 +356,7 @@ export function checkPublicMandateContent(mandate: GuardedMandate): PublicConten
   const report: PublicContentReport = { blockers: [], warnings: [] };
 
   for (const [field, text] of publicFields(mandate)) {
-    const blockers = [...new Set(findBlockers(text, mandate))];
+    const blockers = [...new Set(findBlockers(field, text, mandate))];
     for (const problem of blockers) {
       report.blockers.push({ field, message: `${field} ${problem}.` });
     }
@@ -343,7 +378,7 @@ export function checkPublicMandateContent(mandate: GuardedMandate): PublicConten
   return report;
 }
 
-/** Whether a public job link spells out an internal code or the hidden company's name. */
+/** Whether a public job link spells out an internal code or a hidden company's name. */
 export function publicSlugRevealsInternalDetails(
   slug: string | null | undefined,
   mandate: GuardedMandate,
@@ -351,9 +386,14 @@ export function publicSlugRevealsInternalDetails(
   if (!slug) return false;
   if (/(?:^|-)clt-?\d{3,6}(?=-|$)/i.test(slug)) return true;
 
+  const shortNames = hiddenClients(mandate).map((client) => {
+    const [variant] = nameVariants(client.name);
+    return (variant && shortName(variant)) || '';
+  });
   return [
     ...internalCodes(mandate),
     ...hiddenCompanies(mandate).flatMap((company) => nameVariants(company.name)),
+    ...shortNames,
   ]
     .map((term) => term.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''))
     .some((term) => term.length > 0 && `-${slug.toLowerCase()}-`.includes(`-${term}-`));

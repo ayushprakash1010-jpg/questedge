@@ -1,7 +1,11 @@
+import { ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Role, UserType } from '@prisma/client';
 import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 import { USER_TYPES_KEY } from '../../auth/decorators/user-types.decorator';
+import { CreateMandateDto } from './dto/create-mandate.dto';
+import { GenerateMandateDto } from './dto/generate-mandate.dto';
+import { CheckPublicContentDto, UpdateMandateDto } from './dto/update-mandate.dto';
 import { MandatesController } from './mandates.controller';
 import { MandatesService } from './mandates.service';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
@@ -55,6 +59,42 @@ describe('MandatesController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  describe('an employer found in an uploaded JD', () => {
+    // The options main.ts uses.
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+    const validate = (metatype: any, body: any) => pipe.transform(body, { type: 'body', metatype });
+    const job = { title: 'Sales Manager', description: 'Lead.', mandatorySkills: ['Sales'] };
+    const detected = {
+      detectedEmployerName: 'Farrow Technologies',
+      detectedEmployerWebsite: 'farrow.example',
+    };
+
+    it('can be checked against the text, but never saved with the mandate', async () => {
+      await expect(validate(CheckPublicContentDto, { ...job, ...detected })).resolves.toMatchObject(
+        detected,
+      );
+      const hints = { employerName: 'Farrow Technologies', isConfidential: true };
+      for (const dto of [CreateMandateDto, UpdateMandateDto]) {
+        await expect(validate(dto, job)).resolves.toMatchObject(job);
+        await expect(validate(dto, { ...job, ...detected })).rejects.toThrow();
+        await expect(validate(dto, { ...job, ...hints })).rejects.toThrow();
+      }
+    });
+
+    it('is kept out of the generated fields when the job hides its client', async () => {
+      const generateMandate = jest.spyOn((controller as any).aiScreening, 'generateMandate');
+      const body = await validate(GenerateMandateDto, { prompt: 'JD', hideClientIdentity: true });
+      await controller.generateMandate('org-1', body);
+      expect(generateMandate).toHaveBeenLastCalledWith('JD', 'org-1', true);
+      await controller.generateMandate('org-1', await validate(GenerateMandateDto, { prompt: 'JD' }));
+      expect(generateMandate).toHaveBeenLastCalledWith('JD', 'org-1', false);
+    });
   });
 
   it('allows ADMIN, HR, and HIRING_MANAGER company users to delete DRAFT mandates', async () => {

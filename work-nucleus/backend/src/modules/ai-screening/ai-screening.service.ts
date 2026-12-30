@@ -10,6 +10,11 @@ import {
 } from '../../common/ai/llm-transport.util';
 import { extractDocxTextFromBuffer } from '../../common/candidate-profile.util';
 import {
+  isCompanyOverview,
+  readEmployerHints,
+  withoutEmployer,
+} from '../../common/employer-hints.util';
+import {
   DEPARTMENTS,
   findExperience,
   findJobTitle,
@@ -287,7 +292,7 @@ export class AiScreeningService {
    * What can be read from the text without AI. Fields it can't find stay empty, and
    * `usedFallback` lets the form say so instead of reporting success.
    */
-  private readMandateWithoutAi(prompt: string) {
+  private readMandateWithoutAi(prompt: string, isHidden: boolean) {
     const jobDescription = readSource(prompt, 'job_description_source');
     let title: string;
     if (jobDescription !== null) {
@@ -301,13 +306,18 @@ export class AiScreeningService {
         .slice(0, 100);
     }
     const text = jobDescription ?? prompt;
-    return {
+    const employer = readEmployerHints(text);
+    const fields = {
       title,
       department: normalizeDepartment('', title),
       description: '',
       requiredExperience: findExperience(text),
       mandatorySkills: skillsNamedIn(text).slice(0, 8),
       preferredSkills: [] as string[],
+    };
+    return {
+      ...withoutEmployer(fields, [employer], isHidden || employer.isConfidential),
+      ...employer,
       usedFallback: true,
     };
   }
@@ -432,7 +442,8 @@ export class AiScreeningService {
   }
 
   // ── 2. Generate Mandate from Prompt ──────────────────────────
-  async generateMandate(prompt: string, orgId?: string): Promise<any> {
+  /** `isHidden`: the job already hides its client, so no field may give the employer away. */
+  async generateMandate(prompt: string, orgId?: string, isHidden = false): Promise<any> {
     if (prompt.startsWith('[QUESTEDGE_SKILL_SUGGESTIONS_REQUEST]')) {
       return this.suggestRoleSkills(prompt, orgId);
     }
@@ -448,10 +459,11 @@ export class AiScreeningService {
       this.logger.warn(
         'No AI provider key is set. Returning prompt-derived mandate.',
       );
-      return this.readMandateWithoutAi(prompt);
+      return this.readMandateWithoutAi(prompt, isHidden);
     }
     // The form keeps an uploaded JD's own wording, so the AI is not asked to rewrite it.
-    const isUploadedJd = readSource(prompt, 'job_description_source') !== null;
+    const jobDescription = readSource(prompt, 'job_description_source');
+    const isUploadedJd = jobDescription !== null;
 
     const systemPrompt = `
       You are an expert technical recruiter and HR business partner. Generate structured job mandate fields from the user's hiring request or uploaded job description text.
@@ -466,6 +478,8 @@ export class AiScreeningService {
       - Prefer standard spelling-neutral skill names where common (e.g. "Prompt Injection" rather than "prompt injection defence").
       - Exclude internal agency/recruiter-only blocks (such as "Recruiter Screening Inputs", "Prepared by <agency>", Excel tracker instructions, "Search Keywords", "Boolean String", or "Shortlisting Questions") from description and teamDescription.
       - Use Markdown, never HTML, for the description.
+      - The employer is the company the person will work for, never the recruitment agency that shares the job. Put its name, website and overview only in the employer fields, never in any other field.
+      - Never work out or guess an unnamed employer from its description. If the source doesn't name it, employerName is an empty string.
 
       Return only valid JSON with exactly this structure:
       {
@@ -493,8 +507,15 @@ export class AiScreeningService {
           "currency": "INR, USD, GBP, EUR, or empty string"
         },
         "noticePeriodPref": "Notice period requirement or empty string",
-        "teamDescription": "Details of the team the person joins (not a company overview), or empty string"
+        "teamDescription": "Details of the team the person joins (not a company overview), or empty string",
+        "employerName": "Employer's name exactly as written, or empty string",
+        "employerWebsite": "Employer's website as written, or empty string",
+        "employerLocation": "Employer's headquarters if stated (not the job location), or empty string",
+        "employerDescription": "The source's own overview of the named employer, max 3 sentences, or empty string",
+        "isConfidential": false,
+        "internalRefCode": "Job, client or requisition code as written, or empty string"
       }
+      isConfidential is true when the source describes the employer without naming it (such as "a leading bank", "our client" or "the organisation") or says its name is confidential.
       numberOfOpenings must be a positive integer or null. Compensation amounts must be numbers or null.
       Only populate educationRequirement when a degree, education level, certification, or equivalent-experience requirement is explicit in the source. Do not infer one from the job title.
       For compensation, copy the numbers as written and name their unit and period. Never convert or multiply them. Use null when no amount is stated.
@@ -516,18 +537,40 @@ export class AiScreeningService {
     });
     if (!parsed) {
       this.logger.warn('AI unavailable. Returning prompt-derived mandate.');
-      return this.readMandateWithoutAi(prompt);
+      return this.readMandateWithoutAi(prompt, isHidden);
     }
 
-    const { compensation, ...fields } = parsed;
-    return {
-      ...fields,
+    const employer = readEmployerHints(jobDescription ?? prompt, parsed);
+    const { compensation } = parsed;
+    // Listed one by one, so nothing else the AI returns can reach the form.
+    const fields = {
+      title: parsed.title,
       department: normalizeDepartment(parsed.department, parsed.title),
+      description: parsed.description,
       requiredExperience: normalizeExperience(parsed.requiredExperience),
-      ...toAnnualPay(compensation),
+      educationRequirement: parsed.educationRequirement,
+      mandatorySkills: parsed.mandatorySkills,
+      preferredSkills: parsed.preferredSkills,
+      workModel: parsed.workModel,
+      employmentType: parsed.employmentType,
+      location: parsed.location,
+      numberOfOpenings: parsed.numberOfOpenings,
+      noticePeriodPref: parsed.noticePeriodPref,
+      teamDescription:
+        isUploadedJd && isCompanyOverview(parsed.teamDescription, employer.employerDescription)
+          ? ''
+          : parsed.teamDescription,
       compensationText:
         typeof compensation?.text === 'string' ? compensation.text.trim().slice(0, 100) : '',
     };
+    const hidesEmployer = isHidden || employer.isConfidential;
+    const safeFields = withoutEmployer(fields, [employer, parsed], hidesEmployer);
+    if (!safeFields.title && jobDescription !== null) {
+      // The AI's title was only the company name.
+      const title = findJobTitle(jobDescription);
+      safeFields.title = withoutEmployer({ title }, [employer], hidesEmployer).title;
+    }
+    return { ...safeFields, ...toAnnualPay(compensation), ...employer };
   }
 
   // ── 3. Parse Resume to Profile ────────────────────────────────
