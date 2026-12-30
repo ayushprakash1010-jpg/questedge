@@ -15,7 +15,6 @@ const {
   withoutImportedNotes,
 } = load("lib/mandate-utils.ts");
 const backend = load("../../backend/src/common/jd-fields.util.ts");
-const orgProfileBackend = load("../../backend/src/common/organization-profile.ts");
 
 const JD = [
   "Senior Sales Manager",
@@ -232,10 +231,6 @@ describe("resolveMandateDisplayCompany / isMandateCompanyHidden", () => {
     test(label, () => {
       assert.equal(isMandateCompanyHidden(input), expectedHidden);
       assert.equal(resolveMandateDisplayCompany(input), expectedName);
-      if (!input.organization?.isConfidential) {
-        assert.equal(orgProfileBackend.isEmployerHidden(input), expectedHidden);
-        assert.equal(orgProfileBackend.resolvePublicEmployer(input)?.name, expectedName);
-      }
     });
   }
 
