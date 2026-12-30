@@ -194,9 +194,9 @@ export function shownEmployerMatches(query: string): Prisma.MandateWhereInput[] 
  * Resolves the single public/candidate/scout/email-safe employer profile for a mandate.
  * - When the employer is hidden (see `isEmployerHidden`), masks real client/org identity,
  *   website, HQ, and size.
- * - When `clientCompany` is linked and not hidden, shows the client hiring company. A display
- *   name that replaces the client's own also drops the details that would reveal it.
- * - Otherwise preserves `mandate.organization` identically to non-agency companies.
+ * - When `clientCompany` is linked and not hidden, shows the client hiring company.
+ * - Otherwise shows `mandate.organization`, the account that posted the role.
+ * - A display name that replaces the real one also drops the details that would reveal it.
  */
 export function resolvePublicEmployer(
   mandate: MandateEmployerLike | null | undefined,
@@ -229,20 +229,22 @@ export function resolvePublicEmployer(
     };
   }
 
+  const employer = client ?? org;
+  // Some callers load the employer without its name.
+  if (overrideName && overrideName.toLowerCase() !== employer?.name?.trim().toLowerCase()) {
+    return {
+      id: '',
+      name: overrideName,
+      industry: employer?.industry ?? null,
+      description: overrideDesc,
+      website: null,
+      location: null,
+      companySize: null,
+      ...(postedVia ? { postedVia } : {}),
+    };
+  }
+
   if (client) {
-    // Some callers load the client without its name.
-    if (overrideName && overrideName.toLowerCase() !== client.name?.trim().toLowerCase()) {
-      return {
-        id: '',
-        name: overrideName,
-        industry: client.industry ?? null,
-        description: overrideDesc,
-        website: null,
-        location: null,
-        companySize: null,
-        ...(postedVia ? { postedVia } : {}),
-      };
-    }
     return {
       id: client.id,
       name: overrideName || client.name,
@@ -256,10 +258,10 @@ export function resolvePublicEmployer(
   }
 
   if (!org) {
-    if (!overrideName && !postedVia) return undefined;
+    if (!postedVia) return undefined;
     return {
       id: mandate.orgId || '',
-      name: overrideName || 'Company',
+      name: 'Company',
       industry: null,
       description: overrideDesc || null,
       website: null,

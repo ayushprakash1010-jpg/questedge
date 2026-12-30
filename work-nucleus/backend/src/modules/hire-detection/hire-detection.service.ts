@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { hasCandidateConsent } from '../../common/candidate-consent';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { randomBytes } from 'crypto';
@@ -18,6 +19,7 @@ import {
 import {
   calculateReferralReward,
   getHiredAnnualSalary,
+  withAgreedReward,
 } from '../rewards/rewards.service';
 import {
   MANDATE_PUBLIC_EMPLOYER_SELECT,
@@ -46,6 +48,8 @@ const STALE_REFERRAL_DAYS = 30;
 const CONFIRMATION_REMINDER_DAYS = 7;
 const ESCALATION_DAYS = 14;
 const PAUSE_THRESHOLD_DAYS = 21;
+/** "Still in process" answers that restart the reminder clock. After these, support looks at it. */
+const MAX_IN_PROCESS_REPLIES = 3;
 
 export const BYPASS_RESOLUTIONS = [
   'CONFIRMED_HIRE',
@@ -57,6 +61,7 @@ export const BYPASS_RESOLUTIONS = [
 const confirmedHireInclude = (referralId: string) =>
   ({
     recruiter: { select: { name: true, email: true, auth0Sub: true } },
+    consent: { select: { status: true } },
     candidateProfile: {
       select: {
         name: true,
@@ -775,6 +780,13 @@ export class HireDetectionService {
 
     if (!referral) throw new NotFoundException('Referral not found for this mandate.');
 
+    // Saying no is always possible. The other answers are about someone who agreed to be referred
+    if (status !== 'REJECTED' && !hasCandidateConsent(referral)) {
+      throw new BadRequestException(
+        "This candidate has not accepted the referral, so its status can't be confirmed here. If you hired them, please contact support.",
+      );
+    }
+
     if (status === 'HIRED') {
       const wasAlreadyHired = referral.status === 'HIRED';
       const now = new Date();
@@ -839,16 +851,57 @@ export class HireDetectionService {
       return { success: true, message: 'Referral marked as rejected.' };
     }
 
-    // IN_PROCESS — just update the check timestamp to reset the clock
+    // IN_PROCESS resets the reminder clock, but only so many times: otherwise a company could
+    // hide a hire for good by repeating it
+    const { inProcessReplies } = await this.prisma.referral.update({
+      where: { id: referralId },
+      data: { inProcessReplies: { increment: 1 } },
+      select: { inProcessReplies: true },
+    });
+    if ((inProcessReplies ?? 0) > MAX_IN_PROCESS_REPLIES) {
+      await this.escalateRepeatedInProcess(referral, inProcessReplies!);
+      return {
+        success: true,
+        message:
+          'Status noted. This candidate has been "still in process" several times, so our support team will follow up.',
+      };
+    }
+
     await this.prisma.referral.update({
       where: { id: referralId },
-      data: {
-        lastCheckedAt: new Date(),
-        statusCheckCount: 0, // Reset check counter since they responded
-      },
+      data: { lastCheckedAt: new Date(), statusCheckCount: 0 },
     });
 
     return { success: true, message: 'Status acknowledged. We will check again later.' };
+  }
+
+  /** Opens one case for support. Later replies add nothing while a case is open. */
+  private async escalateRepeatedInProcess(referral: any, replies: number) {
+    const openFlag = await this.prisma.hireBypassFlag.findFirst({
+      where: { referralId: referral.id, isResolved: false },
+      select: { id: true },
+    });
+    if (openFlag) return;
+
+    await this.prisma.hireBypassFlag.create({
+      data: {
+        referralId: referral.id,
+        mandateId: referral.mandateId,
+        orgId: referral.mandate.orgId,
+        riskLevel: BypassRiskLevel.HIGH,
+        riskScore: 70,
+        signals: [
+          {
+            type: 'REPEATED_IN_PROCESS',
+            description: `Company answered "still in process" ${replies} times without a decision.`,
+            weight: 7,
+            detectedAt: new Date().toISOString(),
+          },
+        ] as any,
+        description: `Company has answered "still in process" ${replies} times for a referral on mandate "${referral.mandate.title}".`,
+      },
+    });
+    this.notifySupportTeam(referral);
   }
 
   /**
@@ -863,11 +916,12 @@ export class HireDetectionService {
     notes?: string,
   ) {
     const { id: referralId, mandateId, mandate } = referral;
+    const terms = withAgreedReward(referral, mandate);
     const calculatedReward = calculateReferralReward(
-      mandate,
+      terms,
       getHiredAnnualSalary(
         referral.candidateProfile?.applications?.[0]?.offer?.compensation,
-        mandate.currency,
+        terms.currency,
       ),
     );
 
@@ -882,7 +936,7 @@ export class HireDetectionService {
           mandateId,
           orgId: mandate.orgId,
           rewardAmount: calculatedReward,
-          currency: mandate.currency || 'INR',
+          currency: terms.currency || 'INR',
           status: 'PENDING_APPROVAL',
           eligibleAt: now,
           hiredAt: now,
@@ -1125,6 +1179,8 @@ export class HireDetectionService {
 
   /** Get bypass flags (filterable by resolution status for support dashboard) */
   async getBypassFlags(opts: {
+    /** The company itself is asking, so people who have not consented stay anonymous. */
+    forCompany?: boolean;
     orgId?: string;
     riskLevel?: BypassRiskLevel;
     isResolved?: boolean;
@@ -1151,6 +1207,7 @@ export class HireDetectionService {
             select: {
               id: true,
               status: true,
+              consent: { select: { status: true } },
               candidateProfile: { select: { name: true, email: true } },
               recruiter: { select: { name: true, email: true } },
               mandate: {
@@ -1168,7 +1225,22 @@ export class HireDetectionService {
     ]);
 
     return {
-      data: flags,
+      data: opts.forCompany
+        ? flags.map((flag) =>
+            !flag.referral || hasCandidateConsent(flag.referral)
+              ? flag
+              : {
+                  ...flag,
+                  // Both texts can name the candidate
+                  description: null,
+                  signals: [],
+                  referral: {
+                    ...flag.referral,
+                    candidateProfile: { name: null, email: null },
+                  },
+                },
+          )
+        : flags,
       meta: {
         total,
         page: Math.floor(skip / take) + 1,

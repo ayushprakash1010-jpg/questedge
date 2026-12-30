@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { toast } from "@/components/ui/toaster";
 import { useOptionalWorkspaceShell } from "@/components/workspace-shell-context";
+import { readResponseError } from "@/lib/api";
 import { ArrowLeft, CheckCircle2, Eye, FileText, XCircle, MessageSquare } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
@@ -66,6 +67,8 @@ function PublicOfferContent() {
   const [action, setAction] = useState<Action>("idle");
   const [signerName, setSignerName] = useState("");
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [code, setCode] = useState("");
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState("");
   const [negotiateMsg, setNegotiateMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,8 +99,26 @@ function PublicOfferContent() {
     };
   }, [token, isPreview]);
 
+  async function requestCode() {
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/v2/public/offers/${token}/accept-code`, {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error(await readResponseError(res, "Couldn't send the code"));
+      const data = await res.json();
+      setCodeSentTo(data.sentTo);
+      setCode("");
+      toast.success(`Code sent to ${data.sentTo}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't send the code");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submitAccept() {
-    if (signerName.trim().length < 2 || !agreedToTerms) return;
+    if (signerName.trim().length < 2 || !agreedToTerms || code.length !== 6) return;
     setBusy(true);
     try {
       const res = await fetch(`${API_BASE}/api/v2/public/offers/${token}/accept`, {
@@ -106,9 +127,10 @@ function PublicOfferContent() {
         body: JSON.stringify({
           signerName: signerName.trim(),
           agreedToTerms: true,
+          code,
         }),
       });
-      if (!res.ok) throw new Error("Failed to accept offer");
+      if (!res.ok) throw new Error(await readResponseError(res, "Failed to accept offer"));
       const data = await res.json();
       setOffer((prev) => (prev ? { ...prev, status: data.status, acceptedAt: data.acceptedAt } : prev));
       setAction("idle");
@@ -215,7 +237,7 @@ function PublicOfferContent() {
             <div>
               <span className="font-semibold">HR Preview Mode (Read Only):</span>{" "}
               View tracking and candidate signature/response actions are disabled. Use{" "}
-              <span className="font-medium">Copy Candidate Link</span> on the offer page to share the live link.
+              <span className="font-medium">Resend to candidate</span> on the offer page to email the live link.
             </div>
           </div>
         )}
@@ -377,15 +399,61 @@ function PublicOfferContent() {
                           I confirm that I have reviewed the compensation and terms and electronically sign to accept this offer of employment.
                         </span>
                       </label>
-                      <div className="flex gap-2">
-                        <Button
-                          onClick={submitAccept}
-                          disabled={busy || signerName.trim().length < 2 || !agreedToTerms}
-                          className="bg-emerald-600 hover:bg-emerald-700"
-                        >
-                          <CheckCircle2 className="mr-2 h-4 w-4" />
-                          {busy ? "Signing..." : "Confirm & Accept Offer"}
-                        </Button>
+                      {codeSentTo && (
+                        <div>
+                          <label
+                            htmlFor="offer-code"
+                            className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
+                          >
+                            Confirmation code *
+                          </label>
+                          <Input
+                            id="offer-code"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            placeholder="6-digit code"
+                            className="max-w-[12rem] tracking-widest tabular-nums"
+                            value={code}
+                            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          />
+                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                            We emailed a code to {codeSentTo}. It works for 10 minutes.{" "}
+                            <button
+                              type="button"
+                              onClick={requestCode}
+                              disabled={busy}
+                              className="font-medium text-emerald-700 underline disabled:opacity-50 dark:text-emerald-400"
+                            >
+                              Send a new code
+                            </button>
+                          </p>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {codeSentTo ? (
+                          <Button
+                            onClick={submitAccept}
+                            disabled={
+                              busy ||
+                              signerName.trim().length < 2 ||
+                              !agreedToTerms ||
+                              code.length !== 6
+                            }
+                            className="bg-emerald-600 hover:bg-emerald-700"
+                          >
+                            <CheckCircle2 className="mr-2 h-4 w-4" />
+                            {busy ? "Please wait..." : "Confirm & Accept Offer"}
+                          </Button>
+                        ) : (
+                          <Button
+                            onClick={requestCode}
+                            disabled={busy || signerName.trim().length < 2 || !agreedToTerms}
+                            className="bg-emerald-600 hover:bg-emerald-700"
+                          >
+                            {busy ? "Sending..." : "Email me a confirmation code"}
+                          </Button>
+                        )}
                         <Button
                           variant="outline"
                           onClick={() => setAction("idle")}

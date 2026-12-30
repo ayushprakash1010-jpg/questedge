@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { getMandateReferrals, updateReferralStatus } from "@/lib/marketplace-api";
 import { apiClient } from "@/lib/api";
+import { getHiddenCandidateText } from "@/lib/referral-status";
 import {
   ArrowLeft,
   Loader2,
@@ -40,24 +41,26 @@ import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
 interface Referral {
   id: string;
   status: string;
-  recruiterNote?: string;
-  aiMatchScore?: number;
-  aiMatchSummary?: string;
-  aiSummary?: string;
+  recruiterNote?: string | null;
+  aiMatchScore?: number | null;
+  aiMatchSummary?: string | null;
+  aiSummary?: string | null;
   createdAt: string;
   activatedAt?: string;
+  /** True until the candidate accepts. The personal fields below are null then. */
+  isCandidateHidden?: boolean;
   candidateProfile: {
-    id: string;
-    name: string;
-    email: string;
-    headline?: string;
-    currentDesignation?: string;
-    currentCompany?: string;
-    experienceYears?: number;
+    id: string | null;
+    name: string | null;
+    email: string | null;
+    headline?: string | null;
+    currentDesignation?: string | null;
+    currentCompany?: string | null;
+    experienceYears?: number | null;
     skills: string[];
-    resumeUrl?: string;
-    currentLocation?: string;
-    isProfileComplete: boolean;
+    resumeUrl?: string | null;
+    currentLocation?: string | null;
+    isProfileComplete?: boolean;
   };
   recruiter: {
     id: string;
@@ -479,6 +482,10 @@ function ReferralCard({
     window.open(`/resume-viewer?candidateId=${referral.candidateProfile.id}&name=${nameParam}`, "_blank");
   };
 
+  const hidden = referral.isCandidateHidden
+    ? getHiddenCandidateText(referral.consent?.status, referral.status)
+    : null;
+  const candidateName = referral.candidateProfile.name || "Unnamed candidate";
   const ownership = getOwnershipDetails(referral.claimScope);
   const consentSla = getConsentSla(referral.consent, referral.status);
   const reviewSla = getReviewSla(referral);
@@ -508,12 +515,12 @@ function ReferralCard({
       <div className="p-6 pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <div className="h-12 w-12 rounded-xl bg-teal-700 flex items-center justify-center text-white font-bold text-lg shrink-0 shadow-xs">
-            {referral.candidateProfile.name.charAt(0).toUpperCase()}
+            {hidden ? <Lock className="h-5 w-5" aria-hidden="true" /> : candidateName.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 flex-wrap">
               <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                {referral.candidateProfile.name}
+                {hidden ? hidden.title : candidateName}
               </h3>
               {ownership.status !== "none" && (
                 <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border ${ownership.badgeClass}`}>
@@ -534,7 +541,9 @@ function ReferralCard({
         </div>
 
         <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
-          {referral.candidateProfile.resumeUrl ? (
+          {hidden ? (
+            <span className="max-w-[16rem] text-right text-xs text-slate-600 dark:text-slate-400">{hidden.hint}</span>
+          ) : referral.candidateProfile.resumeUrl ? (
             <button
               type="button"
               onClick={handleOpenResume}
@@ -556,7 +565,7 @@ function ReferralCard({
       {/* Meta & Skills Bar */}
       <div className="px-6 py-3 bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
         <div className="flex flex-wrap items-center gap-4">
-          {referral.candidateProfile.experienceYears !== undefined && (
+          {referral.candidateProfile.experienceYears != null && (
             <span className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
               <Briefcase className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
               {referral.candidateProfile.experienceYears}y exp
@@ -717,7 +726,7 @@ function ReferralCard({
             </div>
           )}
         </>
-      ) : (
+      ) : hidden ? null : (
         <div className="px-6 py-2.5 bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
             <Star className="h-4 w-4 text-slate-300" />

@@ -6,23 +6,59 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { ESignProvider, ESignStatus, MandateStatus, OfferStatus } from '@prisma/client';
+import {
+  ESignProvider,
+  ESignStatus,
+  MandateStatus,
+  OfferStatus,
+  Prisma,
+} from '@prisma/client';
+import { createHash, randomInt, timingSafeEqual } from 'crypto';
 import { FileUploadService } from '../../file-upload/file-upload.service';
 import { JobQueueService } from '../../job-queue/job-queue.service';
+import {
+  CANDIDATE_CONTACT_SELECT,
+  candidateContactEmail,
+} from '../../../common/candidate-email';
 import { offerEmployerName } from '../../../common/employer-snapshot';
 import { MANDATE_PUBLIC_EMPLOYER_SELECT } from '../../../common/organization-profile';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ESignService } from '../../../integrations/esign/esign.service';
 import { BgvService } from '../../bgv/bgv.service';
+import { EmailService } from '../../email/email.service';
+import { maskEmail } from '../../email/brevo-transport.util';
 import { NotificationsService } from '../../notifications/notifications.service';
 import {
   calculateReferralReward,
   getHiredAnnualSalary,
+  withAgreedReward,
 } from '../../rewards/rewards.service';
 import { OfferRenderService } from './offer-render.service';
 import { assertOfferCanRespond } from '../offer-status.util';
 
 const JOINING_AUTO_CREATE_QUEUE = 'joining.auto-create';
+
+const ACCEPT_CODE_TTL_MS = 10 * 60 * 1000;
+const ACCEPT_CODE_RESEND_MS = 30 * 1000;
+/** Wrong codes allowed in total. Sending the offer again starts the count over. */
+const ACCEPT_CODE_MAX_ATTEMPTS = 10;
+const ACCEPT_CODE_LOCKED =
+  'Too many incorrect codes. Please ask the hiring team to send you the offer again.';
+
+/** What the acceptance form sends, plus where the request came from. */
+export interface PortalAcceptance {
+  signerName: string;
+  code: string;
+  ipAddress?: string;
+  userAgent?: string;
+}
+
+/** The email is part of the hash, so a code stops working if the address changes. */
+function hashAcceptCode(offerId: string, email: string, code: string): string {
+  return createHash('sha256')
+    .update(`offer-accept:${offerId}:${email.toLowerCase()}:${code.trim()}`)
+    .digest('hex');
+}
 
 @Injectable()
 export class OfferESignService {
@@ -36,6 +72,7 @@ export class OfferESignService {
     private readonly queue: JobQueueService,
     private readonly bgvService: BgvService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly email?: EmailService,
   ) {}
 
   private notifyCandidateOfferSent(orgId: string, offer: any) {
@@ -72,6 +109,8 @@ export class OfferESignService {
   async initiate(orgId: string, offerId: string) {
     const offer = await this.prisma.offer.findFirst({
       where: { id: offerId, orgId },
+      // Only for the link emailed to the candidate. Never return it to staff
+      omit: { candidateToken: false },
       include: {
         organization: { select: { name: true } },
         application: {
@@ -86,10 +125,12 @@ export class OfferESignService {
       },
     });
     if (!offer) throw new NotFoundException('Offer not found');
-    if (
-      offer.status !== OfferStatus.APPROVED &&
-      offer.status !== OfferStatus.SENT
-    ) {
+    const sendable: OfferStatus[] = [
+      OfferStatus.APPROVED,
+      OfferStatus.SENT,
+      OfferStatus.VIEWED,
+    ];
+    if (!sendable.includes(offer.status)) {
       throw new BadRequestException(
         'Offer must be APPROVED before requesting signature',
       );
@@ -125,6 +166,14 @@ export class OfferESignService {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 14);
 
+    const sentOffer = {
+      // Sending again doesn't undo that the candidate has opened it
+      status:
+        offer.status === OfferStatus.VIEWED ? OfferStatus.VIEWED : OfferStatus.SENT,
+      expiresAt: offer.expiresAt ?? expiresAt,
+      acceptCodeAttempts: 0,
+    };
+
     const provider = await this.esign.getProviderForOrg(orgId);
     let result: Awaited<ReturnType<typeof provider.createSignRequest>>;
     try {
@@ -151,18 +200,11 @@ export class OfferESignService {
       this.logger.warn(
         `External e-sign unavailable (${err.message}); dispatching offer ${offerId} via QuestEdge Candidate Portal`,
       );
-      await this.prisma.offer.update({
-        where: { id: offerId },
-        data: {
-          status: OfferStatus.SENT,
-          expiresAt: offer.expiresAt ?? expiresAt,
-        },
-      });
+      await this.prisma.offer.update({ where: { id: offerId }, data: sentOffer });
       this.notifyCandidateOfferSent(orgId, offer);
       return {
         mode: 'PORTAL',
         eSignRequest: null,
-        signUrl: offer.candidateToken ? `/offer/${offer.candidateToken}` : null,
         message: 'Offer sent via QuestEdge Candidate Portal',
       };
     }
@@ -193,37 +235,146 @@ export class OfferESignService {
       },
     });
 
-    await this.prisma.offer.update({
-      where: { id: offerId },
-      data: {
-        status: OfferStatus.SENT,
-        expiresAt: offer.expiresAt ?? expiresAt,
-      },
-    });
+    await this.prisma.offer.update({ where: { id: offerId }, data: sentOffer });
     this.notifyCandidateOfferSent(orgId, offer);
 
+    // The provider's signing link goes to the candidate only: whoever opens it can sign
     return {
       mode: providerEnum,
       eSignRequest: upserted,
-      signUrl: result.signUrl,
       message: 'Offer sent via e-sign',
     };
   }
 
-  async acceptViaPortal(token: string, signerName: string) {
+  private async findOfferToAccept(token: string) {
     const offer = await this.prisma.offer.findFirst({
       where: { candidateToken: token },
-      include: { application: true },
+      omit: {
+        acceptCodeHash: false,
+        acceptCodeExpiresAt: false,
+        acceptCodeAttempts: false,
+      },
+      include: {
+        application: {
+          select: { candidateId: true, ...CANDIDATE_CONTACT_SELECT },
+        },
+      },
     });
     if (!offer) throw new NotFoundException('Offer not found');
+    return assertOfferCanRespond(this.prisma, offer, 'accepted');
+  }
 
-    await assertOfferCanRespond(this.prisma, offer, 'accepted');
+  /**
+   * Emails the code the candidate needs to accept. Having the link is not enough to sign: links
+   * get forwarded, and staff could copy them before this step existed.
+   */
+  async sendAcceptCode(token: string) {
+    const offer = await this.findOfferToAccept(token);
+    if ((offer.acceptCodeAttempts ?? 0) >= ACCEPT_CODE_MAX_ATTEMPTS) {
+      throw new BadRequestException(ACCEPT_CODE_LOCKED);
+    }
+    const email = candidateContactEmail(offer.application);
+    if (!email) {
+      throw new BadRequestException(
+        "We don't have an email address to send your code to. Please contact the hiring team.",
+      );
+    }
+
+    const now = new Date();
+    const code = randomInt(100000, 1000000).toString();
+    // The wait is checked in the write, so repeated clicks send one email
+    const saved = await this.prisma.offer.updateMany({
+      where: {
+        id: offer.id,
+        OR: [
+          { acceptCodeSentAt: null },
+          { acceptCodeSentAt: { lt: new Date(now.getTime() - ACCEPT_CODE_RESEND_MS) } },
+        ],
+      },
+      data: {
+        acceptCodeHash: hashAcceptCode(offer.id, email, code),
+        acceptCodeSentAt: now,
+        acceptCodeExpiresAt: new Date(now.getTime() + ACCEPT_CODE_TTL_MS),
+      },
+    });
+    if (saved.count !== 1) {
+      throw new BadRequestException(
+        'We just sent you a code. Please wait 30 seconds before asking for another.',
+      );
+    }
+
+    const sent = await this.email
+      ?.sendNotificationEmail(
+        email,
+        'Your offer confirmation code',
+        `Enter ${code} to confirm that you accept this offer. The code works for 10 minutes. If you did not ask for it, ignore this email. Do not share the code with anyone, including the hiring team.`,
+      )
+      .catch(() => false);
+    if (!sent) {
+      if (process.env.NODE_ENV === 'production') {
+        // Let them ask again straight away
+        await this.prisma.offer.update({
+          where: { id: offer.id },
+          data: { acceptCodeHash: null, acceptCodeSentAt: null, acceptCodeExpiresAt: null },
+        });
+        throw new ServiceUnavailableException(
+          "We couldn't email your confirmation code. Please try again in a few minutes.",
+        );
+      }
+      this.logger.warn(`[Offer code, development only] offer=${offer.id} code=${code}`);
+    }
+    return { sentTo: maskEmail(email), expiresInSec: ACCEPT_CODE_TTL_MS / 1000 };
+  }
+
+  /** Throws unless this is the code last emailed for the offer. Returns the email it went to. */
+  private async verifyAcceptCode(
+    offer: Awaited<ReturnType<OfferESignService['findOfferToAccept']>>,
+    code: string,
+  ): Promise<string> {
+    const email = candidateContactEmail(offer.application);
+    if (!offer.acceptCodeHash || !offer.acceptCodeExpiresAt || !email) {
+      throw new BadRequestException(
+        'Please request a confirmation code first. We will email it to you.',
+      );
+    }
+    if (offer.acceptCodeExpiresAt < new Date()) {
+      throw new BadRequestException('This code has expired. Please request a new one.');
+    }
+    // Counted before it is checked, so guesses sent at the same time can't pass the limit
+    const counted = await this.prisma.offer.updateMany({
+      where: {
+        id: offer.id,
+        acceptCodeHash: offer.acceptCodeHash,
+        acceptCodeAttempts: { lt: ACCEPT_CODE_MAX_ATTEMPTS },
+      },
+      data: { acceptCodeAttempts: { increment: 1 } },
+    });
+    if (counted.count !== 1) {
+      throw new BadRequestException(
+        (offer.acceptCodeAttempts ?? 0) >= ACCEPT_CODE_MAX_ATTEMPTS
+          ? ACCEPT_CODE_LOCKED
+          : 'This code no longer works. Please use the latest one we emailed you.',
+      );
+    }
+    const entered = Buffer.from(hashAcceptCode(offer.id, email, code));
+    if (!timingSafeEqual(entered, Buffer.from(offer.acceptCodeHash))) {
+      throw new BadRequestException(
+        'That code is not correct. Please check the latest email from us.',
+      );
+    }
+    return email;
+  }
+
+  async acceptViaPortal(token: string, acceptance: PortalAcceptance) {
+    const offer = await this.findOfferToAccept(token);
+    const confirmedEmail = await this.verifyAcceptCode(offer, acceptance.code);
 
     const acceptedAt = new Date();
     const log = (offer.negotiationLog as unknown as any[]) ?? [];
     log.push({
       type: 'ACCEPT_PORTAL',
-      signerName: signerName.trim(),
+      signerName: acceptance.signerName.trim(),
+      confirmedEmail,
       at: acceptedAt.toISOString(),
     });
 
@@ -234,7 +385,13 @@ export class OfferESignService {
         application: { candidateId: offer.application.candidateId },
       },
       acceptedAt,
-      log,
+      {
+        negotiationLog: log,
+        acceptedIp: acceptance.ipAddress ?? null,
+        acceptedUserAgent: acceptance.userAgent?.slice(0, 500) ?? null,
+        acceptCodeHash: null,
+        acceptCodeExpiresAt: null,
+      },
     );
     return updated;
   }
@@ -246,7 +403,7 @@ export class OfferESignService {
       application: { candidateId: string };
     },
     acceptedAt: Date,
-    negotiationLog?: any[],
+    evidence: Prisma.OfferUpdateManyMutationInput = {},
   ) {
     // M3: atomically transition only from SENT/VIEWED so duplicate Digio webhooks cannot double-finalize or double-email
     if (typeof this.prisma.offer.updateMany === 'function') {
@@ -258,7 +415,7 @@ export class OfferESignService {
         data: {
           status: OfferStatus.ACCEPTED,
           acceptedAt,
-          ...(negotiationLog ? { negotiationLog: negotiationLog as any } : {}),
+          ...evidence,
         },
       });
       if (claim.count !== 1) {
@@ -282,7 +439,7 @@ export class OfferESignService {
         data: {
           status: OfferStatus.ACCEPTED,
           acceptedAt,
-          ...(negotiationLog ? { negotiationLog: negotiationLog as any } : {}),
+          ...evidence,
         },
       });
     }
@@ -441,13 +598,14 @@ export class OfferESignService {
         });
       }
 
+      const terms = ref.mandate && withAgreedReward(ref, ref.mandate);
       // Already this referral's own offer: `ref` was loaded from its application
       const actualSalary = getHiredAnnualSalary(
         fullOffer.compensation,
-        ref.mandate?.currency,
+        terms?.currency,
       );
-      const calculatedReward = ref.mandate
-        ? calculateReferralReward(ref.mandate, actualSalary)
+      const calculatedReward = terms
+        ? calculateReferralReward(terms, actualSalary)
         : 0;
 
       const existingReward = await this.prisma.rewardTracking.findUnique({
@@ -477,7 +635,7 @@ export class OfferESignService {
             mandateId: ref.mandateId,
             orgId,
             rewardAmount: calculatedReward,
-            currency: ref.mandate?.currency || 'INR',
+            currency: terms?.currency || 'INR',
             status: 'PENDING_APPROVAL',
             eligibleAt: acceptedAt,
             hiredAt: acceptedAt,

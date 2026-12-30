@@ -1,4 +1,5 @@
 import { MandateStatus, OfferStatus } from '@prisma/client';
+import { matchesWhere, prismaTable } from '../../../../test/mocks/prisma-rows';
 import { OfferESignService } from './offer-esign.service';
 
 describe('OfferESignService hire sync', () => {
@@ -221,5 +222,174 @@ describe('OfferESignService hire sync', () => {
     expect(queue.enqueue).not.toHaveBeenCalled();
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('EXPIRED'));
     expect(result?.status).toBe(OfferStatus.EXPIRED);
+  });
+});
+
+describe('accepting an offer in the portal', () => {
+  const MINUTE = 60_000;
+  let offer: any;
+  let emails: { to: string; code: string }[];
+  let emailWorks: boolean;
+  let service: OfferESignService;
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-30T10:00:00Z') });
+    emails = [];
+    emailWorks = true;
+    offer = {
+      id: 'offer-1',
+      orgId: 'org-1',
+      status: 'SENT',
+      candidateToken: 'tok',
+      expiresAt: null,
+      negotiationLog: [],
+      acceptCodeHash: null,
+      acceptCodeSentAt: null,
+      acceptCodeExpiresAt: null,
+      acceptCodeAttempts: 0,
+      acceptedIp: null,
+      acceptedUserAgent: null,
+    };
+    const write = ({ where, data }: any) => {
+      if (!matchesWhere(offer, where)) return { count: 0 };
+      for (const [key, value] of Object.entries<any>(data)) {
+        offer[key] = value?.increment ? offer[key] + value.increment : value;
+      }
+      return { count: 1 };
+    };
+    const application = {
+      candidateId: 'cand-1',
+      // Company staff can edit the first address, but not the candidate's own account
+      candidate: { name: 'Asha Rao', email: 'edited@example.com' },
+      candidateProfile: { email: 'asha@example.com' },
+    };
+    const prisma: any = {
+      offer: {
+        findFirst: jest.fn(async ({ where }: any) =>
+          matchesWhere(offer, where) ? { ...offer, application } : null,
+        ),
+        findUnique: jest.fn(async () => ({ ...offer })),
+        update: jest.fn(async (args: any) => write(args)),
+        updateMany: jest.fn(async (args: any) => write(args)),
+      },
+      orgSettings: prismaTable([]),
+    };
+    const email = {
+      sendNotificationEmail: jest.fn(async (to: string, _subject: string, body: string) => {
+        if (emailWorks) emails.push({ to, code: /\b\d{6}\b/.exec(body)![0] });
+        return emailWorks;
+      }),
+    };
+    service = new OfferESignService(
+      prisma,
+      {} as any,
+      {} as any,
+      {} as any,
+      { enqueue: jest.fn() } as any,
+      {} as any,
+      undefined,
+      email as any,
+    );
+    jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  const accept = (code: string) =>
+    service.acceptViaPortal('tok', {
+      signerName: ' Asha Rao ',
+      code,
+      ipAddress: '203.0.113.7',
+      userAgent: 'Firefox',
+    });
+  const wrong = (code: string) => (code === '111111' ? '222222' : '111111');
+
+  it('needs the code emailed to the candidate, and records who accepted and from where', async () => {
+    const sent = await service.sendAcceptCode('tok');
+    expect(sent).toEqual({ sentTo: 'a***@example.com', expiresInSec: 600 });
+    expect(emails).toEqual([{ to: 'asha@example.com', code: expect.any(String) }]);
+    expect(JSON.stringify([sent, offer])).not.toContain(emails[0].code);
+
+    await accept(emails[0].code);
+
+    expect(offer).toMatchObject({
+      status: 'ACCEPTED',
+      acceptedIp: '203.0.113.7',
+      acceptedUserAgent: 'Firefox',
+      acceptCodeHash: null,
+    });
+    expect(offer.negotiationLog).toEqual([
+      {
+        type: 'ACCEPT_PORTAL',
+        signerName: 'Asha Rao',
+        confirmedEmail: 'asha@example.com',
+        at: '2026-12-30T10:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('is refused with the link alone', async () => {
+    await expect(accept('123456')).rejects.toThrow('request a confirmation code');
+    expect(offer.status).toBe('SENT');
+  });
+
+  it('is refused with a wrong, expired or replaced code', async () => {
+    await service.sendAcceptCode('tok');
+    const first = emails[0].code;
+    await expect(accept(wrong(first))).rejects.toThrow('not correct');
+
+    jest.advanceTimersByTime(10 * MINUTE + 1);
+    await expect(accept(first)).rejects.toThrow('expired');
+
+    await service.sendAcceptCode('tok');
+    const second = emails[1].code;
+    if (second !== first) await expect(accept(first)).rejects.toThrow('not correct');
+    await accept(second);
+    expect(offer.status).toBe('ACCEPTED');
+  });
+
+  it('locks after ten wrong codes, even when they are sent together or a new code is asked for', async () => {
+    await service.sendAcceptCode('tok');
+    const { code } = emails[0];
+    const guesses = await Promise.allSettled(Array.from({ length: 15 }, () => accept(wrong(code))));
+
+    expect(guesses.every(({ status }) => status === 'rejected')).toBe(true);
+    expect(offer.acceptCodeAttempts).toBe(10);
+    await expect(accept(code)).rejects.toThrow('Too many incorrect codes');
+    jest.advanceTimersByTime(MINUTE);
+    await expect(service.sendAcceptCode('tok')).rejects.toThrow('Too many incorrect codes');
+    expect(offer.status).toBe('SENT');
+  });
+
+  it('emails one code when the button is clicked twice', async () => {
+    const clicks = await Promise.allSettled([
+      service.sendAcceptCode('tok'),
+      service.sendAcceptCode('tok'),
+    ]);
+    expect(clicks.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(emails).toHaveLength(1);
+  });
+
+  it('says so in production when the email fails, and lets them try again at once', async () => {
+    const env = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      emailWorks = false;
+      await expect(service.sendAcceptCode('tok')).rejects.toThrow("couldn't email");
+      emailWorks = true;
+      await service.sendAcceptCode('tok');
+    } finally {
+      process.env.NODE_ENV = env;
+    }
+    expect(emails).toHaveLength(1);
+    expect(JSON.stringify((service as any).logger.warn.mock.calls)).not.toMatch(/\d{6}/);
+  });
+
+  it.each(['DRAFT', 'ACCEPTED', 'DECLINED', 'EXPIRED'])('sends no code for a %s offer', async (status) => {
+    offer.status = status;
+    await expect(service.sendAcceptCode('tok')).rejects.toThrow();
+    expect(emails).toEqual([]);
   });
 });

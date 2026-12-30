@@ -42,6 +42,7 @@ import {
   defaultJobLocation,
   formatCompensationRange,
   formatRequiredExperience,
+  getAiDraftEmployer,
   inferWorkModel,
   isUnusuallyLowAnnualPay,
   joinDistinct,
@@ -1209,7 +1210,11 @@ function CreateMandateContent() {
       );
       return;
     }
-    if (form.clientCompanyId && !selectedClient && !form.hideClientIdentity) {
+    const aiEmployer = getAiDraftEmployer(
+      form,
+      form.clientCompanyId ? selectedClient : profile?.organization,
+    );
+    if (form.clientCompanyId && !selectedClient && !aiEmployer.isMasked) {
       toast.info(
         employerStatus === "error" || employerStatus === "ready"
           ? "Couldn't load the selected client. Check it in the client section, then try again."
@@ -1223,19 +1228,6 @@ function CreateMandateContent() {
     const suggestionsVersion = aiSuggestionsVersionRef.current;
     const snapshot = form.description;
     try {
-      const aiCompanyName = form.hideClientIdentity
-        ? form.displayCompanyName.trim() || "Confidential Client"
-        : form.displayCompanyName.trim() ||
-          (form.clientCompanyId ? selectedClient?.name : profile?.organization?.name) ||
-          "";
-      const aiCompanyOverview = form.hideClientIdentity
-        ? form.displayCompanyDescription.trim()
-        : form.displayCompanyDescription.trim() ||
-          (form.clientCompanyId
-            ? selectedClient?.description
-            : profile?.organization?.description) ||
-          "";
-
       const promptParts = [
         "[QUESTEDGE_INLINE_JD_REQUEST]",
         hasExistingNotes
@@ -1244,12 +1236,12 @@ function CreateMandateContent() {
         "<role_context>",
         `Title: ${form.title.trim() || "Open Role"}`,
         form.department.trim() ? `Department: ${form.department.trim()}` : "",
-        aiCompanyName ? `Company: ${aiCompanyName}` : "",
-        form.hideClientIdentity
+        aiEmployer.name ? `Company: ${aiEmployer.name}` : "",
+        aiEmployer.isMasked
           ? "Confidentiality: Do not reveal or invent the real employer name; refer to the company only as the label above."
           : "",
-        aiCompanyOverview
-          ? `Company Overview: ${aiCompanyOverview.slice(0, 500)}`
+        aiEmployer.overview
+          ? `Company Overview: ${aiEmployer.overview.slice(0, 500)}`
           : "",
         form.workModel ? `Work Model: ${form.workModel}` : "",
         form.location.trim() ? `Location: ${form.location.trim()}` : "",

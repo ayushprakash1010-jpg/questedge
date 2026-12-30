@@ -10,6 +10,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { agreedRewardTerms } from '../rewards/rewards.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { CreateReferralDto } from './dto/create-referral.dto';
 import { randomBytes, createHash } from 'crypto';
@@ -323,6 +324,7 @@ export class ReferralsService {
             consentToken: token,
             consentRequestedAt: new Date(),
             activatedAt: null,
+            ...agreedRewardTerms(mandate),
           },
         });
 
@@ -348,6 +350,7 @@ export class ReferralsService {
             recruiterNote: dto.recruiterNote,
             consentToken: token, // Note: storing token here too based on schema
             consentRequestedAt: new Date(),
+            ...agreedRewardTerms(mandate),
           },
         });
 
@@ -460,7 +463,7 @@ export class ReferralsService {
             orgId: mandate.orgId,
             type: 'REFERRAL_SUBMITTED',
             title: 'New Candidate Referral',
-            body: `${recruiter.name} referred ${candidate.name} for ${mandate.title}.`,
+            body: `${recruiter.name} referred a candidate for ${mandate.title}. You will see their details once they accept.`,
             entityType: 'REFERRAL',
             entityId: result.id,
             actionUrl: `/mandates/${mandate.id}/referrals`,

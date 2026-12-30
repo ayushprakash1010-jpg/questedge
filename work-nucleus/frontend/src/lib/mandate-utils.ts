@@ -447,6 +447,30 @@ export function isMandateCompanyHidden(mandate: MandateCompanyDisplayInput): boo
 }
 
 /**
+ * What AI drafting may be told about the employer. The draft becomes public text, so when the
+ * role shows another name (or none), the real employer's name and description stay out of it.
+ */
+export function getAiDraftEmployer(
+  role: {
+    hideClientIdentity: boolean;
+    displayCompanyName: string;
+    displayCompanyDescription: string;
+  },
+  employer?: { name?: string | null; description?: string | null } | null,
+): { name: string; overview: string; isMasked: boolean } {
+  const shownName = role.displayCompanyName.trim();
+  const shownOverview = role.displayCompanyDescription.trim();
+  const realName = employer?.name?.trim() || "";
+  const isMasked =
+    role.hideClientIdentity ||
+    (shownName !== "" && shownName.toLowerCase() !== realName.toLowerCase());
+  if (isMasked) {
+    return { name: shownName || "Confidential Client", overview: shownOverview, isMasked };
+  }
+  return { name: realName, overview: shownOverview || employer?.description?.trim() || "", isMasked };
+}
+
+/**
  * Resolves the public-safe company name for cards and share copy, mirroring backend
  * `resolvePublicEmployer`. Fails closed when a client is linked without `hideClientIdentity: false`.
  */

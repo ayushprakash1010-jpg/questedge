@@ -71,6 +71,58 @@ export function calculateReferralReward(
   return Math.round(rawAmount);
 }
 
+/** The bounty terms saved on a referral, from the role as it is now. Set on every new referral. */
+export function agreedRewardTerms(mandate: {
+  referralRewardAmount?: any;
+  referralRewardType?: string | null;
+  currency?: string | null;
+}) {
+  return {
+    // Zero rather than null when there is no bounty: null means the referral is older than this
+    agreedRewardAmount: Number(mandate.referralRewardAmount) || 0,
+    agreedRewardType: mandate.referralRewardType ?? null,
+    agreedCurrency: mandate.currency || 'INR',
+  };
+}
+
+/**
+ * The role with the bounty terms this referral was made on, so a later edit to the role can't
+ * change what the scout was promised. Every payout calculation must go through this. Referrals
+ * made before terms were saved use the role's current ones.
+ */
+export function withAgreedReward<
+  M extends {
+    referralRewardAmount?: any;
+    referralRewardType?: string | null;
+    currency?: string | null;
+  },
+>(
+  referral: {
+    agreedRewardAmount?: any;
+    agreedRewardType?: string | null;
+    agreedCurrency?: string | null;
+  },
+  mandate: M,
+): M {
+  if (referral.agreedRewardAmount === null || referral.agreedRewardAmount === undefined) {
+    return mandate;
+  }
+  return {
+    ...mandate,
+    referralRewardAmount: referral.agreedRewardAmount,
+    referralRewardType: referral.agreedRewardType,
+    currency: referral.agreedCurrency || mandate.currency,
+  };
+}
+
+/**
+ * Reference for a payment recorded without a bank reference. Random, so two payments never share
+ * one.
+ */
+export function createPaymentRef(): string {
+  return `PAY-${randomUUID().replace(/-/g, '').slice(0, 20).toUpperCase()}`;
+}
+
 /** What a scout sees of an audit log: what happened and when, not which staff member did it. */
 function scoutAuditLog(log: AuditLog) {
   const changes = log.changes as Record<string, any> | null;
@@ -258,16 +310,15 @@ export class RewardsService {
 
     if (!referral) return null;
 
+    const terms = withAgreedReward(referral, referral.mandate);
+
     // Check if an actual hired compensation exists on an associated offer
     const actualSalary = getHiredAnnualSalary(
       referral.candidateProfile?.applications?.[0]?.offer?.compensation,
-      referral.mandate.currency,
+      terms.currency,
     );
 
-    const calculatedReward = calculateReferralReward(
-      referral.mandate,
-      actualSalary,
-    );
+    const calculatedReward = calculateReferralReward(terms, actualSalary);
 
     const existing = await this.prisma.rewardTracking.findUnique({
       where: { referralId },
@@ -297,7 +348,7 @@ export class RewardsService {
         orgId: referral.mandate.orgId,
         status: RewardStatus.PENDING_APPROVAL,
         rewardAmount: calculatedReward,
-        currency: referral.mandate.currency || 'INR',
+        currency: terms.currency || 'INR',
         eligibleAt: new Date(),
         hiredAt: new Date(),
       },
@@ -371,7 +422,9 @@ export class RewardsService {
       },
       take: 100,
       include: {
-        mandate: { select: { referralRewardAmount: true, currency: true } },
+        mandate: {
+          select: { referralRewardAmount: true, referralRewardType: true, currency: true },
+        },
       },
     });
 
@@ -388,7 +441,9 @@ export class RewardsService {
           : omitOrgId(r),
       ),
       pipelinePotential: pipeline.reduce(
-        (sum, ref) => sum + Number(ref.mandate?.referralRewardAmount || 0),
+        (sum, ref) =>
+          sum +
+          Number((ref.mandate && withAgreedReward(ref, ref.mandate).referralRewardAmount) || 0),
         0,
       ),
     };
@@ -490,7 +545,8 @@ export class RewardsService {
   /**
    * Company action to approve the payout
    */
-  async approveReward(orgId: string, rewardId: string) {
+  async approveReward(orgId: string, rewardId: string, approverId: string) {
+    if (!approverId) throw new ForbiddenException('An approver is required');
     const reward = await this.prisma.rewardTracking.findUnique({
       where: { id: rewardId },
       include: {
@@ -516,9 +572,26 @@ export class RewardsService {
         data: {
           status: RewardStatus.APPROVED,
           approvedAt: new Date(),
+          approvedById: approverId,
         },
       })
       .catch(rejectStaleReward);
+
+    await this.auditService?.logSafe({
+      orgId: reward.orgId,
+      userId: approverId,
+      action: 'REWARD_APPROVED',
+      entityType: 'REWARD_TRACKING',
+      entityId: reward.id,
+      changes: {
+        before: { status: reward.status },
+        after: {
+          status: RewardStatus.APPROVED,
+          amount: Number(reward.rewardAmount),
+          currency: reward.currency,
+        },
+      },
+    });
 
     const mandateTitle = reward.referral?.mandate?.title || 'your referred role';
     const amountText = `${reward.currency || 'INR'} ${Number(reward.rewardAmount || 0).toLocaleString('en-IN')}`;
@@ -545,14 +618,15 @@ export class RewardsService {
       });
 
       if (!existing) {
+        const terms = withAgreedReward(ref, ref.mandate);
         await this.prisma.rewardTracking.create({
           data: {
             referralId: ref.id,
             recruiterId: ref.recruiterId,
             mandateId: ref.mandateId,
             orgId: ref.mandate.orgId,
-            rewardAmount: calculateReferralReward(ref.mandate),
-            currency: ref.mandate.currency || 'INR',
+            rewardAmount: calculateReferralReward(terms),
+            currency: terms.currency || 'INR',
             status: 'PENDING_APPROVAL',
             hiredAt: ref.updatedAt,
             eligibleAt: ref.updatedAt,
@@ -599,7 +673,7 @@ export class RewardsService {
     const blocker = getPayoutBlocker(reward);
     if (blocker) throw new BadRequestException(blocker);
 
-    const paymentRef = `PAY-${Date.now().toString().slice(-6)}`;
+    const paymentRef = createPaymentRef();
     const updated = await this.prisma.rewardTracking
       .update({
         where: { id: rewardId, status: RewardStatus.APPROVED },
@@ -957,10 +1031,9 @@ export class RewardsService {
           status: newStatus,
           rewardAmount: newAmount,
           notes: JSON.stringify(existingMeta),
-          approvedAt:
-            newStatus === RewardStatus.APPROVED
-              ? new Date()
-              : reward.approvedAt,
+          ...(newStatus === RewardStatus.APPROVED
+            ? { approvedAt: new Date(), approvedById: actor.userId }
+            : {}),
         },
         include: {
           recruiter: { select: { name: true, email: true } },

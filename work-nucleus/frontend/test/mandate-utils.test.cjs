@@ -7,6 +7,7 @@ const {
   defaultJobLocation,
   DEPARTMENT_OPTIONS,
   formatCompensationRange,
+  getAiDraftEmployer,
   inferWorkModel,
   isMandateCompanyHidden,
   isUnusuallyLowAnnualPay,
@@ -264,5 +265,36 @@ describe("resolveMandateDisplayCompany / isMandateCompanyHidden", () => {
     assert.equal(resolveMandateDisplayCompany({ organization: "Harbor Labs" }), "Harbor Labs");
     assert.equal(resolveMandateDisplayCompany({}), "QuestEdge");
     assert.equal(resolveMandateDisplayCompany({}, "Company"), "Company");
+  });
+});
+
+describe("getAiDraftEmployer", () => {
+  const employer = { name: "Harbour Works", description: "Harbour Works builds port software." };
+  const role = { hideClientIdentity: false, displayCompanyName: "", displayCompanyDescription: "" };
+
+  for (const [name, form, shownName] of [
+    ["a hidden role", { hideClientIdentity: true }, "Confidential Client"],
+    ["a hidden role with a label", { hideClientIdentity: true, displayCompanyName: "A bank" }, "A bank"],
+    ["a role under another name", { displayCompanyName: "A software company" }, "A software company"],
+  ]) {
+    test(`tells the AI nothing about the real employer of ${name}`, () => {
+      const draft = getAiDraftEmployer({ ...role, ...form }, employer);
+      assert.deepEqual(draft, { name: shownName, overview: "", isMasked: true });
+    });
+  }
+
+  test("uses the description written for a role under another name", () => {
+    const form = { ...role, displayCompanyName: "A bank", displayCompanyDescription: "A private bank." };
+    assert.equal(getAiDraftEmployer(form, employer).overview, "A private bank.");
+  });
+
+  test("uses the saved profile when the role shows the real name", () => {
+    for (const displayCompanyName of ["", " harbour works "]) {
+      assert.deepEqual(getAiDraftEmployer({ ...role, displayCompanyName }, employer), {
+        name: "Harbour Works",
+        overview: "Harbour Works builds port software.",
+        isMasked: false,
+      });
+    }
   });
 });

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CONSENTED_REFERRAL_WHERE } from '../../common/candidate-consent';
 import { RankResumesDto, ScoringWeightsDto } from './dto/rank-resumes.dto';
 import {
   RankedCandidate,
@@ -1229,9 +1230,10 @@ export class ResumeRankingService implements OnModuleInit {
               },
               {
                 referrals: {
-                  some: mandateId
-                    ? { mandate: { id: mandateId, orgId } }
-                    : { mandate: { orgId } },
+                  some: {
+                    mandate: mandateId ? { id: mandateId, orgId } : { orgId },
+                    AND: [CONSENTED_REFERRAL_WHERE],
+                  },
                 },
               },
             ],
@@ -1259,6 +1261,7 @@ export class ResumeRankingService implements OnModuleInit {
           where: {
             id: { in: candidateIds },
             mandate: mandateId ? { id: mandateId, orgId } : { orgId },
+            AND: [CONSENTED_REFERRAL_WHERE],
           },
           include: {
             candidateProfile: {

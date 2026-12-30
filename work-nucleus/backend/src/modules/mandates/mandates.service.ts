@@ -10,6 +10,11 @@ import {
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
+  CONSENTED_REFERRAL_WHERE,
+  hasCandidateConsent,
+  maskReferralForCompany,
+} from '../../common/candidate-consent';
+import {
   CandidateSource,
   ConsentStatus,
   Mandate,
@@ -34,6 +39,7 @@ import { UPDATABLE_REFERRAL_STATUSES } from './dto/update-referral-status.dto';
 import {
   calculateReferralReward,
   getHiredAnnualSalary,
+  withAgreedReward,
 } from '../rewards/rewards.service';
 import { listedMandateWhere } from '../../common/mandate-projection';
 import {
@@ -953,6 +959,10 @@ export class MandatesService {
       if (participation && participation.status === 'ACTIVE') {
         isJoined = true;
       }
+    }
+    // The same answer as for a wrong ID, so a guessed or forwarded link reveals nothing
+    if (mandate.participationType === 'INVITE_ONLY' && !isJoined) {
+      throw new NotFoundException('Mandate not found or not active');
     }
 
     return { ...sanitizeMandateEmployer(mandate), isJoined };
@@ -2185,6 +2195,8 @@ export class MandatesService {
             'REJECTED',
           ],
         },
+        // This copies the candidate into the company's own records
+        AND: [CONSENTED_REFERRAL_WHERE],
       },
       include: {
         candidateProfile: true,
@@ -2451,7 +2463,7 @@ export class MandatesService {
   async getMandateReferrals(orgId: string, mandateId: string) {
     await this.findOwnMandate(orgId, mandateId);
 
-    return this.prisma.referral.findMany({
+    const referrals = await this.prisma.referral.findMany({
       where: { mandateId },
       include: {
         candidateProfile: {
@@ -2505,6 +2517,7 @@ export class MandatesService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    return referrals.map(maskReferralForCompany);
   }
 
   async updateReferralStatus(
@@ -2570,15 +2583,13 @@ export class MandatesService {
     };
 
     if (newStatus === 'HIRED' || newStatus === 'SELECTED') {
+      const terms = withAgreedReward(referral, referral.mandate);
       const actualSalary = getHiredAnnualSalary(
         referral.candidateProfile?.applications?.[0]?.offer?.compensation,
-        referral.mandate?.currency,
+        terms?.currency,
       );
 
-      const calculatedReward = calculateReferralReward(
-        referral.mandate,
-        actualSalary,
-      );
+      const calculatedReward = calculateReferralReward(terms, actualSalary);
 
       const now = new Date();
       const updatedReferral = await this.prisma.referral.update({
@@ -2603,7 +2614,7 @@ export class MandatesService {
             mandateId,
             orgId,
             rewardAmount: calculatedReward,
-            currency: referral.mandate?.currency || 'INR',
+            currency: terms?.currency || 'INR',
             status: 'PENDING_APPROVAL',
             eligibleAt: now,
             ...(newStatus === 'HIRED' ? { hiredAt: now } : {}),
@@ -2846,10 +2857,13 @@ export class MandatesService {
         mandateId,
         mandate: { orgId },
       },
-      select: { id: true },
+      select: { id: true, status: true, consent: { select: { status: true } } },
     });
     if (!referral) {
       throw new NotFoundException('Referral not found in this mandate');
+    }
+    if (!hasCandidateConsent(referral)) {
+      throw new BadRequestException('The candidate has not accepted this referral yet.');
     }
     return referral;
   }

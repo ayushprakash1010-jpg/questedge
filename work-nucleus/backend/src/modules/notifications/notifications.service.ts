@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { hasCandidateConsent } from '../../common/candidate-consent';
 import { EmailService } from '../email/email.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 import {
@@ -1577,16 +1578,6 @@ export class NotificationsService {
     }
 
     const coveredReferralIds = new Set<string>();
-    const POST_CONSENT_REF_STATUSES = new Set([
-      'CANDIDATE_ACCEPTED',
-      'ACTIVATED',
-      'UNDER_REVIEW',
-      'SHORTLISTED',
-      'INTERVIEW',
-      'SELECTED',
-      'HIRED',
-      'REJECTED',
-    ]);
 
     for (const ref of referrals) {
       coveredReferralIds.add(ref.id);
@@ -1605,8 +1596,8 @@ export class NotificationsService {
         items.push({
           id: `comp-ref-pending-${ref.id}`,
           type: 'REFERRAL',
-          title: `Referral Awaiting Consent: ${cName}`,
-          body: `${rName} referred ${cName} for ${mTitle}. Waiting for candidate consent.`,
+          title: `Referral Awaiting Consent: ${mTitle}`,
+          body: `${rName} referred a candidate for ${mTitle}. Their details are shown once they accept.`,
           read: inheritedRead,
           entityType: 'REFERRAL',
           entityId: ref.id,
@@ -1617,18 +1608,15 @@ export class NotificationsService {
         items.push({
           id: `comp-ref-declined-${ref.id}`,
           type: 'REFERRAL',
-          title: `Referral Consent Declined: ${cName}`,
-          body: `${cName} declined ${rName}'s referral invitation for ${mTitle}.`,
+          title: `Referral Consent Declined: ${mTitle}`,
+          body: `A candidate declined ${rName}'s referral invitation for ${mTitle}.`,
           read: inheritedRead,
           entityType: 'REFERRAL',
           entityId: ref.id,
           actionUrl,
           createdAt: ref.consent?.respondedAt || ref.updatedAt,
         });
-      } else if (
-        POST_CONSENT_REF_STATUSES.has(ref.status) ||
-        ref.consent?.status === 'ACCEPTED'
-      ) {
+      } else if (hasCandidateConsent(ref)) {
         const hasScore =
           ref.aiMatchScore !== null &&
           ref.aiMatchScore !== undefined &&
@@ -1666,7 +1654,11 @@ export class NotificationsService {
         id: row.id,
         type: row.type,
         title: row.title,
-        body: row.body,
+        // Older rows of this type were saved with the candidate's name, before they had consented
+        body:
+          row.type === 'REFERRAL_SUBMITTED'
+            ? row.body?.replace(/ referred .+? for /, ' referred a candidate for ')
+            : row.body,
         read: Boolean(row.read),
         entityType: row.entityType,
         entityId: row.entityId,

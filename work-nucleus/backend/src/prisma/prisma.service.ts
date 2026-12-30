@@ -111,11 +111,24 @@ export function createTenantSafetyExtension() {
  * Columns left out of every query unless the query asks for them.
  *
  * A referral's consentToken is the only thing needed to answer the public consent link, so
- * whoever reads it can approve consent for the candidate. A query that needs it on the server
- * must pass `omit: { consentToken: false }`, and must never return it to a scout or company.
+ * whoever reads it can approve consent for the candidate. The same goes for the offer and joining
+ * links: whoever holds a candidateToken can act as the candidate. A query that needs one on the
+ * server must pass `omit: { consentToken: false }` (or name it in `select`), and must never return
+ * it to a scout or company.
  */
 export const PRISMA_GLOBAL_OMIT = {
   referral: { consentToken: true },
+  offer: {
+    candidateToken: true,
+    acceptCodeHash: true,
+    acceptCodeSentAt: true,
+    acceptCodeExpiresAt: true,
+    acceptCodeAttempts: true,
+    // Evidence of who signed. Only the offer's own detail view asks for it
+    acceptedIp: true,
+    acceptedUserAgent: true,
+  },
+  candidateJoining: { candidateToken: true },
 } as const satisfies Prisma.GlobalOmitConfig;
 
 @Injectable()

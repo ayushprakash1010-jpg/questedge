@@ -44,6 +44,7 @@ import {
 import { cn } from "@/lib/utils";
 import { apiClient, readResponseError } from "@/lib/api";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
+import { getHiddenCandidateText } from "@/lib/referral-status";
 
 interface Application {
   id: string;
@@ -83,6 +84,8 @@ function getApplicationHref(app: Application): string | null {
 interface Candidate {
   id: string;
   candidateProfileId?: string;
+  /** A referred candidate who hasn't accepted. `name` and `email` then hold a notice instead. */
+  isCandidateHidden?: boolean;
   name: string;
   email: string;
   phone: string | null;
@@ -189,9 +192,9 @@ function formatDate(dateStr: string): string {
 
 // Detect possible duplicate candidates based on normalized name
 function buildDuplicateNameSet(candidates: Candidate[]): Set<string> {
-  const normalizedNames = candidates.map((c) =>
-    c.name.trim().toLowerCase().replace(/\s+/g, " ")
-  );
+  const normalizedNames = candidates
+    .filter((c) => !c.isCandidateHidden)
+    .map((c) => c.name.trim().toLowerCase().replace(/\s+/g, " "));
   const seen = new Set<string>();
   const duplicates = new Set<string>();
   for (const n of normalizedNames) {
@@ -488,10 +491,14 @@ export default function CandidatesPage() {
       }
       const data = await res.json();
       setCandidates(
-        (data.data || []).map((c: any) => ({
-          ...c,
-          applications: c.applications || [],
-        }))
+        (data.data || []).map((c: any) => {
+          const hidden = c.isCandidateHidden ? getHiddenCandidateText(c.consentStatus) : null;
+          return {
+            ...c,
+            ...(hidden ? { name: hidden.title, email: hidden.hint } : {}),
+            applications: c.applications || [],
+          };
+        })
       );
       setMeta(data.meta || null);
     } catch (err) {
@@ -576,7 +583,7 @@ export default function CandidatesPage() {
       const mainApp = c.applications[0];
       return [
         c.name,
-        c.email,
+        c.isCandidateHidden ? "" : c.email,
         c.currentRole ?? "",
         c.currentCompany ?? "",
         c.source,
@@ -930,7 +937,7 @@ export default function CandidatesPage() {
                       return (
                         <div
                           key={c.id}
-                          draggable={!!mainApp?.id}
+                          draggable={!!mainApp?.id && !c.isCandidateHidden}
                           onDragStart={(e) =>
                             mainApp &&
                             handleDragStart(
@@ -948,7 +955,8 @@ export default function CandidatesPage() {
                             )
                           }
                           className={cn(
-                            "group relative rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-xs transition-all hover:shadow-md cursor-grab active:cursor-grabbing",
+                            "group relative rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-xs transition-all hover:shadow-md",
+                            !c.isCandidateHidden && "cursor-grab active:cursor-grabbing",
                             isDragging && "opacity-40 scale-95 border-emerald-300 dark:border-emerald-800"
                           )}
                         >
@@ -957,9 +965,18 @@ export default function CandidatesPage() {
                               <h4 className="font-semibold text-sm text-slate-900 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors truncate">
                                 {c.name}
                               </h4>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{c.email}</p>
+                              <p
+                                className={cn(
+                                  "text-xs text-slate-500 dark:text-slate-400",
+                                  !c.isCandidateHidden && "truncate"
+                                )}
+                              >
+                                {c.email}
+                              </p>
                             </div>
-                            <GripVertical className="h-4 w-4 text-slate-300 group-hover:text-slate-400 dark:group-hover:text-slate-300 shrink-0" />
+                            {!c.isCandidateHidden && (
+                              <GripVertical className="h-4 w-4 text-slate-300 group-hover:text-slate-400 dark:group-hover:text-slate-300 shrink-0" />
+                            )}
                           </div>
 
                           {(c.currentRole || c.currentCompany) && (
@@ -1091,7 +1108,7 @@ export default function CandidatesPage() {
                               : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
                           )}
                         >
-                          {getCandidateInitials(c.name)}
+                          {c.isCandidateHidden ? "?" : getCandidateInitials(c.name)}
                         </div>
                         <div className="flex flex-col gap-0.5 min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
@@ -1102,7 +1119,14 @@ export default function CandidatesPage() {
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{c.email}</p>
+                          <p
+                            className={cn(
+                              "text-xs text-slate-500 dark:text-slate-400",
+                              !c.isCandidateHidden && "truncate"
+                            )}
+                          >
+                            {c.email}
+                          </p>
                           {(c.currentRole || mainApp?.mandate?.title || mainApp?.hiringPlan?.title) && (
                             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                               {c.currentRole

@@ -47,7 +47,7 @@ export class AiMatchingController {
       where: { id: mandateId },
       include: MANDATE_PUBLIC_EMPLOYER_INCLUDE,
     });
-    if (!mandate) {
+    if (!mandate || mandate.participationType === 'INVITE_ONLY') {
       throw new NotFoundException(`Job mandate ${mandateId} not found`);
     }
 
@@ -159,6 +159,7 @@ export class AiMatchingController {
     return this.aiMatchingService.preflightCheck(dto, {
       orgId: user.orgId,
       userType: user.userType,
+      auth0Sub: user.auth0Sub,
     });
   }
 

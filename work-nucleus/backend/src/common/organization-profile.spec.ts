@@ -222,4 +222,36 @@ describe('organization-profile employer resolution', () => {
     expect(JSON.stringify(row)).not.toContain('SMFG');
     expect(JSON.stringify(row)).not.toContain('Boolean string secret');
   });
+
+  it.each(['organization', 'clientCompany'])(
+    'shows only the industry of the %s behind a display name',
+    (source) => {
+      const employer = {
+        id: 'real-id',
+        name: 'Harbour Works',
+        industry: 'Software',
+        description: 'Harbour Works builds port software.',
+        website: 'https://harbourworks.example',
+        location: 'Pune',
+        companySize: '51-200 employees',
+      };
+      const role = { hideClientIdentity: false, [source]: employer };
+
+      expect(
+        resolvePublicEmployer({ ...role, displayCompanyName: 'A logistics software company' }),
+      ).toEqual({
+        id: '',
+        name: 'A logistics software company',
+        industry: 'Software',
+        description: null,
+        website: null,
+        location: null,
+        companySize: null,
+      });
+      // Repeating the real name is not an alias
+      expect(
+        resolvePublicEmployer({ ...role, displayCompanyName: ' harbour works ' }),
+      ).toMatchObject({ website: 'https://harbourworks.example', location: 'Pune' });
+    },
+  );
 });

@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CONSENTED_REFERRAL_WHERE } from '../../common/candidate-consent';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -36,7 +37,7 @@ import {
 } from './dto/candidate-portal.dto';
 import { FilterMandateDto } from '../mandates/dto/filter-mandate.dto';
 import { PaginatedResult } from '../mandates/mandates.service';
-import { calculateReferralReward } from '../rewards/rewards.service';
+import { calculateReferralReward, withAgreedReward } from '../rewards/rewards.service';
 import { Auth0JwtStrategy } from '../../auth/strategies/auth0-jwt.strategy';
 import {
   BGV_EMPLOYER_SELECT,
@@ -916,7 +917,8 @@ export class CandidatePortalService {
   /**
    * Retrieves candidate resume key after verifying that the caller is authorized to view it (P2-06).
    * - Candidate can view their own resume.
-   * - Company users can view resumes of candidates who applied or were referred to their company.
+   * - Company users can view resumes of candidates who applied to their company, or who accepted
+   *   a referral to it.
    * - Recruiters can view resumes of candidates they referred.
    */
   async getCandidateResumeKeyWithAuth(
@@ -945,6 +947,8 @@ export class CandidatePortalService {
               { candidateId, hiringPlan: { orgId: user.orgId } },
               { candidateId, mandate: { orgId: user.orgId } },
             ],
+            // An application made from a referral depends on that referral's consent, below
+            referralId: null,
           },
         });
         if (hasApplication) return { resumeKey: profile.resumeUrl, candidateName };
@@ -953,6 +957,7 @@ export class CandidatePortalService {
           where: {
             candidateProfileId: candidateId,
             mandate: { orgId: user.orgId },
+            AND: [CONSENTED_REFERRAL_WHERE],
           },
         });
         if (hasReferral) return { resumeKey: profile.resumeUrl, candidateName };
@@ -1109,6 +1114,9 @@ export class CandidatePortalService {
       await this.prisma.savedJob.delete({ where: { id: existing.id } });
       return { saved: false };
     }
+    if (mandate.participationType === 'INVITE_ONLY') {
+      throw new NotFoundException('Mandate not found.');
+    }
 
     await this.prisma.savedJob.create({
       data: { candidateProfileId: candidateId, mandateId },
@@ -1119,7 +1127,11 @@ export class CandidatePortalService {
   async getSavedJobs(candidateId: string) {
     const candidateIds = await this.consolidateCandidateProfiles(candidateId).catch(() => [candidateId]);
     const rows = await this.prisma.savedJob.findMany({
-      where: { candidateProfileId: { in: candidateIds } },
+      where: {
+        candidateProfileId: { in: candidateIds },
+        // Saved while it was open to everyone
+        mandate: { participationType: { not: 'INVITE_ONLY' } },
+      },
       orderBy: { savedAt: 'desc' },
       include: {
         mandate: {
@@ -1153,7 +1165,8 @@ export class CandidatePortalService {
       }),
     ]);
 
-    if (!mandate) throw new NotFoundException('Mandate not found.');
+    if (!mandate || mandate.participationType === 'INVITE_ONLY')
+      throw new NotFoundException('Mandate not found.');
     if (mandate.status !== 'ACTIVE')
       throw new BadRequestException(
         'This mandate is no longer accepting applications.',
@@ -1852,10 +1865,9 @@ export class CandidatePortalService {
     ];
 
     // If accepted and the mandate has a reward, upsert RewardTracking so re-accepted referrals never collide on referralId
-    if (accepted && consent.referral.mandate.referralRewardAmount) {
-      const calculatedReward = calculateReferralReward(
-        consent.referral.mandate,
-      );
+    const terms = withAgreedReward(consent.referral, consent.referral.mandate);
+    if (accepted && Number(terms.referralRewardAmount) > 0) {
+      const calculatedReward = calculateReferralReward(terms);
       const rewardDelegate: any = this.prisma.rewardTracking;
       const rewardData = {
         referralId: consent.referralId,
@@ -1863,7 +1875,7 @@ export class CandidatePortalService {
         orgId: consent.referral.mandate.orgId,
         recruiterId: consent.referral.recruiterId,
         rewardAmount: calculatedReward,
-        currency: consent.referral.mandate.currency,
+        currency: terms.currency,
         status: 'POTENTIAL',
       };
       if (typeof rewardDelegate?.upsert === 'function') {

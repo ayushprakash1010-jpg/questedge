@@ -81,7 +81,7 @@ describe('OffersPublicController', () => {
 
   it.each([
     ['viewed', () => controller.viewed('tok'), 'VIEWED'],
-    ['accept', () => controller.accept('tok', { signerName: 'Asha Rao' }), 'ACCEPTED'],
+    ['accept', () => controller.accept('tok', { signerName: 'Asha Rao', code: '123456' }), 'ACCEPTED'],
     ['decline', () => controller.decline('tok', { reason: 'OTHER' }), 'DECLINED'],
     ['negotiate', () => controller.negotiate('tok', { comment: 'Can we talk?' }), 'SENT'],
   ])('returns only the new status after "%s"', async (_action, act, status) => {

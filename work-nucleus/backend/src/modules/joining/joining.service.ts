@@ -10,12 +10,18 @@ import {
 import { JoiningStatus, OfferStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import {
+  CANDIDATE_CONTACT_SELECT,
+  candidateContactEmail,
+} from '../../common/candidate-email';
+import {
   joiningEmployerName,
   OFFER_EMPLOYER_SELECT,
   offerEmployerName,
 } from '../../common/employer-snapshot';
 import { MANDATE_PUBLIC_EMPLOYER_SELECT } from '../../common/organization-profile';
 import { PrismaService } from '../../prisma/prisma.service';
+import { maskEmail } from '../email/brevo-transport.util';
+import { EmailService } from '../email/email.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { CreateChecklistDto } from './dto/checklist.dto';
@@ -92,6 +98,7 @@ export class JoiningService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly queue: JobQueueService,
     @Optional() private readonly fileUpload?: FileUploadService,
+    @Optional() private readonly email?: EmailService,
   ) {}
 
   async onModuleInit() {
@@ -289,6 +296,51 @@ export class JoiningService implements OnModuleInit {
     });
   }
 
+  /**
+   * Emails the candidate their private onboarding link. Staff can't see the link itself: whoever
+   * has it can submit documents as the candidate.
+   */
+  async sendLink(orgId: string, joiningId: string) {
+    const j = await this.prisma.candidateJoining.findFirst({
+      where: { id: joiningId, offer: { orgId } },
+      select: {
+        candidateToken: true,
+        employerDisplayName: true,
+        offer: {
+          select: {
+            ...OFFER_EMPLOYER_SELECT,
+            application: {
+              select: {
+                ...CANDIDATE_CONTACT_SELECT,
+                mandate: { select: MANDATE_PUBLIC_EMPLOYER_SELECT },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!j) throw new NotFoundException('Joining record not found');
+    const email = candidateContactEmail(j.offer.application);
+    if (!email) {
+      throw new BadRequestException('This candidate has no email address we can send to');
+    }
+    const employer = joiningEmployerName(j);
+    const sent = await this.email
+      ?.sendNotificationEmail(
+        email,
+        `Your onboarding checklist for ${employer}`,
+        `Hi ${j.offer.application.candidate.name}, please upload your joining documents for ${employer} before your joining date. This link is private to you, so please do not forward it.`,
+        `/joining/${j.candidateToken}`,
+      )
+      .catch(() => false);
+    if (!sent) {
+      throw new ServiceUnavailableException(
+        "We couldn't email the onboarding link. Please try again in a few minutes.",
+      );
+    }
+    return { sentTo: maskEmail(email) };
+  }
+
   async setBuddyAndManager(
     orgId: string,
     joiningId: string,
@@ -422,7 +474,12 @@ export class JoiningService implements OnModuleInit {
     };
   }
 
-  async submitDocument(token: string, dto: SubmitDocumentDto) {
+  /** `from` is kept with the document as a record of where it was submitted from. */
+  async submitDocument(
+    token: string,
+    dto: SubmitDocumentDto,
+    from: { ipAddress?: string; userAgent?: string } = {},
+  ) {
     const j = await this.findRawByToken(token);
     const items = (j.checklist.items as any[]) ?? [];
     const item = items.find((i) => i.key === dto.itemKey);
@@ -451,6 +508,8 @@ export class JoiningService implements OnModuleInit {
       status: 'SUBMITTED',
       fileUrl: cleanFileUrl,
       submittedAt: new Date().toISOString(),
+      submittedIp: from.ipAddress,
+      submittedUserAgent: from.userAgent?.slice(0, 500),
       notes: dto.notes,
       reviewStatus: 'PENDING_REVIEW',
     };

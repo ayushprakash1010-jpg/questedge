@@ -1,12 +1,15 @@
 import { createHash } from 'crypto';
 import {
+  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { hasCandidateConsent } from '../../common/candidate-consent';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
@@ -337,6 +340,19 @@ export class AiMatchingService {
     return matches;
   }
 
+  /** Invite-only roles don't exist for a scout who hasn't joined them. */
+  private async assertScoutCanOpen(
+    mandate: { id: string; participationType: string },
+    scout: Prisma.RecruiterProfileWhereInput,
+  ) {
+    if (mandate.participationType !== 'INVITE_ONLY') return;
+    const joined = await this.prisma.mandateParticipation.findFirst({
+      where: { mandateId: mandate.id, status: 'ACTIVE', recruiter: scout },
+      select: { id: true },
+    });
+    if (!joined) throw new NotFoundException(`Job mandate ${mandate.id} not found`);
+  }
+
   // ── 4. Recruiter Talent Pool Matching ───────────────────────────
   async getTalentPoolMatchesForMandate(
     mandateId: string,
@@ -351,6 +367,7 @@ export class AiMatchingService {
     if (!mandate) {
       throw new NotFoundException(`Job mandate ${mandateId} not found`);
     }
+    await this.assertScoutCanOpen(mandate, { id: recruiterId });
 
     // Fetch candidate profiles associated with recruiter's referrals
     const recruiterReferrals = await this.prisma.referral.findMany({
@@ -416,7 +433,7 @@ export class AiMatchingService {
   // ── 5. Preflight Check (Ad-hoc form check) ───────────────────────
   async preflightCheck(
     dto: PreflightCheckDto,
-    actor?: { orgId?: string; userType?: string },
+    actor?: { orgId?: string; userType?: string; auth0Sub?: string },
   ): Promise<MatchEvaluationResult> {
     const mandate = await this.prisma.mandate.findUnique({
       where: { id: dto.mandateId },
@@ -428,6 +445,10 @@ export class AiMatchingService {
     }
     if (actor?.userType?.startsWith('COMPANY') && actor.orgId && mandate.orgId !== actor.orgId) {
       throw new NotFoundException(`Job mandate ${dto.mandateId} not found`);
+    }
+    if (actor?.userType === 'RECRUITER') {
+      // An empty sub must match nobody: Prisma ignores a filter that is undefined
+      await this.assertScoutCanOpen(mandate, { auth0Sub: actor.auth0Sub ?? '' });
     }
 
     let candidateData: any = null;
@@ -507,6 +528,7 @@ export class AiMatchingService {
         },
         recruiter: { select: { id: true, auth0Sub: true } },
         candidateProfile: true,
+        consent: { select: { status: true } },
       },
     });
 
@@ -518,6 +540,9 @@ export class AiMatchingService {
       const isRecruiter = actor.userType === 'RECRUITER';
       if (isCompany && referral.mandate?.orgId !== actor.orgId) {
         throw new NotFoundException(`Referral ${referralId} not found`);
+      }
+      if (isCompany && !hasCandidateConsent(referral)) {
+        throw new BadRequestException('The candidate has not accepted this referral yet.');
       }
       if (
         isRecruiter &&

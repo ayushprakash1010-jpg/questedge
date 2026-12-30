@@ -5,7 +5,15 @@
 type Row = Record<string, any>;
 
 /** JSON columns these tests use. Prisma returns them whole, like any other column. */
-const JSON_COLUMNS = ['approvalChain', 'negotiationLog', 'breakup', 'brandingJson', 'items', 'submissions'];
+const JSON_COLUMNS = [
+  'approvalChain',
+  'negotiationLog',
+  'breakup',
+  'brandingJson',
+  'items',
+  'submissions',
+  'signals',
+];
 
 const isRelation = (key: string, value: unknown) =>
   !JSON_COLUMNS.includes(key) &&
@@ -39,6 +47,11 @@ export function matchesWhere(row: any, where: Row = {}): boolean {
 
     const value = row?.[key] ?? null;
     if (condition === null || typeof condition !== 'object') return value === condition;
+    if ('is' in condition) {
+      return condition.is === null
+        ? value === null
+        : value !== null && matchesWhere(value, condition.is);
+    }
     if ('some' in condition || 'none' in condition) {
       const matches = [value ?? []]
         .flat()
@@ -56,8 +69,20 @@ export function matchesWhere(row: any, where: Row = {}): boolean {
     if ('not' in condition) return value !== condition.not;
     if ('gte' in condition) return value !== null && value >= condition.gte;
     if ('gt' in condition) return value !== null && value > condition.gt;
+    if ('lt' in condition) return value !== null && value < condition.lt;
     return value !== null && matchesWhere(value, condition);
   });
+}
+
+/** A client where every model not in `tables` exists and is empty. */
+export function prismaClient(tables: Record<string, any>): any {
+  const client: any = new Proxy(tables, {
+    get: (known, model: string) => (known[model] ??= prismaTable([])),
+  });
+  tables.$transaction ??= jest.fn((work: any) =>
+    typeof work === 'function' ? work(client) : Promise.all(work),
+  );
+  return client;
 }
 
 /** One model, backed by full rows. Writes return the new row but do not change `rows`. */
@@ -71,6 +96,7 @@ export function prismaTable(rows: Row[]) {
     findUnique: findOne,
     count: jest.fn(async (args?: Row) => find(args).length),
     groupBy: jest.fn(async () => []),
+    aggregate: jest.fn(async () => ({ _sum: {} })),
     create: jest.fn(async ({ data, select }: Row) => (select ? project(data, { select }) : data)),
     update: jest.fn(async ({ where, data, select, include }: Row) =>
       project(

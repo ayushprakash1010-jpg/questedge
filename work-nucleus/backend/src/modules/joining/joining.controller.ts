@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Optional,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -12,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { AuditService } from '../audit/audit.service';
 import { CreateChecklistDto } from './dto/checklist.dto';
 import {
   AssignJoiningDetailsDto,
@@ -24,7 +26,10 @@ import { JoiningService } from './joining.service';
 @Controller('api/v2/joining')
 @Roles(Role.ADMIN, Role.HR, Role.HIRING_MANAGER)
 export class JoiningController {
-  constructor(private readonly service: JoiningService) {}
+  constructor(
+    private readonly service: JoiningService,
+    @Optional() private readonly audit?: AuditService,
+  ) {}
 
   @Post('checklists')
   @ApiOperation({ summary: 'Create a joining checklist' })
@@ -73,6 +78,24 @@ export class JoiningController {
       reportingMgrId: body.reportingMgrId,
       joinDate: body.joinDate ? new Date(body.joinDate) : undefined,
     });
+  }
+
+  @Post(':id/send-link')
+  @ApiOperation({ summary: 'Email the candidate their private onboarding link' })
+  async sendLink(
+    @CurrentUser('orgId') orgId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const result = await this.service.sendLink(orgId, id);
+    await this.audit?.logSafe({
+      orgId,
+      userId,
+      action: 'JOINING_LINK_SENT',
+      entityType: 'JOINING',
+      entityId: id,
+    });
+    return result;
   }
 
   @Post(':id/review')

@@ -230,6 +230,77 @@ describe('HireDetectionService', () => {
     });
   });
 
+  describe('confirmReferralStatus before the hire', () => {
+    let referral: any;
+    let flags: any[];
+
+    beforeEach(() => {
+      flags = [];
+      referral = {
+        id: 'ref-1',
+        mandateId: 'mandate-1',
+        status: 'ACTIVATED',
+        consent: { status: 'ACCEPTED' },
+        inProcessReplies: null, // rows from before the column existed
+        statusCheckCount: 2,
+        lastCheckedAt: null,
+        candidateProfile: { name: 'Alice' },
+        recruiter: { name: 'Rec' },
+        mandate: { id: 'mandate-1', orgId: 'org-1', title: 'Senior Engineer' },
+      };
+      prisma.referral.findFirst.mockImplementation(async () => ({ ...referral }));
+      prisma.referral.update.mockImplementation(async ({ data }: any) => {
+        for (const [key, value] of Object.entries<any>(data)) {
+          referral[key] = value?.increment ? (referral[key] ?? 0) + value.increment : value;
+        }
+        return { ...referral };
+      });
+      prisma.hireBypassFlag.findFirst.mockImplementation(async () => flags[0] ?? null);
+      prisma.hireBypassFlag.create.mockImplementation(async ({ data }: any) => {
+        flags.push({ id: 'flag-1', ...data });
+        return flags[0];
+      });
+    });
+    const answer = (status: string) =>
+      service.confirmReferralStatus('org-1', 'mandate-1', 'ref-1', status);
+
+    it.each([
+      ['PENDING_CONSENT', 'PENDING'],
+      ['CANDIDATE_DECLINED', 'DECLINED'],
+      ['REJECTED', 'PENDING'],
+    ])('refuses a hire or progress on a %s referral with consent %s', async (status, consent) => {
+      Object.assign(referral, { status, consent: { status: consent } });
+      await expect(answer('HIRED')).rejects.toThrow('has not accepted');
+      await expect(answer('IN_PROCESS')).rejects.toThrow('has not accepted');
+      expect(prisma.referral.update).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(flags).toEqual([]);
+    });
+
+    it('restarts the reminder clock for three "in process" answers, then asks support to look', async () => {
+      for (let reply = 1; reply <= 3; reply++) {
+        Object.assign(referral, { lastCheckedAt: null, statusCheckCount: 2 });
+        await answer('IN_PROCESS');
+        expect(referral).toMatchObject({
+          lastCheckedAt: expect.any(Date),
+          statusCheckCount: 0,
+          inProcessReplies: reply,
+        });
+      }
+      expect(flags).toEqual([]);
+
+      for (let reply = 4; reply <= 6; reply++) {
+        Object.assign(referral, { lastCheckedAt: null, statusCheckCount: 2 });
+        const { message } = await answer('IN_PROCESS');
+        expect(message).toContain('support');
+        expect(referral).toMatchObject({ lastCheckedAt: null, statusCheckCount: 2 });
+      }
+      // One case, however often they repeat it
+      expect(flags).toHaveLength(1);
+      expect(flags[0]).toMatchObject({ orgId: 'org-1', referralId: 'ref-1', riskLevel: 'HIGH' });
+    });
+  });
+
   describe('getBypassFlags & getBypassStats', () => {
     it('passes isResolved undefined when omitted so both resolved and unresolved flags load', async () => {
       await service.getBypassFlags({});

@@ -1189,6 +1189,12 @@ model Offer {
   negotiationLog  Json        @default("[]") @map("negotiation_log")
   candidateToken  String?     @unique @map("candidate_token")
   employerDisplayName String? @map("employer_display_name") // Public name saved at creation; null on older rows
+  acceptCodeHash      String?   @map("accept_code_hash") // One-time code emailed to the candidate before accepting
+  acceptCodeSentAt    DateTime? @map("accept_code_sent_at")
+  acceptCodeExpiresAt DateTime? @map("accept_code_expires_at")
+  acceptCodeAttempts  Int?      @default(0) @map("accept_code_attempts")
+  acceptedIp          String?   @map("accepted_ip")
+  acceptedUserAgent   String?   @map("accepted_user_agent")
   createdById     String      @map("created_by_id") @db.Uuid
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
@@ -1982,6 +1988,14 @@ model Referral {
   statusCheckCount      Int       @default(0) @map("status_check_count")
   candidateReportedHire Boolean   @default(false) @map("candidate_reported_hire")
   bypassRiskScore       Int       @default(0) @map("bypass_risk_score")
+  inProcessReplies      Int?      @default(0) @map("in_process_replies") // Times the company answered "still in process"
+
+  // ── Bounty terms agreed when the referral was made ──
+  // Payouts use these, so editing the role later can't change them. A null amount marks an older
+  // referral, which uses the role's current terms (see referralRewardTerms).
+  agreedRewardAmount Decimal? @map("agreed_reward_amount") @db.Decimal(12, 2)
+  agreedRewardType   String?  @map("agreed_reward_type")
+  agreedCurrency     String?  @map("agreed_currency")
 
   mandate          Mandate               @relation(fields: [mandateId], references: [id])
   recruiter        RecruiterProfile      @relation(fields: [recruiterId], references: [id])
@@ -2055,6 +2069,7 @@ model RewardTracking {
   joinedAt     DateTime?    @map("joined_at")
   eligibleAt   DateTime?    @map("eligible_at")
   approvedAt   DateTime?    @map("approved_at")
+  approvedById String?      @map("approved_by_id") @db.Uuid // Company user or support admin; null on older rows
   paidAt       DateTime?    @map("paid_at")
   paymentRef   String?      @map("payment_ref")
   notes        String?

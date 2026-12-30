@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { ArrowLeft, CheckCircle2, Copy, Eye, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Send, XCircle } from "lucide-react";
 
 interface ChecklistItem {
   key: string;
@@ -22,7 +22,6 @@ interface Joining {
   id: string;
   status: string;
   joinDate: string;
-  candidateToken?: string;
   submissions: Record<string, { status?: string; fileUrl?: string; reviewStatus?: string; reviewerNotes?: string }>;
   checklist: { id: string; name: string; items: ChecklistItem[] };
   offer: {
@@ -66,6 +65,21 @@ export default function HRCandidateJoiningPage() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function emailLink() {
+    if (!data) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/v2/joining/${data.id}/send-link`, { method: "POST" });
+      if (!res.ok) throw new Error(await readResponseError(res, "Couldn't email the link"));
+      const j = await res.json();
+      toast.success(`Onboarding link emailed to ${j.sentTo}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't email the link");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function review(itemKey: string, decision: "APPROVED" | "NEEDS_REVISION") {
     if (!data) return;
@@ -174,33 +188,10 @@ export default function HRCandidateJoiningPage() {
           </p>
           <Badge className="mt-2">{data.status}</Badge>
         </div>
-        {data.candidateToken && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const url = `${window.location.origin}/joining/${data.candidateToken}`;
-                navigator.clipboard.writeText(url);
-                toast.success("Candidate onboarding link copied");
-              }}
-            >
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
-              Copy Onboarding Link
-            </Button>
-            <Link
-              href={`/joining/${data.candidateToken}?preview=1`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button type="button" size="sm" variant="outline">
-                <Eye className="mr-1.5 h-3.5 w-3.5" />
-                Preview Onboarding Form
-              </Button>
-            </Link>
-          </div>
-        )}
+        <Button type="button" variant="outline" size="sm" onClick={emailLink} disabled={busy}>
+          <Send className="mr-1.5 h-3.5 w-3.5" />
+          Email onboarding link
+        </Button>
       </header>
 
       <Card>

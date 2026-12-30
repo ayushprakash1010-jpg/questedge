@@ -1,6 +1,10 @@
 import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  companyCandidateName,
+  CONSENTED_REFERRAL_WHERE,
+} from '../../common/candidate-consent';
 import { ApplicationStatus, HiringPlanStatus, Prisma } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
@@ -381,6 +385,7 @@ export class AnalyticsService {
       const reviewableReferrals: Prisma.ReferralWhereInput = {
         mandate: reviewableMandate,
         status: { in: ['CANDIDATE_ACCEPTED', 'ACTIVATED', 'UNDER_REVIEW'] },
+        AND: [CONSENTED_REFERRAL_WHERE],
       };
       const unreviewedApplicants: Prisma.CandidateApplicationWhereInput = {
         mandate: reviewableMandate,
@@ -441,6 +446,7 @@ export class AnalyticsService {
           take: 5,
           include: {
             candidateProfile: { select: { name: true } },
+            consent: { select: { status: true } },
             recruiter: { select: { name: true } },
             mandate: { select: { title: true } },
           },
@@ -518,7 +524,7 @@ export class AnalyticsService {
         recentActivity: recentActivityRaw.map((r) => ({
           id: `ref-${r.id}`,
           type: 'referral',
-          title: `${r.recruiter?.name || 'Someone'} referred ${r.candidateProfile?.name || 'a candidate'} for ${r.mandate?.title || 'a role'}`,
+          title: `${r.recruiter?.name || 'Someone'} referred ${companyCandidateName(r)} for ${r.mandate?.title || 'a role'}`,
           timestamp: r.createdAt.toISOString(),
         })),
       };

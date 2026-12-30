@@ -165,9 +165,14 @@ describe('AnalyticsService dashboard numbers', () => {
   const matches = (row: any, where: any): boolean =>
     Object.entries(where).every(([key, filter]: [string, any]) => {
       if (key === 'OR') return filter.some((one: any) => matches(row, one));
+      if (key === 'AND') return filter.every((one: any) => matches(row, one));
       const value = row[key] ?? null;
       if (filter === null || typeof filter !== 'object')
         return value === filter;
+      if ('is' in filter)
+        return filter.is === null || value === null
+          ? value === filter.is
+          : matches(value, filter.is);
       if ('in' in filter) return filter.in.includes(value);
       if ('notIn' in filter) return !filter.notIn.includes(value);
       if ('not' in filter) return !matches({ value }, { value: filter.not });
