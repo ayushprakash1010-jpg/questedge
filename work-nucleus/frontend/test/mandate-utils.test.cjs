@@ -6,13 +6,16 @@ const {
   appendInternalNotes,
   DEPARTMENT_OPTIONS,
   inferWorkModel,
+  isMandateCompanyHidden,
   isUnusuallyLowAnnualPay,
   joinDistinct,
   normalizeExperience,
+  resolveMandateDisplayCompany,
   stripInternalRecruiterSection,
   withoutImportedNotes,
 } = load("lib/mandate-utils.ts");
 const backend = load("../../backend/src/common/jd-fields.util.ts");
+const orgProfileBackend = load("../../backend/src/common/organization-profile.ts");
 
 const JD = [
   "Senior Sales Manager",
@@ -152,4 +155,93 @@ describe("stays in step with the backend", () => {
       assert.equal(backend.normalizeExperience(text), expected);
     });
   }
+});
+
+describe("resolveMandateDisplayCompany / isMandateCompanyHidden", () => {
+  const cases = [
+    [
+      "public client role shows client name, not agency org",
+      {
+        organization: { id: "org-1", name: "Northstar Staffing" },
+        clientCompany: { id: "cli-1", name: "Bluewave Bank" },
+        clientCompanyId: "cli-1",
+        hideClientIdentity: false,
+      },
+      false,
+      "Bluewave Bank",
+    ],
+    [
+      "hidden client role masks client and agency org",
+      {
+        organization: { id: "org-1", name: "Northstar Staffing" },
+        clientCompany: { id: "cli-1", name: "Bluewave Bank" },
+        clientCompanyId: "cli-1",
+        hideClientIdentity: true,
+      },
+      true,
+      "Confidential Client",
+    ],
+    [
+      "hidden org role without linked client masks org name",
+      {
+        organization: { id: "org-1", name: "Northstar Staffing" },
+        hideClientIdentity: true,
+      },
+      true,
+      "Confidential Client",
+    ],
+    [
+      "hidden role uses displayCompanyName override",
+      {
+        organization: { id: "org-1", name: "Northstar Staffing" },
+        hideClientIdentity: true,
+        displayCompanyName: "Leading NBFC",
+      },
+      true,
+      "Leading NBFC",
+    ],
+    [
+      "linked client without explicit hideClientIdentity=false fails closed",
+      {
+        organization: { id: "org-1", name: "Northstar Staffing" },
+        clientCompanyId: "cli-1",
+      },
+      true,
+      "Confidential Client",
+    ],
+    [
+      "own org role with hideClientIdentity=false shows org name",
+      {
+        organization: { id: "org-1", name: "Northstar Staffing" },
+        hideClientIdentity: false,
+      },
+      false,
+      "Northstar Staffing",
+    ],
+    [
+      "already-masked public payload keeps masked name",
+      {
+        organization: { id: "org-1", name: "Stealth Lender", isConfidential: true },
+      },
+      true,
+      "Stealth Lender",
+    ],
+  ];
+
+  for (const [label, input, expectedHidden, expectedName] of cases) {
+    test(label, () => {
+      assert.equal(isMandateCompanyHidden(input), expectedHidden);
+      assert.equal(resolveMandateDisplayCompany(input), expectedName);
+      if (!input.organization?.isConfidential) {
+        assert.equal(orgProfileBackend.isEmployerHidden(input), expectedHidden);
+        assert.equal(orgProfileBackend.resolvePublicEmployer(input)?.name, expectedName);
+      }
+    });
+  }
+
+  test("string organization and empty fallback", () => {
+    assert.equal(resolveMandateDisplayCompany({ organization: "Harbor Labs" }), "Harbor Labs");
+    assert.equal(resolveMandateDisplayCompany({}), "QuestEdge");
+    assert.equal(resolveMandateDisplayCompany({}, "Company"), "Company");
+  });
 });
