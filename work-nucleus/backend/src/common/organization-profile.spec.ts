@@ -141,6 +141,24 @@ describe('organization-profile employer resolution', () => {
     });
   });
 
+  it('omits agency Recruiting & Staffing industry on confidential mandates without a client record', () => {
+    const resolved = resolvePublicEmployer({
+      orgId: baseOrg.id,
+      organization: baseOrg,
+      hideClientIdentity: true,
+    });
+    expect(resolved).toEqual({
+      id: baseOrg.id,
+      name: 'Confidential Client',
+      industry: null,
+      description: null,
+      website: null,
+      location: null,
+      companySize: null,
+      isConfidential: true,
+    });
+  });
+
   it.each([undefined, null])(
     'masks a linked client when hideClientIdentity was not loaded (%s)',
     (hideClientIdentity) => {
