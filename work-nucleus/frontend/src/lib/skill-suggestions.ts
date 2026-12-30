@@ -5,7 +5,19 @@ export interface BasicSkillOption {
   industry?: string | null;
 }
 
-const AMBIGUOUS_CASE_SENSITIVE_SKILLS = new Set(["go", "r", "rust", "swift", "jest", "sales"]);
+const AMBIGUOUS_CASE_SENSITIVE_SKILLS = new Set([
+  "go",
+  "r",
+  "rust",
+  "swift",
+  "jest",
+  "sales",
+  "react",
+  "sem",
+]);
+
+// Set phrases that contain a skill's name without meaning it.
+const UNRELATED_PHRASES = /\bgo[-\s]to[-\s]market\b|\bgo[-\s]live\b/gi;
 
 // Catalog entries whose parenthesized part names a specific product rather than an acronym,
 // so generic mentions ("CRM", "ERP") must not suggest the vendor-specific skill.
@@ -21,6 +33,10 @@ const NAMED_PRODUCT_SCORE = 75;
 
 const ROLE_SKILL_HINTS: Array<{
   pattern: RegExp;
+  /**
+   * Stricter wording for the JD text, where everyday words like "HR", "mobile" or "sales team"
+   * say little about the role. Without it, `pattern` is used there too.
+   */
   descPattern?: RegExp;
   /**
    * For titles with this main function, the preset needs its keyword in the title itself. The
@@ -31,6 +47,7 @@ const ROLE_SKILL_HINTS: Array<{
 }> = [
   {
     pattern: /\b(hr|human\s+resources?|hrbp|people\s+ops|talent\s+acquisition|recruiter|recruiting|staffing|payroll)\b/i,
+    descPattern: /\b(hrbp|hr\s+(?:operations|generalist|business\s+partner)|(?:full[- ]cycle|end[- ]to[- ]end)\s+recruit(?:ing|ment)|payroll\s+(?:processing|administration|management)|employee\s+relations)\b/i,
     skills: [
       "Human Resources",
       "Talent Acquisition",
@@ -45,6 +62,7 @@ const ROLE_SKILL_HINTS: Array<{
   },
   {
     pattern: /\b(frontend|front[- ]end|react|next\.?js|angular|vue|ui\s+developer|web\s+developer)\b/i,
+    descPattern: /\b(front[- ]?end\s+(?:developer|engineer|development)|react\.?js|next\.?js|angular|vue\.?js|ui\s+developer|web\s+developer)\b/i,
     skills: [
       "React",
       "TypeScript",
@@ -56,7 +74,7 @@ const ROLE_SKILL_HINTS: Array<{
     ],
   },
   {
-    pattern: /\b(backend|back[- ]end|node\.?js|nestjs|express|api\s+engineer|server[- ]side)\b/i,
+    pattern: /\b(backend|back[- ]end|node\.?js|nestjs|express\.?js|api\s+engineer|server[- ]side)\b/i,
     skills: [
       "Node.js",
       "TypeScript",
@@ -90,7 +108,8 @@ const ROLE_SKILL_HINTS: Array<{
     skills: ["Python", "Django", "FastAPI", "PostgreSQL", "REST API Design", "Docker"],
   },
   {
-    pattern: /\b(\.net|dotnet|c#|asp\.net)\b/i,
+    // Not the end of a web address: "www.example.net".
+    pattern: /(?:^|[^\w.])(?:\.net|c#)(?!\w)|\b(?:dotnet|asp\.net)\b/i,
     skills: [".NET", "C#", "SQL", "REST API Design", "Azure", "Microservices Architecture"],
   },
   {
@@ -99,14 +118,17 @@ const ROLE_SKILL_HINTS: Array<{
   },
   {
     pattern: /\b(mobile|flutter|react\s+native|ios|android|kotlin|swift)\b/i,
+    descPattern: /\b((?:mobile|android|ios)\s+(?:app(?:lication)?s?\s+)?(?:develop(?:er|ment)|engineer(?:ing)?)|flutter|react\s+native|kotlin|swiftui)\b/i,
     skills: ["React Native", "Flutter", "TypeScript", "Swift", "Kotlin", "REST API Design"],
   },
   {
     pattern: /\b(devops|sre|site\s+reliability|cloud\s+engineer|platform\s+engineer|infrastructure)\b/i,
+    descPattern: /\b(devops|sre|site\s+reliability|cloud\s+engineer(?:ing)?|platform\s+engineer(?:ing)?|infrastructure\s+as\s+code)\b/i,
     skills: ["AWS", "Docker", "Kubernetes", "CI/CD", "Terraform", "Linux", "DevOps"],
   },
   {
     pattern: /\b(qa|quality\s+assurance|sdet|test\s+engineer|automation\s+test|selenium|playwright)\b/i,
+    descPattern: /\b(sdet|qa\s+(?:automation|engineer)|test\s+engineer|automation\s+test(?:ing)?|automated\s+test(?:s|ing)|selenium|playwright)\b/i,
     skills: ["Automation Testing / QA", "Playwright", "Selenium", "Jest", "CI/CD", "REST API Design"],
   },
   {
@@ -123,14 +145,17 @@ const ROLE_SKILL_HINTS: Array<{
   },
   {
     pattern: /\b(data\s+analyst|business\s+analyst|analytics|bi\s+developer|power\s+bi|tableau)\b/i,
+    descPattern: /\b(data\s+(?:analyst|analytics)|business\s+analyst|bi\s+developer|power\s+bi|tableau)\b/i,
     skills: ["SQL", "Data Analysis", "Power BI", "Tableau", "Advanced Excel", "Python", "Business Analysis"],
   },
   {
     pattern: /\b(data\s+engineer|etl|snowflake|spark|big\s+data)\b/i,
+    descPattern: /\b(data\s+engineer(?:ing)?|etl|snowflake|apache\s+spark|pyspark|big\s+data)\b/i,
     skills: ["Python", "SQL", "Data Engineering / ETL", "Apache Spark", "Snowflake", "AWS", "Apache Kafka"],
   },
   {
     pattern: /\b(product\s+manager|product\s+owner|apm|program\s+manager|project\s+manager|scrum\s+master)\b/i,
+    descPattern: /\bown(?:s|ing)?\s+the\s+product\s+(?:roadmap|backlog)\b/i,
     skills: [
       "Product Management",
       "Project Management",
@@ -141,11 +166,14 @@ const ROLE_SKILL_HINTS: Array<{
     ],
   },
   {
-    pattern: /\b(designer|ui\/ux|ux|ui|product\s+design|graphic\s+design)\b/i,
+    // Design in the Figma sense, not "Analog IC Designer", "Interior Designer" or "Product Design Engineer".
+    pattern: /\b(?:ui|ux|(?:product|graphic|visual|web|brand|creative|motion|interaction|communication)\s+design(?:er)?(?!\s+engineer\b))\b|^(?:(?:senior|sr\.?|junior|jr\.?|lead|principal|associate)\s+)*designer(?:\s+(?:design|marketing|product))?$/i,
+    descPattern: /\b(figma|(?:ui|ux)\s+design(?:er)?)\b/i,
     skills: ["Figma", "UX/UI Design", "Design Systems", "User Research", "Canva", "Cross-Functional Collaboration"],
   },
   {
     pattern: /\b(sales|business\s+development|bdm|bde|account\s+executive|account\s+manager|revenue|inside\s+sales)\b/i,
+    descPattern: /\b((?:b2b|field|inside|direct|channel|enterprise)\s+sales|sales\s+(?:targets?|quotas?|pipelines?)|cold\s+call(?:s|ing))\b/i,
     skills: [
       "B2B Sales",
       "Business Development",
@@ -158,7 +186,7 @@ const ROLE_SKILL_HINTS: Array<{
   },
   {
     pattern: /\b(marketing|seo|sem|growth\s+(?:hacker|hacking|marketing|marketer|manager|lead|head|strategy|experiments?)|content\s+creator|social\s+media|brand\s+(?:manager|marketing|strategy|identity|awareness|design|building)|performance\s+marketing|copywriter)\b/i,
-    descPattern: /\b(content\s+marketing|social\s+media(?:\s+marketing)?|seo|sem|google\s+ads|meta\s+ads|performance\s+marketing|copywrit(?:ing|er)|digital\s+marketing|email\s+marketing|paid\s+(?:ads|media|search))\b/i,
+    descPattern: /\b(content\s+marketing|social\s+media\s+(?:marketing|management|campaigns?|strategy|content)|seo|search\s+engine\s+marketing|google\s+ads|meta\s+ads|performance\s+marketing|copywrit(?:ing|er)|digital\s+marketing|email\s+marketing|paid\s+(?:ads|media|search))\b/i,
     skipWhenTitleMatches: /\b(sales|business\s+development|bdm|bde|account\s+(?:executive|manager)|inside\s+sales)\b/i,
     skills: [
       "Content Marketing",
@@ -188,7 +216,7 @@ const ROLE_SKILL_HINTS: Array<{
   },
   {
     pattern: /\b(finance|accountant|accounting|chartered\s+accountant|tax|audit|controller|cfo|financial\s+analyst)\b/i,
-    descPattern: /\b(financial\s+(?:accounting|modeling|analyst|reporting|planning)|accounting|bookkeeping|income\s+tax|gst|direct\s+tax|indirect\s+tax|corporate\s+tax|tax\s+(?:planning|advisory|filing|returns?|compliance|audit)|taxation|internal\s+audit|statutory\s+audit|audit\s+(?:&|and)\s+assurance|cfo|fp&a|tally|balance\s+sheet)\b/i,
+    descPattern: /\b(financial\s+(?:accounting|modeling|analyst|reporting|planning)|accounting|bookkeeping|income\s+tax|gst|direct\s+tax|indirect\s+tax|corporate\s+tax|tax\s+(?:planning|advisory|filing|returns?|compliance|audit)|taxation|internal\s+audit|statutory\s+audit|audit\s+(?:&|and)\s+assurance|fp&a|tally|balance\s+sheet)\b/i,
     skills: [
       "Financial Accounting",
       "Financial Modeling",
@@ -201,7 +229,7 @@ const ROLE_SKILL_HINTS: Array<{
   },
   {
     pattern: /\b(operations|supply\s+chain|logistics|procurement|inventory|warehouse|manufacturing|plant)\b/i,
-    descPattern: /\b(supply\s+chain|logistics|procurement|inventory|warehouse|manufacturing|production\s+planning)\b/i,
+    descPattern: /\b(supply\s+chain|logistics|procurement|inventory|warehouse|lean\s+manufacturing|production\s+planning)\b/i,
     skipWhenTitleMatches: /\b(sales|business\s+development|bdm|bde|account\s+(?:executive|manager)|inside\s+sales)\b/i,
     skills: [
       "Operations Management",
@@ -214,6 +242,7 @@ const ROLE_SKILL_HINTS: Array<{
   },
   {
     pattern: /\b(customer\s+success|customer\s+support|client\s+success|client\s+relations)\b/i,
+    descPattern: /\bcustomer\s+success\s+manag(?:er|ement)\b/i,
     skills: ["Customer Success", "Verbal Communication", "Written Communication", "Conflict Resolution", "CRM"],
   },
   {
@@ -229,6 +258,17 @@ function normalizeDedupKey(raw: string): string {
     .toLowerCase()
     .replace(/[,;]+/g, " ")
     .replace(/\s+/g, " ");
+}
+
+/** Drops preferred skills that are already mandatory, so no skill sits in both lists. */
+export function withoutSkillOverlap<
+  T extends { mandatorySkills: string[]; preferredSkills: string[] },
+>(form: T): T {
+  const mandatory = new Set(form.mandatorySkills.map(normalizeDedupKey));
+  return {
+    ...form,
+    preferredSkills: form.preferredSkills.filter((s) => !mandatory.has(normalizeDedupKey(s))),
+  };
 }
 
 function escapeRegex(str: string): string {
@@ -295,9 +335,9 @@ export function getContextualSkillSuggestions({
   aiSuggested?: string[];
   limit?: number;
 }): string[] {
-  const cleanTitle = title.trim();
+  const cleanTitle = title.replace(UNRELATED_PHRASES, " ").trim();
   const cleanDept = department.trim();
-  const cleanDesc = description.trim();
+  const cleanDesc = description.replace(UNRELATED_PHRASES, " ").trim();
   if (!cleanTitle && !cleanDept && !cleanDesc && aiSuggested.length === 0) {
     return [];
   }

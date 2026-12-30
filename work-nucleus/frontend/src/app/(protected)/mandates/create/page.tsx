@@ -48,6 +48,7 @@ import {
   stripInternalRecruiterSection,
   withoutImportedNotes,
 } from "@/lib/mandate-utils";
+import { withoutSkillOverlap } from "@/lib/skill-suggestions";
 import { cn } from "@/lib/utils";
 import {
   ChevronRight,
@@ -237,7 +238,7 @@ function mapMandateToForm(
 
   return {
     expiredDeadlineCleared: clearDeadline,
-    form: {
+    form: withoutSkillOverlap({
       title: mandate.title || "",
       department: mandate.department || "",
       description: mandate.description || "",
@@ -274,7 +275,7 @@ function mapMandateToForm(
       showPostedVia: Boolean(mandate.showPostedVia),
       internalRefCode: mandate.internalRefCode || "",
       internalNotes: mandate.internalNotes || "",
-    },
+    }),
   };
 }
 
@@ -364,12 +365,16 @@ function AccordionSection({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 overflow-hidden">
+    // No overflow-hidden: dropdowns inside must be able to extend past the section.
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800 transition-colors"
+        className={cn(
+          "w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800 transition-colors",
+          open ? "rounded-t-xl" : "rounded-xl",
+        )}
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -392,7 +397,7 @@ function AccordionSection({
         )}
       </button>
       {open && (
-        <div className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-5 space-y-5">{children}</div>
+        <div className="rounded-b-xl border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-5 space-y-5">{children}</div>
       )}
     </div>
   );
@@ -405,6 +410,7 @@ function SkillTagInput({
   required,
   skills,
   onChange,
+  otherList,
   hint,
   placeholder = "Search or type a skill and press Enter",
   contextTitle,
@@ -421,6 +427,7 @@ function SkillTagInput({
   required?: boolean;
   skills: string[];
   onChange: (s: string[]) => void;
+  otherList?: { label: string; skills: string[] };
   hint?: string;
   placeholder?: string;
   contextTitle?: string;
@@ -438,6 +445,7 @@ function SkillTagInput({
       <SkillComboboxInput
         values={skills}
         onChange={onChange}
+        otherList={otherList}
         accent="emerald"
         hasWarningBorder={Boolean(required && skills.length === 0)}
         placeholder={placeholder}
@@ -784,7 +792,7 @@ function CreateMandateContent() {
               resumes: parsed.resumes || [],
             });
           }
-          setForm((prev) => ({
+          setForm((prev) => withoutSkillOverlap({
             ...prev,
             title: parsed.title || prev.title,
             department: parsed.department || prev.department,
@@ -964,7 +972,8 @@ function CreateMandateContent() {
   const handleRestoreSavedDraft = () => {
     if (!pendingSavedDraft) return;
     clearJdEmployer();
-    setForm(pendingSavedDraft.form);
+    clearAiSuggestions();
+    setForm(withoutSkillOverlap(pendingSavedDraft.form));
     setShowEmployerSection(hasEmployerDetails(pendingSavedDraft.form));
     setStep(pendingSavedDraft.step);
     if (pendingSavedDraft.savedId) {
@@ -990,7 +999,7 @@ function CreateMandateContent() {
     setJobDescriptionFileName("");
     setHasGeneratedOnce(false);
     setPreviousDescription(null);
-    setAiSuggestedSkills([]);
+    clearAiSuggestions();
     setStatedPay("");
     importedNotesRef.current = "";
     clearJdEmployer();
@@ -1003,6 +1012,12 @@ function CreateMandateContent() {
   const [isDraftingJd, setIsDraftingJd] = useState(false);
   const [isSuggestingSkills, setIsSuggestingSkills] = useState(false);
   const [aiSuggestedSkills, setAiSuggestedSkills] = useState<string[]>([]);
+  // Goes up when the job they were for changes, so an answer still on its way is dropped too.
+  const aiSuggestionsVersionRef = useRef(0);
+  const clearAiSuggestions = () => {
+    aiSuggestionsVersionRef.current += 1;
+    setAiSuggestedSkills([]);
+  };
   const [previousDescription, setPreviousDescription] = useState<string | null>(null);
   // Pay as the JD words it, shown beside the converted annual amounts.
   const [statedPay, setStatedPay] = useState("");
@@ -1065,10 +1080,10 @@ function CreateMandateContent() {
     const isConfidentialJd = Boolean(upload) && employerHints.isConfidential;
 
     if (getText(data?.location, 200) || upload?.replacesJob) autoFilledLocationRef.current = null;
+    clearAiSuggestions();
     if (upload) {
       importedNotesRef.current = upload.internalText;
       setPreviousDescription(null);
-      setAiSuggestedSkills([]);
       if (upload.internalText || isConfidentialJd) setShowEmployerSection(true);
       setJdEmployer({ hints: employerHints, decision: "pending" });
       setHiddenByJd(isConfidentialJd && (hiddenByJd || !form.hideClientIdentity));
@@ -1082,7 +1097,7 @@ function CreateMandateContent() {
       const ownNotes = upload?.replacesJob
         ? withoutImportedNotes(current.internalNotes, lastImportedNotes)
         : current.internalNotes;
-      return {
+      return withoutSkillOverlap({
         ...current,
         title: getText(data?.title, 200) || current.title,
         department: getText(data?.department, 100) || current.department,
@@ -1112,7 +1127,7 @@ function CreateMandateContent() {
         internalNotes: appendInternalNotes(ownNotes, upload?.internalText || "").notes,
         // A JD can turn this on, never off.
         hideClientIdentity: current.hideClientIdentity || isConfidentialJd,
-      };
+      });
     });
   };
 
@@ -1199,6 +1214,7 @@ function CreateMandateContent() {
     }
 
     setIsDraftingJd(true);
+    const suggestionsVersion = aiSuggestionsVersionRef.current;
     const snapshot = form.description;
     try {
       const aiCompanyName = form.hideClientIdentity
@@ -1266,7 +1282,7 @@ function CreateMandateContent() {
           .filter((s: unknown): s is string => typeof s === "string")
           .map((s: string) => s.trim())
           .filter(Boolean);
-        if (cleanSuggested.length > 0) {
+        if (cleanSuggested.length > 0 && suggestionsVersion === aiSuggestionsVersionRef.current) {
           setAiSuggestedSkills(cleanSuggested);
         }
       }
@@ -1300,6 +1316,7 @@ function CreateMandateContent() {
     }
 
     setIsSuggestingSkills(true);
+    const suggestionsVersion = aiSuggestionsVersionRef.current;
     try {
       const prompt = [
         "[QUESTEDGE_SKILL_SUGGESTIONS_REQUEST]",
@@ -1327,6 +1344,10 @@ function CreateMandateContent() {
             .map((s: string) => s.trim())
             .filter(Boolean)
         : [];
+      if (suggestionsVersion !== aiSuggestionsVersionRef.current) {
+        toast.info("The job changed while AI was working, so its skills were skipped. Try again.");
+        return;
+      }
       if (cleanSuggested.length === 0) {
         toast.info("No extra AI skills found beyond catalog matches.");
         return;
@@ -2191,7 +2212,10 @@ function CreateMandateContent() {
                 <FormField label="Job Title" required>
                   <Input
                     value={form.title}
-                    onChange={(e) => update("title", e.target.value)}
+                    onChange={(e) => {
+                      update("title", e.target.value);
+                      clearAiSuggestions();
+                    }}
                     placeholder="e.g. Senior Backend Engineer"
                     className="bg-slate-50/70 dark:bg-slate-800/50 text-base font-medium"
                   />
@@ -2306,6 +2330,7 @@ function CreateMandateContent() {
                   required
                   skills={form.mandatorySkills}
                   onChange={(s) => update("mandatorySkills", s)}
+                  otherList={{ label: "Preferred Skills", skills: form.preferredSkills }}
                   contextTitle={form.title}
                   contextDepartment={form.department}
                   contextDescription={form.description}
@@ -2407,6 +2432,7 @@ function CreateMandateContent() {
                     label="Preferred Skills"
                     skills={form.preferredSkills}
                     onChange={(s) => update("preferredSkills", s)}
+                    otherList={{ label: "Mandatory Skills", skills: form.mandatorySkills }}
                     contextTitle={form.title}
                     contextDepartment={form.department}
                     contextDescription={form.description}

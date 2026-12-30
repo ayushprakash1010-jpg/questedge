@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, Loader2, Plus, Search, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getContextualSkillSuggestions } from "@/lib/skill-suggestions";
+import { useMenuPlacement } from "@/hooks/use-menu-placement";
 
 export interface SkillOption {
   id: string;
@@ -156,6 +157,9 @@ async function fetchStarterCatalog(): Promise<SkillOption[]> {
   return starterInFlight;
 }
 
+// The menu at its tallest, with the category row wrapped on a phone.
+const MENU_HEIGHT_PX = 380;
+
 interface RankedSkillOption extends SkillOption {
   isRecommended?: boolean;
 }
@@ -223,6 +227,8 @@ function rankSkills(
 export interface SkillComboboxInputProps {
   values: string[];
   onChange: (skills: string[]) => void;
+  /** Skills chosen in another list. They aren't offered here and can't be added. */
+  otherList?: { label: string; skills: string[] };
   placeholder?: string;
   accent?: AccentTheme;
   hasWarningBorder?: boolean;
@@ -241,7 +247,6 @@ export interface SkillComboboxInputProps {
   onRequestAiSuggestions?: () => void;
   aiSuggestLoading?: boolean;
   aiSuggestDisabled?: boolean;
-  dropdownPlacement?: "auto" | "top" | "bottom";
 }
 
 /**
@@ -251,6 +256,7 @@ export interface SkillComboboxInputProps {
 export function SkillComboboxInput({
   values,
   onChange,
+  otherList,
   placeholder = "Search or type a skill and press Enter",
   accent = "indigo",
   hasWarningBorder = false,
@@ -269,11 +275,9 @@ export function SkillComboboxInput({
   onRequestAiSuggestions,
   aiSuggestLoading = false,
   aiSuggestDisabled = false,
-  dropdownPlacement = "auto",
 }: SkillComboboxInputProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [openUpward, setOpenUpward] = useState(dropdownPlacement === "top");
   const [catalog, setCatalog] = useState<SkillOption[]>(cachedStarterCatalog || FALLBACK_SKILLS);
   const [remoteMatches, setRemoteMatches] = useState<SkillOption[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -281,6 +285,11 @@ export function SkillComboboxInput({
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const containerRef = useRef<HTMLDivElement>(null);
   const inputBarRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Whether the highlight came from the arrow keys. Hovering must not make Space pick an option.
+  const usedArrowKeysRef = useRef(false);
+  const listboxId = `${useId()}-listbox`;
+  const { openUpward, updatePlacement } = useMenuPlacement(inputBarRef, open, MENU_HEIGHT_PX);
 
   const theme = ACCENT_STYLES[accent];
   const hasContextInputs = Boolean(
@@ -298,31 +307,17 @@ export function SkillComboboxInput({
     });
   };
 
-  const updateDropdownPlacement = () => {
-    if (dropdownPlacement === "top") {
-      setOpenUpward(true);
-      return;
-    }
-    if (dropdownPlacement === "bottom") {
-      setOpenUpward(false);
-      return;
-    }
-    const el = inputBarRef.current;
-    if (!el || typeof window === "undefined") {
-      setOpenUpward(false);
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    setOpenUpward(spaceBelow < 280 && spaceAbove > spaceBelow);
-  };
-
   const openMenu = () => {
     ensureCatalogLoaded();
-    updateDropdownPlacement();
+    updatePlacement();
     setOpen(true);
   };
+
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+    setHighlightIndex(-1);
+    setCategoryFilter("ALL");
+  }, []);
 
   useEffect(() => {
     if (hasContextInputs) {
@@ -331,39 +326,22 @@ export function SkillComboboxInput({
   }, [hasContextInputs]);
 
   useEffect(() => {
-    if (!open) return;
-    updateDropdownPlacement();
-    const handleViewportChange = (event?: Event) => {
-      const target = event?.target;
-      if (
-        event?.type === "scroll" &&
-        target instanceof Node &&
-        target !== document &&
-        inputBarRef.current &&
-        !target.contains(inputBarRef.current)
-      ) {
-        return;
-      }
-      updateDropdownPlacement();
-    };
-    window.addEventListener("resize", handleViewportChange);
-    window.addEventListener("scroll", handleViewportChange, true);
-    return () => {
-      window.removeEventListener("resize", handleViewportChange);
-      window.removeEventListener("scroll", handleViewportChange, true);
-    };
-  }, [open, dropdownPlacement]);
-
-  useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false);
-        setHighlightIndex(-1);
+        closeMenu();
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [closeMenu]);
+
+  useEffect(() => {
+    if (highlightIndex >= 0 && usedArrowKeysRef.current) {
+      document
+        .getElementById(`${listboxId}-opt-${highlightIndex}`)
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  }, [highlightIndex, listboxId]);
 
   // Query backend search when catalog reaches the 250-item limit and user searches
   useEffect(() => {
@@ -409,6 +387,12 @@ export function SkillComboboxInput({
     return combined;
   }, [catalog, remoteMatches]);
 
+  const otherSkills = otherList?.skills;
+  const unavailable = useMemo(
+    () => (otherSkills ? [...values, ...otherSkills] : values),
+    [values, otherSkills]
+  );
+
   const contextualSuggestions = useMemo(() => {
     if (!hasContextInputs) return [];
     return getContextualSkillSuggestions({
@@ -416,7 +400,7 @@ export function SkillComboboxInput({
       department: contextDepartment,
       description: contextDescription,
       catalog: mergedOptions,
-      selected: values,
+      selected: unavailable,
       aiSuggested: aiSuggestedSkills,
       limit: 8,
     });
@@ -426,28 +410,42 @@ export function SkillComboboxInput({
     contextDepartment,
     contextDescription,
     mergedOptions,
-    values,
+    unavailable,
     aiSuggestedSkills,
   ]);
 
   const suggestions = useMemo(
-    () => rankSkills(mergedOptions, query, values, categoryFilter, contextualSuggestions),
-    [mergedOptions, query, values, categoryFilter, contextualSuggestions]
+    () => rankSkills(mergedOptions, query, unavailable, categoryFilter, contextualSuggestions),
+    [mergedOptions, query, unavailable, categoryFilter, contextualSuggestions]
   );
 
   const trimmedQuery = query.trim();
   const alreadySelectedExact = values.some(
     (s) => s.trim().toLowerCase() === trimmedQuery.toLowerCase()
   );
+  const isInOtherList = (name: string) =>
+    Boolean(otherSkills?.some((s) => s.trim().toLowerCase() === name.trim().toLowerCase()));
+  const queryIsInOtherList = isInOtherList(trimmedQuery);
+  const otherListMatches =
+    (trimmedQuery &&
+      otherSkills?.filter((s) => s.toLowerCase().includes(trimmedQuery.toLowerCase()))) ||
+    [];
   const matchesSuggestionExact = suggestions.some(
     (s) => s.name.trim().toLowerCase() === trimmedQuery.toLowerCase()
   );
   const canAddCustom =
-    trimmedQuery.length > 0 && !alreadySelectedExact && !matchesSuggestionExact;
+    trimmedQuery.length > 0 &&
+    !alreadySelectedExact &&
+    !queryIsInOtherList &&
+    !matchesSuggestionExact;
 
   const addSkillName = (rawName: string) => {
     const trimmed = rawName.trim();
     if (!trimmed) return;
+    if (isInOtherList(trimmed)) {
+      openMenu(); // which says where the skill already is
+      return;
+    }
     if (!values.some((existing) => existing.trim().toLowerCase() === trimmed.toLowerCase())) {
       onChange([...values, trimmed]);
     }
@@ -460,40 +458,46 @@ export function SkillComboboxInput({
   };
 
   const totalItems = suggestions.length + (canAddCustom ? 1 : 0);
+  const showMenu =
+    open && (totalItems > 0 || categoryFilter !== "ALL" || otherListMatches.length > 0);
+  const hasHighlight = showMenu && highlightIndex >= 0 && highlightIndex < totalItems;
+
+  const highlightOnHover = (idx: number) => {
+    if (idx === highlightIndex) return;
+    usedArrowKeysRef.current = false;
+    setHighlightIndex(idx);
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
-      setOpen(false);
-      setHighlightIndex(-1);
+      closeMenu();
       return;
     }
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      if (!open) {
-        openMenu();
-      }
+      if (!open) openMenu();
       if (totalItems > 0) {
-        setHighlightIndex((prev) => (prev + 1) % totalItems);
+        usedArrowKeysRef.current = true;
+        setHighlightIndex((prev) =>
+          e.key === "ArrowDown"
+            ? (prev + 1) % totalItems
+            : prev <= 0
+              ? totalItems - 1
+              : prev - 1
+        );
       }
       return;
     }
-    if (e.key === "ArrowUp") {
+    // Space still types a space, unless the arrow keys were used to choose an option.
+    if (hasHighlight && (e.key === "Enter" || (e.key === " " && usedArrowKeysRef.current))) {
       e.preventDefault();
-      if (totalItems > 0) {
-        setHighlightIndex((prev) => (prev <= 0 ? totalItems - 1 : prev - 1));
-      }
+      addSkillName(
+        highlightIndex < suggestions.length ? suggestions[highlightIndex].name : trimmedQuery
+      );
       return;
     }
     if (e.key === "Enter") {
       e.preventDefault();
-      if (open && highlightIndex >= 0 && highlightIndex < suggestions.length) {
-        addSkillName(suggestions[highlightIndex].name);
-        return;
-      }
-      if (open && highlightIndex === suggestions.length && canAddCustom) {
-        addSkillName(trimmedQuery);
-        return;
-      }
       if (trimmedQuery) {
         const exactSuggestion = suggestions.find(
           (s) => s.name.toLowerCase() === trimmedQuery.toLowerCase()
@@ -505,7 +509,13 @@ export function SkillComboboxInput({
 
   return (
     <div ref={containerRef} className={cn(className)}>
-      <div ref={inputBarRef} className="relative">
+      <div
+        ref={inputBarRef}
+        className="relative"
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) closeMenu();
+        }}
+      >
         <div className="flex gap-2">
           <div
             className={cn(
@@ -525,16 +535,24 @@ export function SkillComboboxInput({
               )}
             />
             <input
+              ref={inputRef}
               type="text"
               value={query}
               disabled={disabled}
               aria-label={ariaLabel}
-              aria-expanded={open}
+              aria-expanded={showMenu}
               role="combobox"
               aria-autocomplete="list"
+              aria-controls={showMenu ? listboxId : undefined}
+              aria-activedescendant={
+                hasHighlight ? `${listboxId}-opt-${highlightIndex}` : undefined
+              }
               placeholder={placeholder}
               onFocus={() => {
                 openMenu();
+              }}
+              onClick={() => {
+                if (!open) openMenu();
               }}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -554,11 +572,12 @@ export function SkillComboboxInput({
                 type="button"
                 tabIndex={-1}
                 aria-label="Toggle skills dropdown"
-                onMouseDown={(e) => {
-                  e.preventDefault();
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
                   if (open) {
-                    setOpen(false);
+                    closeMenu();
                   } else {
+                    inputRef.current?.focus();
                     openMenu();
                   }
                 }}
@@ -579,7 +598,7 @@ export function SkillComboboxInput({
             <button
               type="button"
               aria-label="Add skill"
-              disabled={disabled || !trimmedQuery}
+              disabled={disabled || !trimmedQuery || queryIsInOtherList}
               onClick={() => addSkillName(trimmedQuery)}
               className={cn(
                 "inline-flex items-center justify-center rounded-lg border font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0",
@@ -594,9 +613,9 @@ export function SkillComboboxInput({
         </div>
 
         {/* Searchable dropdown menu */}
-        {open && (suggestions.length > 0 || canAddCustom || categoryFilter !== "ALL") && (
+        {showMenu && (
           <div
-            role="listbox"
+            onMouseDown={(e) => e.preventDefault()} // keeps focus, and so the menu, in the field
             className={cn(
               "absolute left-0 right-0 z-50 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900",
               openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
@@ -618,8 +637,9 @@ export function SkillComboboxInput({
                 <button
                   key={tab.key}
                   type="button"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
+                  tabIndex={-1}
+                  aria-pressed={categoryFilter === tab.key}
+                  onClick={() => {
                     setCategoryFilter(tab.key);
                     setHighlightIndex(-1);
                   }}
@@ -636,12 +656,27 @@ export function SkillComboboxInput({
             </div>
           </div>
 
-          <div className="max-h-60 overflow-y-auto py-1">
-          {suggestions.length === 0 && !canAddCustom && (
+          {otherListMatches.length > 0 && (
+            <p
+              role="status"
+              className="border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400"
+            >
+              Already in {otherList?.label}: {otherListMatches.join(", ")}
+            </p>
+          )}
+          {totalItems === 0 && otherListMatches.length === 0 && (
             <p className="px-3 py-3 text-xs text-slate-400 text-center">
               No matching skills in this category. Try &ldquo;All&rdquo; or type to add a custom skill.
             </p>
           )}
+
+          <div
+            id={listboxId}
+            role="listbox"
+            aria-label={`${ariaLabel} options`}
+            tabIndex={-1}
+            className={cn("max-h-60 overflow-y-auto", totalItems > 0 && "py-1")}
+          >
 
           {suggestions.map((option, idx) => {
             const isHighlighted = idx === highlightIndex;
@@ -649,18 +684,15 @@ export function SkillComboboxInput({
               (option.category && CATEGORY_BADGE[option.category]) ||
               "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
             return (
-              <button
+              <div
                 key={`${option.id}-${option.name}`}
-                type="button"
+                id={`${listboxId}-opt-${idx}`}
                 role="option"
                 aria-selected={isHighlighted}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  addSkillName(option.name);
-                }}
-                onMouseEnter={() => setHighlightIndex(idx)}
+                onClick={() => addSkillName(option.name)}
+                onMouseMove={() => highlightOnHover(idx)}
                 className={cn(
-                  "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors",
+                  "flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors",
                   isHighlighted
                     ? theme.highlightRow
                     : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -684,22 +716,19 @@ export function SkillComboboxInput({
                     </span>
                   )}
                 </div>
-              </button>
+              </div>
             );
           })}
 
           {canAddCustom && (
-            <button
-              type="button"
+            <div
+              id={`${listboxId}-opt-${suggestions.length}`}
               role="option"
               aria-selected={highlightIndex === suggestions.length}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                addSkillName(trimmedQuery);
-              }}
-              onMouseEnter={() => setHighlightIndex(suggestions.length)}
+              onClick={() => addSkillName(trimmedQuery)}
+              onMouseMove={() => highlightOnHover(suggestions.length)}
               className={cn(
-                "flex w-full items-center gap-2 px-3 py-2 text-left text-sm border-t border-slate-100 dark:border-slate-800 transition-colors",
+                "flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm border-t border-slate-100 dark:border-slate-800 transition-colors",
                 highlightIndex === suggestions.length
                   ? theme.highlightRow
                   : "bg-slate-50/70 text-slate-700 hover:bg-slate-100/80 dark:bg-slate-800/50 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -709,7 +738,7 @@ export function SkillComboboxInput({
               <span>
                 Add <strong>&ldquo;{trimmedQuery}&rdquo;</strong> as custom skill
               </span>
-            </button>
+            </div>
           )}
           </div>
         </div>
@@ -743,10 +772,10 @@ export function SkillComboboxInput({
 
       {/* Contextual role & JD skill suggestions */}
       {showSuggestionPanel && (contextualSuggestions.length > 0 || onRequestAiSuggestions) && (
-        <div className="mt-2.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2.5">
+        <div className="mt-2.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/50">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-              <Sparkles className="h-3 w-3 text-emerald-600 shrink-0" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              <Sparkles className="h-3 w-3 text-emerald-600 shrink-0 dark:text-emerald-400" />
               {contextualSuggestions.length > 0
                 ? "Suggested from Title & JD"
                 : "Enter a Job Title or JD above to get skill suggestions"}
@@ -765,7 +794,7 @@ export function SkillComboboxInput({
                     }
                     onChange(merged);
                   }}
-                  className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+                  className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline dark:text-emerald-400 dark:hover:text-emerald-300"
                 >
                   + Add top {Math.min(4, contextualSuggestions.length)}
                 </button>
@@ -775,7 +804,7 @@ export function SkillComboboxInput({
                   type="button"
                   onClick={onRequestAiSuggestions}
                   disabled={aiSuggestLoading || aiSuggestDisabled}
-                  className="inline-flex items-center gap-1 rounded-md border border-purple-200 bg-purple-50/80 px-2 py-0.5 text-[11px] font-semibold text-purple-700 hover:bg-purple-100 transition-colors disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-md border border-purple-200 bg-purple-50/80 px-2 py-0.5 text-[11px] font-semibold text-purple-700 hover:bg-purple-100 transition-colors disabled:opacity-50 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-900/50"
                 >
                   {aiSuggestLoading ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -794,9 +823,9 @@ export function SkillComboboxInput({
                   key={skill}
                   type="button"
                   onClick={() => addSkillName(skill)}
-                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200/90 bg-white px-2.5 py-0.5 text-xs font-medium text-emerald-800 hover:border-emerald-300 hover:bg-emerald-50 transition-colors"
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200/90 bg-white px-2.5 py-0.5 text-xs font-medium text-emerald-800 hover:border-emerald-300 hover:bg-emerald-50 transition-colors dark:border-emerald-900/60 dark:bg-slate-900 dark:text-emerald-300 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/50"
                 >
-                  <Plus className="h-3 w-3 text-emerald-600" />
+                  <Plus className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                   {skill}
                 </button>
               ))}

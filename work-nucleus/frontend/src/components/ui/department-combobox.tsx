@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, X } from "lucide-react";
+import { useMenuPlacement } from "@/hooks/use-menu-placement";
 import { DEPARTMENT_OPTIONS } from "@/lib/mandate-utils";
 import { cn } from "@/lib/utils";
+
+const MENU_HEIGHT_PX = 260;
 
 export interface DepartmentComboboxProps {
   value: string;
@@ -39,6 +42,20 @@ export function DepartmentCombobox({
   const [open, setOpen] = useState(false);
   const [hasTypedFilter, setHasTypedFilter] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  // Whether the highlight came from the arrow keys. Hovering must not make Space pick an option.
+  const usedArrowKeysRef = useRef(false);
+  const { openUpward, updatePlacement } = useMenuPlacement(containerRef, open, MENU_HEIGHT_PX);
+
+  const openMenu = () => {
+    updatePlacement();
+    setOpen(true);
+  };
+
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+    setHasTypedFilter(false);
+    setHighlightedIndex(-1);
+  }, []);
 
   const trimmedValue = value.trim();
   const lowerValue = trimmedValue.toLowerCase();
@@ -62,28 +79,37 @@ export function DepartmentCombobox({
   useEffect(() => {
     if (!open) return;
     const handleOutsideClick = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-        setHasTypedFilter(false);
-        setHighlightedIndex(-1);
-      }
+      if (!containerRef.current?.contains(event.target as Node)) closeMenu();
     };
     document.addEventListener("mousedown", handleOutsideClick);
     return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, [open]);
+  }, [open, closeMenu]);
+
+  useEffect(() => {
+    if (highlightedIndex >= 0 && usedArrowKeysRef.current) {
+      document
+        .getElementById(`${listboxId}-opt-${highlightedIndex}`)
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  }, [highlightedIndex, listboxId]);
 
   const selectValue = (nextValue: string) => {
     onChange(nextValue);
-    setOpen(false);
-    setHasTypedFilter(false);
-    setHighlightedIndex(-1);
+    closeMenu();
+  };
+
+  const highlightOnHover = (idx: number) => {
+    if (idx === highlightedIndex) return;
+    usedArrowKeysRef.current = false;
+    setHighlightedIndex(idx);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
+      usedArrowKeysRef.current = true;
       if (!open) {
-        setOpen(true);
+        openMenu();
         setHighlightedIndex(0);
         return;
       }
@@ -92,35 +118,43 @@ export function DepartmentCombobox({
       }
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
+      usedArrowKeysRef.current = true;
       if (!open) {
-        setOpen(true);
+        openMenu();
         setHighlightedIndex(Math.max(0, totalSelectable - 1));
         return;
       }
       if (totalSelectable > 0) {
         setHighlightedIndex((prev) => (prev <= 0 ? totalSelectable - 1 : prev - 1));
       }
-    } else if (event.key === "Enter" && open) {
+    } else if (
+      open &&
+      // Space still types a space, unless the arrow keys were used to choose an option.
+      (event.key === "Enter" ||
+        (event.key === " " && usedArrowKeysRef.current && highlightedIndex >= 0))
+    ) {
       event.preventDefault();
       if (highlightedIndex >= 0 && highlightedIndex < filteredOptions.length) {
         selectValue(filteredOptions[highlightedIndex]);
       } else if (showCustomOption && highlightedIndex === filteredOptions.length) {
         selectValue(trimmedValue);
       } else {
-        setOpen(false);
-        setHasTypedFilter(false);
-        setHighlightedIndex(-1);
+        closeMenu();
       }
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
-      setOpen(false);
-      setHasTypedFilter(false);
-      setHighlightedIndex(-1);
+      closeMenu();
     }
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div
+      ref={containerRef}
+      className="relative"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) closeMenu();
+      }}
+    >
       <div className="relative">
         <input
           ref={inputRef}
@@ -139,13 +173,16 @@ export function DepartmentCombobox({
           placeholder={placeholder}
           onFocus={() => {
             if (!disabled) {
-              setOpen(true);
+              openMenu();
               setHasTypedFilter(false);
             }
           }}
+          onClick={() => {
+            if (!open) openMenu();
+          }}
           onChange={(e) => {
             onChange(e.target.value);
-            setOpen(true);
+            openMenu();
             setHasTypedFilter(true);
             setHighlightedIndex(-1);
           }}
@@ -181,12 +218,9 @@ export function DepartmentCombobox({
             onClick={() => {
               if (disabled) return;
               if (open) {
-                setOpen(false);
-                setHasTypedFilter(false);
-                setHighlightedIndex(-1);
+                closeMenu();
               } else {
-                setOpen(true);
-                setHasTypedFilter(false);
+                openMenu();
                 inputRef.current?.focus();
               }
             }}
@@ -204,7 +238,12 @@ export function DepartmentCombobox({
           id={listboxId}
           role="listbox"
           aria-label={`${ariaLabel} options`}
-          className="absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()} // keeps focus, and so the menu, in the field
+          className={cn(
+            "absolute left-0 right-0 z-50 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900",
+            openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5",
+          )}
         >
           {filteredOptions.map((option, idx) => {
             const isSelected = option.toLowerCase() === lowerValue;
@@ -215,8 +254,7 @@ export function DepartmentCombobox({
                 id={`${listboxId}-opt-${idx}`}
                 role="option"
                 aria-selected={isSelected}
-                onMouseDown={(e) => e.preventDefault()}
-                onMouseEnter={() => setHighlightedIndex(idx)}
+                onMouseMove={() => highlightOnHover(idx)}
                 onClick={() => selectValue(option)}
                 className={cn(
                   "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
@@ -237,8 +275,7 @@ export function DepartmentCombobox({
               id={`${listboxId}-opt-${filteredOptions.length}`}
               role="option"
               aria-selected={false}
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setHighlightedIndex(filteredOptions.length)}
+              onMouseMove={() => highlightOnHover(filteredOptions.length)}
               onClick={() => selectValue(trimmedValue)}
               className={cn(
                 "mt-0.5 flex cursor-pointer items-center gap-2 rounded-lg border-t border-slate-100 px-3 py-2 text-sm text-slate-700 transition-colors dark:border-slate-800 dark:text-slate-200",
