@@ -565,6 +565,7 @@ model User {
   orgId     String   @db.Uuid
   email     String   @unique
   auth0Sub  String   @unique @map("auth0_sub")
+  unverifiedEmail String? @map("unverified_email") // Typed at sign-up, not confirmed. For contact only: never match on it
   name           String
   role           Role     @default(VIEWER)
   supportRole    Role?    @map("support_role")
@@ -816,6 +817,14 @@ model CandidateApplication {
   candidateProfileId String?     @map("candidate_profile_id") @db.Uuid
   sourceType         SourceType? @map("source_type")
   referralId         String?     @map("referral_id") @db.Uuid
+
+  // ── Guest applications that use an existing account's email ──
+  // Not linked to the account until its owner opens the link we email them
+  guestConfirmTokenHash String?   @unique @map("guest_confirm_token_hash")
+  guestConfirmExpiresAt DateTime? @map("guest_confirm_expires_at")
+  guestConfirmProfileId String?   @map("guest_confirm_profile_id") @db.Uuid // The account the link was sent for
+  guestConfirmedAt      DateTime? @map("guest_confirmed_at")
+  guestResumeUrl        String?   @map("guest_resume_url") // Held back so it can't replace the resume already on file
 
   candidate        Candidate               @relation(fields: [candidateId], references: [id])
   hiringPlan       HiringPlan              @relation(fields: [hiringPlanId], references: [id], onDelete: Cascade)
@@ -1327,6 +1336,12 @@ model BgvProfile {
   consentToken   String           @unique @map("consent_token")
   consentOtp     String?          @map("consent_otp")
   consentOtpExp  DateTime?        @map("consent_otp_exp")
+  consentOtpSentAt     DateTime?  @map("consent_otp_sent_at")
+  consentOtpAttempts   Int?       @default(0) @map("consent_otp_attempts") // Codes tried since the link was last sent
+  consentSignedName    String?    @map("consent_signed_name") // These four prove the consent; null on older rows
+  consentNoticeVersion String?    @map("consent_notice_version")
+  consentIp            String?    @map("consent_ip")
+  consentUserAgent     String?    @map("consent_user_agent")
   startedAt      DateTime?        @map("started_at")
   completedAt    DateTime?        @map("completed_at")
   finalReportUrl String?          @map("final_report_url")
@@ -1765,6 +1780,7 @@ model CandidateProfile {
   auth0Sub            String?  @unique @map("auth0_sub")
   email               String   @unique
   emailHash           String   @unique @map("email_hash")
+  unverifiedEmail     String?  @map("unverified_email") // Typed at sign-up, not confirmed. For contact only: never match on it
   phone               String?
   phoneHash           String?  @unique @map("phone_hash")
   name                String
@@ -1817,6 +1833,7 @@ model RecruiterProfile {
   id              String    @id @default(uuid()) @db.Uuid
   auth0Sub        String    @unique @map("auth0_sub")
   email           String    @unique
+  unverifiedEmail String?   @map("unverified_email") // Typed at sign-up, not confirmed. For contact only: never match on it
   name            String
   phone           String?
   headline        String?
@@ -1912,6 +1929,7 @@ model Mandate {
   hiringManagerName    String?                  @map("hiring_manager_name")
   hiringManagerTitle   String?                  @map("hiring_manager_title")
   hiringManagerPhone   String?                  @map("hiring_manager_phone")
+  hiringManagerWhatsappOptIn Boolean            @default(false) @map("hiring_manager_whatsapp_opt_in") // They agreed to WhatsApp updates
   teamDescription      String?                  @map("team_description") @db.Text
   applicationDeadline  DateTime?                @map("application_deadline")
   acceptsDirectApply   Boolean                  @default(true) @map("accepts_direct_apply")

@@ -29,6 +29,7 @@ import { formatDistanceToNow } from "date-fns";
 import { getReferralStatusMeta } from "@/lib/referral-status";
 import { ReferralProgressBar } from "@/components/marketplace/referral-progress-bar";
 import { CandidateOfferActions } from "@/components/candidate/candidate-offer-actions";
+import { VerifyEmailNotice } from "@/components/candidate/verify-email-notice";
 import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 
 function formatConsentExpiry(expiresAt: string): {
@@ -55,6 +56,7 @@ export default function CandidateReferralsPage() {
   const router = useRouter();
   const [consents, setConsents] = useState<any[]>([]);
   const [acceptedReferrals, setAcceptedReferrals] = useState<any[]>([]);
+  const [needsVerifiedEmail, setNeedsVerifiedEmail] = useState(false);
   const [loading, setLoading] = useState(true);
   const [respondingTo, setRespondingTo] = useState<string | null>(null);
   const [withdrawingReferralId, setWithdrawingReferralId] = useState<string | null>(null);
@@ -70,6 +72,7 @@ export default function CandidateReferralsPage() {
         ]);
         setConsents(pendingConsents || []);
         setAcceptedReferrals(appsData?.referrals || []);
+        setNeedsVerifiedEmail(appsData?.emailVerificationRequired === true);
       } catch (err) {
         console.error(err);
       } finally {
@@ -175,6 +178,7 @@ export default function CandidateReferralsPage() {
       </div>
 
       <div className="mx-auto max-w-5xl space-y-8 px-6 py-8">
+        {needsVerifiedEmail && <VerifyEmailNotice />}
         {loading ? (
           <div className="flex justify-center py-20">
             <div className="text-center">

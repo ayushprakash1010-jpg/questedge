@@ -838,4 +838,40 @@ describe('AuthService - Admin Protection and Identity Verification', () => {
     expect(result.supportOrgId).toBe('org-platform');
     expect(result.isPlatformOnly).toBe(false);
   });
+
+  it('saves an email from the Auth0 sync only when Auth0 says it is confirmed', async () => {
+    prismaMock.$transaction = jest.fn(async (writes: any[]) => Promise.all(writes));
+    for (const model of ['user', 'recruiterProfile', 'candidateProfile']) {
+      prismaMock[model].updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    }
+    const saved = () =>
+      ['user', 'recruiterProfile', 'candidateProfile'].map(
+        (model) => prismaMock[model].updateMany.mock.calls.at(-1)[0].data.email,
+      );
+    const sync = (extra: object) =>
+      authService.syncFromAuth0({ auth0Sub: 'auth0|1', email: 'New@Example.com', name: 'Asha', ...extra } as any, 'test-secret');
+
+    await sync({});
+    expect(saved()).toEqual([undefined, undefined, undefined]);
+    await sync({ emailVerified: false });
+    expect(saved()).toEqual([undefined, undefined, undefined]);
+    await sync({ emailVerified: true });
+    expect(saved()).toEqual(['new@example.com', 'new@example.com', 'new@example.com']);
+  });
+
+  it('never replaces the email of a scout or candidate with an unconfirmed one', async () => {
+    const account = { id: 'account-1', auth0Sub: 'auth0|1', email: 'own@example.com', isActive: true };
+    for (const [model, load] of [
+      ['candidateProfile', 'getCandidateMe'],
+      ['recruiterProfile', 'getRecruiterMe'],
+    ] as const) {
+      prismaMock[model].findUnique.mockImplementation(async () => ({ ...account }));
+      prismaMock[model].update = jest.fn().mockResolvedValue({});
+      await (authService as any)[load]('auth0|1', 'victim@example.com', false);
+      expect(prismaMock[model].update).not.toHaveBeenCalled();
+
+      await (authService as any)[load]('auth0|1', 'new@example.com', true);
+      expect(prismaMock[model].update.mock.calls[0][0].data.email).toBe('new@example.com');
+    }
+  });
 });

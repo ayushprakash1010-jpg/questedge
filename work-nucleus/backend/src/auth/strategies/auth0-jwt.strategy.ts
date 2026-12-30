@@ -11,10 +11,23 @@ import {
   resolveTrustedUserInfoOrigin,
 } from '../auth0-domain.util';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
+import { hashEmail, isPlaceholderEmail } from '../../common/account-email';
 import {
   getEffectiveSupportRole,
   isPlatformSupportRole,
 } from '../support-role.util';
+
+/** Auth0 only allows a few /userinfo calls per person per minute, and one page makes several. */
+const VERIFIED_IDENTITY_TTL_MS = 5 * 60_000;
+const UNVERIFIED_IDENTITY_TTL_MS = 30_000;
+
+interface Auth0Identity {
+  email: string;
+  isVerified: boolean;
+}
+
+/** Loads the typed address too, so it is only written when it has changed. */
+const WITH_UNVERIFIED_EMAIL = { unverifiedEmail: false } as const;
 
 interface Auth0JwtPayload {
   sub: string;
@@ -25,6 +38,7 @@ interface Auth0JwtPayload {
   picture?: string;
   // Namespaced custom claims added via Auth0 Login Action
   'https://api.questedge.com/email'?: string;
+  'https://api.questedge.com/email_verified'?: boolean;
   'https://api.questedge.com/name'?: string;
   'https://api.questedge.com/user_type'?: string;
 }
@@ -68,15 +82,79 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
   private static activeInstances = new Set<Auth0JwtStrategy>();
   private authCache = new BoundedTtlMap<string, any>(2000, 60_000);
+  private identityCache = new BoundedTtlMap<string, Auth0Identity>(2000, UNVERIFIED_IDENTITY_TTL_MS);
 
   public static invalidateCache(auth0Sub?: string) {
     for (const instance of Auth0JwtStrategy.activeInstances) {
       if (auth0Sub) {
         instance.authCache.delete(auth0Sub);
+        instance.identityCache.delete(auth0Sub);
       } else {
         instance.authCache.clear();
+        instance.identityCache.clear();
       }
     }
+  }
+
+  /** The person's email as Auth0 has it now, or undefined when Auth0 could not be asked. */
+  private async getIdentity(
+    auth0Sub: string,
+    userInfoOrigin: string,
+    authorization: string,
+  ): Promise<Auth0Identity | undefined> {
+    const known = this.identityCache.get(auth0Sub);
+    if (known) return known;
+    try {
+      const res = await fetch(`${userInfoOrigin}/userinfo`, { headers: { Authorization: authorization } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const userInfo = (await res.json()) as any;
+      const identity = {
+        email: userInfo?.email?.toLowerCase().trim() || '',
+        isVerified: userInfo?.email_verified === true,
+      };
+      this.identityCache.set(
+        auth0Sub,
+        identity,
+        identity.isVerified ? VERIFIED_IDENTITY_TTL_MS : UNVERIFIED_IDENTITY_TTL_MS,
+      );
+      return identity;
+    } catch (e: any) {
+      this.logger.warn(`Could not fetch userinfo from Auth0: ${e?.message}`);
+      return undefined;
+    }
+  }
+
+  /**
+   * Fills in the email of a scout or candidate account that still has a placeholder. Only a
+   * confirmed address may go in `email`, because referrals and later sign-ins are matched on it.
+   */
+  private async fillInEmail(
+    kind: 'recruiterProfile' | 'candidateProfile',
+    profile: any,
+    typedEmail: string,
+    isVerified: boolean,
+  ): Promise<void> {
+    if (!typedEmail || isPlaceholderEmail(typedEmail) || !isPlaceholderEmail(profile.email)) {
+      return;
+    }
+    if (!isVerified && profile.unverifiedEmail === typedEmail) return;
+    const data = isVerified
+      ? {
+          email: typedEmail,
+          unverifiedEmail: null,
+          ...(kind === 'candidateProfile' ? { emailHash: hashEmail(typedEmail) } : {}),
+        }
+      : { unverifiedEmail: typedEmail };
+    // Kept for this request even if saving fails because a scout already referred the address:
+    // the candidate portal then joins the two records.
+    Object.assign(profile, data);
+    await (this.prisma[kind] as any)
+      .update({ where: { id: profile.id }, data })
+      .catch((err: any) =>
+        this.logger.warn(
+          `Could not save the email of ${kind} ${profile.id}: ${err?.code || err?.name || 'unknown error'}`,
+        ),
+      );
   }
 
   async validate(req: any, payload: Auth0JwtPayload) {
@@ -88,7 +166,10 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('Invalid token: missing sub claim');
     }
 
-    let isEmailVerified = payload.email_verified === true;
+    let isEmailVerified =
+      payload.email_verified === true ||
+      payload['https://api.questedge.com/email_verified'] === true;
+    let emailCheckFailed = false;
     let tokenEmail = (
       payload['https://api.questedge.com/email'] ||
       payload.email ||
@@ -104,22 +185,10 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       );
       const authHeader = req?.headers?.authorization;
       if (userInfoOrigin && authHeader) {
-        try {
-          const userInfoRes = await fetch(`${userInfoOrigin}/userinfo`, {
-            headers: { Authorization: authHeader },
-          });
-          if (userInfoRes.ok) {
-            const userInfo = (await userInfoRes.json()) as any;
-            if (userInfo?.email) {
-              tokenEmail = userInfo.email.toLowerCase().trim();
-            }
-            if (userInfo?.email_verified === true) {
-              isEmailVerified = true;
-            }
-          }
-        } catch (e: any) {
-          this.logger.warn(`Could not fetch userinfo from Auth0: ${e?.message}`);
-        }
+        const identity = await this.getIdentity(auth0Sub, userInfoOrigin, authHeader);
+        emailCheckFailed = !identity;
+        if (identity?.email) tokenEmail = identity.email;
+        if (identity?.isVerified) isEmailVerified = true;
       }
     }
 
@@ -206,39 +275,24 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     if (userType === 'CANDIDATE') {
       resolvedProfile = await this.prisma.candidateProfile.findUnique({
         where: { auth0Sub },
+        omit: WITH_UNVERIFIED_EMAIL,
       });
-      if (
-        resolvedProfile &&
-        rawEmail &&
-        !rawEmail.includes('@placeholder.com') &&
-        resolvedProfile.email?.includes('@placeholder.com')
-      ) {
-        resolvedProfile.email = rawEmail;
-        await this.prisma.candidateProfile.update({
-          where: { id: resolvedProfile.id },
-          data: { email: rawEmail },
-        }).catch(() => null);
+      if (resolvedProfile) {
+        await this.fillInEmail('candidateProfile', resolvedProfile, rawEmail, isEmailVerified);
       }
     } else if (userType === 'RECRUITER') {
       resolvedProfile = await this.prisma.recruiterProfile.findUnique({
         where: { auth0Sub },
+        omit: WITH_UNVERIFIED_EMAIL,
       });
-      if (
-        resolvedProfile &&
-        rawEmail &&
-        !rawEmail.includes('@placeholder.com') &&
-        resolvedProfile.email?.includes('@placeholder.com')
-      ) {
-        resolvedProfile.email = rawEmail;
-        await this.prisma.recruiterProfile.update({
-          where: { id: resolvedProfile.id },
-          data: { email: rawEmail },
-        }).catch(() => null);
+      if (resolvedProfile) {
+        await this.fillInEmail('recruiterProfile', resolvedProfile, rawEmail, isEmailVerified);
       }
     } else {
       // Defaulted to COMPANY_USER, but let's double check if they are actually a Recruiter or Candidate
       resolvedProfile = await this.prisma.user.findUnique({
         where: { auth0Sub },
+        omit: WITH_UNVERIFIED_EMAIL,
         include: { organization: true },
       });
 
@@ -271,8 +325,9 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           where: { id: unlinkedOriginalUser.id },
           data: {
             auth0Sub,
-            ...(rawEmail && !rawEmail.includes('@placeholder.com') ? { email: rawEmail } : {}),
+            ...(verifiedEmail && !isPlaceholderEmail(verifiedEmail) ? { email: verifiedEmail } : {}),
           },
+          omit: WITH_UNVERIFIED_EMAIL,
           include: { organization: true },
         });
       }
@@ -292,16 +347,21 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         resolvedProfile = null;
       }
 
-      // Auto-upgrade placeholder email if rawEmail is available
+      // Replace a placeholder email once Auth0 has confirmed the real one. Until then, keep what
+      // they typed apart so it can't be used to find or take over an account.
       if (
         resolvedProfile &&
         rawEmail &&
-        !rawEmail.includes('@placeholder.com') &&
-        resolvedProfile.email?.includes('@placeholder.com')
+        !isPlaceholderEmail(rawEmail) &&
+        isPlaceholderEmail(resolvedProfile.email) &&
+        (isEmailVerified || resolvedProfile.unverifiedEmail !== rawEmail)
       ) {
         resolvedProfile = await this.prisma.user.update({
           where: { id: resolvedProfile.id },
-          data: { email: rawEmail },
+          data: isEmailVerified
+            ? { email: rawEmail, unverifiedEmail: null }
+            : { unverifiedEmail: rawEmail },
+          omit: WITH_UNVERIFIED_EMAIL,
           include: { organization: true },
         }).catch((err: any) => {
           this.logger.warn(
@@ -322,27 +382,16 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         const tryRecruiter = async () => {
           const recruiterProfile = await this.prisma.recruiterProfile.findUnique({
             where: { auth0Sub },
+            omit: WITH_UNVERIFIED_EMAIL,
           });
           if (
             recruiterProfile &&
             (!rawEmail ||
-              recruiterProfile.email?.includes('@placeholder.com') ||
-              rawEmail.includes('@placeholder.com') ||
+              isPlaceholderEmail(recruiterProfile.email) ||
+              isPlaceholderEmail(rawEmail) ||
               recruiterProfile.email?.toLowerCase() === rawEmail)
           ) {
-            if (
-              rawEmail &&
-              !rawEmail.includes('@placeholder.com') &&
-              recruiterProfile.email?.includes('@placeholder.com')
-            ) {
-              recruiterProfile.email = rawEmail;
-              await this.prisma.recruiterProfile
-                .update({
-                  where: { id: recruiterProfile.id },
-                  data: { email: rawEmail },
-                })
-                .catch(() => null);
-            }
+            await this.fillInEmail('recruiterProfile', recruiterProfile, rawEmail, isEmailVerified);
             resolvedProfile = recruiterProfile;
             actualUserType = 'RECRUITER';
             return true;
@@ -353,27 +402,16 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         const tryCandidate = async () => {
           const candidateProfile = await this.prisma.candidateProfile.findUnique({
             where: { auth0Sub },
+            omit: WITH_UNVERIFIED_EMAIL,
           });
           if (
             candidateProfile &&
             (!rawEmail ||
-              candidateProfile.email?.includes('@placeholder.com') ||
-              rawEmail.includes('@placeholder.com') ||
+              isPlaceholderEmail(candidateProfile.email) ||
+              isPlaceholderEmail(rawEmail) ||
               candidateProfile.email?.toLowerCase() === rawEmail)
           ) {
-            if (
-              rawEmail &&
-              !rawEmail.includes('@placeholder.com') &&
-              candidateProfile.email?.includes('@placeholder.com')
-            ) {
-              candidateProfile.email = rawEmail;
-              await this.prisma.candidateProfile
-                .update({
-                  where: { id: candidateProfile.id },
-                  data: { email: rawEmail },
-                })
-                .catch(() => null);
-            }
+            await this.fillInEmail('candidateProfile', candidateProfile, rawEmail, isEmailVerified);
             resolvedProfile = candidateProfile;
             actualUserType = 'CANDIDATE';
             return true;
@@ -560,6 +598,7 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           (isDev ? rawEmail : undefined) ||
           `${auth0Sub}@placeholder.com`,
         emailVerified: isEmailVerified,
+        ...(!isEmailVerified && rawEmail ? { unverifiedEmail: rawEmail } : {}),
         name: payload['https://api.questedge.com/name'] || payload.name,
         userType: undefined,
         isProvisioned: false,
@@ -651,15 +690,20 @@ export class Auth0JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
     const finalProfile = {
       ...resolvedProfile,
-      emailVerified: isEmailVerified,
+      // Means the email on this account, so a different address confirmed at sign-in doesn't count
+      emailVerified:
+        isEmailVerified &&
+        (isPlaceholderEmail(resolvedProfile.email) ||
+          resolvedProfile.email?.toLowerCase() === verifiedEmail),
       userType: resolvedUserType,
       ...(supportRole ? { supportRole, supportUserId, supportOrgId } : {}),
       ...(actualUserType === 'COMPANY_USER' ? { isPlatformOnly } : {}),
       isProvisioned: true,
     };
 
-    // Cache the resolved profile for 60 seconds (skip demo accounts)
-    if (!isDemoAccount && !finalProfile.isDemoAccount) {
+    // Cache the resolved profile for 60 seconds (skip demo accounts). When Auth0 could not be asked,
+    // the next request asks again, so a verified person is not treated as unverified for a minute.
+    if (!isDemoAccount && !finalProfile.isDemoAccount && !emailCheckFailed) {
       this.authCache.set(auth0Sub, finalProfile, 60_000);
     }
 

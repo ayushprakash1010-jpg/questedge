@@ -129,6 +129,26 @@ export const PRISMA_GLOBAL_OMIT = {
     acceptedUserAgent: true,
   },
   candidateJoining: { candidateToken: true },
+  bgvProfile: {
+    consentToken: true,
+    consentOtp: true,
+    consentOtpExp: true,
+    consentOtpSentAt: true,
+    consentOtpAttempts: true,
+    consentIp: true,
+    consentUserAgent: true,
+  },
+  candidateApplication: {
+    guestConfirmTokenHash: true,
+    guestConfirmExpiresAt: true,
+    guestConfirmProfileId: true,
+    guestConfirmedAt: true,
+    guestResumeUrl: true,
+  },
+  // What someone typed at sign-up. Nobody has proven it is theirs, so ask for it by name
+  user: { unverifiedEmail: true },
+  recruiterProfile: { unverifiedEmail: true },
+  candidateProfile: { unverifiedEmail: true },
 } as const satisfies Prisma.GlobalOmitConfig;
 
 @Injectable()

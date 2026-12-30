@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import {
   Injectable,
   NotFoundException,
@@ -11,7 +12,7 @@ import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { EmailService } from '../comms/email.service';
 import { SubmitApplicationDto } from './dto/submit-application.dto';
-import { CandidateSource } from '@prisma/client';
+import { CandidateSource, Prisma } from '@prisma/client';
 import {
   PUBLIC_ORG_SELECT,
   serializePublicOrganization,
@@ -113,34 +114,19 @@ export class PublicApplyService {
     const email = dto.email.trim().toLowerCase();
     const name = dto.name.trim();
 
-    const submittedBackground = buildCandidateBackgroundPatch({}, dto);
-    const attributionNotes = appendApplicationAttributionNote(
-      null,
-      {
-        source: dto.utmSource,
-        medium: dto.utmMedium,
-        campaign: dto.utmCampaign,
-        linkedinUrl: dto.linkedinUrl,
-      },
-      null,
-      { mandateId: `hp_${hiringPlanId}` },
-    );
-    const mappedSource = mapUtmToCandidateSource(dto.utmSource);
-
-    // Find or create candidate (case-insensitive per org + email)
-    let candidate = await this.prisma.candidate.findFirst({
+    // Case-insensitive per org + email
+    const existing = await this.prisma.candidate.findFirst({
       where: {
         orgId,
         email: { equals: email, mode: 'insensitive' },
       },
     });
 
-    if (candidate) {
-      // Check duplicate application
+    if (existing) {
       const existingApp = await this.prisma.candidateApplication.findUnique({
         where: {
           candidateId_hiringPlanId: {
-            candidateId: candidate.id,
+            candidateId: existing.id,
             hiringPlanId,
           },
         },
@@ -150,24 +136,12 @@ export class PublicApplyService {
           'You have already applied to this position',
         );
       }
-    } else {
-      candidate = await this.prisma.candidate.create({
-        data: {
-          orgId,
-          name,
-          email,
-          phone: dto.phone || null,
-          source: CandidateSource[mappedSource],
-          ...(attributionNotes ? { notes: attributionNotes } : {}),
-          ...submittedBackground,
-        },
-      });
     }
 
-    // Upload resume
-    const resumeKey = await this.fileUpload.uploadResume(file, candidate.id);
-    const mergedNotes = appendApplicationAttributionNote(
-      candidate.notes,
+    const candidateId = existing?.id ?? randomUUID();
+    const resumeKey = await this.fileUpload.uploadResume(file, candidateId);
+    const notes = appendApplicationAttributionNote(
+      existing?.notes ?? null,
       {
         source: dto.utmSource,
         medium: dto.utmMedium,
@@ -177,58 +151,60 @@ export class PublicApplyService {
       null,
       { mandateId: `hp_${hiringPlanId}` },
     );
-    await this.prisma.candidate.update({
-      where: { id: candidate.id },
-      data: {
-        resumeUrl: resumeKey,
-        ...(dto.phone?.trim() && !candidate.phone
-          ? { phone: dto.phone.trim() }
-          : {}),
-        ...(mergedNotes && mergedNotes !== candidate.notes
-          ? { notes: mergedNotes }
-          : {}),
-        ...buildCandidateBackgroundPatch(candidate, dto),
-      },
-    });
-
-    // Get first pipeline stage
     const firstStage = publishing.hiringPlan.pipelineStages[0] || null;
+    const details = {
+      resumeUrl: resumeKey,
+      ...(dto.phone?.trim() && !existing?.phone ? { phone: dto.phone.trim() } : {}),
+      ...(notes && notes !== existing?.notes ? { notes } : {}),
+      ...buildCandidateBackgroundPatch(existing ?? {}, dto),
+    };
 
-    // Create application
-    let application: any;
-    try {
-      application = await this.prisma.candidateApplication.create({
-        data: {
-          candidateId: candidate.id,
-          hiringPlanId,
-          currentStageId: firstStage?.id || null,
-          coverLetter: dto.coverLetter || null,
-        },
+    const application = await this.prisma
+      .$transaction(async (tx: Prisma.TransactionClient) => {
+        if (existing) {
+          await tx.candidate.update({ where: { id: candidateId }, data: details });
+        } else {
+          await tx.candidate.create({
+            data: {
+              id: candidateId,
+              orgId,
+              name,
+              email,
+              source: CandidateSource[mapUtmToCandidateSource(dto.utmSource)],
+              ...details,
+            },
+          });
+        }
+        const created = await tx.candidateApplication.create({
+          data: {
+            candidateId,
+            hiringPlanId,
+            currentStageId: firstStage?.id || null,
+            coverLetter: dto.coverLetter || null,
+          },
+          select: { id: true },
+        });
+        if (firstStage) {
+          await tx.candidateStageHistory.create({
+            data: { applicationId: created.id, stageId: firstStage.id },
+          });
+        }
+        return created;
+      })
+      .catch(async (err: any) => {
+        // Nothing was saved, so don't leave the resume behind in storage
+        await this.fileUpload.deleteFile(resumeKey).catch(() => undefined);
+        if (err?.code === 'P2002') {
+          throw new ConflictException('You have already applied to this position');
+        }
+        throw err;
       });
-    } catch (err: any) {
-      if (err?.code === 'P2002') {
-        throw new ConflictException(
-          'You have already applied to this position',
-        );
-      }
-      throw err;
-    }
-
-    // Create initial stage history
-    if (firstStage) {
-      await this.prisma.candidateStageHistory.create({
-        data: {
-          applicationId: application.id,
-          stageId: firstStage.id,
-        },
-      });
-    }
 
     // Enqueue AI resume scoring job (processed by nightly worker or individually)
     await this.queue
       .enqueue('resume-score-one', {
         applicationId: application.id,
-        candidateId: candidate.id,
+        candidateId,
         hiringPlanId,
         candidateName: name,
         resumeKey,

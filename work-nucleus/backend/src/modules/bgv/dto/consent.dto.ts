@@ -7,10 +7,13 @@ export class VerifyOtpDto {
   @ApiProperty()
   @IsString()
   @MinLength(4)
+  @MaxLength(12)
   otp!: string;
 
   @ApiProperty()
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
   signedName!: string;
 }
 

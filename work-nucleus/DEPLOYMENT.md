@@ -44,7 +44,9 @@ Migration history is stored in `backend/prisma/migrations/0001_baseline`.
    - `AUTH0_DOMAIN` *(Auth0 tenant or custom domain)*
    - `AUTH0_AUDIENCE` *(Auth0 API identifier)*
    - `AUTH0_MANAGEMENT_DOMAIN`, `AUTH0_MANAGEMENT_CLIENT_ID`, `AUTH0_MANAGEMENT_CLIENT_SECRET`
-   - `AUTH0_SYNC_SECRET` *(strong random secret for post-login sync webhook)*
+   - `AUTH0_SYNC_SECRET` *(strong random secret for post-login sync webhook. The webhook must send `emailVerified: event.user.email_verified`; without `true` there, the email it sends is not saved)*
+   - `REQUIRE_VERIFIED_EMAIL_TO_PUBLISH` *(optional, off unless exactly `true`. When on, company users need a verified email in Auth0 to publish a job; they can still sign in and save drafts. Check that every live company account shows a verified email in Auth0 before turning it on)*
+   - `GUEST_CONFIRM_DAILY_CAP` *(optional, default `60`; most emails a day to people who apply without signing in, including the link that adds the application to an existing account)*
    - `SUPPORT_ADMIN_SUBS` / `SUPPORT_ADMIN_EMAILS` *(comma-separated allowlist for platform admins)*
    - `FRONTEND_URL` *(exact production Vercel URL, e.g. `https://app.questedge.in`)*
    - `EXTRA_CORS_ORIGINS` *(optional comma-separated additional origins)*
@@ -84,6 +86,8 @@ In the Auth0 Dashboard for your application:
 - **Allowed Callback URLs**: `https://<your-vercel-domain>/auth/callback`
 - **Allowed Logout URLs**: `https://<your-vercel-domain>`
 - **Allowed Web Origins**: `https://<your-vercel-domain>`
+
+Candidates and talent scouts see referral requests, offers and background checks in the portal only once their email is verified in Auth0. The API asks Auth0's `/userinfo` for this. To save those calls, let the post-login Action also add it to the access token: `api.accessToken.setCustomClaim('https://api.questedge.com/email_verified', event.user.email_verified === true)`.
 
 ---
 

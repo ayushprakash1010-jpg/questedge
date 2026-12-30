@@ -146,11 +146,13 @@ const skills: { name: string; category: SkillCategory; industry?: string; isGlob
 async function main() {
   console.log('Seeding skills...');
 
-  // Clear existing skills to avoid duplicates on re-seed
-  await prisma.hiringPlanSkill.deleteMany();
-  await prisma.skill.deleteMany();
-
-  const created = await prisma.skill.createMany({ data: skills });
+  // Only add what is missing. Deleting skills would also remove them from every hiring plan.
+  const saved = await prisma.skill.findMany({ select: { name: true } });
+  const savedNames = new Set(saved.map((skill) => skill.name.toLowerCase()));
+  const created = await prisma.skill.createMany({
+    data: skills.filter((skill) => !savedNames.has(skill.name.toLowerCase())),
+    skipDuplicates: true,
+  });
 
   console.log(`Seeded ${created.count} skills`);
 

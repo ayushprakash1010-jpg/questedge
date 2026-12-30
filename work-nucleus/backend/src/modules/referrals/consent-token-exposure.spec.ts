@@ -130,6 +130,7 @@ function buildRows(referralStatus: string): Record<string, Row> {
   };
   const models = {
     Organization,
+    HiringPlan: { id: 'plan-1', orgId: 'org-1' },
     RecruiterProfile,
     Mandate,
     CandidateProfile,
@@ -327,7 +328,7 @@ describe('consentToken exposure', () => {
     const service = portal(createPrisma());
     jest.spyOn(service as any, 'consolidateCandidateProfiles').mockResolvedValue(['cand-1']);
 
-    const [consent] = await service.getPendingConsents('cand-1');
+    const [consent] = await service.getPendingConsents('cand-1', true);
 
     expect(consent.consentToken).toBe(TOKEN);
   });

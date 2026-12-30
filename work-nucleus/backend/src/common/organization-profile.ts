@@ -137,6 +137,7 @@ const INTERNAL_EMPLOYER_MANDATE_KEYS = [
   'showPostedVia',
   'internalRefCode',
   'internalNotes',
+  'hiringManagerWhatsappOptIn',
 ] as const;
 
 /** Free-text fields that can identify the employer, so they are blanked on hidden mandates. */

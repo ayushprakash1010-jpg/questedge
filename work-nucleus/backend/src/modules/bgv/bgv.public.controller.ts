@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Ip, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Ip, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../auth/decorators/public.decorator';
 import { BgvService } from './bgv.service';
@@ -34,7 +34,8 @@ export class BgvPublicController {
     @Param('token') token: string,
     @Body() dto: VerifyOtpDto,
     @Ip() ip: string,
+    @Headers('user-agent') userAgent?: string,
   ) {
-    return this.service.verifyConsent(token, dto.otp, dto.signedName, ip);
+    return this.service.verifyConsent(token, dto.otp, dto.signedName, ip, userAgent);
   }
 }

@@ -4,6 +4,9 @@ import type { Response } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 
+/** A database that doesn't answer in this time counts as down, so the check itself can't hang. */
+const DB_CHECK_TIMEOUT_MS = 3_000;
+
 @ApiTags('Health')
 @Controller('api/v1/health')
 export class HealthController {
@@ -21,18 +24,31 @@ export class HealthController {
     return hasS3Config ? 'configured' : 'not_configured';
   }
 
+  private async isDatabaseUp(): Promise<boolean> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), DB_CHECK_TIMEOUT_MS);
+    });
+    try {
+      return await Promise.race([
+        this.prisma.$queryRaw`SELECT 1`.then(
+          () => true,
+          () => false,
+        ),
+        timeout,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private async runHealthPayload(
     includeDb: boolean,
     res?: Response,
   ) {
     let dbStatus = 'skipped';
     if (includeDb) {
-      dbStatus = 'ok';
-      try {
-        await this.prisma.$queryRaw`SELECT 1`;
-      } catch {
-        dbStatus = 'down';
-      }
+      dbStatus = (await this.isDatabaseUp()) ? 'ok' : 'down';
     }
 
     const overall = dbStatus === 'down' ? 'degraded' : 'ok';

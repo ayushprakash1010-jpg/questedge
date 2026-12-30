@@ -64,6 +64,7 @@ export function MobileBottomNav({ userType = "company" }: { userType?: PortalRol
             tab.href === "/candidate/applications" &&
             (pathname.startsWith("/joining/") ||
               pathname.startsWith("/bgv/consent/") ||
+              pathname.startsWith("/confirm-application/") ||
               pathname.startsWith("/offer/"));
           const isTokenReferralRoute =
             tab.href === "/candidate/referrals" &&

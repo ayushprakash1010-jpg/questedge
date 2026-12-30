@@ -6,7 +6,9 @@ import {
   BgvProfileStatus,
   BgvVendor,
 } from '@prisma/client';
-import { BgvService } from './bgv.service';
+import { createEnginePrisma } from '../../../test/mocks/prisma-engine';
+import { matchesWhere } from '../../../test/mocks/prisma-rows';
+import { BGV_CONSENT_NOTICE_VERSION, BgvService } from './bgv.service';
 
 describe('BgvService OTP delivery & override finalization', () => {
   const prevNodeEnv = process.env.NODE_ENV;
@@ -27,7 +29,12 @@ describe('BgvService OTP delivery & override finalization', () => {
       bgvProfile: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          offer: null,
+          candidate: { name: 'Asha', email: 'asha@example.com', applications: [] },
+        }),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       bgvCheck: {
         findFirst: jest.fn(),
@@ -239,146 +246,6 @@ describe('BgvService OTP delivery & override finalization', () => {
     );
   });
 
-  it('stores SHA-256 hashed consent OTP and invalidates after 5 failed verification attempts', async () => {
-    process.env.RESEND_API_KEY = 're_test_key';
-    const { svc, prisma, email } = buildService();
-    const profileBase = {
-      id: 'prof-otp-1',
-      status: BgvProfileStatus.CONSENT_PENDING,
-      candidate: { id: 'c-1', name: 'Asha', email: 'asha@example.com', phone: null },
-      organization: { id: 'org-1', name: 'Acme' },
-      checks: [{ type: BgvCheckType.PAN }],
-    };
-    prisma.bgvProfile.findUnique.mockResolvedValue(profileBase);
-    let storedHash: string | null = null;
-    let storedExp: Date | null = null;
-    prisma.bgvProfile.update.mockImplementation(({ data }: any) => {
-      if (data.consentOtp !== undefined) storedHash = data.consentOtp;
-      if (data.consentOtpExp !== undefined) storedExp = data.consentOtpExp;
-      return Promise.resolve({ ...profileBase, ...data });
-    });
-
-    await svc.startConsent('tok-otp', '127.0.0.1');
-
-    const sentHtml = email.sendEmail.mock.calls[0][2] as string;
-    const match = sentHtml.match(/\b(\d{6})\b/);
-    expect(match).not.toBeNull();
-    const rawOtp = match![1];
-
-    expect(storedHash).toHaveLength(64);
-    expect(storedHash).not.toBe(rawOtp);
-
-    prisma.bgvProfile.findUnique.mockImplementation(() =>
-      Promise.resolve({
-        ...profileBase,
-        consentOtp: storedHash,
-        consentOtpExp: storedExp,
-      }),
-    );
-
-    for (let i = 0; i < 4; i++) {
-      await expect(
-        svc.verifyConsent('tok-otp', '000000', 'Asha', '127.0.0.1'),
-      ).rejects.toThrow('Invalid OTP');
-      expect(storedHash).toHaveLength(64);
-    }
-
-    await expect(
-      svc.verifyConsent('tok-otp', '000000', 'Asha', '127.0.0.1'),
-    ).rejects.toThrow(/Too many failed OTP attempts/i);
-    expect(storedHash).toBeNull();
-    expect(storedExp).toBeNull();
-  });
-
-  it('minimizes PII returned by findByConsentToken and preserves failed OTP counters across resends with cooldown', async () => {
-    process.env.RESEND_API_KEY = 're_test_key';
-    const { svc, prisma, email } = buildService();
-    const profileBase = {
-      id: 'prof-hardened-1',
-      orgId: 'org-1',
-      candidateId: 'c-1',
-      status: BgvProfileStatus.CONSENT_PENDING,
-      retentionDays: 90,
-      vendor: 'MANUAL',
-      consentOtp: 'secret-otp-hash',
-      consentOtpExp: new Date(),
-      consentIpHash: 'secret-ip-hash',
-      vendorRefId: 'vendor-secret',
-      summaryJson: { raw: 'pii' },
-      candidate: {
-        id: 'c-1',
-        name: 'Asha',
-        email: 'asha.sharma@example.com',
-        phone: '+919876543210',
-      },
-      organization: { id: 'org-1', name: 'Acme' },
-      checks: [{ type: BgvCheckType.PAN }],
-    };
-
-    prisma.bgvProfile.findUnique.mockResolvedValue(profileBase);
-    const sanitized = await svc.findByConsentToken('tok-public');
-    expect((sanitized as any).consentOtp).toBeUndefined();
-    expect((sanitized as any).consentIpHash).toBeUndefined();
-    expect((sanitized as any).vendorRefId).toBeUndefined();
-    expect((sanitized as any).candidate?.phone).toBeUndefined();
-    expect(sanitized.candidate?.email).toBe('as***@example.com');
-
-    let storedHash: string | null = null;
-    let storedExp: Date | null = null;
-    prisma.bgvProfile.update.mockImplementation(({ data }: any) => {
-      if (data.consentOtp !== undefined) storedHash = data.consentOtp;
-      if (data.consentOtpExp !== undefined) storedExp = data.consentOtpExp;
-      return Promise.resolve({ ...profileBase, ...data });
-    });
-
-    let now = Date.now();
-    const nowSpy = jest.spyOn(Date, 'now').mockImplementation(() => now);
-    try {
-      await svc.startConsent('tok-public', '127.0.0.1');
-      await expect(
-        svc.startConsent('tok-public', '127.0.0.1'),
-      ).rejects.toThrow(/Please wait before requesting another OTP/i);
-
-      prisma.bgvProfile.findUnique.mockImplementation(() =>
-        Promise.resolve({
-          ...profileBase,
-          consentOtp: storedHash,
-          consentOtpExp: storedExp,
-        }),
-      );
-
-      for (let i = 0; i < 4; i++) {
-        await expect(
-          svc.verifyConsent('tok-public', '000000', 'Asha', '127.0.0.1'),
-        ).rejects.toThrow('Invalid OTP');
-      }
-      await expect(
-        svc.verifyConsent('tok-public', '000000', 'Asha', '127.0.0.1'),
-      ).rejects.toThrow(/Too many failed OTP attempts/i);
-
-      // Even after waiting cooldown and resending OTP, cumulative failure count (5) is NOT wiped
-      now += 35_000;
-      await svc.startConsent('tok-public', '127.0.0.1');
-      expect(email.sendEmail).toHaveBeenCalledTimes(2);
-
-      for (let i = 0; i < 4; i++) {
-        await expect(
-          svc.verifyConsent('tok-public', '000000', 'Asha', '127.0.0.1'),
-        ).rejects.toThrow('Invalid OTP');
-      }
-      await expect(
-        svc.verifyConsent('tok-public', '000000', 'Asha', '127.0.0.1'),
-      ).rejects.toThrow(/re-issue/i);
-
-      now += 35_000;
-      await expect(
-        svc.startConsent('tok-public', '127.0.0.1'),
-      ).rejects.toThrow(/re-issue/i);
-    } finally {
-      nowSpy.mockRestore();
-    }
-  });
-
   it('regenerates AI summary for completed BGV profiles and resolves override actor names', async () => {
     const { svc, prisma } = buildService();
     const ai = (svc as any).ai;
@@ -473,5 +340,213 @@ describe('BgvService OTP delivery & override finalization', () => {
     await expect(svc.regenerateAiSummary('org-1', 'prof-cancel-1')).rejects.toThrow(
       /cancelled/i,
     );
+  });
+});
+
+describe('BGV consent', () => {
+  const MINUTE = 60_000;
+  const START = new Date('2026-12-31T10:00:00Z');
+  let row: any;
+  let contact: any;
+  let email: { sendEmail: jest.Mock; sendNotificationEmail: jest.Mock };
+  let queue: { enqueue: jest.Mock };
+  let service: BgvService;
+  const env = { ...process.env };
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: START });
+    process.env.RESEND_API_KEY = 're_test_key';
+    contact = {
+      offer: null,
+      candidate: { name: 'Asha Rao', email: 'asha@example.com', applications: [] },
+    };
+    row = {
+      id: 'bgv-1',
+      orgId: 'org-1',
+      status: BgvProfileStatus.CONSENT_PENDING,
+      consentToken: 'private-token',
+      consentOtp: null,
+      consentOtpExp: null,
+      consentOtpSentAt: null,
+      consentOtpAttempts: 0,
+      retentionDays: 90,
+      vendor: 'MANUAL',
+      vendorRefId: 'vendor-secret',
+      summaryJson: { raw: 'pii' },
+      organization: { id: 'org-1', name: 'Acme' },
+      checks: [{ type: BgvCheckType.PAN }],
+    };
+    const save = (data: any) => {
+      for (const [key, value] of Object.entries<any>(data)) {
+        row[key] = value?.increment ? row[key] + value.increment : value;
+      }
+    };
+    const read = jest.fn(async ({ where }: any) =>
+      matchesWhere(row, where)
+        ? { ...row, ...contact, candidate: { id: 'c-1', phone: '+919876543210', ...contact.candidate } }
+        : null,
+    );
+    const prisma: any = {
+      bgvProfile: {
+        findUnique: read,
+        findFirst: read,
+        findUniqueOrThrow: read,
+        update: jest.fn(async ({ data }: any) => save(data)),
+        updateMany: jest.fn(async ({ where, data }: any) => {
+          if (!matchesWhere(row, where)) return { count: 0 };
+          save(data);
+          return { count: 1 };
+        }),
+      },
+    };
+    email = {
+      sendEmail: jest.fn().mockResolvedValue(true),
+      sendNotificationEmail: jest.fn().mockResolvedValue(true),
+    };
+    queue = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    service = new BgvService(prisma, {} as any, queue as any, {} as any, email as any);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    process.env = { ...env };
+  });
+
+  const start = () => service.startConsent('private-token', '203.0.113.7');
+  const code = () => />(\d{6})</.exec(email.sendEmail.mock.calls.at(-1)[2])![1];
+  const wrong = () => (code() === '111111' ? '222222' : '111111');
+  const sign = (otp: string, name = ' Asha Rao ') =>
+    service.verifyConsent('private-token', otp, name, '203.0.113.7', 'Firefox');
+
+  it('keeps proof of who agreed, to which notice, when and from where', async () => {
+    await start();
+    expect(row.consentOtp).toHaveLength(64);
+    expect(JSON.stringify(row)).not.toContain(code());
+
+    await sign(code());
+
+    expect(row).toMatchObject({
+      status: BgvProfileStatus.IN_PROGRESS,
+      consentedAt: START,
+      consentSignedName: 'Asha Rao',
+      consentNoticeVersion: BGV_CONSENT_NOTICE_VERSION,
+      consentIp: '203.0.113.7',
+      consentUserAgent: 'Firefox',
+      consentOtp: null,
+    });
+    expect(queue.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('records one consent and starts the checks once when the button is clicked twice', async () => {
+    await start();
+    const clicks = await Promise.allSettled([sign(code()), sign(code())]);
+
+    expect(clicks.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(queue.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('needs a typed name', async () => {
+    await start();
+    await expect(sign(code(), '  ')).rejects.toThrow('type your full name');
+    expect(row.status).toBe(BgvProfileStatus.CONSENT_PENDING);
+  });
+
+  it('locks after ten wrong codes, even when they arrive together or a new code is asked for', async () => {
+    await start();
+    const guesses = await Promise.allSettled(Array.from({ length: 6 }, () => sign(wrong())));
+    expect(guesses.every(({ status }) => status === 'rejected')).toBe(true);
+    expect(row.consentOtpAttempts).toBe(6);
+
+    // The count is saved, so neither a new code nor a server restart resets it
+    jest.advanceTimersByTime(MINUTE);
+    await start();
+    await Promise.allSettled(Array.from({ length: 6 }, () => sign(wrong())));
+
+    expect(row.consentOtpAttempts).toBe(10);
+    await expect(sign(code())).rejects.toThrow('Too many failed attempts');
+    jest.advanceTimersByTime(MINUTE);
+    await expect(start()).rejects.toThrow('Too many failed attempts');
+    expect(row.status).toBe(BgvProfileStatus.CONSENT_PENDING);
+  });
+
+  it('refuses an expired code, and lets HR lift a lockout by sending the link again', async () => {
+    await start();
+    jest.advanceTimersByTime(10 * MINUTE + 1);
+    await expect(sign(code())).rejects.toThrow('expired');
+
+    row.consentOtpAttempts = 10;
+    await expect(service.sendLink('org-1', 'bgv-1')).resolves.toEqual({ sentTo: 'as***@example.com' });
+    await start();
+    await sign(code());
+    expect(row.status).toBe(BgvProfileStatus.IN_PROGRESS);
+  });
+
+  it('emails one code when it is asked for twice, and another after 30 seconds', async () => {
+    const clicks = await Promise.allSettled([start(), start()]);
+    expect(clicks.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(31_000);
+    await start();
+    expect(email.sendEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends the link and codes to the candidate's own account, not the address company staff can edit", async () => {
+    contact.candidate = {
+      name: 'Asha Rao',
+      email: 'edited-by-staff@example.com',
+      applications: [{ candidateProfile: { email: 'asha.account@example.com' } }],
+    };
+    await service.sendLink('org-1', 'bgv-1');
+    await start();
+
+    expect(email.sendNotificationEmail.mock.calls[0][0]).toBe('asha.account@example.com');
+    expect(email.sendNotificationEmail.mock.calls[0][3]).toBe('/bgv/consent/private-token');
+    expect(email.sendEmail.mock.calls[0][0]).toBe('asha.account@example.com');
+  });
+
+  it('sends no link for another company, an answered request or when the email fails', async () => {
+    await expect(service.sendLink('org-2', 'bgv-1')).rejects.toThrow('not found');
+
+    email.sendNotificationEmail.mockResolvedValueOnce(false);
+    row.consentOtpAttempts = 10;
+    await expect(service.sendLink('org-1', 'bgv-1')).rejects.toThrow("couldn't email");
+    expect(row.consentOtpAttempts).toBe(10);
+
+    row.status = BgvProfileStatus.IN_PROGRESS;
+    await expect(service.sendLink('org-1', 'bgv-1')).rejects.toThrow('already answered');
+  });
+
+  it('never gives company staff the link or the code', async () => {
+    jest.useRealTimers();
+    // The real Prisma client, with an engine that returns every column a query selects
+    const candidate = { id: 'c-1', name: 'Asha Rao', email: 'asha@example.com', applications: [] };
+    const profile = Object.defineProperties(
+      { ...row, consentOtp: 'code-hash', organization: undefined, checks: undefined },
+      { candidate: { value: candidate }, checks: { value: [] }, offer: { value: null } },
+    );
+    const prisma = createEnginePrisma({ BgvProfile: profile, Candidate: candidate });
+    const staff = new BgvService(prisma, {} as any, queue as any, {} as any, email as any);
+
+    const responses = {
+      list: await staff.listForOrg('org-1'),
+      detail: await staff.findOneForOrg('org-1', 'bgv-1'),
+      send: await staff.sendLink('org-1', 'bgv-1'),
+      cancel: await staff.cancelProfile('org-1', 'bgv-1', 'No longer needed'),
+      create: await prisma.bgvProfile.create({ data: row, include: { candidate: true } }),
+    };
+
+    expect(email.sendNotificationEmail.mock.calls[0][3]).toBe('/bgv/consent/private-token');
+    expect(responses.detail).toMatchObject({ id: 'bgv-1', candidate: { name: 'Asha Rao' } });
+    expect(responses.send).toEqual({ sentTo: 'as***@example.com' });
+    expect(JSON.stringify(responses)).not.toMatch(/private-token|code-hash/);
+  });
+
+  it('shows the person opening the link only what the consent page needs', async () => {
+    const page: any = await service.findByConsentToken('private-token');
+
+    expect(Object.keys(page).sort()).toEqual(
+      ['candidate', 'checks', 'id', 'organization', 'retentionDays', 'status', 'vendor'].sort(),
+    );
+    expect(page.candidate).toEqual({ name: 'Asha Rao', email: 'as***@example.com' });
   });
 });

@@ -199,6 +199,7 @@ export interface CreateMandatePayload {
   hiringManagerName?: string | null;
   hiringManagerTitle?: string | null;
   hiringManagerPhone?: string | null;
+  hiringManagerWhatsappOptIn?: boolean;
   teamDescription?: string | null;
   internalNotes?: string | null;
 }

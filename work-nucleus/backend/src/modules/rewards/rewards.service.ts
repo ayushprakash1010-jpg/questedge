@@ -7,7 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AuditLog, RewardStatus, Role, SecurityEventType } from '@prisma/client';
+import { AuditLog, Prisma, RewardStatus, Role, SecurityEventType } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { AuditService } from '../audit/audit.service';
 import { SecurityService } from '../security/security.service';
@@ -290,8 +290,12 @@ export class RewardsService {
    * Called when an application is moved to SELECTED / Hired.
    * If there is a referral, it triggers reward eligibility.
    */
-  async triggerRewardEligibility(referralId: string) {
-    const referral: any = await this.prisma.referral.findUnique({
+  async triggerRewardEligibility(
+    referralId: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
+    const tx = db as Prisma.TransactionClient;
+    const referral: any = await tx.referral.findUnique({
       where: { id: referralId },
       include: {
         mandate: true,
@@ -320,13 +324,14 @@ export class RewardsService {
 
     const calculatedReward = calculateReferralReward(terms, actualSalary);
 
-    const existing = await this.prisma.rewardTracking.findUnique({
+    const existing = await tx.rewardTracking.findUnique({
       where: { referralId },
     });
 
     if (existing) {
       if (existing.status === 'POTENTIAL') {
-        return this.prisma.rewardTracking.update({
+        // The status is checked in the write, so a reward changed in the meantime is left alone
+        await tx.rewardTracking.updateMany({
           where: { id: existing.id, status: RewardStatus.POTENTIAL },
           data: {
             status: RewardStatus.PENDING_APPROVAL,
@@ -335,12 +340,13 @@ export class RewardsService {
             hiredAt: new Date(),
           },
         });
+        return tx.rewardTracking.findUnique({ where: { id: existing.id } });
       }
       return existing; // Already triggered
     }
 
     // Create the reward tracking record as PENDING_APPROVAL
-    return this.prisma.rewardTracking.create({
+    return tx.rewardTracking.create({
       data: {
         referralId: referral.id,
         mandateId: referral.mandateId,

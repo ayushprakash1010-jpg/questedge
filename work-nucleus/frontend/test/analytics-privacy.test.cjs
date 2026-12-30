@@ -20,6 +20,7 @@ const PRIVATE_PAGES = [
   `/status-check/${HEX}`,
   `/assessment/${UUID}`,
   `/assessment/${UUID}/quiz`,
+  `/confirm-application/${HEX}`,
 ];
 const ORDINARY_PAGES = [
   "/",
@@ -30,6 +31,7 @@ const ORDINARY_PAGES = [
   `/candidates/${UUID}/joining`,
   "/bgv",
   "/candidate/dashboard",
+  "/candidate/applications",
 ];
 
 test("knows private-link pages from ordinary ones", () => {
@@ -54,6 +56,7 @@ test("removes tokens from links, API calls and longer texts", () => {
     `${SITE}/api/v1/candidate/consents/${UUID}/preview`,
     `${SITE}/api/v1/candidate-status-check/${UUID}`,
     `${SITE}/api/v2/assessment-take/video/${UUID}`,
+    `${SITE}/api/v1/mandates/public/applications/confirm/${UUID}/resend`,
     `/login?returnTo=%2Fassessment%2F${UUID}%2Fquiz`,
     `a:attr__href="/offer/${UUID}"nth-child="1";div.card`,
     `Copy ${HEX} to share`,

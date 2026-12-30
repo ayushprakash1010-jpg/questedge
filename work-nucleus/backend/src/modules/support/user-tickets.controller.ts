@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { UserTypes } from '../../auth/decorators/user-types.decorator';
 import { UserType } from '@prisma/client';
+import { contactEmail } from '../../common/account-email';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 
 @ApiTags('User Support Tickets')
@@ -40,7 +41,8 @@ export class UserTicketsController {
       orgId = platformOrg.id;
     }
     dto.orgId = orgId;
-    dto.reportedBy = req.user.email || req.user.id || req.user.name || 'client';
+    dto.reportedBy =
+      contactEmail(req.user) || req.user.email || req.user.id || req.user.name || 'client';
     dto.assigneeId = undefined;
     dto.tags = [];
     return this.ticketsService.createTicket(dto, req.user.id);
@@ -69,7 +71,7 @@ export class UserTicketsController {
     return this.ticketsService.listTickets({
       page: 1,
       limit: 50,
-      reportedBy: req.user.email || req.user.id,
+      reportedBy: contactEmail(req.user) || req.user.email || req.user.id,
     });
   }
 }

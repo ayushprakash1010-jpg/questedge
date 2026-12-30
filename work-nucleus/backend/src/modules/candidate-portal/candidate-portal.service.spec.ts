@@ -127,7 +127,10 @@ describe('CandidatePortalService', () => {
       user: {
         findMany: jest.fn().mockResolvedValue([]),
       },
-      $transaction: jest.fn(async (actions: any[]) => Promise.all(actions)),
+      candidate: { findMany: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn(async (work: any) =>
+        typeof work === 'function' ? work(prisma) : Promise.all(work),
+      ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -176,7 +179,7 @@ describe('CandidatePortalService', () => {
     it('should return a structured GDPR/DPDP export package', async () => {
       prisma.candidateProfile.findUnique.mockResolvedValue(mockProfile);
 
-      const result = await service.exportCandidateData('profile-uuid-1');
+      const result = await service.exportCandidateData('profile-uuid-1', true);
       expect(result).toBeDefined();
       expect(result.compliance).toBe('GDPR_ARTICLE_20_AND_DPDP_SECTION_11');
       expect(result.dataSubject.email).toBe('candidate@example.com');
@@ -185,6 +188,16 @@ describe('CandidatePortalService', () => {
       expect(result.referrals).toHaveLength(1);
       expect(result.consents).toHaveLength(1);
       expect(result.savedJobs).toHaveLength(1);
+    });
+
+    it('leaves out referrals and consents, and says why, until the email is confirmed', async () => {
+      prisma.candidateProfile.findUnique.mockResolvedValue(mockProfile);
+
+      const result: any = await service.exportCandidateData('profile-uuid-1');
+
+      expect(result).toMatchObject({ referrals: [], consents: [] });
+      expect(result.notice).toContain('Confirm your email');
+      expect(result.applications).toHaveLength(1);
     });
   });
 
@@ -339,7 +352,7 @@ describe('CandidatePortalService', () => {
       prisma.candidateApplication.findMany.mockResolvedValue([]);
       prisma.referral.findMany.mockResolvedValue([]);
 
-      await service.getMyApplications('profile-uuid-1');
+      await service.getMyApplications('profile-uuid-1', true);
 
       expect(prisma.referral.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -431,7 +444,7 @@ describe('CandidatePortalService', () => {
         ]),
       };
 
-      const res = await service.getMyApplications('profile-uuid-1');
+      const res = await service.getMyApplications('profile-uuid-1', true);
 
       expect(prisma.offer.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -685,7 +698,12 @@ describe('CandidatePortalService', () => {
       prisma.claimScope = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
       prisma.rewardTracking = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
 
-      const res = await service.withdrawReferralConsent('profile-uuid-1', 'ref-1');
+      await expect(service.withdrawReferralConsent('profile-uuid-1', 'ref-1')).rejects.toThrow(
+        /verify your email/i,
+      );
+      expect(prisma.referral.update).not.toHaveBeenCalled();
+
+      const res = await service.withdrawReferralConsent('profile-uuid-1', 'ref-1', true);
       expect(res.status).toBe('WITHDRAWN');
       expect(prisma.referral.update).toHaveBeenCalledWith({
         where: { id: 'ref-1' },
@@ -745,7 +763,11 @@ describe('CandidatePortalService', () => {
       prisma.externalSavedJob = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
       prisma.externalJobClick = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
       prisma.externalJobMatch = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
-      prisma.candidate = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
+      prisma.candidate = {
+        findMany: jest.fn().mockResolvedValue([{ id: 'cand-a' }, { id: 'cand-b' }]),
+        update: jest.fn().mockResolvedValue({}),
+      };
+      prisma.candidateApplication.updateMany = jest.fn().mockResolvedValue({ count: 2 });
       prisma.claimScope = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
 
       await service.eraseCandidateData('profile-uuid-1');
@@ -754,14 +776,28 @@ describe('CandidatePortalService', () => {
       expect(prisma.externalSavedJob.deleteMany).toHaveBeenCalled();
       expect(prisma.externalJobClick.deleteMany).toHaveBeenCalled();
       expect(prisma.externalJobMatch.deleteMany).toHaveBeenCalled();
-      expect(prisma.candidate.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
+      // Two records in one company can't share an email, so each gets its own
+      expect(prisma.candidate.update.mock.calls.map(([args]: any) => args)).toEqual(
+        ['cand-a', 'cand-b'].map((id) => ({
+          where: { id },
+          data: {
             name: 'Deleted Candidate',
+            email: `erased-${id}@deleted.questedge.local`,
+            phone: null,
             resumeUrl: null,
-          }),
-        }),
+            notes: null,
+          },
+        })),
       );
+      expect(prisma.candidateApplication.updateMany).toHaveBeenCalledWith({
+        where: { candidateId: { in: ['cand-a', 'cand-b'] } },
+        data: {
+          guestResumeUrl: null,
+          guestConfirmTokenHash: null,
+          guestConfirmExpiresAt: null,
+          guestConfirmProfileId: null,
+        },
+      });
     });
 
     it('blocks unverified email relink on both sub+email conflict merge and P2002 create collision', async () => {
@@ -896,10 +932,15 @@ describe('CandidatePortalService', () => {
       prisma.hiringPlan = { findFirst: jest.fn().mockResolvedValue({ id: 'hp-1' }) };
       prisma.pipelineStage = { findFirst: jest.fn().mockResolvedValue({ id: 'stage-1' }) };
       prisma.candidateStageHistory = { create: jest.fn().mockResolvedValue({ id: 'hist-1' }) };
+      prisma.referral.updateMany = jest.fn().mockResolvedValue({ count: 1 });
 
-      const result = await service.applyDirectly('profile-uuid-1', 'mandate-1', {
-        coverLetter: 'Excited to apply again',
-      });
+      const result = await service.applyDirectly(
+        'profile-uuid-1',
+        'mandate-1',
+        { coverLetter: 'Excited to apply again' },
+        false,
+        true,
+      );
 
       expect(result.id).toBe('app-reapply-1');
       expect(prisma.candidateApplication.findFirst).toHaveBeenCalledWith({
@@ -909,18 +950,14 @@ describe('CandidatePortalService', () => {
           status: { not: 'WITHDRAWN' },
         },
       });
-      expect(prisma.candidateConsent.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'consent-exp-1' },
-          data: { status: ConsentStatus.EXPIRED },
-        }),
-      );
-      expect(prisma.referral.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'ref-exp-1' },
-          data: { status: 'WITHDRAWN' },
-        }),
-      );
+      expect(prisma.candidateConsent.updateMany).toHaveBeenCalledWith({
+        where: { id: 'consent-exp-1', status: ConsentStatus.PENDING },
+        data: { status: ConsentStatus.EXPIRED },
+      });
+      expect(prisma.referral.updateMany).toHaveBeenCalledWith({
+        where: { id: 'ref-exp-1', status: 'PENDING_CONSENT' },
+        data: { status: 'WITHDRAWN' },
+      });
     });
 
     it('blocks consent acceptance on closed mandates and upserts RewardTracking to avoid P2002 collisions', async () => {
@@ -978,10 +1015,10 @@ describe('CandidatePortalService', () => {
       prisma.candidateProfile.findUnique.mockResolvedValue({
         id: 'profile-uuid-1',
         emailHash: null,
-        email: 'kushikumarithin@gmail.com',
+        email: 'candidate@example.com',
       });
       prisma.candidateConsent.findMany = jest.fn().mockResolvedValue([]);
-      await service.getPendingConsents('profile-uuid-1');
+      await service.getPendingConsents('profile-uuid-1', true);
 
       const pendingCall = (prisma.candidateConsent.findMany as jest.Mock).mock.calls[0][0];
       const pendingMandateSelect = pendingCall.select.referral.select.mandate.select;
@@ -1160,7 +1197,12 @@ describe('CandidatePortalService', () => {
           candidateProfileId: null,
           referralId: null,
         },
-        data: { candidateProfileId: 'profile-guest-1' },
+        data: { candidateProfileId: 'profile-guest-1', guestConfirmedAt: expect.any(Date) },
+      });
+      // Applications waiting for their emailed link are left for the link to add
+      expect(prisma.candidateApplication.findMany.mock.calls[1][0].where).toMatchObject({
+        candidateProfileId: null,
+        guestConfirmTokenHash: null,
       });
     });
   });

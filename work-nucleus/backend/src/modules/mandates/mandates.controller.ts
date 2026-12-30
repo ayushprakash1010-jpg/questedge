@@ -274,7 +274,7 @@ export class MandatesController {
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    const result = await this.mandatesService.publish(user.orgId, id);
+    const result = await this.mandatesService.publish(user.orgId, id, user);
     await this.audit?.logSafe({
       orgId: user.orgId,
       userId: user.id,
@@ -550,13 +550,22 @@ export class MandatesController {
     @Param('referralId', ParseUUIDPipe) referralId: string,
     @Body() body: UpdateReferralStatusDto,
   ) {
-    return this.mandatesService.updateReferralStatus(
+    const result = await this.mandatesService.updateReferralStatus(
       user.orgId,
       id,
       referralId,
       body.status,
       body.notes,
     );
+    await this.audit?.logSafe({
+      orgId: user.orgId,
+      userId: user.id,
+      action: 'REFERRAL_STATUS_UPDATED',
+      entityType: 'REFERRAL',
+      entityId: referralId,
+      changes: { status: body.status },
+    });
+    return result;
   }
 
   @Post(':id/referrals/:referralId/trigger-ai')

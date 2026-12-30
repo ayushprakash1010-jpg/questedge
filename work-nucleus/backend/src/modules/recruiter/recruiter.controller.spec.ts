@@ -94,6 +94,7 @@ describe('RecruiterController', () => {
       'token@example.com',
       expect.any(Object),
       true,
+      undefined,
     );
 
     await controller.createProfile(
@@ -109,6 +110,7 @@ describe('RecruiterController', () => {
       'session@example.com',
       expect.any(Object),
       false,
+      undefined,
     );
   });
 
@@ -133,6 +135,7 @@ describe('RecruiterController', () => {
         aiResumeEval: undefined,
       }),
       true,
+      undefined,
     );
 
     recruiterService.consumePendingResumeEval.mockReturnValueOnce({
@@ -178,6 +181,7 @@ describe('RecruiterController', () => {
         aiResumeEval: undefined,
       }),
       true,
+      undefined,
     );
   });
 });

@@ -247,11 +247,16 @@ export class EmailService {
     });
   }
 
+  /**
+   * `confirmToken` is set when a guest used the email of an existing account. The email then asks
+   * its owner to confirm the application before it is added to their account.
+   */
   async sendApplicationConfirmation(params: {
     toEmail: string;
     candidateName: string;
     companyName: string;
     mandateTitle: string;
+    confirmToken?: string;
   }): Promise<boolean> {
     // M6: cap public application confirmation emails per UTC day so scripts cannot drain OTP/consent quota
     const rawCap = process.env.GUEST_CONFIRM_DAILY_CAP?.trim();
@@ -280,6 +285,38 @@ export class EmailService {
     const safeMandate = escapeHtml(params.mandateTitle || 'this role');
     const logMandate = sanitizeLogText(params.mandateTitle || 'this role');
     const logCompany = sanitizeLogText(params.companyName || 'the hiring team');
+
+    if (params.confirmToken) {
+      const confirmLink = `${frontendUrl}/confirm-application/${encodeURIComponent(params.confirmToken)}`;
+      return this.dispatchEmail({
+        fromName: 'QuestEdge Careers',
+        toEmail: params.toEmail,
+        subject: `Confirm your application: ${logMandate} at ${logCompany}`,
+        text: `Hi ${greetingName},\n\nWe received an application for the ${logMandate} role at ${logCompany} with this email address, and shared it with the hiring team.\n\nThis address already has a QuestEdge profile. If you sent the application, confirm it to add it to your profile:\n${confirmLink}\n\nThe link works for 7 days. If you didn't apply, ignore this email and nothing will be added to your profile.\n\n— QuestEdge`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.6; color: #1e293b;">
+            <div style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
+              <h2 style="color: #064e3b; margin-top: 0;">Did you send this application?</h2>
+              <p>Hi ${safeCandidate},</p>
+              <p>We received an application for the <strong>${safeMandate}</strong> role at <strong>${safeCompany}</strong> with this email address, and shared it with the hiring team.</p>
+              <p>This address already has a QuestEdge profile. If you sent the application, confirm it to add it to your profile.</p>
+              <div style="margin: 24px 0;">
+                <a href="${confirmLink}" style="display: inline-block; padding: 12px 22px; background-color: #047857; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 14px;">Confirm my application</a>
+              </div>
+              <p style="font-size: 12px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 14px;">
+                The link works for 7 days. If you didn&apos;t apply, ignore this email and nothing will be added to your profile. — QuestEdge
+              </p>
+            </div>
+          </div>
+        `,
+        label: 'APPLICATION CONFIRMATION',
+        onMock: () => {
+          this.logger.log(
+            `📧 MOCK APPLICATION CONFIRMATION SENT TO: ${maskEmail(params.toEmail)} (${logMandate} at ${logCompany}, link ${params.confirmToken!.slice(0, 6)}...[REDACTED])`,
+          );
+        },
+      });
+    }
 
     return this.dispatchEmail({
       fromName: 'QuestEdge Careers',

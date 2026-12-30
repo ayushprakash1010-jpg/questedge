@@ -51,6 +51,7 @@ describe('OfferESignService hire sync', () => {
       mandate: {
         update: jest.fn().mockResolvedValue({ id: 'm-1', status: MandateStatus.FILLED }),
       },
+      $transaction: jest.fn((work: any) => work(mockPrisma)),
     };
 
     const service = new OfferESignService(
@@ -139,6 +140,7 @@ describe('OfferESignService hire sync', () => {
           }),
         },
         rewardTracking,
+        $transaction: jest.fn((work: any) => work(mockPrisma)),
       };
       const service = new OfferESignService(
         mockPrisma,

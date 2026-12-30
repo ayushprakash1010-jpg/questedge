@@ -46,6 +46,10 @@ export function matchesWhere(row: any, where: Row = {}): boolean {
     if (key === 'OR') return condition.some((part: Row) => matchesWhere(row, part));
 
     const value = row?.[key] ?? null;
+    // A compound unique key, such as `candidateProfileId_mandateId: { ... }`
+    if (/^\w+_\w+$/.test(key) && value === null && condition && typeof condition === 'object') {
+      return matchesWhere(row, condition);
+    }
     if (condition === null || typeof condition !== 'object') return value === condition;
     if ('is' in condition) {
       return condition.is === null
@@ -94,6 +98,11 @@ export function prismaTable(rows: Row[]) {
     findMany: jest.fn(async (args?: Row) => find(args)),
     findFirst: findOne,
     findUnique: findOne,
+    findUniqueOrThrow: jest.fn(async (args?: Row) => {
+      const [row] = find(args);
+      if (!row) throw new Error('Record not found');
+      return row;
+    }),
     count: jest.fn(async (args?: Row) => find(args).length),
     groupBy: jest.fn(async () => []),
     aggregate: jest.fn(async () => ({ _sum: {} })),
@@ -104,6 +113,88 @@ export function prismaTable(rows: Row[]) {
         { select, include },
       ),
     ),
-    updateMany: jest.fn(async () => ({ count: 0 })),
+    upsert: jest.fn(async ({ where, create, update, select }: Row) => {
+      const row = rows.find((item) => matchesWhere(item, where));
+      return project(row ? { ...row, ...update } : create, { select });
+    }),
+    updateMany: jest.fn(async (args?: Row) => ({ count: find({ where: args?.where }).length })),
+    updateManyAndReturn: jest.fn(async ({ where, data, select }: Row) =>
+      rows
+        .filter((row) => matchesWhere(row, where))
+        .map((row) => project({ ...row, ...data }, { select })),
+    ),
+    createMany: jest.fn(async ({ data }: Row) => ({ count: [data].flat().length })),
   };
+}
+
+/** Like `prismaTable`, but writes change `rows`, so a test can check what was saved. */
+export function savingTable(rows: Row[]) {
+  const matching = (where?: Row) => rows.filter((row) => matchesWhere(row, where));
+  const save = (row: Row, data: Row) => {
+    for (const [key, value] of Object.entries(data)) {
+      if (value !== undefined) row[key] = value?.increment ? row[key] + value.increment : value;
+    }
+    return row;
+  };
+  const create = async ({ data, select }: Row) => {
+    const row = save({ id: `new-${rows.length + 1}` }, data);
+    rows.push(row);
+    return project(row, { select });
+  };
+  const update = async ({ where, data, select }: Row) => {
+    const [row] = matching(where);
+    if (!row) throw Object.assign(new Error('Record not found'), { code: 'P2025' });
+    return project(save(row, data), { select });
+  };
+  const updateManyAndReturn = async ({ where, data, select }: Row) =>
+    matching(where).map((row) => project(save(row, data), { select }));
+  return {
+    ...prismaTable(rows),
+    create: jest.fn(create),
+    update: jest.fn(update),
+    updateManyAndReturn: jest.fn(updateManyAndReturn),
+    updateMany: jest.fn(async (args: Row) => ({ count: (await updateManyAndReturn(args)).length })),
+    upsert: jest.fn(async ({ where, create: data, update: changes }: Row) =>
+      matching(where).length ? update({ where, data: changes }) : create({ data }),
+    ),
+  };
+}
+
+/**
+ * A client over `data`, one list of rows per model, where writes are saved. Transactions run one
+ * after another and undo their writes if they fail, as row locks and rollback would.
+ */
+export function savingClient(data: Record<string, Row[]>): any {
+  const tables: Record<string, any> = {};
+  let queue: Promise<unknown> = Promise.resolve();
+  const run = async (work: any) => {
+    const before = Object.values(data).map((rows) => ({
+      rows,
+      saved: rows.map((row) => ({ row, copy: { ...row } })),
+    }));
+    try {
+      return await (typeof work === 'function' ? work(client) : Promise.all(work));
+    } catch (err) {
+      for (const { rows, saved } of before) {
+        for (const { row, copy } of saved) {
+          for (const key of Object.keys(row)) delete row[key];
+          Object.assign(row, copy);
+        }
+        rows.splice(0, rows.length, ...saved.map(({ row }) => row));
+      }
+      throw err;
+    }
+  };
+  tables.$transaction = jest.fn((work: any) => {
+    const result = queue.then(() => run(work));
+    queue = result.catch(() => undefined);
+    return result;
+  });
+  const client: any = new Proxy(tables, {
+    get: (known, model) => {
+      if (typeof model !== 'string' || model === 'then') return undefined;
+      return (known[model] ??= savingTable((data[model] ??= [])));
+    },
+  });
+  return client;
 }

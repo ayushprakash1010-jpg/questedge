@@ -41,6 +41,7 @@ describe("X-Robots-Tag", () => {
       "/peer-feedback/abc123",
       "/status-check/abc123",
       "/assessment/abc123",
+      "/confirm-application/abc123",
     ]) {
       const headers = await headersFor(portals.frontend, path);
       assert.equal(headers["X-Robots-Tag"], "noindex, nofollow, noarchive", path);

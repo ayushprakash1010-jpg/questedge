@@ -70,6 +70,7 @@ export function isDeliverableEmail(email?: string | null): email is string {
   return (
     trimmed.includes('@') &&
     !trimmed.endsWith('@placeholder.com') &&
+    !trimmed.endsWith('@questedge.user') &&
     !trimmed.endsWith('@questedge.internal')
   );
 }

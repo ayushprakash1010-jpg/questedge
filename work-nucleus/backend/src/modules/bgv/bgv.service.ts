@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   BgvCheckStatus,
@@ -12,6 +13,7 @@ import {
   BgvProfileStatus,
   BgvRiskScore,
   BgvVendor,
+  Prisma,
   TicketCategory,
   TicketPriority,
 } from '@prisma/client';
@@ -26,29 +28,55 @@ import {
   findingFromHits,
 } from './services/discrepancy-detector';
 import { BgvAiService, BgvAiSummary } from './services/bgv-ai.service';
-import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
+import { CANDIDATE_CONTACT_SELECT, candidateContactEmail } from '../../common/candidate-email';
 import {
   BGV_EMPLOYER_SELECT,
   bgvEmployerName,
   OFFER_EMPLOYER_SELECT,
 } from '../../common/employer-snapshot';
 
+/** Change this whenever the wording of the consent page changes, so old consents keep their own. */
+export const BGV_CONSENT_NOTICE_VERSION = '2026-12-31';
+
+const CODE_TTL_MS = 10 * 60 * 1000;
+const CODE_RESEND_MS = 30 * 1000;
+/** Tries allowed until HR sends the link again, across every code sent for it. */
+const CODE_MAX_ATTEMPTS = 10;
+const CODE_LOCKED =
+  'Too many failed attempts. Please ask the hiring team to email you a new consent link.';
+
+/** Select these on a profile to find out where the candidate's private link and codes go. */
+const BGV_CONTACT_SELECT = {
+  offer: { select: { application: { select: CANDIDATE_CONTACT_SELECT } } },
+  candidate: {
+    select: {
+      name: true,
+      email: true,
+      applications: {
+        where: { candidateProfileId: { not: null } },
+        select: { candidateProfile: { select: { email: true } } },
+        orderBy: { appliedAt: 'desc' },
+        take: 1,
+      },
+    },
+  },
+} as const satisfies Prisma.BgvProfileSelect;
+
+type BgvContact = Prisma.BgvProfileGetPayload<{ select: typeof BGV_CONTACT_SELECT }>;
+
+/** The candidate's own account comes first, because company staff can't change that address. */
+function bgvContactEmail(contact: BgvContact): string | undefined {
+  return candidateContactEmail(
+    contact.offer?.application ?? {
+      candidate: contact.candidate,
+      candidateProfile: contact.candidate.applications?.[0]?.candidateProfile,
+    },
+  );
+}
+
 @Injectable()
 export class BgvService {
   private readonly logger = new Logger(BgvService.name);
-  private static readonly OTP_RESEND_COOLDOWN_MS = 30_000;
-  private static readonly OTP_STATE_TTL_MS = 24 * 60 * 60 * 1000;
-  private static readonly OTP_BATCH_ATTEMPTS = 5;
-  private static readonly OTP_MAX_TOTAL_ATTEMPTS = 10;
-  private readonly otpFailedAttempts = new BoundedTtlMap<string, number>(
-    5000,
-    BgvService.OTP_STATE_TTL_MS,
-  );
-  private readonly otpLastSentAt = new BoundedTtlMap<string, number>(
-    5000,
-    BgvService.OTP_RESEND_COOLDOWN_MS,
-  );
-
   private maskEmail(email?: string | null): string {
     if (!email || !email.includes('@')) return '***';
     const [local, domain] = email.split('@');
@@ -56,23 +84,11 @@ export class BgvService {
     return `${prefix}***@${domain}`;
   }
 
-  private hashConsentOtp(profileId: string, otp: string): string {
+  /** Tied to the address it was sent to, so a code stops working if that address changes. */
+  private hashConsentOtp(profileId: string, email: string, otp: string): string {
     return createHash('sha256')
-      .update(`bgv-otp:${profileId}:${otp.trim()}`)
+      .update(`bgv-otp:${profileId}:${email.toLowerCase()}:${otp.trim()}`)
       .digest('hex');
-  }
-
-  private verifyOtpMatch(profileId: string, suppliedOtp: string, storedOtp: string): boolean {
-    const cleanSupplied = (suppliedOtp || '').trim();
-    if (!cleanSupplied || !storedOtp) return false;
-    const candidateValue =
-      storedOtp.length === 64
-        ? this.hashConsentOtp(profileId, cleanSupplied)
-        : cleanSupplied;
-    const bufA = Buffer.from(candidateValue, 'utf8');
-    const bufB = Buffer.from(storedOtp, 'utf8');
-    if (bufA.length !== bufB.length) return false;
-    return timingSafeEqual(bufA, bufB);
   }
 
   constructor(
@@ -147,27 +163,55 @@ export class BgvService {
       include: { checks: true, candidate: true },
     });
 
-    if (
-      this.email?.sendNotificationEmail &&
-      candidate.email &&
-      !candidate.email.toLowerCase().endsWith('@placeholder.com') &&
-      !candidate.email.toLowerCase().endsWith('@questedge.internal')
-    ) {
-      Promise.resolve(
-        this.email.sendNotificationEmail(
-          candidate.email,
-          'Action Required: Background Verification Consent',
-          `Hi ${candidate.name || 'there'}, please review and authorize your background verification checks using the secure link below. You will verify your consent with a one-time email code.`,
-          `/bgv/consent/${encodeURIComponent(consentToken)}`,
-        ),
-      ).catch((err) =>
-        this.logger.warn(
-          `Failed to send BGV consent link email for profile ${profile.id}: ${err?.message || err}`,
-        ),
-      );
-    }
+    void this.emailConsentLink(orgId, profile.id).catch((err) =>
+      this.logger.warn(
+        `Could not email the BGV consent link for profile ${profile.id}: ${err?.message || err}`,
+      ),
+    );
 
     return profile;
+  }
+
+  /**
+   * Emails the candidate their private consent link. Staff can't see the link itself: whoever has
+   * it can open the consent form as the candidate. Sending it again also lifts a code lockout.
+   */
+  async sendLink(orgId: string, profileId: string) {
+    const sentTo = await this.emailConsentLink(orgId, profileId);
+    await this.prisma.bgvProfile.updateMany({
+      where: { id: profileId, orgId, status: BgvProfileStatus.CONSENT_PENDING },
+      data: { consentOtpAttempts: 0, consentOtp: null, consentOtpExp: null },
+    });
+    return { sentTo };
+  }
+
+  private async emailConsentLink(orgId: string, profileId: string): Promise<string> {
+    const profile = await this.prisma.bgvProfile.findFirst({
+      where: { id: profileId, orgId },
+      select: { status: true, consentToken: true, ...BGV_CONTACT_SELECT },
+    });
+    if (!profile) throw new NotFoundException('BGV profile not found');
+    if (profile.status !== BgvProfileStatus.CONSENT_PENDING) {
+      throw new BadRequestException('The candidate has already answered this consent request.');
+    }
+    const email = bgvContactEmail(profile);
+    if (!email) {
+      throw new BadRequestException('This candidate has no email address we can send to');
+    }
+    const sent = await this.email
+      ?.sendNotificationEmail(
+        email,
+        'Action Required: Background Verification Consent',
+        `Hi ${profile.candidate.name || 'there'}, please review and authorize your background verification checks using the secure link below. You will verify your consent with a one-time email code. This link is private to you, so please do not forward it.`,
+        `/bgv/consent/${encodeURIComponent(profile.consentToken)}`,
+      )
+      .catch(() => false);
+    if (!sent) {
+      throw new ServiceUnavailableException(
+        "We couldn't email the consent link. Please try again in a few minutes.",
+      );
+    }
+    return this.maskEmail(email);
   }
 
   async listCandidatesForInitiation(orgId: string) {
@@ -217,6 +261,7 @@ export class BgvService {
   async findOneForOrg(orgId: string, id: string) {
     const p = await this.prisma.bgvProfile.findFirst({
       where: { id, orgId },
+      omit: { consentIp: false, consentUserAgent: false },
       include: {
         candidate: true,
         offer: { select: { id: true, status: true } },
@@ -277,6 +322,11 @@ export class BgvService {
   private async findRawByConsentToken(token: string) {
     const p = await this.prisma.bgvProfile.findUnique({
       where: { consentToken: token },
+      omit: {
+        consentOtp: false,
+        consentOtpExp: false,
+        consentOtpAttempts: false,
+      },
       include: {
         organization: { select: { id: true, name: true } },
         offer: BGV_EMPLOYER_SELECT.offer,
@@ -294,6 +344,28 @@ export class BgvService {
     });
     if (!p) throw new NotFoundException('Consent record not found');
     return p;
+  }
+
+  /** The record to consent to, and the address its codes go to. */
+  private async findConsentToSign(token: string) {
+    const profile = await this.findRawByConsentToken(token);
+    if (profile.status !== BgvProfileStatus.CONSENT_PENDING) {
+      throw new BadRequestException(`Consent already ${profile.status}`);
+    }
+    if ((profile.consentOtpAttempts ?? 0) >= CODE_MAX_ATTEMPTS) {
+      throw new BadRequestException(CODE_LOCKED);
+    }
+    const contact = await this.prisma.bgvProfile.findUniqueOrThrow({
+      where: { id: profile.id },
+      select: BGV_CONTACT_SELECT,
+    });
+    const email = bgvContactEmail(contact);
+    if (!email) {
+      throw new BadRequestException(
+        "We don't have an email address to send your code to. Please contact the hiring team.",
+      );
+    }
+    return { profile, email };
   }
 
   async findByConsentToken(token: string) {
@@ -315,31 +387,28 @@ export class BgvService {
   }
 
   async startConsent(token: string, ipAddress: string | undefined) {
-    const p = await this.findRawByConsentToken(token);
-    if (p.status !== BgvProfileStatus.CONSENT_PENDING) {
-      throw new BadRequestException(`Consent already ${p.status}`);
-    }
-    if (
-      (this.otpFailedAttempts.get(p.id) || 0) >=
-      BgvService.OTP_MAX_TOTAL_ATTEMPTS
-    ) {
-      throw new BadRequestException(
-        'Too many failed OTP attempts. Please ask HR to re-issue your BGV consent link.',
-      );
-    }
-    const lastSent = this.otpLastSentAt.get(p.id) || 0;
-    if (lastSent > 0 && Date.now() - lastSent < BgvService.OTP_RESEND_COOLDOWN_MS) {
-      throw new BadRequestException(
-        'Please wait before requesting another OTP.',
-      );
-    }
-    const otp = randomInt(100000, 999999).toString();
-    const exp = new Date(Date.now() + 10 * 60 * 1000);
-    await this.prisma.bgvProfile.update({
-      where: { id: p.id },
-      data: { consentOtp: this.hashConsentOtp(p.id, otp), consentOtpExp: exp },
+    const { profile: p, email } = await this.findConsentToSign(token);
+    const now = new Date();
+    const otp = randomInt(100000, 1000000).toString();
+    // The wait is checked in the write, so repeated clicks send one email
+    const saved = await this.prisma.bgvProfile.updateMany({
+      where: {
+        id: p.id,
+        status: BgvProfileStatus.CONSENT_PENDING,
+        OR: [
+          { consentOtpSentAt: null },
+          { consentOtpSentAt: { lt: new Date(now.getTime() - CODE_RESEND_MS) } },
+        ],
+      },
+      data: {
+        consentOtp: this.hashConsentOtp(p.id, email, otp),
+        consentOtpExp: new Date(now.getTime() + CODE_TTL_MS),
+        consentOtpSentAt: now,
+      },
     });
-    this.otpLastSentAt.set(p.id, Date.now());
+    if (saved.count !== 1) {
+      throw new BadRequestException('Please wait before requesting another OTP.');
+    }
 
     const hasEmailChannel =
       Boolean(
@@ -355,7 +424,7 @@ export class BgvService {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
       const sent = await this.email.sendEmail(
-        p.candidate.email,
+        email,
         'Your Background Verification Consent OTP',
         `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:10px;">
           <h2 style="margin:0 0 12px;color:#0f172a;">Background Verification Consent</h2>
@@ -366,6 +435,11 @@ export class BgvService {
         </div>`,
       );
       if (sent === false) {
+        // Let them ask again straight away
+        await this.prisma.bgvProfile.update({
+          where: { id: p.id },
+          data: { consentOtp: null, consentOtpExp: null, consentOtpSentAt: null },
+        });
         if (isProd) {
           throw new BadRequestException(
             'Could not deliver BGV consent OTP email right now. Please try again in a few minutes.',
@@ -383,7 +457,7 @@ export class BgvService {
     }
 
     this.logger.warn(
-      `[BGV consent OTP dev] candidate=${p.candidate.email} otp=${otp}`,
+      `[BGV consent OTP dev] candidate=${this.maskEmail(email)} otp=${otp}`,
     );
     return { sent: true, channel: 'console-dev', expiresInSec: 600 };
   }
@@ -393,58 +467,62 @@ export class BgvService {
     otp: string,
     signedName: string,
     ipAddress: string | undefined,
+    userAgent?: string,
   ) {
-    const p = await this.findRawByConsentToken(token);
-    if (p.status !== BgvProfileStatus.CONSENT_PENDING) {
-      throw new BadRequestException(`Consent already ${p.status}`);
+    const signature = (signedName || '').trim();
+    if (signature.length < 2) {
+      throw new BadRequestException('Please type your full name to sign.');
     }
-    if (
-      (this.otpFailedAttempts.get(p.id) || 0) >=
-      BgvService.OTP_MAX_TOTAL_ATTEMPTS
-    ) {
-      throw new BadRequestException(
-        'Too many failed OTP attempts. Please ask HR to re-issue your BGV consent link.',
-      );
-    }
+    const { profile: p, email } = await this.findConsentToSign(token);
     if (!p.consentOtp || !p.consentOtpExp)
       throw new BadRequestException('OTP not yet sent');
     if (p.consentOtpExp < new Date())
       throw new BadRequestException('OTP expired — request a new one');
-    if (!this.verifyOtpMatch(p.id, otp, p.consentOtp)) {
-      const nextAttempts = (this.otpFailedAttempts.get(p.id) || 0) + 1;
-      this.otpFailedAttempts.set(p.id, nextAttempts);
-      if (nextAttempts % BgvService.OTP_BATCH_ATTEMPTS === 0) {
-        await this.prisma.bgvProfile.update({
-          where: { id: p.id },
-          data: { consentOtp: null, consentOtpExp: null },
-        });
-        throw new BadRequestException(
-          nextAttempts >= BgvService.OTP_MAX_TOTAL_ATTEMPTS
-            ? 'Too many failed OTP attempts. Please ask HR to re-issue your BGV consent link.'
-            : 'Too many failed OTP attempts. Please request a new OTP.',
-        );
-      }
-      throw new BadRequestException('Invalid OTP');
-    }
-    this.otpFailedAttempts.delete(p.id);
-    this.otpLastSentAt.delete(p.id);
 
-    const ipHash = ipAddress
-      ? createHash('sha256').update(ipAddress).digest('hex')
-      : null;
-    await this.prisma.bgvProfile.update({
-      where: { id: p.id },
+    // Counted before it is checked, so guesses sent at the same time can't pass the limit
+    const counted = await this.prisma.bgvProfile.updateMany({
+      where: {
+        id: p.id,
+        consentOtp: p.consentOtp,
+        consentOtpAttempts: { lt: CODE_MAX_ATTEMPTS },
+      },
+      data: { consentOtpAttempts: { increment: 1 } },
+    });
+    if (counted.count !== 1) {
+      throw new BadRequestException(
+        'This code no longer works. Please use the latest one we emailed you.',
+      );
+    }
+    const entered = Buffer.from(this.hashConsentOtp(p.id, email, otp || ''));
+    const expected = Buffer.from(p.consentOtp);
+    if (entered.length !== expected.length || !timingSafeEqual(entered, expected)) {
+      throw new BadRequestException(
+        (p.consentOtpAttempts ?? 0) + 1 >= CODE_MAX_ATTEMPTS ? CODE_LOCKED : 'Invalid OTP',
+      );
+    }
+
+    const now = new Date();
+    const signed = await this.prisma.bgvProfile.updateMany({
+      where: { id: p.id, status: BgvProfileStatus.CONSENT_PENDING, consentOtp: p.consentOtp },
       data: {
-        consentedAt: new Date(),
-        consentIpHash: ipHash,
+        consentedAt: now,
+        consentSignedName: signature,
+        consentNoticeVersion: BGV_CONSENT_NOTICE_VERSION,
+        consentIp: ipAddress ?? null,
+        consentUserAgent: userAgent?.slice(0, 500) ?? null,
+        consentIpHash: ipAddress ? createHash('sha256').update(ipAddress).digest('hex') : null,
         consentOtp: null,
         consentOtpExp: null,
         status: BgvProfileStatus.IN_PROGRESS,
-        startedAt: new Date(),
+        startedAt: now,
       },
     });
+    // A double click must not start the checks twice
+    if (signed.count !== 1) {
+      throw new BadRequestException('Consent already recorded');
+    }
     // Queue first round of checks
-    await this.queue.enqueue('bgv.start', { profileId: p.id, signedName });
+    await this.queue.enqueue('bgv.start', { profileId: p.id, signedName: signature });
     return { ok: true };
   }
 

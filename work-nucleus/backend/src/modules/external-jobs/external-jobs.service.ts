@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { isPlaceholderEmail } from '../../common/account-email';
 import { HotCacheService } from '../cache/cache.service';
 import { AggregationService } from './services/aggregation.service';
 import {
@@ -716,8 +717,8 @@ export class ExternalJobsService {
       if (cand) return cand.id;
     }
 
-    // 3. By real email (never match synthetic placeholder emails)
-    if (user.email && !user.email.includes('@placeholder.com')) {
+    // 3. By confirmed email (never match synthetic placeholder emails)
+    if (user.emailVerified === true && user.email && !isPlaceholderEmail(user.email)) {
       const cleanEmail = user.email.toLowerCase().trim();
       const cand = await this.prisma.candidateProfile.findFirst({
         where: {

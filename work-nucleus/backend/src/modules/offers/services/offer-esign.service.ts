@@ -549,116 +549,122 @@ export class OfferESignService {
         }
       }
 
-      if (app.status !== 'SELECTED') {
-        await this.prisma.candidateApplication.update({
-          where: { id: app.id },
-          data: {
-            status: 'SELECTED',
-            completedAt: acceptedAt,
-          },
-        });
-      }
+      // The application, referral, reward and job change together or not at all
+      const recruiter = await this.prisma.$transaction((tx) =>
+        this.markOfferAsHire(tx, { app, orgId, acceptedAt, compensation: fullOffer.compensation }),
+      );
+      if (!recruiter || !app.referralId) return;
 
-      if (!app.referralId) return;
-      const ref = await this.prisma.referral.findUnique({
-        where: { id: app.referralId },
-        include: {
-          mandate: true,
-          recruiter: { select: { name: true, email: true, auth0Sub: true } },
-        },
-      });
-      if (!ref) return;
-
-      if (this.notifications && ref.recruiter?.auth0Sub) {
+      if (this.notifications && recruiter.auth0Sub) {
         const recruiterEmail =
-          typeof ref.recruiter.email === 'string' &&
-          !ref.recruiter.email.toLowerCase().endsWith('@placeholder.com') &&
-          !ref.recruiter.email.toLowerCase().endsWith('@questedge.internal')
-            ? ref.recruiter.email
+          typeof recruiter.email === 'string' &&
+          !recruiter.email.toLowerCase().endsWith('@placeholder.com') &&
+          !recruiter.email.toLowerCase().endsWith('@questedge.internal')
+            ? recruiter.email
             : undefined;
         Promise.resolve(
           this.notifications.create({
-            userId: ref.recruiter.auth0Sub,
+            userId: recruiter.auth0Sub,
             orgId,
             type: 'OFFER_ACCEPTED',
             title: `Offer Accepted: ${roleTitle}`,
             body: `Great news! ${candidateName} has accepted the offer for ${roleTitle}. Your referral reward is now pending approval.`,
             entityType: 'REFERRAL',
-            entityId: ref.id,
+            entityId: app.referralId,
             actionUrl: '/recruiter/dashboard',
             ...(recruiterEmail ? { toEmail: recruiterEmail } : {}),
           }),
         ).catch(() => null);
-      }
-
-      if (ref.status !== 'HIRED') {
-        await this.prisma.referral.update({
-          where: { id: ref.id },
-          data: { status: 'HIRED' },
-        });
-      }
-
-      const terms = ref.mandate && withAgreedReward(ref, ref.mandate);
-      // Already this referral's own offer: `ref` was loaded from its application
-      const actualSalary = getHiredAnnualSalary(
-        fullOffer.compensation,
-        terms?.currency,
-      );
-      const calculatedReward = terms
-        ? calculateReferralReward(terms, actualSalary)
-        : 0;
-
-      const existingReward = await this.prisma.rewardTracking.findUnique({
-        where: { referralId: ref.id },
-      });
-
-      if (existingReward) {
-        // The status is checked in the write itself, so a reward approved,
-        // paid or disputed in the meantime is left alone
-        await this.prisma.rewardTracking.updateMany({
-          where: {
-            id: existingReward.id,
-            status: { in: ['POTENTIAL', 'PENDING_APPROVAL'] },
-          },
-          data: {
-            status: 'PENDING_APPROVAL',
-            rewardAmount: calculatedReward || existingReward.rewardAmount,
-            eligibleAt: existingReward.eligibleAt || acceptedAt,
-            hiredAt: existingReward.hiredAt || acceptedAt,
-          },
-        });
-      } else if (ref.mandateId) {
-        await this.prisma.rewardTracking.create({
-          data: {
-            referralId: ref.id,
-            recruiterId: ref.recruiterId,
-            mandateId: ref.mandateId,
-            orgId,
-            rewardAmount: calculatedReward,
-            currency: terms?.currency || 'INR',
-            status: 'PENDING_APPROVAL',
-            eligibleAt: acceptedAt,
-            hiredAt: acceptedAt,
-          },
-        });
-      }
-
-      if (ref.mandateId && ref.mandate && ref.mandate.status !== MandateStatus.FILLED) {
-        const hiredCount = await this.prisma.referral.count({
-          where: { mandateId: ref.mandateId, status: 'HIRED' },
-        });
-        if (hiredCount >= (ref.mandate.numberOfOpenings || 1)) {
-          await this.prisma.mandate.update({
-            where: { id: ref.mandateId },
-            data: { status: MandateStatus.FILLED, filledAt: acceptedAt },
-          });
-        }
       }
     } catch (err) {
       this.logger.warn(
         `Failed to sync accepted offer ${offerId} to referral/reward state: ${err}`,
       );
     }
+  }
+
+  /** Records the hire that an accepted offer means. Returns the scout who referred the candidate. */
+  private async markOfferAsHire(
+    tx: Prisma.TransactionClient,
+    params: {
+      app: { id: string; status: string; referralId: string | null };
+      orgId: string;
+      acceptedAt: Date;
+      compensation: any;
+    },
+  ): Promise<{ email: string; auth0Sub: string } | null> {
+    const { app, orgId, acceptedAt } = params;
+    if (app.status !== 'SELECTED') {
+      await tx.candidateApplication.update({
+        where: { id: app.id },
+        data: { status: 'SELECTED', completedAt: acceptedAt },
+      });
+    }
+    if (!app.referralId) return null;
+    const ref = await tx.referral.findUnique({
+      where: { id: app.referralId },
+      include: {
+        mandate: true,
+        recruiter: { select: { name: true, email: true, auth0Sub: true } },
+      },
+    });
+    if (!ref) return null;
+
+    if (ref.status !== 'HIRED') {
+      await tx.referral.update({ where: { id: ref.id }, data: { status: 'HIRED' } });
+    }
+
+    const terms = ref.mandate && withAgreedReward(ref, ref.mandate);
+    // Already this referral's own offer: `ref` was loaded from its application
+    const actualSalary = getHiredAnnualSalary(params.compensation, terms?.currency);
+    const calculatedReward = terms ? calculateReferralReward(terms, actualSalary) : 0;
+
+    const existingReward = await tx.rewardTracking.findUnique({
+      where: { referralId: ref.id },
+    });
+    if (existingReward) {
+      // The status is checked in the write itself, so a reward approved,
+      // paid or disputed in the meantime is left alone
+      await tx.rewardTracking.updateMany({
+        where: {
+          id: existingReward.id,
+          status: { in: ['POTENTIAL', 'PENDING_APPROVAL'] },
+        },
+        data: {
+          status: 'PENDING_APPROVAL',
+          rewardAmount: calculatedReward || existingReward.rewardAmount,
+          eligibleAt: existingReward.eligibleAt || acceptedAt,
+          hiredAt: existingReward.hiredAt || acceptedAt,
+        },
+      });
+    } else if (ref.mandateId) {
+      await tx.rewardTracking.create({
+        data: {
+          referralId: ref.id,
+          recruiterId: ref.recruiterId,
+          mandateId: ref.mandateId,
+          orgId,
+          rewardAmount: calculatedReward,
+          currency: terms?.currency || 'INR',
+          status: 'PENDING_APPROVAL',
+          eligibleAt: acceptedAt,
+          hiredAt: acceptedAt,
+        },
+      });
+    }
+
+    if (ref.mandateId && ref.mandate && ref.mandate.status !== MandateStatus.FILLED) {
+      const hiredCount = await tx.referral.count({
+        where: { mandateId: ref.mandateId, status: 'HIRED' },
+      });
+      if (hiredCount >= (ref.mandate.numberOfOpenings || 1)) {
+        await tx.mandate.update({
+          where: { id: ref.mandateId },
+          data: { status: MandateStatus.FILLED, filledAt: acceptedAt },
+        });
+      }
+    }
+    return ref.recruiter;
   }
 
   async refreshStatus(offerId: string) {

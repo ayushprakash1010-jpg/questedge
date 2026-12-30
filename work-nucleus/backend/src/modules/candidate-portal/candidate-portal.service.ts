@@ -10,7 +10,20 @@ import {
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  accountEmailFields,
+  contactEmail,
+  hashEmail,
+  isPlaceholderEmail,
+} from '../../common/account-email';
 import { CONSENTED_REFERRAL_WHERE } from '../../common/candidate-consent';
+import {
+  CLAIM_REFERRAL_INCLUDE,
+  claimForDirectApplication,
+  isClaimInForce,
+  isOwnApplicationClaim,
+  isUnansweredInviteExpired,
+} from '../../common/claim-scope';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -24,7 +37,7 @@ import {
 } from '../../common/candidate-profile.util';
 import { hasSupportStaffPrivilege } from '../../auth/support-role.util';
 import {
-  CandidateProfile,
+  CandidateProfile as CandidateProfileRow,
   ConsentStatus,
   OwnershipStatus,
   Prisma,
@@ -69,6 +82,17 @@ const CANDIDATE_APPLICATION_SELECT = {
   coverLetter: true,
 } satisfies Prisma.CandidateApplicationSelect;
 
+/** A profile as queries return it: the unconfirmed email is left out unless asked for. */
+type CandidateProfile = Omit<CandidateProfileRow, 'unverifiedEmail'>;
+
+/**
+ * Applications made while signed in. A confirmed guest application belongs to whoever owns the
+ * email, which an account that never confirmed it hasn't proven to be.
+ */
+const OWN_APPLICATIONS_ONLY = {
+  guestConfirmedAt: null,
+} satisfies Prisma.CandidateApplicationWhereInput;
+
 @Injectable()
 export class CandidatePortalService {
   private readonly logger = new Logger(CandidatePortalService.name);
@@ -107,20 +131,40 @@ export class CandidatePortalService {
     }
   }
 
+  /**
+   * The email part of saving a profile. An unconfirmed address never goes in `email`: scouts'
+   * referrals are matched on that column, so whoever typed the address would receive them.
+   */
+  private emailFieldsForUpdate(
+    current: { email?: string | null },
+    cleanEmail: string,
+    emailVerified: boolean,
+    typedEmail?: string,
+  ) {
+    if (emailVerified && !isPlaceholderEmail(cleanEmail)) {
+      return { email: cleanEmail, emailHash: hashEmail(cleanEmail), unverifiedEmail: null };
+    }
+    const unconfirmed = isPlaceholderEmail(cleanEmail) ? typedEmail : cleanEmail;
+    if (!unconfirmed || current.email?.toLowerCase() === unconfirmed) return {};
+    return { unverifiedEmail: unconfirmed };
+  }
+
+  /** `unverifiedEmail` is what the person typed at sign-up, while `email` is still a placeholder. */
   async upsertProfile(
     auth0Sub: string,
     email: string,
     dto: UpsertCandidateProfileDto,
     emailVerified: boolean = false,
+    unverifiedEmail?: string,
   ): Promise<CandidateProfile> {
     const cleanEmail = email ? email.toLowerCase().trim() : '';
     if (!cleanEmail)
       throw new BadRequestException('Email is required to create a profile.');
+    const typedEmail = isPlaceholderEmail(unverifiedEmail)
+      ? undefined
+      : unverifiedEmail?.toLowerCase().trim();
 
-    const emailHash = crypto
-      .createHash('sha256')
-      .update(cleanEmail)
-      .digest('hex');
+    const emailHash = hashEmail(cleanEmail);
     const cleanPhone = dto.phone ? dto.phone.trim() : null;
     const phoneHash = cleanPhone
       ? crypto.createHash('sha256').update(cleanPhone).digest('hex')
@@ -279,8 +323,7 @@ export class CandidatePortalService {
         where: { id: canonical.id },
         data: {
           auth0Sub,
-          email: cleanEmail,
-          emailHash,
+          ...this.emailFieldsForUpdate(canonical, cleanEmail, emailVerified, typedEmail),
           phoneHash: safePhoneHash ?? canonical.phoneHash,
           ...data,
           isProfileComplete: this.isProfileComplete(dto),
@@ -292,12 +335,15 @@ export class CandidatePortalService {
     }
 
     // 5. Create new profile with P2002 conflict fallback
+    const newEmail = isPlaceholderEmail(cleanEmail)
+      ? { email: cleanEmail, unverifiedEmail: typedEmail ?? null }
+      : accountEmailFields(`${auth0Sub}@placeholder.com`, cleanEmail, emailVerified);
     try {
       const created = await this.prisma.candidateProfile.create({
         data: {
           auth0Sub,
-          email: cleanEmail,
-          emailHash,
+          ...newEmail,
+          emailHash: hashEmail(newEmail.email),
           phoneHash: safePhoneHash,
           ...data,
           isProfileComplete: this.isProfileComplete(dto),
@@ -329,8 +375,7 @@ export class CandidatePortalService {
             where: { id: fallback.id },
             data: {
               auth0Sub,
-              email: cleanEmail,
-              emailHash,
+              ...this.emailFieldsForUpdate(fallback, cleanEmail, emailVerified, typedEmail),
               ...data,
               isProfileComplete: this.isProfileComplete(dto),
             },
@@ -356,7 +401,7 @@ export class CandidatePortalService {
   ): Promise<void> {
     if (!emailVerified || !profile?.id || !profile?.email) return;
     const cleanEmail = profile.email.trim().toLowerCase();
-    if (!cleanEmail || cleanEmail.includes('@placeholder.com')) return;
+    if (!cleanEmail || isPlaceholderEmail(cleanEmail)) return;
     if (
       !this.prisma.candidateApplication?.findMany ||
       !this.prisma.candidateApplication?.updateMany
@@ -370,6 +415,8 @@ export class CandidatePortalService {
           candidateProfileId: null,
           referralId: null,
           sourceType: 'DIRECT_APPLICATION',
+          // The account already existed, so only the link we emailed may add these to it
+          guestConfirmTokenHash: null,
           candidate: {
             email: { equals: cleanEmail, mode: 'insensitive' },
           },
@@ -382,23 +429,22 @@ export class CandidatePortalService {
         },
       });
 
-      const eligibleIds = candidates
+      const eligible = candidates
         .filter((app) => {
           const scopeId =
             app.mandateId || (app.hiringPlanId ? `hp_${app.hiringPlanId}` : null);
           const attr = extractApplicationAttribution(app.candidate?.notes, scopeId);
           return attr.utmMedium !== 'manual_intake';
-        })
-        .map((app) => app.id);
+        });
 
-      if (eligibleIds.length > 0) {
+      if (eligible.length > 0) {
         await this.prisma.candidateApplication.updateMany({
           where: {
-            id: { in: eligibleIds },
+            id: { in: eligible.map((app) => app.id) },
             candidateProfileId: null,
             referralId: null,
           },
-          data: { candidateProfileId: profile.id },
+          data: { candidateProfileId: profile.id, guestConfirmedAt: new Date() },
         });
       }
     } catch (err: any) {
@@ -427,12 +473,19 @@ export class CandidatePortalService {
       },
     });
 
-    if (!profile && emailVerified && email && !email.includes('@placeholder.com')) {
+    if (
+      profile &&
+      emailVerified &&
+      email &&
+      !isPlaceholderEmail(email) &&
+      isPlaceholderEmail(profile.email)
+    ) {
+      await this.saveConfirmedEmail(profile, email.toLowerCase().trim());
+    }
+
+    if (!profile && emailVerified && email && !isPlaceholderEmail(email)) {
       const cleanEmail = email.toLowerCase().trim();
-      const emailHash = crypto
-        .createHash('sha256')
-        .update(cleanEmail)
-        .digest('hex');
+      const emailHash = hashEmail(cleanEmail);
 
       const matchedByEmail = await this.prisma.candidateProfile.findFirst({
         where: {
@@ -479,7 +532,7 @@ export class CandidatePortalService {
         'Candidate profile not found. Please create one first.',
       );
 
-    await this.consolidateCandidateProfiles(profile.id).catch((err) =>
+    await this.consolidateCandidateProfiles(profile.id, emailVerified).catch((err) =>
       this.logger.warn(`Failed to consolidate candidate profiles: ${err.message}`),
     );
 
@@ -495,6 +548,7 @@ export class CandidatePortalService {
     email?: string,
     name?: string,
     emailVerified: boolean = false,
+    unverifiedEmail?: string,
   ): Promise<CandidateProfile> {
     try {
       return await this.getMyProfile(auth0Sub, email, emailVerified);
@@ -503,20 +557,56 @@ export class CandidatePortalService {
         throw err;
       }
       const cleanEmail =
-        email && emailVerified && !email.includes('@placeholder.com')
+        email && emailVerified && !isPlaceholderEmail(email)
           ? email.toLowerCase().trim()
           : `${(auth0Sub || 'user').replace(/[^a-zA-Z0-9]/g, '_')}@questedge.user`;
-      const fallbackName = name || cleanEmail.split('@')[0] || 'User';
+      const fallbackName = name || (unverifiedEmail || cleanEmail).split('@')[0] || 'User';
       return await this.upsertProfile(
         auth0Sub,
         cleanEmail,
         { name: fallbackName } as any,
         emailVerified,
+        unverifiedEmail,
       );
     }
   }
 
-  async consolidateCandidateProfiles(canonicalId: string): Promise<string[]> {
+  /**
+   * The person has now confirmed their email. If a scout referred that address in the meantime,
+   * the referral sits on a separate unclaimed profile, so bring its records over first.
+   */
+  private async saveConfirmedEmail(
+    profile: CandidateProfile,
+    cleanEmail: string,
+  ): Promise<void> {
+    const emailHash = hashEmail(cleanEmail);
+    try {
+      const holder = await this.prisma.candidateProfile.findFirst({
+        where: {
+          id: { not: profile.id },
+          OR: [{ emailHash }, { email: { equals: cleanEmail, mode: 'insensitive' } }],
+        },
+      });
+      // Another login already owns this address, so leave both accounts as they are
+      if (holder?.auth0Sub) return;
+      if (holder) await this.absorbProfiles(profile, [holder]);
+      await this.prisma.candidateProfile.update({
+        where: { id: profile.id },
+        data: { email: cleanEmail, emailHash, unverifiedEmail: null },
+      });
+      Object.assign(profile, { email: cleanEmail, emailHash });
+    } catch (err: any) {
+      this.logger.warn(
+        `Could not save the confirmed email of profile ${profile.id}: ${err?.code || err?.message}`,
+      );
+    }
+  }
+
+  /** Merges profiles that belong to the same person. Matches by email only once it is confirmed. */
+  async consolidateCandidateProfiles(
+    canonicalId: string,
+    emailVerified = false,
+  ): Promise<string[]> {
     const canonical = await this.prisma.candidateProfile.findUnique({
       where: { id: canonicalId },
     });
@@ -536,15 +626,27 @@ export class CandidatePortalService {
         id: { not: canonical.id },
         OR: [
           ...(canonical.auth0Sub ? [{ auth0Sub: canonical.auth0Sub }] : []),
-          { emailHash: canonical.emailHash },
-          { email: { equals: canonical.email, mode: 'insensitive' } },
+          ...(emailVerified || isDemo
+            ? [
+                { emailHash: canonical.emailHash },
+                { email: { equals: canonical.email, mode: 'insensitive' as const } },
+              ]
+            : []),
           ...(isDemo ? [{ isDemoAccount: true }] : []),
         ],
       },
     });
 
     if (duplicates.length === 0) return [canonical.id];
+    await this.absorbProfiles(canonical, duplicates);
+    return [canonical.id];
+  }
 
+  /** Moves everything on the duplicates to the canonical profile, then deletes them. */
+  private async absorbProfiles(
+    canonical: CandidateProfile,
+    duplicates: CandidateProfile[],
+  ): Promise<void> {
     for (const dup of duplicates) {
       await this.prisma.referral
         .updateMany({
@@ -566,6 +668,13 @@ export class CandidatePortalService {
           data: { candidateProfileId: canonical.id },
         })
         .catch((e) => this.logger.warn(`Application reassign error: ${e.message}`));
+
+      await this.prisma.candidateApplication
+        .updateMany({
+          where: { guestConfirmProfileId: dup.id },
+          data: { guestConfirmProfileId: canonical.id },
+        })
+        .catch((e) => this.logger.warn(`Guest application reassign error: ${e.message}`));
 
       const dupJobs = await this.prisma.savedJob
         .findMany({ where: { candidateProfileId: dup.id } })
@@ -628,10 +737,7 @@ export class CandidatePortalService {
         .delete({ where: { id: dup.id } })
         .catch((e) => this.logger.warn(`CandidateProfile delete dup error: ${e.message}`));
     }
-
-    return [canonical.id];
   }
-
 
   async parseResumeText(text: string, orgId?: string): Promise<any> {
     return this.aiScreening.parseResumeToProfile(text, orgId);
@@ -662,7 +768,7 @@ export class CandidatePortalService {
     });
   }
 
-  async deleteMyResume(candidateId: string) {
+  async deleteMyResume(candidateId: string, emailVerified = false) {
     const profile = await this.prisma.candidateProfile.findUnique({
       where: { id: candidateId },
     });
@@ -670,7 +776,7 @@ export class CandidatePortalService {
       throw new NotFoundException('Candidate profile not found');
     }
 
-    const duplicateProfiles = await this.findDuplicateProfiles(profile, false);
+    const duplicateProfiles = await this.findDuplicateProfiles(profile, false, emailVerified);
     const allProfileIds = [candidateId, ...duplicateProfiles.map((d) => d.id)];
     const resumeKeysToDelete = Array.from(
       new Set(
@@ -705,7 +811,7 @@ export class CandidatePortalService {
 
     const linkedIds = await this.collectLinkedRankingIds(
       allProfileIds,
-      profile.email,
+      this.companyRecordsOf(allProfileIds, profile.email, emailVerified),
       false,
     );
     await this.scrubCachedResumeFromRankings(linkedIds);
@@ -747,11 +853,14 @@ export class CandidatePortalService {
       email?: string | null;
     },
     strict = false,
+    emailVerified = false,
   ): Promise<CandidateProfile[]> {
     const duplicateFilters: any[] = [];
     if (profile.auth0Sub) duplicateFilters.push({ auth0Sub: profile.auth0Sub });
-    if (profile.emailHash) duplicateFilters.push({ emailHash: profile.emailHash });
-    if (profile.email && !profile.email.endsWith('@deleted.questedge.local')) {
+    if (emailVerified && profile.emailHash) {
+      duplicateFilters.push({ emailHash: profile.emailHash });
+    }
+    if (emailVerified && profile.email && !profile.email.endsWith('@deleted.questedge.local')) {
       duplicateFilters.push({
         email: { equals: profile.email, mode: 'insensitive' },
       });
@@ -777,12 +886,30 @@ export class CandidatePortalService {
   }
 
   /**
+   * The records companies hold about this person: those made by their own applications and, once
+   * they have confirmed their email, any others that use it.
+   */
+  private companyRecordsOf(
+    profileIds: string[],
+    email: string | null | undefined,
+    emailVerified: boolean,
+  ): Prisma.CandidateWhereInput {
+    const isTheirs = { candidateProfileId: { in: profileIds } };
+    const fromApplications: Prisma.CandidateWhereInput = {
+      applications: { some: isTheirs, every: isTheirs },
+    };
+    return emailVerified && email && !email.endsWith('@deleted.questedge.local')
+      ? { OR: [{ email: { equals: email, mode: 'insensitive' } }, fromApplications] }
+      : fromApplications;
+  }
+
+  /**
    * Collects CandidateProfile, Referral, and legacy Candidate IDs associated with a candidate
    * so resume-ranking cache scrubbing hits every possible reference row.
    */
   private async collectLinkedRankingIds(
     profileIds: string[],
-    email?: string | null,
+    companyRecords: Prisma.CandidateWhereInput,
     strict = false,
   ): Promise<string[]> {
     const linkedIds = new Set<string>(profileIds);
@@ -802,14 +929,10 @@ export class CandidatePortalService {
         if (strict) throw err;
       }
     }
-    if (
-      email &&
-      !email.endsWith('@deleted.questedge.local') &&
-      (this.prisma as any).candidate?.findMany
-    ) {
+    if ((this.prisma as any).candidate?.findMany) {
       try {
         const legacyCandidates = await this.prisma.candidate.findMany({
-          where: { email: { equals: email, mode: 'insensitive' } },
+          where: companyRecords,
           select: { id: true },
         });
         for (const lc of legacyCandidates || []) {
@@ -1142,11 +1265,62 @@ export class CandidatePortalService {
     return rows.map((row) => sanitizeNestedMandateEmployer(row));
   }
 
+  /**
+   * The company's own record of this person. Found by email only once the email is confirmed, so
+   * nobody can attach themselves to someone else's record by typing that person's address.
+   */
+  private async findCompanyRecord(
+    orgId: string,
+    profile: { id: string; email: string },
+    emailVerified: boolean,
+  ) {
+    const byEmail =
+      emailVerified || isPlaceholderEmail(profile.email)
+        ? await this.prisma.candidate.findFirst({ where: { orgId, email: profile.email } })
+        : null;
+    return (
+      byEmail ??
+      this.prisma.candidate.findFirst({
+        where: { orgId, applications: { some: { candidateProfileId: profile.id } } },
+      })
+    );
+  }
+
+  /**
+   * The email a company sees for an applicant. While it is unconfirmed, the company still needs a
+   * way to reach them, but it must not take over a record that already uses the address.
+   */
+  private async companyRecordContact(
+    orgId: string,
+    profile: { id: string; email: string; unverifiedEmail?: string | null },
+    record: { email: string } | null,
+    emailVerified: boolean,
+  ): Promise<{ email?: string; notes?: string }> {
+    if (emailVerified) {
+      return record && isPlaceholderEmail(record.email) && !isPlaceholderEmail(profile.email)
+        ? { email: profile.email }
+        : {};
+    }
+    if (record) return {};
+    const contact = contactEmail(profile);
+    if (!contact) return {};
+    const taken = await this.prisma.candidate.findFirst({
+      where: { orgId, email: { equals: contact, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (!taken) return { email: contact };
+    return {
+      email: isPlaceholderEmail(profile.email) ? profile.email : `${profile.id}@placeholder.com`,
+      notes: `Email given at sign-up, not confirmed yet: ${contact}`,
+    };
+  }
+
   async applyDirectly(
     candidateProfileId: string,
     mandateId: string,
     dto: DirectApplyDto,
     isRecruiter: boolean = false,
+    emailVerified: boolean = false,
   ) {
     const [mandate, candidateProfile, existingApp] = await Promise.all([
       this.prisma.mandate.findUnique({
@@ -1155,6 +1329,7 @@ export class CandidatePortalService {
       }),
       this.prisma.candidateProfile.findUnique({
         where: { id: candidateProfileId },
+        omit: { unverifiedEmail: false },
       }),
       this.prisma.candidateApplication.findFirst({
         where: {
@@ -1187,77 +1362,25 @@ export class CandidatePortalService {
     if (existingApp)
       throw new ConflictException('You have already applied to this mandate.');
 
-    if ((this.prisma as any).claimScope?.findFirst) {
-      const existingClaim = await (this.prisma as any).claimScope.findFirst({
-        where: { candidateProfileId, mandateId },
-        include: {
-          referral: {
-            select: {
-              id: true,
-              status: true,
-              consent: { select: { id: true, status: true, expiresAt: true } },
-            },
-          },
-        },
-      });
-      if (
-        existingClaim &&
-        existingClaim.status === OwnershipStatus.ACTIVE &&
-        new Date(existingClaim.ownershipExpiresAt).getTime() > Date.now()
-      ) {
-        const refStatus = existingClaim.referral?.status;
-        const consent = existingClaim.referral?.consent;
-        const isExpiredConsent =
-          refStatus === 'PENDING_CONSENT' &&
-          consent?.status === 'PENDING' &&
-          consent?.expiresAt &&
-          new Date(consent.expiresAt).getTime() < Date.now();
-        if (isExpiredConsent) {
-          await this.prisma.candidateConsent
-            ?.update?.({
-              where: { id: consent.id },
-              data: { status: ConsentStatus.EXPIRED },
-            })
-            ?.catch?.(() => undefined);
-          await this.prisma.referral
-            ?.update?.({
-              where: { id: existingClaim.referral.id },
-              data: { status: 'WITHDRAWN' },
-            })
-            ?.catch?.(() => undefined);
-          await (this.prisma as any).claimScope
-            ?.updateMany?.({
-              where: { referralId: existingClaim.referral.id, status: OwnershipStatus.ACTIVE },
-              data: { status: OwnershipStatus.EXPIRED, ownershipExpiresAt: new Date() },
-            })
-            ?.catch?.(() => undefined);
-        }
-        const isReferralInactive =
-          Boolean(isExpiredConsent) ||
-          (refStatus &&
-            ['CANDIDATE_DECLINED', 'WITHDRAWN'].includes(refStatus));
-        if (!isReferralInactive) {
-          if (
-            existingClaim.sourceType === SourceType.DIRECT_APPLICATION ||
-            existingClaim.sourceType === (SourceType as any).RECRUITER_SELF_APPLY
-          ) {
-            throw new ConflictException(
-              'You have already applied to this mandate.',
-            );
-          }
-          throw new ConflictException(
-            'You already have an active recruiter referral for this mandate. Respond via Referral Requests instead of applying directly.',
-          );
-        }
-      }
+    const existingClaim = await this.prisma.claimScope.findFirst({
+      where: { candidateProfileId, mandateId },
+      include: CLAIM_REFERRAL_INCLUDE,
+    });
+    if (isClaimInForce(existingClaim)) {
+      throw new ConflictException(
+        isOwnApplicationClaim(existingClaim)
+          ? 'You have already applied to this mandate.'
+          : 'You already have an active recruiter referral for this mandate. Respond via Referral Requests instead of applying directly.',
+      );
     }
 
-    // Find or create a legacy Candidate record in the mandate org.
-    // CandidateApplication.candidateId requires a Candidate (org-scoped ATS model).
-    // Match by email within the org; create a lightweight record if absent.
-    let legacyCandidate = await this.prisma.candidate.findFirst({
-      where: { orgId: mandate.orgId, email: candidateProfile.email },
-    });
+    // CandidateApplication.candidateId requires a Candidate (org-scoped ATS model), so reuse the
+    // company's record of this person or create a light one.
+    const legacyCandidate = await this.findCompanyRecord(
+      mandate.orgId,
+      candidateProfile,
+      emailVerified,
+    );
 
     const profileBackground = {
       currentRole: candidateProfile.currentDesignation ?? undefined,
@@ -1276,39 +1399,12 @@ export class CandidatePortalService {
       education: formatEducationSummary(candidateProfile.education) ?? undefined,
     };
 
-    if (!legacyCandidate) {
-      legacyCandidate = await this.prisma.candidate.create({
-        data: {
-          orgId: mandate.orgId,
-          name: candidateProfile.name,
-          email: candidateProfile.email,
-          phone: candidateProfile.phone ?? undefined,
-          resumeUrl: candidateProfile.resumeUrl ?? undefined,
-          source: isRecruiter ? ('RECRUITER_DIRECT' as any) : 'DIRECT',
-          ...buildCandidateBackgroundPatch({}, profileBackground),
-        },
-      });
-    } else {
-      const updateData: any = buildCandidateBackgroundPatch(
-        legacyCandidate,
-        profileBackground,
-      );
-      if (isRecruiter && legacyCandidate.source === 'DIRECT') {
-        updateData.source = 'RECRUITER_DIRECT' as any;
-      }
-      if (
-        candidateProfile.resumeUrl &&
-        legacyCandidate.resumeUrl !== candidateProfile.resumeUrl
-      ) {
-        updateData.resumeUrl = candidateProfile.resumeUrl;
-      }
-      if (Object.keys(updateData).length > 0) {
-        legacyCandidate = await this.prisma.candidate.update({
-          where: { id: legacyCandidate.id },
-          data: updateData,
-        });
-      }
-    }
+    const contact = await this.companyRecordContact(
+      mandate.orgId,
+      candidateProfile,
+      legacyCandidate,
+      emailVerified,
+    );
 
     // Reuse or provision the mandate's dedicated internal pipeline HiringPlan + default stages
     const pipelineMarker = `[MANDATE_PIPELINE:${mandate.id}]`;
@@ -1376,76 +1472,95 @@ export class CandidatePortalService {
       });
     }
 
-    const createdApp = await this.prisma.candidateApplication.create({
-      data: {
-        candidateId: legacyCandidate.id,
-        hiringPlanId: hiringPlan.id,
-        mandateId,
-        candidateProfileId,
-        currentStageId: firstStage?.id,
-        sourceType: isRecruiter
-          ? ('RECRUITER_SELF_APPLY' as any)
-          : 'DIRECT_APPLICATION',
-        coverLetter: dto.coverLetter,
-        status: 'ACTIVE',
-      },
-      select: CANDIDATE_APPLICATION_SELECT,
-    });
+    // Save the application and everything that depends on it together, so a failure part-way
+    // can't leave the company with half an application or the candidate without their claim.
+    const { createdApp, savedCandidate } = await this.prisma
+      .$transaction(async (tx) => {
+        if (isUnansweredInviteExpired(existingClaim) && existingClaim?.referral) {
+          const { id: referralId, consent } = existingClaim.referral;
+          await tx.candidateConsent.updateMany({
+            where: { id: consent!.id, status: ConsentStatus.PENDING },
+            data: { status: ConsentStatus.EXPIRED },
+          });
+          await tx.referral.updateMany({
+            where: { id: referralId, status: 'PENDING_CONSENT' },
+            data: { status: 'WITHDRAWN' },
+          });
+        }
 
-    if (firstStage) {
-      await this.prisma.candidateStageHistory
-        .create({
+        const savedCandidate = legacyCandidate
+          ? await tx.candidate.update({
+              where: { id: legacyCandidate.id },
+              data: {
+                ...buildCandidateBackgroundPatch(legacyCandidate, profileBackground),
+                ...(isRecruiter && legacyCandidate.source === 'DIRECT'
+                  ? { source: 'RECRUITER_DIRECT' as const }
+                  : {}),
+                ...(candidateProfile.resumeUrl
+                  ? { resumeUrl: candidateProfile.resumeUrl }
+                  : {}),
+                ...contact,
+              },
+            })
+          : await tx.candidate.create({
+              data: {
+                orgId: mandate.orgId,
+                name: candidateProfile.name,
+                email: candidateProfile.email,
+                phone: candidateProfile.phone ?? undefined,
+                resumeUrl: candidateProfile.resumeUrl ?? undefined,
+                source: isRecruiter ? 'RECRUITER_DIRECT' : 'DIRECT',
+                ...buildCandidateBackgroundPatch({}, profileBackground),
+                ...contact,
+              },
+            });
+
+        const createdApp = await tx.candidateApplication.create({
           data: {
-            applicationId: createdApp.id,
-            stageId: firstStage.id,
-          },
-        })
-        .catch(() => { });
-    }
-
-    if ((this.prisma as any).claimScope?.upsert) {
-      const ownershipExpiresAt = new Date();
-      ownershipExpiresAt.setDate(
-        ownershipExpiresAt.getDate() + (mandate.ownershipPeriodDays || 90),
-      );
-      await (this.prisma as any).claimScope.upsert({
-        where: {
-          candidateProfileId_mandateId: {
-            candidateProfileId,
+            candidateId: savedCandidate.id,
+            hiringPlanId: hiringPlan.id,
             mandateId,
+            candidateProfileId,
+            currentStageId: firstStage?.id,
+            sourceType: isRecruiter
+              ? SourceType.RECRUITER_SELF_APPLY
+              : SourceType.DIRECT_APPLICATION,
+            coverLetter: dto.coverLetter,
+            status: 'ACTIVE',
           },
-        },
-        update: {
-          sourceType: isRecruiter
-            ? (SourceType as any).RECRUITER_SELF_APPLY
-            : SourceType.DIRECT_APPLICATION,
-          ownedByRecruiterId: null,
-          referralId: null,
-          status: OwnershipStatus.ACTIVE,
-          ownershipStartsAt: new Date(),
-          ownershipExpiresAt,
-        },
-        create: {
+          select: CANDIDATE_APPLICATION_SELECT,
+        });
+        if (firstStage) {
+          await tx.candidateStageHistory.create({
+            data: { applicationId: createdApp.id, stageId: firstStage.id },
+          });
+        }
+        await claimForDirectApplication(tx, {
           candidateProfileId,
           mandateId,
           orgId: mandate.orgId,
+          ownershipPeriodDays: mandate.ownershipPeriodDays,
           sourceType: isRecruiter
-            ? (SourceType as any).RECRUITER_SELF_APPLY
+            ? SourceType.RECRUITER_SELF_APPLY
             : SourceType.DIRECT_APPLICATION,
-          status: OwnershipStatus.ACTIVE,
-          ownershipExpiresAt,
-        },
+        });
+        return { createdApp, savedCandidate };
+      })
+      .catch((err: any) => {
+        if (err?.code === 'P2002') {
+          throw new ConflictException('You have already applied to this mandate.');
+        }
+        throw err;
       });
-    }
 
-    if (this.queue && legacyCandidate.resumeUrl) {
+    if (this.queue && savedCandidate.resumeUrl) {
       await this.queue
         .enqueue('resume-score-one', {
           applicationId: createdApp.id,
-          candidateId: legacyCandidate.id,
+          candidateId: savedCandidate.id,
           hiringPlanId: hiringPlan.id,
           candidateName: candidateProfile.name,
-          resumeKey: legacyCandidate.resumeUrl,
+          resumeKey: savedCandidate.resumeUrl,
         })
         .catch((err) =>
           this.logger.warn(
@@ -1454,15 +1569,11 @@ export class CandidatePortalService {
         );
     }
 
-    if (
-      this.emailService?.sendApplicationConfirmation &&
-      candidateProfile.email &&
-      !candidateProfile.email.toLowerCase().endsWith('@placeholder.com') &&
-      !candidateProfile.email.toLowerCase().endsWith('@questedge.internal')
-    ) {
+    const confirmationEmail = contactEmail(candidateProfile);
+    if (this.emailService?.sendApplicationConfirmation && confirmationEmail) {
       void this.emailService
         .sendApplicationConfirmation({
-          toEmail: candidateProfile.email,
+          toEmail: confirmationEmail,
           candidateName: candidateProfile.name || 'there',
           companyName:
             resolvePublicEmployer(mandate as any)?.name || 'the hiring team',
@@ -1478,6 +1589,10 @@ export class CandidatePortalService {
     return createdApp;
   }
 
+  /**
+   * Until the email is confirmed, only shows what the person applied for from this account. Offers,
+   * referrals and background checks may be someone else's and contain private links.
+   */
   async getMyApplications(candidateId: string, emailVerified = false) {
     if (emailVerified && this.prisma.candidateProfile?.findUnique) {
       const canonical = await this.prisma.candidateProfile
@@ -1490,10 +1605,17 @@ export class CandidatePortalService {
         await this.linkGuestApplicationsForVerifiedProfile(canonical, true);
       }
     }
-    const candidateIds = await this.consolidateCandidateProfiles(candidateId).catch(() => [candidateId]);
+    const candidateIds = await this.consolidateCandidateProfiles(
+      candidateId,
+      emailVerified,
+    ).catch(() => [candidateId]);
     const [applications, referrals] = await Promise.all([
       this.prisma.candidateApplication.findMany({
-        where: { candidateProfileId: { in: candidateIds }, referralId: null },
+        where: {
+          candidateProfileId: { in: candidateIds },
+          referralId: null,
+          ...(emailVerified ? {} : OWN_APPLICATIONS_ONLY),
+        },
         select: {
           ...CANDIDATE_APPLICATION_SELECT,
           mandate: {
@@ -1509,7 +1631,7 @@ export class CandidatePortalService {
         },
         orderBy: { appliedAt: 'desc' },
       }),
-      this.prisma.referral.findMany({
+      !emailVerified ? [] : this.prisma.referral.findMany({
         where: {
           candidateProfileId: { in: candidateIds },
           status: {
@@ -1545,6 +1667,17 @@ export class CandidatePortalService {
         orderBy: { createdAt: 'desc' },
       }),
     ]);
+    if (!emailVerified) {
+      return {
+        applications: applications.map((a) => ({
+          ...sanitizeNestedMandateEmployer(a),
+          offer: null,
+        })),
+        referrals: [],
+        bgvRequests: [],
+        emailVerificationRequired: true,
+      };
+    }
     const referralIds = referrals.map((r) => r.id);
     const appIds = applications.map((a) => a.id);
     const visibleOffers =
@@ -1707,13 +1840,19 @@ export class CandidatePortalService {
         offer: offerByReferralId.get(r.id) ?? null,
       })),
       bgvRequests,
+      emailVerificationRequired: false,
     };
   }
 
   // ── Consent ──────────────────────────────────────────────────────
 
-  async getPendingConsents(candidateId: string) {
-    const candidateIds = await this.consolidateCandidateProfiles(candidateId).catch(() => [candidateId]);
+  /** Empty until the email is confirmed. The link we emailed still works without signing in. */
+  async getPendingConsents(candidateId: string, emailVerified = false) {
+    if (!emailVerified) return [];
+    const candidateIds = await this.consolidateCandidateProfiles(
+      candidateId,
+      emailVerified,
+    ).catch(() => [candidateId]);
     const consents = await this.prisma.candidateConsent.findMany({
       where: {
         candidateProfileId: { in: candidateIds },
@@ -1997,11 +2136,13 @@ export class CandidatePortalService {
    * Export all personal data belonging to candidate
    * Complies with GDPR Art. 20 (Data Portability) and DPDP Act 2023 Sec. 11.
    */
-  async exportCandidateData(profileId: string) {
+  async exportCandidateData(profileId: string, emailVerified = false) {
     const profile: any = await this.prisma.candidateProfile.findUnique({
       where: { id: profileId },
+      omit: { unverifiedEmail: false },
       include: {
         applications: {
+          ...(emailVerified ? {} : { where: OWN_APPLICATIONS_ONLY }),
           select: {
             id: true,
             status: true,
@@ -2101,6 +2242,7 @@ export class CandidatePortalService {
         id: profile.id,
         auth0Sub: profile.auth0Sub,
         email: profile.email,
+        ...(profile.unverifiedEmail ? { unverifiedEmail: profile.unverifiedEmail } : {}),
         name: profile.name,
         phone: profile.phone,
         headline: profile.headline,
@@ -2125,9 +2267,12 @@ export class CandidatePortalService {
         updatedAt: profile.updatedAt,
       },
       applications: profile.applications,
-      referrals: profile.referrals,
-      consents: profile.consents,
+      referrals: emailVerified ? profile.referrals : [],
+      consents: emailVerified ? profile.consents : [],
       savedJobs: profile.savedJobs,
+      ...(emailVerified
+        ? {}
+        : { notice: 'Confirm your email address to include referrals and consent requests.' }),
     };
   }
 
@@ -2136,7 +2281,7 @@ export class CandidatePortalService {
    * Cryptographically anonymizes and scrubs candidate PII while maintaining auditability.
    * Complies with GDPR Art. 17 (Right to Erasure) and DPDP Act 2023 Sec. 12.
    */
-  async eraseCandidateData(profileId: string) {
+  async eraseCandidateData(profileId: string, emailVerified = false) {
     const profile = await this.prisma.candidateProfile.findUnique({
       where: { id: profileId },
     });
@@ -2145,9 +2290,12 @@ export class CandidatePortalService {
       throw new NotFoundException('Candidate profile not found');
     }
 
-    const originalEmail = profile.email;
-    const duplicateProfiles = await this.findDuplicateProfiles(profile, true);
+    const duplicateProfiles = await this.findDuplicateProfiles(profile, true, emailVerified);
     const allProfileIds = [profileId, ...duplicateProfiles.map((d) => d.id)];
+    const companyRecords = this.companyRecordsOf(allProfileIds, profile.email, emailVerified);
+    const companyRecordIds = (
+      await this.prisma.candidate.findMany({ where: companyRecords, select: { id: true } })
+    ).map((record) => record.id);
 
     const erasureResumeKeys = Array.from(
       new Set(
@@ -2225,31 +2373,38 @@ export class CandidatePortalService {
       );
     }
 
-    // 3. Scrub legacy org Candidate rows matching the candidate email
-    if (
-      originalEmail &&
-      !originalEmail.endsWith('@deleted.questedge.local') &&
-      (this.prisma as any).candidate?.updateMany
-    ) {
+    // 3. Scrub the records companies hold, and any guest application still waiting to be confirmed
+    if (companyRecordIds.length > 0) {
       txOps.push(
-        (this.prisma as any).candidate.updateMany({
-          where: {
-            email: { equals: originalEmail, mode: 'insensitive' },
-          },
+        this.prisma.candidateApplication.updateMany({
+          where: { candidateId: { in: companyRecordIds } },
           data: {
-            name: 'Deleted Candidate',
-            email: anonymizedEmail,
-            phone: null,
-            resumeUrl: null,
-            notes: null,
+            guestResumeUrl: null,
+            guestConfirmTokenHash: null,
+            guestConfirmExpiresAt: null,
+            guestConfirmProfileId: null,
           },
         }),
+        // One at a time: a company can hold two records of them, and their emails must differ
+        ...companyRecordIds.map((id) =>
+          this.prisma.candidate.update({
+            where: { id },
+            data: {
+              name: 'Deleted Candidate',
+              email: `erased-${id}@deleted.questedge.local`,
+              phone: null,
+              resumeUrl: null,
+              notes: null,
+            },
+          }),
+        ),
       );
     }
 
     // 4. Anonymize primary + any unmerged duplicate CandidateProfile PII
     const anonymizedFields = {
       name: 'Deleted Candidate',
+      unverifiedEmail: null,
       phone: null,
       phoneHash: null,
       auth0Sub: null,
@@ -2298,11 +2453,7 @@ export class CandidatePortalService {
       );
     }
 
-    const linkedIds = await this.collectLinkedRankingIds(
-      allProfileIds,
-      originalEmail,
-      true,
-    );
+    const linkedIds = await this.collectLinkedRankingIds(allProfileIds, companyRecords, true);
 
     await this.prisma.$transaction(txOps);
     await this.scrubCachedResumeFromRankings(linkedIds, true);
@@ -2330,15 +2481,18 @@ export class CandidatePortalService {
   async withdrawDirectApplication(
     candidateProfileId: string,
     applicationId: string,
+    emailVerified = false,
   ) {
     const candidateIds = await this.consolidateCandidateProfiles(
       candidateProfileId,
+      emailVerified,
     ).catch(() => [candidateProfileId]);
 
     const app = await (this.prisma as any).candidateApplication.findFirst({
       where: {
         id: applicationId,
         candidateProfileId: { in: candidateIds },
+        ...(emailVerified ? {} : OWN_APPLICATIONS_ONLY),
       },
       include: {
         offer: { select: { id: true, status: true } },
@@ -2404,9 +2558,14 @@ export class CandidatePortalService {
   async withdrawReferralConsent(
     candidateProfileId: string,
     referralId: string,
+    emailVerified = false,
   ) {
+    if (!emailVerified) {
+      throw new ForbiddenException('Please verify your email address before you withdraw a referral.');
+    }
     const candidateIds = await this.consolidateCandidateProfiles(
       candidateProfileId,
+      emailVerified,
     ).catch(() => [candidateProfileId]);
 
     const ref = await (this.prisma as any).referral.findFirst({

@@ -1,5 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  canOpenPrivateLinks,
+  contactEmail,
+  isPlaceholderEmail,
+} from '../../common/account-email';
 import { hasCandidateConsent } from '../../common/candidate-consent';
 import { EmailService } from '../email/email.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
@@ -57,7 +62,7 @@ export class NotificationsService {
     const user = await this.prisma.user
       .findUnique({
         where: { id: data.userId },
-        select: { id: true, email: true, isActive: true },
+        select: { id: true, email: true, unverifiedEmail: true, isActive: true },
       })
       .catch(() => null);
 
@@ -92,7 +97,7 @@ export class NotificationsService {
         this.logger.error(`Failed to insert notification row: ${err.message}`);
       }
 
-      const emailToSend = user.email || data.toEmail;
+      const emailToSend = contactEmail(user) || user.email || data.toEmail;
       if (shouldEmail && emailToSend) {
         this.emailService
           .sendNotificationEmail(
@@ -280,6 +285,8 @@ export class NotificationsService {
   ): Promise<{
     candidateIds: string[];
     candidateEmails: string[];
+    /** Whether they may see referrals, and open offer, joining and background-check links. */
+    canSeePrivateLinks: boolean;
   }> {
     const idSet = new Set<string>();
     const emailSet = new Set<string>();
@@ -287,21 +294,21 @@ export class NotificationsService {
     if (includeUserIdAsCandidate && user?.id) {
       idSet.add(user.id);
     }
-    const rawEmail =
+    const loginEmail =
       typeof user?.email === 'string' ? user.email.toLowerCase().trim() : '';
-    if (rawEmail && !rawEmail.includes('@placeholder.com')) {
-      emailSet.add(rawEmail);
-    }
-
     const demoEmailEnv = process.env.DEMO_EMAIL?.trim().toLowerCase();
     const isDemo = Boolean(
-      user?.isDemoAccount || (demoEmailEnv && rawEmail === demoEmailEnv),
+      user?.isDemoAccount || (demoEmailEnv && loginEmail === demoEmailEnv),
     );
+    // Anyone can sign up with someone else's address, so it finds nothing until it is confirmed
+    const canSeePrivateLinks = canOpenPrivateLinks(user) || isDemo;
+    const rawEmail = canSeePrivateLinks && !isPlaceholderEmail(loginEmail) ? loginEmail : '';
+    if (rawEmail) emailSet.add(rawEmail);
 
     const orClauses: any[] = [];
     if (includeUserIdAsCandidate && user?.id) orClauses.push({ id: user.id });
     if (user?.auth0Sub) orClauses.push({ auth0Sub: user.auth0Sub });
-    if (rawEmail && !rawEmail.includes('@placeholder.com')) {
+    if (rawEmail) {
       orClauses.push({ email: { equals: rawEmail, mode: 'insensitive' } });
     }
     if (isDemo) orClauses.push({ isDemoAccount: true });
@@ -316,7 +323,7 @@ export class NotificationsService {
       for (const p of profiles || []) {
         if (p?.id) idSet.add(p.id);
         const em = typeof p?.email === 'string' ? p.email.toLowerCase().trim() : '';
-        if (em && !em.includes('@placeholder.com')) {
+        if (canSeePrivateLinks && em && !isPlaceholderEmail(em)) {
           emailSet.add(em);
         }
       }
@@ -325,7 +332,19 @@ export class NotificationsService {
     return {
       candidateIds: Array.from(idSet),
       candidateEmails: Array.from(emailSet),
+      canSeePrivateLinks,
     };
+  }
+
+  /** The person's own applications only, without the offer or background-check links on them. */
+  private withoutPrivateLinks(applications: any[]): any[] {
+    return (applications || [])
+      .filter((app) => !app?.referralId)
+      .map((app) => ({
+        ...app,
+        offer: null,
+        candidate: app.candidate ? { ...app.candidate, bgvProfiles: [] } : app.candidate,
+      }));
   }
 
   private resolveVirtualPrincipalKey(user: any, userType?: string): string {
@@ -811,7 +830,7 @@ export class NotificationsService {
     const items: NotificationItem[] = [];
     const pushItem = this.createItemPusher(items);
 
-    const { candidateIds, candidateEmails } =
+    const { candidateIds, candidateEmails, canSeePrivateLinks } =
       await this.resolveCandidateIdentity(user, false);
     const selfAppOrClauses = this.buildCandidateAppOrClauses(
       candidateIds,
@@ -1112,13 +1131,15 @@ export class NotificationsService {
     }
 
     const { applicationIds } = this.emitApplicationLifecycleNotifications(
-      selfApplications || [],
+      canSeePrivateLinks
+        ? selfApplications || []
+        : this.withoutPrivateLinks(selfApplications),
       pushItem,
       '/recruiter/applications',
       'rec-self',
     );
     await this.emitAssessmentNotifications(
-      candidateIds,
+      canSeePrivateLinks ? candidateIds : [],
       applicationIds,
       pushItem,
       '/recruiter/applications',
@@ -1131,7 +1152,7 @@ export class NotificationsService {
   private async buildCandidateNotifications(user: any): Promise<NotificationItem[]> {
     const items: NotificationItem[] = [];
     const pushItem = this.createItemPusher(items);
-    const { candidateIds, candidateEmails } =
+    const { candidateIds, candidateEmails, canSeePrivateLinks } =
       await this.resolveCandidateIdentity(user, true);
 
     const appOrClauses = this.buildCandidateAppOrClauses(
@@ -1140,7 +1161,7 @@ export class NotificationsService {
     );
 
     const [consents, applications, referrals] = await Promise.all([
-      candidateIds.length > 0 && this.prisma.candidateConsent?.findMany
+      canSeePrivateLinks && candidateIds.length > 0 && this.prisma.candidateConsent?.findMany
         ? this.prisma.candidateConsent
             .findMany({
               where: { candidateProfileId: { in: candidateIds } },
@@ -1173,7 +1194,7 @@ export class NotificationsService {
             })
             .catch(() => [])
         : Promise.resolve([]),
-      candidateIds.length > 0 && this.prisma.referral?.findMany
+      canSeePrivateLinks && candidateIds.length > 0 && this.prisma.referral?.findMany
         ? this.prisma.referral
             .findMany({
               where: { candidateProfileId: { in: candidateIds } },
@@ -1238,7 +1259,7 @@ export class NotificationsService {
 
     const { coveredReferralIds, applicationIds } =
       this.emitApplicationLifecycleNotifications(
-        applications || [],
+        canSeePrivateLinks ? applications || [] : this.withoutPrivateLinks(applications),
         pushItem,
         '/candidate/applications',
         'cand',
@@ -1284,7 +1305,7 @@ export class NotificationsService {
     }
 
     await this.emitAssessmentNotifications(
-      candidateIds,
+      canSeePrivateLinks ? candidateIds : [],
       applicationIds,
       pushItem,
       '/candidate/applications',

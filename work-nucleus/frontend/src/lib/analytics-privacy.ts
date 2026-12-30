@@ -1,16 +1,17 @@
 /**
- * Keeps private links out of PostHog. Offer, consent, joining, interview, feedback, status-check
- * and assessment links work without a login, so whoever sees the token in one can open it.
+ * Keeps private links out of PostHog. Offer, consent, joining, interview, feedback, status-check,
+ * assessment and confirm-application links work without a login, so whoever sees the token in one
+ * can open it.
  */
 
 const REDACTED = "[redacted]";
 
 const PRIVATE_PAGE =
-  /^\/(?:offer|consent|bgv\/consent|joining|interview|peer-feedback|status-check|assessment)\/./i;
+  /^\/(?:offer|consent|bgv\/consent|joining|interview|peer-feedback|status-check|assessment|confirm-application)\/./i;
 
 /** The same links and the API calls behind them, wherever they appear in a longer text. */
 const TOKEN_IN_PATH =
-  /((?:\/|%2F)(?:offer|public(?:\/|%2F)offers|consents?|joining|interview|peer-feedback|(?:candidate-)?status-check|assessment|assessment-take(?:(?:\/|%2F)video)?)(?:\/|%2F))[^/?#&%\s"'<>]+/gi;
+  /((?:\/|%2F)(?:offer|public(?:\/|%2F)offers|consents?|joining|interview|peer-feedback|(?:candidate-)?status-check|confirm-application|applications(?:\/|%2F)confirm|assessment|assessment-take(?:(?:\/|%2F)video)?)(?:\/|%2F))[^/?#&%\s"'<>]+/gi;
 
 const SENSITIVE_QUERY_PARAM =
   /([?&](?:[\w-]*(?:token|key|secret|password|signature)|code|email)=)[^&#\s"'<>]+/gi;

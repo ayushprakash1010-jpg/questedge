@@ -12,6 +12,7 @@ import { BrandLoader } from "@/components/ui/brand-loader";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmailConsentLinkButton } from "@/components/bgv/email-consent-link-button";
 import {
   DataTable,
   DataTableBody,
@@ -57,9 +58,10 @@ interface ProfileDetail {
   id: string;
   status: string;
   vendor: string;
-  consentToken?: string;
   riskScore: string | null;
   consentedAt: string | null;
+  consentSignedName?: string | null;
+  consentNoticeVersion?: string | null;
   startedAt: string | null;
   completedAt: string | null;
   retentionDays: number;
@@ -296,18 +298,8 @@ export default function BgvDetailPage() {
                 )}
               </Button>
             )}
-            {data.status === "CONSENT_PENDING" && data.consentToken && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  const url = `${window.location.origin}/bgv/consent/${data.consentToken}`;
-                  navigator.clipboard?.writeText(url).catch(() => {});
-                  toast.success("DPDP consent link copied");
-                }}
-              >
-                Copy Consent Link
-              </Button>
+            {data.status === "CONSENT_PENDING" && (
+              <EmailConsentLinkButton profileId={data.id} variant="outline" disabled={busy} />
             )}
             {data.status !== "CANCELLED" && data.status !== "COMPLETED" && (
               <Button
@@ -607,6 +599,12 @@ export default function BgvDetailPage() {
                     ? new Date(data.consentedAt).toLocaleString()
                     : "—"}
                 </p>
+                {data.consentSignedName && (
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Signed by {data.consentSignedName}
+                    {data.consentNoticeVersion && ` · Notice version ${data.consentNoticeVersion}`}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">

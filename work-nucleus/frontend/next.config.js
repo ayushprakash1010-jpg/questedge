@@ -42,6 +42,7 @@ const PRIVATE_LINK_PAGES = [
   "/peer-feedback/:path*",
   "/status-check/:path*",
   "/assessment/:path*",
+  "/confirm-application/:path*",
 ];
 
 /** @type {import('next').NextConfig} */
