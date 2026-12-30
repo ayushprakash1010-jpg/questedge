@@ -195,10 +195,13 @@ export function resolvePublicEmployer(
   const overrideDesc = mandate.displayCompanyDescription?.trim() || null;
 
   if (isEmployerHidden(mandate)) {
+    const orgIndustry = org?.industry?.trim() || null;
+    const isStaffingAgency = orgIndustry?.toLowerCase() === 'recruiting & staffing';
     return {
       id: mandate.orgId || org?.id || '',
       name: overrideName || 'Confidential Client',
-      industry: client?.industry ?? org?.industry ?? null,
+      // Do not label a confidential client as "Recruiting & Staffing" when posted by an agency without a client record.
+      industry: client?.industry ?? (isStaffingAgency ? null : orgIndustry),
       description: overrideDesc || null,
       website: null,
       location: null,
