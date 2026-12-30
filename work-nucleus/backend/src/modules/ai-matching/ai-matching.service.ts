@@ -21,7 +21,10 @@ import {
   MANDATE_PUBLIC_EMPLOYER_INCLUDE,
   sanitizeMandateEmployer,
 } from '../../common/organization-profile';
-import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
+import {
+  CANDIDATE_MANDATE_SELECT,
+  listedMandateWhere,
+} from '../../common/mandate-projection';
 import {
   MatchEvaluationResult,
   MatchRelevance,
@@ -209,6 +212,7 @@ export class AiMatchingService {
     const activeMandates = await this.prisma.mandate.findMany({
       where: {
         status: 'ACTIVE',
+        ...listedMandateWhere(candidate.isDemoAccount),
         OR: [
           { applicationDeadline: null },
           { applicationDeadline: { gte: new Date() } },

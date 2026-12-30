@@ -52,6 +52,7 @@ import { readResponseError } from "@/lib/api";
 import { rampColor, useChartTheme } from "@/lib/chart-theme";
 import { formatCompactInr, formatInr } from "@/lib/currency";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
+import { escapeCsvCell } from "@/lib/pipeline-export";
 import {
   getSupportPortalRole,
   isPurePlatformAccount,
@@ -162,7 +163,7 @@ function exportCsv(data: unknown[], filename: string) {
     headers.join(","),
     ...data.map((row) =>
       headers
-        .map((h) => JSON.stringify((row as Record<string, unknown>)[h] ?? ""))
+        .map((h) => escapeCsvCell((row as Record<string, unknown>)[h]))
         .join(",")
     ),
   ].join("\n");

@@ -35,6 +35,7 @@ import {
   calculateReferralReward,
   getHiredAnnualSalary,
 } from '../rewards/rewards.service';
+import { listedMandateWhere } from '../../common/mandate-projection';
 import {
   canViewClientDetails,
   MANDATE_INTERNAL_EMPLOYER_INCLUDE,
@@ -42,6 +43,7 @@ import {
   resolvePublicEmployer,
   sanitizeMandateEmployer,
   sanitizeMandateEmployerList,
+  shownEmployerMatches,
   stripClientDetails,
   trimNullableOrgField,
 } from '../../common/organization-profile';
@@ -271,12 +273,7 @@ export class MandatesService {
             ]
           : [
               // Never allow probing confidential client names via public/candidate/scout search
-              {
-                hideClientIdentity: false,
-                clientCompany: {
-                  name: { contains: filter.q, mode: 'insensitive' as const },
-                },
-              },
+              ...shownEmployerMatches(filter.q),
             ]),
       ];
     }
@@ -1090,7 +1087,7 @@ export class MandatesService {
     await this.autoCloseExpiredMandates();
     const where = this.buildWhereClause(filter);
     where.status = 'ACTIVE';
-    where.participationType = { not: 'INVITE_ONLY' };
+    Object.assign(where, listedMandateWhere());
     const deadlineFilter: Prisma.MandateWhereInput = {
       OR: [
         { applicationDeadline: null },
@@ -1100,10 +1097,6 @@ export class MandatesService {
     where.AND = Array.isArray(where.AND)
       ? [...where.AND, deadlineFilter]
       : [deadlineFilter];
-    where.organization = {
-      ...(where.organization as object),
-      users: { none: { isDemoAccount: true } },
-    };
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
@@ -1156,10 +1149,7 @@ export class MandatesService {
       where: {
         ...(isUuid ? { id: key } : { publicSlug: key }),
         status: { not: 'DRAFT' },
-        participationType: { not: 'INVITE_ONLY' },
-        organization: {
-          users: { none: { isDemoAccount: true } },
-        },
+        ...listedMandateWhere(),
       },
       select,
     });
@@ -1635,10 +1625,21 @@ export class MandatesService {
   async discover(
     recruiterId: string,
     filter: FilterMandateDto,
+    viewerIsDemo = false,
   ): Promise<PaginatedResult<Mandate & { isJoined: boolean }>> {
     await this.autoCloseExpiredMandates();
     const where = this.buildWhereClause(filter);
     where.status = 'ACTIVE';
+    // Scouts keep the roles they already work on, e.g. one that became invite-only later.
+    const visible: Prisma.MandateWhereInput = {
+      OR: [
+        listedMandateWhere(viewerIsDemo),
+        ...(recruiterId
+          ? [{ participations: { some: { recruiterId, status: 'ACTIVE' as const } } }]
+          : []),
+      ],
+    };
+    where.AND = Array.isArray(where.AND) ? [...where.AND, visible] : [visible];
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;

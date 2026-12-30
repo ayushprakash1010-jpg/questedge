@@ -243,7 +243,11 @@ export class CandidatePortalController {
       user.email,
       user.emailVerified === true,
     );
-    return this.candidatePortalService.discoverJobs(profile.id, filter);
+    return this.candidatePortalService.discoverJobs(
+      profile.id,
+      filter,
+      user.isDemoAccount === true,
+    );
   }
 
   @Post('jobs/:mandateId/save')

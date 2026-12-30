@@ -7,6 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { CompLetterStatus, Prisma, RevisionStatus, Role } from '@prisma/client';
+import { csvText } from '../../common/csv.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { OfferRenderService } from '../offers/services/offer-render.service';
@@ -475,8 +476,8 @@ function csvify(rows: Record<string, unknown>[]): string {
   if (rows.length === 0) return '';
   const headers = Object.keys(rows[0]);
   const escape = (v: unknown) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    const s = csvText(v);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [
     headers.join(','),

@@ -39,6 +39,12 @@ export function matchesWhere(row: any, where: Row = {}): boolean {
 
     const value = row?.[key] ?? null;
     if (condition === null || typeof condition !== 'object') return value === condition;
+    if ('some' in condition || 'none' in condition) {
+      const matches = [value ?? []]
+        .flat()
+        .some((item) => matchesWhere(item, condition.some ?? condition.none));
+      return 'some' in condition ? matches : !matches;
+    }
     if ('contains' in condition) {
       return String(value ?? '').toLowerCase().includes(condition.contains.toLowerCase());
     }

@@ -450,7 +450,19 @@ describe('RewardsService', () => {
           referral: { mandate: { title: 'Staff Platform Engineer' } },
         });
         mockPrisma.auditLog.findMany.mockResolvedValue([
-          { id: 'aud-1', orgId: 'org-111', action: 'REWARD_APPROVED' },
+          {
+            id: 'aud-1',
+            orgId: 'org-111',
+            userId: 'staff-1',
+            action: 'REWARD_APPROVED',
+            entityType: 'RewardTracking',
+            entityId: 'rew-123',
+            createdAt: new Date('2026-01-05'),
+            changes: { before: { status: 'ELIGIBLE' }, after: { status: 'APPROVED' } },
+            ipAddress: '203.0.113.7',
+            userAgent: 'Staff browser',
+            user: { id: 'staff-1', name: 'Asha Rao', email: 'asha@example.com', role: 'HR' },
+          },
         ]);
         mockPrisma.securityLog.findMany.mockResolvedValue([]);
       });
@@ -481,6 +493,21 @@ describe('RewardsService', () => {
         });
         expect(trail).toHaveProperty('orgId', 'org-111');
         expect(trail.auditLogs[0]).toHaveProperty('orgId', 'org-111');
+        expect(trail.auditLogs[0]).toHaveProperty('user.name', 'Asha Rao');
+      });
+
+      it('and the staff member behind each step are left out of a scout\'s audit trail', async () => {
+        const trail = await disputeService.getRewardAuditTrail('rew-123', scout);
+        expect(trail.auditLogs).toEqual([
+          {
+            id: 'aud-1',
+            action: 'REWARD_APPROVED',
+            entityType: 'RewardTracking',
+            entityId: 'rew-123',
+            createdAt: new Date('2026-01-05'),
+            changes: { before: { status: 'ELIGIBLE' }, after: { status: 'APPROVED' } },
+          },
+        ]);
       });
     });
 

@@ -7,7 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { RewardStatus, Role, SecurityEventType } from '@prisma/client';
+import { AuditLog, RewardStatus, Role, SecurityEventType } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { AuditService } from '../audit/audit.service';
 import { SecurityService } from '../security/security.service';
@@ -69,6 +69,19 @@ export function calculateReferralReward(
   }
 
   return Math.round(rawAmount);
+}
+
+/** What a scout sees of an audit log: what happened and when, not which staff member did it. */
+function scoutAuditLog(log: AuditLog) {
+  const changes = log.changes as Record<string, any> | null;
+  return {
+    id: log.id,
+    action: log.action,
+    entityType: log.entityType,
+    entityId: log.entityId,
+    createdAt: log.createdAt,
+    changes: { before: changes?.before, after: changes?.after },
+  };
 }
 
 /**
@@ -1137,7 +1150,7 @@ export class RewardsService {
       dispute: parsedNotes?.dispute ?? null,
       history: parsedNotes?.history ?? [],
 
-      auditLogs: isScout ? auditLogs.map(omitOrgId) : auditLogs,
+      auditLogs: isScout ? auditLogs.map(scoutAuditLog) : auditLogs,
       securityChain: {
         isTamperEvident: true,
         chainIntact: chainStatus.ok,

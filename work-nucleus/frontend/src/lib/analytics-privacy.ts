@@ -10,7 +10,7 @@ const PRIVATE_PAGE =
 
 /** The same links and the API calls behind them, wherever they appear in a longer text. */
 const TOKEN_IN_PATH =
-  /((?:\/|%2F)(?:offer|public\/offers|consents?|joining|interview|peer-feedback|(?:candidate-)?status-check|assessment|assessment-take(?:\/video)?)(?:\/|%2F))[^/?#&%\s"'<>]+/gi;
+  /((?:\/|%2F)(?:offer|public(?:\/|%2F)offers|consents?|joining|interview|peer-feedback|(?:candidate-)?status-check|assessment|assessment-take(?:(?:\/|%2F)video)?)(?:\/|%2F))[^/?#&%\s"'<>]+/gi;
 
 const SENSITIVE_QUERY_PARAM =
   /([?&](?:[\w-]*(?:token|key|secret|password|signature)|code|email)=)[^&#\s"'<>]+/gi;

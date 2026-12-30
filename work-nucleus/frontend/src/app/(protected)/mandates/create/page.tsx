@@ -39,6 +39,7 @@ import { extractJobDescriptionText, MAX_JD_TEXT_LENGTH } from "@/lib/jd-text";
 import {
   appendInternalNotes,
   canManageCompanyMandates,
+  defaultJobLocation,
   formatCompensationRange,
   formatRequiredExperience,
   inferWorkModel,
@@ -870,14 +871,10 @@ function CreateMandateContent() {
   }, [autosaveKey, userId, sourceMandateId, loadingMandate]);
 
   // Auto-prefill Location from company HQ profile once when blank in fresh create mode.
-  // Skip for Recruiting & Staffing agencies, whose open roles are typically at client sites.
+  const hqLocation = defaultJobLocation(profile?.organization);
   useEffect(() => {
-    const hqLocation = profile?.organization?.location?.trim();
-    const isStaffingAgency =
-      profile?.organization?.industry?.trim().toLowerCase() === "recruiting & staffing";
     if (
       !hqLocation ||
-      isStaffingAgency ||
       sourceMandateId ||
       loadingMandate ||
       !hydratedRef.current ||
@@ -890,8 +887,7 @@ function CreateMandateContent() {
     autoFilledLocationRef.current = hqLocation;
     setForm((prev) => ({ ...prev, location: hqLocation }));
   }, [
-    profile?.organization?.location,
-    profile?.organization?.industry,
+    hqLocation,
     sourceMandateId,
     loadingMandate,
     form.location,
@@ -1002,7 +998,6 @@ function CreateMandateContent() {
 
   const handleResetDraft = () => {
     clearAutosavedDraft();
-    const hqLocation = profile?.organization?.location?.trim() || "";
     setForm({ ...DEFAULT_FORM, location: hqLocation });
     autoFilledLocationRef.current = hqLocation || null;
     setStep(1);

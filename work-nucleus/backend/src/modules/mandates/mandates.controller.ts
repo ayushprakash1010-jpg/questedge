@@ -185,7 +185,11 @@ export class MandatesController {
   async discover(@CurrentUser() user: any, @Query() filter: FilterMandateDto) {
     const recruiterId =
       user.userType === UserType.RECRUITER ? user.id : undefined;
-    return this.mandatesService.discover(recruiterId ?? '', filter);
+    return this.mandatesService.discover(
+      recruiterId ?? '',
+      filter,
+      user.isDemoAccount === true,
+    );
   }
 
   // ── Recruiter: My active mandates ───────────────────────────

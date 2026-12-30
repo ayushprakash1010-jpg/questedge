@@ -2,6 +2,7 @@ import { Controller, Get, Param, Query, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SupportService } from './support.service';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { csvCell } from '../../common/csv.util';
 import { Role } from '@prisma/client';
 import type { Response } from 'express';
 
@@ -63,7 +64,7 @@ export class SupportController {
       ]),
     ];
 
-    const csv = rows.map((r) => r.map((cell: any) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows.map((r) => r.map(csvCell).join(',')).join('\n');
 
     res!.setHeader('Content-Type', 'text/csv');
     res!.setHeader('Content-Disposition', `attachment; filename="organizations-export-${Date.now()}.csv"`);

@@ -7,7 +7,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConsentStatus } from '@prisma/client';
 import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
-import { PUBLIC_ORG_SELECT } from '../../common/organization-profile';
+import { PUBLIC_ORG_SELECT, shownEmployerMatches } from '../../common/organization-profile';
 
 describe('CandidatePortalService', () => {
   let service: CandidatePortalService;
@@ -276,12 +276,7 @@ describe('CandidatePortalService', () => {
       expect(callArg.where.AND[1].OR).toEqual([
         { title: { contains: 'Backend', mode: 'insensitive' } },
         { description: { contains: 'Backend', mode: 'insensitive' } },
-        {
-          hideClientIdentity: false,
-          clientCompany: {
-            name: { contains: 'Backend', mode: 'insensitive' },
-          },
-        },
+        ...shownEmployerMatches('Backend'),
       ]);
       expect(callArg.select).toBe(CANDIDATE_MANDATE_SELECT);
       expect(callArg.include).toBeUndefined();

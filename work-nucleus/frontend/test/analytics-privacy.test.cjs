@@ -89,6 +89,15 @@ test("leaves ordinary URLs and PostHog's own fields alone", () => {
   assert.deepEqual(scrubAnalyticsEvent({ event: "x", properties }, "/jobs").properties, properties);
 });
 
+test("redacts a token whose path is URL-encoded inside another link", () => {
+  for (const path of ["public/offers", "assessment-take/video", "offer"]) {
+    const link = `${SITE}/login?returnTo=${encodeURIComponent(`/${path}/${UUID}`)}`;
+    const event = { event: "x", properties: { $current_url: link } };
+    const cleaned = scrubAnalyticsEvent(event, "/login").properties.$current_url;
+    assert.ok(!cleaned.includes(UUID), cleaned);
+  }
+});
+
 test("cleans every part of an event, at any depth", () => {
   const link = `${SITE}/offer/${HEX}`;
   const event = {

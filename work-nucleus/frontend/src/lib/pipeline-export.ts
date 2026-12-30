@@ -172,9 +172,10 @@ export function buildPipelineExportFilename(
   return `${slug}${scopeSuffix}-pipeline-${dateStr}.${ext}`;
 }
 
-function escapeCsvCell(raw: string | number | null | undefined): string {
+/** A quoted CSV cell. A leading `'` stops spreadsheets from running text as a formula. */
+export function escapeCsvCell(raw: unknown): string {
   const str = String(raw ?? "");
-  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  const safe = typeof raw !== "number" && /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 

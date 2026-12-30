@@ -8,6 +8,7 @@ import {
 } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { csvCell } from '../../common/csv.util';
 import { PlatformObservabilityService } from './platform-observability.service';
 
 @ApiTags('Platform Observability (Support Admin)')
@@ -145,7 +146,7 @@ export class PlatformObservabilityController {
       ]),
     ];
 
-    const csv = rows.map((r) => r.map((cell: any) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows.map((r) => r.map(csvCell).join(',')).join('\n');
 
     res!.setHeader('Content-Type', 'text/csv');
     res!.setHeader('Content-Disposition', `attachment; filename="audit-log-export-${Date.now()}.csv"`);

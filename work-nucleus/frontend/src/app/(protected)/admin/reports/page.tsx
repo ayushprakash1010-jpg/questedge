@@ -21,6 +21,7 @@ import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toaster";
 import { PageHeader } from "@/components/shared/page-header";
 import { readResponseError } from "@/lib/api";
+import { escapeCsvCell } from "@/lib/pipeline-export";
 import {
   DataTable,
   DataTableBody,
@@ -188,13 +189,9 @@ export default function ReportsPage() {
   function exportActiveCsv() {
     if (!activeReportResult?.rows?.length) return;
     const keys = Object.keys(activeReportResult.rows[0]);
-    const escapeCell = (val: unknown) => {
-      const s = val === null || val === undefined ? "" : String(val);
-      return `"${s.replace(/"/g, '""')}"`;
-    };
     const csvLines = [
-      keys.map(escapeCell).join(","),
-      ...activeReportResult.rows.map((r: any) => keys.map((k) => escapeCell(r[k])).join(",")),
+      keys.map(escapeCsvCell).join(","),
+      ...activeReportResult.rows.map((r: any) => keys.map((k) => escapeCsvCell(r[k])).join(",")),
     ];
     const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

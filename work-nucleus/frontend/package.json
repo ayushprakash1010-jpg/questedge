@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start -p 3001",
     "lint": "next lint",
-    "test": "node --test test/jd-text.test.cjs test/mandate-utils.test.cjs test/employer-suggestion.test.cjs test/skill-suggestions.test.cjs test/analytics-privacy.test.cjs"
+    "test": "node --test test/jd-text.test.cjs test/mandate-utils.test.cjs test/employer-suggestion.test.cjs test/skill-suggestions.test.cjs test/analytics-privacy.test.cjs test/security-headers.test.cjs test/csv-export.test.cjs"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "^4.16.0",

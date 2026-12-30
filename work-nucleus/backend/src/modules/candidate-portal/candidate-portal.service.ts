@@ -43,13 +43,17 @@ import {
   bgvEmployerName,
   OFFER_EMPLOYER_SELECT,
 } from '../../common/employer-snapshot';
-import { CANDIDATE_MANDATE_SELECT } from '../../common/mandate-projection';
+import {
+  CANDIDATE_MANDATE_SELECT,
+  listedMandateWhere,
+} from '../../common/mandate-projection';
 import {
   MANDATE_PUBLIC_EMPLOYER_INCLUDE,
   MANDATE_PUBLIC_EMPLOYER_SELECT,
   resolvePublicEmployer,
   sanitizeMandateEmployer,
   sanitizeNestedMandateEmployer,
+  shownEmployerMatches,
 } from '../../common/organization-profile';
 
 /**
@@ -1013,6 +1017,7 @@ export class CandidatePortalService {
   async discoverJobs(
     candidateId: string,
     filter: FilterMandateDto,
+    viewerIsDemo = false,
   ): Promise<PaginatedResult<any>> {
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
@@ -1021,6 +1026,7 @@ export class CandidatePortalService {
     const now = new Date();
     const where: any = {
       status: 'ACTIVE',
+      ...listedMandateWhere(viewerIsDemo),
       AND: [
         {
           OR: [
@@ -1036,12 +1042,7 @@ export class CandidatePortalService {
         OR: [
           { title: { contains: filter.q, mode: 'insensitive' } },
           { description: { contains: filter.q, mode: 'insensitive' } },
-          {
-            hideClientIdentity: false,
-            clientCompany: {
-              name: { contains: filter.q, mode: 'insensitive' },
-            },
-          },
+          ...shownEmployerMatches(filter.q),
         ],
       });
     }

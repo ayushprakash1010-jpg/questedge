@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 
 /**
  * Public-safe organization projection returned in mandate, candidate,
@@ -177,10 +177,25 @@ export function isEmployerHidden(mandate: {
 }
 
 /**
+ * Matches the employer name candidates and scouts are shown on a mandate. A hidden role only
+ * matches its public label: matching the client or the posting account would give it away.
+ */
+export function shownEmployerMatches(query: string): Prisma.MandateWhereInput[] {
+  const name = { contains: query, mode: 'insensitive' as const };
+  const shownAsIs = { hideClientIdentity: false, displayCompanyName: null };
+  return [
+    { displayCompanyName: name },
+    { ...shownAsIs, clientCompany: { name } },
+    { ...shownAsIs, clientCompanyId: null, organization: { name } },
+  ];
+}
+
+/**
  * Resolves the single public/candidate/scout/email-safe employer profile for a mandate.
  * - When the employer is hidden (see `isEmployerHidden`), masks real client/org identity,
  *   website, HQ, and size.
- * - When `clientCompany` is linked and not hidden, shows the client hiring company.
+ * - When `clientCompany` is linked and not hidden, shows the client hiring company. A display
+ *   name that replaces the client's own also drops the details that would reveal it.
  * - Otherwise preserves `mandate.organization` identically to non-agency companies.
  */
 export function resolvePublicEmployer(
@@ -215,6 +230,19 @@ export function resolvePublicEmployer(
   }
 
   if (client) {
+    // Some callers load the client without its name.
+    if (overrideName && overrideName.toLowerCase() !== client.name?.trim().toLowerCase()) {
+      return {
+        id: '',
+        name: overrideName,
+        industry: client.industry ?? null,
+        description: overrideDesc,
+        website: null,
+        location: null,
+        companySize: null,
+        ...(postedVia ? { postedVia } : {}),
+      };
+    }
     return {
       id: client.id,
       name: overrideName || client.name,
