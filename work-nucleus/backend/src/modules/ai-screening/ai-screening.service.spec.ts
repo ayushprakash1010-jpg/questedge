@@ -133,6 +133,58 @@ describe('AiScreeningService inline JD drafting', () => {
     expect(salesSkillRes.suggestedSkills).not.toContain('CRM (Salesforce)');
   });
 
+  describe('without AI, on sales roles', () => {
+    const MARKETING = ['Growth Marketing', 'SEO/SEM', 'Content Strategy', 'Google Analytics'];
+    const OPERATIONS = ['Operations Management', 'Supply Chain Management'];
+    const suggest = async (title: string, department: string, notes = 'Meet customers.') =>
+      (
+        await createService().generateMandate(
+          `[QUESTEDGE_SKILL_SUGGESTIONS_REQUEST]\nTitle: ${title}\nDepartment: ${department}\n<existing_notes>\n${notes}\n</existing_notes>`,
+        )
+      ).suggestedSkills as string[];
+
+    it.each([
+      ['Business Development (Marketing) Manager', 'Sales'],
+      ['Business Development (Marketing) Manager', 'Marketing'],
+      ['Business Development Manager', 'Operations'],
+      ['Regional Sales Manager (Operations)', 'Operations'],
+      ['Account Manager', 'Marketing'],
+    ])('suggests only sales skills for "%s" in %s', async (title, department) => {
+      expect(await suggest(title, department)).toEqual([
+        'B2B Sales',
+        'Lead Generation',
+        'CRM',
+        'Negotiation',
+      ]);
+    });
+
+    it.each([
+      ['Sales & Marketing Manager', 'Sales', MARKETING],
+      ['Digital Marketing & Business Development Executive', 'Marketing', MARKETING],
+      ['Manager (Sales & Marketing)', 'Sales', MARKETING],
+      ['Sales Operations Manager', 'Operations', OPERATIONS],
+    ])('keeps both sets for "%s"', async (title, department, others) => {
+      expect(await suggest(title, department)).toEqual(
+        expect.arrayContaining(['B2B Sales', 'Lead Generation', ...others]),
+      );
+    });
+
+    it('still suggests marketing or operations skills for those roles', async () => {
+      expect(await suggest('Brand Manager', 'Marketing')).toEqual(MARKETING);
+      expect(await suggest('Plant Head', 'Operations')).toEqual(expect.arrayContaining(OPERATIONS));
+    });
+
+    it('suggests a CRM the JD names, but never fills it in as mandatory', async () => {
+      const notes =
+        'Position: Regional Sales Manager\nLead B2B sales.\nFamiliarity with CRM systems is an advantage.';
+      expect(await suggest('Regional Manager', 'Administration', notes)).toContain('CRM');
+      const uploaded = await createService().generateMandate(
+        `<job_description_source>\n${notes}\n</job_description_source>`,
+      );
+      expect(uploaded.mandatorySkills).toEqual(['B2B Sales']);
+    });
+  });
+
   it('parses and evaluates a Talent Scout resume with domain focus and suggested niches', async () => {
     const service = createService();
     const res = await service.analyzeRecruiterResume(

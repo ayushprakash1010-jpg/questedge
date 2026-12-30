@@ -9,12 +9,23 @@ const AMBIGUOUS_CASE_SENSITIVE_SKILLS = new Set(["go", "r", "rust", "swift", "je
 
 // Catalog entries whose parenthesized part names a specific product rather than an acronym,
 // so generic mentions ("CRM", "ERP") must not suggest the vendor-specific skill.
-const PRODUCT_QUALIFIED_SKILLS = new Set(["crm (salesforce)", "erp systems (sap)"]);
+const PRODUCT_QUALIFIED_SKILLS = new Set([
+  "crm (salesforce)",
+  "erp systems (sap)",
+  "marketing automation (hubspot)",
+]);
+
+// For a product the text names itself. Above a preset skill that the JD also mentions (40 + 32),
+// so "Salesforce" isn't pushed out of the list by the usual skills for the role.
+const NAMED_PRODUCT_SCORE = 75;
 
 const ROLE_SKILL_HINTS: Array<{
   pattern: RegExp;
   descPattern?: RegExp;
-  /** Skips title/department preset when the title is a different primary function (unless descPattern matches). */
+  /**
+   * For titles with this main function, the preset needs its keyword in the title itself. The
+   * department or a note in brackets isn't enough: "Business Development (Marketing) Manager".
+   */
   skipWhenTitleMatches?: RegExp;
   skills: string[];
 }> = [
@@ -322,6 +333,7 @@ export function getContextualSkillSuggestions({
   }
 
   const titleAndDept = `${cleanTitle} ${cleanDept}`.trim();
+  const titleOutsideBrackets = cleanTitle.replace(/\([^)]*\)?/g, " ");
   const titleLower = cleanTitle.toLowerCase();
   const deptLower = cleanDept.toLowerCase();
   const descLower = cleanDesc.toLowerCase();
@@ -329,8 +341,10 @@ export function getContextualSkillSuggestions({
   // 2. Role & department preset matches (helps immediately as soon as title is typed)
   if (titleAndDept || cleanDesc) {
     for (const rule of ROLE_SKILL_HINTS) {
-      const skipPresetForTitle = Boolean(cleanTitle && rule.skipWhenTitleMatches?.test(cleanTitle));
-      if (!skipPresetForTitle && titleAndDept && rule.pattern.test(titleAndDept)) {
+      const roleText = rule.skipWhenTitleMatches?.test(titleOutsideBrackets)
+        ? titleOutsideBrackets
+        : titleAndDept;
+      if (rule.pattern.test(roleText)) {
         rule.skills.forEach((skill, idx) => {
           bump(skill, 40 - idx);
         });
@@ -366,7 +380,7 @@ export function getContextualSkillSuggestions({
     }
 
     if (score > 0) {
-      bump(option.name, score);
+      bump(option.name, PRODUCT_QUALIFIED_SKILLS.has(lowerName) ? NAMED_PRODUCT_SCORE : score);
     }
   }
 

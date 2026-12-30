@@ -312,7 +312,10 @@ export class AiScreeningService {
       department: normalizeDepartment('', title),
       description: '',
       requiredExperience: findExperience(text),
-      mandatorySkills: skillsNamedIn(text).slice(0, 8),
+      // A JD often names a CRM it only prefers or integrates with, so that isn't filled in as required.
+      mandatorySkills: skillsNamedIn(text)
+        .filter((skill) => skill !== 'CRM')
+        .slice(0, 8),
       preferredSkills: [] as string[],
     };
     return {
@@ -323,9 +326,12 @@ export class AiScreeningService {
   }
 
   private fallbackSkillSuggestions(prompt: string): string[] {
-    const role = `${readPromptLine(prompt, 'Title')} ${readPromptLine(prompt, 'Department')}`;
+    const roleSkills = skillsForRole(
+      readPromptLine(prompt, 'Title'),
+      readPromptLine(prompt, 'Department'),
+    );
     const notes = readSource(prompt, 'existing_notes') ?? '';
-    return Array.from(new Set([...skillsForRole(role), ...skillsNamedIn(notes)])).slice(0, 8);
+    return Array.from(new Set([...roleSkills, ...skillsNamedIn(notes)])).slice(0, 8);
   }
 
   private async suggestRoleSkills(
