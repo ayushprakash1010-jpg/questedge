@@ -8,6 +8,8 @@ import {
   formatRequiredExperience,
   getCandidateApplyState,
   getMandateDeadlineState,
+  isMandateCompanyHidden,
+  resolveMandateDisplayCompany,
 } from "@/lib/mandate-utils";
 import { formatWebsiteDisplay, getSafeExternalUrl } from "@/lib/organization-utils";
 import { cn } from "@/lib/utils";
@@ -44,7 +46,16 @@ interface MandateCardProps {
     website?: string | null;
     location?: string | null;
     companySize?: string | null;
+    isConfidential?: boolean | null;
   };
+  clientCompany?: {
+    id?: string;
+    name?: string | null;
+    industry?: string | null;
+  } | null;
+  clientCompanyId?: string | null;
+  hideClientIdentity?: boolean | null;
+  displayCompanyName?: string | null;
   location?: string;
   workModel?: string;
   requiredExperience?: string;
@@ -195,6 +206,10 @@ export function MandateCard({
   title,
   department,
   organization,
+  clientCompany,
+  clientCompanyId,
+  hideClientIdentity,
+  displayCompanyName,
   location,
   workModel,
   requiredExperience,
@@ -237,11 +252,29 @@ export function MandateCard({
   const formattedExperience = formatRequiredExperience(requiredExperience);
   const compensationLabel = formatCompensationRange(compensationMin, compensationMax, currency);
   const safeWebsite = getSafeExternalUrl(organization?.website);
-  const orgName = organization?.name?.trim() || "Company";
+  const isCompanyHidden = isMandateCompanyHidden({
+    organization,
+    clientCompany,
+    clientCompanyId,
+    hideClientIdentity,
+    displayCompanyName,
+  });
+  const orgName = resolveMandateDisplayCompany(
+    { organization, clientCompany, clientCompanyId, hideClientIdentity, displayCompanyName },
+    "Company",
+  );
+  const postedOrgName = organization?.name?.trim() || "";
+  const orgTitle =
+    viewAs === "company" && !isCompanyHidden && clientCompany?.name?.trim() && postedOrgName && orgName !== postedOrgName
+      ? `${orgName} (via ${postedOrgName})`
+      : orgName;
+  const visibleIndustry =
+    !isCompanyHidden && clientCompany?.industry
+      ? clientCompany.industry
+      : organization?.industry;
   const orgContextParts = [
-    organization?.industry &&
-    organization.industry.toLowerCase() !== "general"
-      ? organization.industry.trim()
+    visibleIndustry && visibleIndustry.toLowerCase() !== "general"
+      ? visibleIndustry.trim()
       : null,
     department?.trim() || null,
   ].filter(Boolean) as string[];
@@ -272,9 +305,14 @@ export function MandateCard({
       <div className="flex items-center justify-between gap-2 min-h-[28px]">
         <div className="flex items-center gap-1.5 min-w-0 flex-1 text-xs font-medium text-slate-600 dark:text-slate-300">
           <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <span className="truncate" title={orgName}>
+          <span className="truncate" title={orgTitle}>
             {orgName}
           </span>
+          {viewAs === "company" && isCompanyHidden && (
+            <span className="shrink-0 inline-flex items-center rounded bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300">
+              Confidential
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {showShareButton && (
@@ -299,6 +337,10 @@ export function MandateCard({
                 acceptsReferrals,
                 applicationDeadline,
                 organization,
+                clientCompany,
+                clientCompanyId,
+                hideClientIdentity,
+                displayCompanyName,
               }}
             />
           )}

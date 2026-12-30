@@ -28,6 +28,7 @@ import {
   formatRequiredExperience,
   getMandateDeadlineState,
   joinDistinct,
+  resolveMandateDisplayCompany,
 } from "@/lib/mandate-utils";
 import {
   buildUtmShareUrl,
@@ -53,7 +54,11 @@ export interface ShareableMandateInfo {
   acceptsDirectApply?: boolean;
   acceptsReferrals?: boolean;
   applicationDeadline?: string | null;
-  organization?: { name?: string | null } | string | null;
+  organization?: { name?: string | null; isConfidential?: boolean | null } | string | null;
+  clientCompany?: { name?: string | null } | null;
+  clientCompanyId?: string | null;
+  hideClientIdentity?: boolean | null;
+  displayCompanyName?: string | null;
 }
 
 interface ShareMandateButtonProps {
@@ -105,10 +110,7 @@ export function ShareMandateButton({
     Boolean(mandate.status && mandate.status !== "ACTIVE" && !isDraft) ||
     isDeadlinePassed;
 
-  const orgName =
-    typeof mandate.organization === "string"
-      ? mandate.organization
-      : mandate.organization?.name || "QuestEdge";
+  const orgName = resolveMandateDisplayCompany(mandate, "QuestEdge");
   const shareUrl = getMandateShareUrl(mandate);
   const shareSlug = mandate.publicSlug || mandate.id;
   const qrShareUrl = buildUtmShareUrl(shareUrl, "qr_download");

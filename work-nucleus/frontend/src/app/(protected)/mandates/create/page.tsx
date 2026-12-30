@@ -869,10 +869,20 @@ function CreateMandateContent() {
     }
   }, [autosaveKey, userId, sourceMandateId, loadingMandate]);
 
-  // Auto-prefill Location from company HQ profile once when blank in fresh create mode
+  // Auto-prefill Location from company HQ profile once when blank in fresh create mode.
+  // Skip for Recruiting & Staffing agencies, whose open roles are typically at client sites.
   useEffect(() => {
     const hqLocation = profile?.organization?.location?.trim();
-    if (!hqLocation || sourceMandateId || loadingMandate || !hydratedRef.current || locationPrefilledRef.current) {
+    const isStaffingAgency =
+      profile?.organization?.industry?.trim().toLowerCase() === "recruiting & staffing";
+    if (
+      !hqLocation ||
+      isStaffingAgency ||
+      sourceMandateId ||
+      loadingMandate ||
+      !hydratedRef.current ||
+      locationPrefilledRef.current
+    ) {
       return;
     }
     locationPrefilledRef.current = true;
@@ -881,6 +891,7 @@ function CreateMandateContent() {
     setForm((prev) => ({ ...prev, location: hqLocation }));
   }, [
     profile?.organization?.location,
+    profile?.organization?.industry,
     sourceMandateId,
     loadingMandate,
     form.location,

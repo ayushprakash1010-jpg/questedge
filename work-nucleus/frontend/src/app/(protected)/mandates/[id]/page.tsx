@@ -798,11 +798,30 @@ export default function MandateDetailPage() {
                       </p>
                     </div>
                   )}
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {mandate.mandatorySkills.map((skill) => (
-                      <SkillChip key={skill} skill={skill} />
-                    ))}
-                  </div>
+                  {mandate.mandatorySkills.length > 0 && (
+                    <div className="mb-4">
+                      <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                        Mandatory Skills
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {mandate.mandatorySkills.map((skill) => (
+                          <SkillChip key={skill} skill={skill} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {mandate.preferredSkills && mandate.preferredSkills.length > 0 && (
+                    <div className="mb-4">
+                      <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                        Preferred Skills (Good to Have)
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {mandate.preferredSkills.map((skill) => (
+                          <SkillChip key={skill} skill={skill} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {mandate.referralRewardAmount && (
                     <RewardBadge
                       amount={mandate.referralRewardAmount}

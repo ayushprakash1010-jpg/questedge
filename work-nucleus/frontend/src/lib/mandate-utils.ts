@@ -411,3 +411,57 @@ export function canManageCompanyMandates(
     !profile.role || ["ADMIN", "HR", "HIRING_MANAGER"].includes(profile.role);
   return isCompanyType && isAllowedRole;
 }
+
+export interface MandateCompanyDisplayInput {
+  organization?: { name?: string | null; isConfidential?: boolean | null } | string | null;
+  clientCompany?: { name?: string | null } | null;
+  clientCompanyId?: string | null;
+  hideClientIdentity?: boolean | null;
+  displayCompanyName?: string | null;
+}
+
+/** Whether a mandate's real employer must stay hidden (mirrors backend `isEmployerHidden`). */
+export function isMandateCompanyHidden(mandate: MandateCompanyDisplayInput): boolean {
+  const orgObj =
+    mandate.organization && typeof mandate.organization === "object"
+      ? mandate.organization
+      : null;
+  if (orgObj?.isConfidential) return true;
+  if (mandate.clientCompany || mandate.clientCompanyId) {
+    return mandate.hideClientIdentity !== false;
+  }
+  return Boolean(mandate.hideClientIdentity);
+}
+
+/**
+ * Resolves the public-safe company name for cards and share copy, mirroring backend
+ * `resolvePublicEmployer`. Fails closed when a client is linked without `hideClientIdentity: false`.
+ */
+export function resolveMandateDisplayCompany(
+  mandate: MandateCompanyDisplayInput,
+  fallback = "QuestEdge",
+): string {
+  const overrideName = mandate.displayCompanyName?.trim() || null;
+  const orgObj =
+    mandate.organization && typeof mandate.organization === "object"
+      ? mandate.organization
+      : null;
+  const orgName =
+    typeof mandate.organization === "string"
+      ? mandate.organization.trim() || null
+      : orgObj?.name?.trim() || null;
+
+  if (orgObj?.isConfidential) {
+    return overrideName || orgName || "Confidential Client";
+  }
+
+  if (isMandateCompanyHidden(mandate)) {
+    return overrideName || "Confidential Client";
+  }
+
+  if (mandate.clientCompany?.name?.trim()) {
+    return overrideName || mandate.clientCompany.name.trim();
+  }
+
+  return overrideName || orgName || fallback;
+}
