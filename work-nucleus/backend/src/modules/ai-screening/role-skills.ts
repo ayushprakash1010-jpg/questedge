@@ -1,3 +1,7 @@
+const SALES = /\b(?:sales|business\s+development|bdm|bde|account\s+(?:executive|manager))\b/i;
+const MARKETING = /\bmarketing\b/i;
+const OPERATIONS = /\boperations\b/i;
+
 /** Skills to suggest for a role, keyed by what its title or department says. */
 const ROLE_SKILLS: Array<[RegExp, string[]]> = [
   [/\breact\b/i, ['React', 'TypeScript', 'JavaScript (ES6+)', 'HTML5/CSS3', 'Next.js', 'Redux']],
@@ -36,11 +40,11 @@ const ROLE_SKILLS: Array<[RegExp, string[]]> = [
   [/\bqa\b/i, ['Automation Testing / QA', 'Playwright', 'Selenium', 'REST API Design']],
   [/\bdata\s+(?:analy|scien|engineer)/i, ['SQL', 'Data Analysis', 'Python', 'Power BI', 'Tableau']],
   [
-    /\boperations\b/i,
+    OPERATIONS,
     ['Operations Management', 'Supply Chain Management', 'Stakeholder Management'],
   ],
-  [/\bsales\b/i, ['B2B Sales', 'Lead Generation', 'CRM (Salesforce)', 'Negotiation']],
-  [/\bmarketing\b/i, ['Growth Marketing', 'SEO/SEM', 'Content Strategy', 'Google Analytics']],
+  [SALES, ['B2B Sales', 'Lead Generation', 'CRM', 'Negotiation']],
+  [MARKETING, ['Growth Marketing', 'SEO/SEM', 'Content Strategy', 'Google Analytics']],
   // Not "analog design engineer": only design roles in the Figma sense.
   [
     /\b(?:ui|ux|designer|(?:product|graphic|visual|web) design)\b/i,
@@ -54,10 +58,24 @@ const ROLE_SKILLS: Array<[RegExp, string[]]> = [
 
 const KNOWN_SKILLS = Array.from(new Set(ROLE_SKILLS.flatMap(([, skills]) => skills)));
 
-/** Typical skills for a title or department. Only for suggestions the user picks from. */
-export function skillsForRole(role: string): string[] {
+/**
+ * Typical skills for a title or department. Only for suggestions the user picks from.
+ *
+ * A sales title gets marketing or operations skills only if the title itself says so. The
+ * department or a note in brackets isn't enough: "Business Development (Marketing) Manager".
+ * Keep in step with `skipWhenTitleMatches` in frontend/src/lib/skill-suggestions.ts.
+ */
+export function skillsForRole(title: string, department: string): string[] {
+  const titleOutsideBrackets = title.replace(/\([^)]*\)?/g, ' ');
+  const isSalesTitle = SALES.test(titleOutsideBrackets);
+  const matchesRole = (pattern: RegExp) =>
+    pattern.test(
+      isSalesTitle && (pattern === MARKETING || pattern === OPERATIONS)
+        ? titleOutsideBrackets
+        : `${title} ${department}`,
+    );
   return Array.from(
-    new Set(ROLE_SKILLS.filter(([pattern]) => pattern.test(role)).flatMap(([, skills]) => skills)),
+    new Set(ROLE_SKILLS.filter(([pattern]) => matchesRole(pattern)).flatMap(([, skills]) => skills)),
   );
 }
 
