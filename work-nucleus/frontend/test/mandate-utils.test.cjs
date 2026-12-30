@@ -1,0 +1,142 @@
+const assert = require("node:assert/strict");
+const { describe, test } = require("node:test");
+const load = require("./load-ts.cjs");
+
+const {
+  appendInternalNotes,
+  DEPARTMENT_OPTIONS,
+  inferWorkModel,
+  isUnusuallyLowAnnualPay,
+  joinDistinct,
+  normalizeExperience,
+  stripInternalRecruiterSection,
+} = load("lib/mandate-utils.ts");
+const backend = load("../../backend/src/common/jd-fields.util.ts");
+
+const JD = [
+  "Senior Sales Manager",
+  "Role Overview",
+  "We are looking for a sales leader who will grow our enterprise business across the region.",
+  "• Comfortable managing aggressive targets and large teams.",
+].join("\n");
+
+describe("stripInternalRecruiterSection", () => {
+  // The shapes agencies really use, with made-up names.
+  const blocks = {
+    "a tracker heading": "RECRUITER INFORMATION – PREPARED BY EASTGATE TALENT\nInternal reference.",
+    "an emoji heading": "🔴 Recruiter Screening Inputs\nAsk about notice period.",
+    "a markdown heading": "**3. Recruiter Notes:**\nMargin is fixed.",
+    "a note on the same line": "Recruiter Note: do not call before 6 pm",
+    "search details": "Recruitment Search Details – Eastgate Talent\nCybersecurity, ISO 27001",
+    "keywords with a limit": "Recruiter Search Keywords (≤250 characters)\nSMT, PCBA, EMS",
+    "numbered questions":
+      "Mandatory Screening Questions\n1. How many years have you led inside sales?\nResponse type: Number",
+    "questions prepared by an agency":
+      "Screening Questions – Prepared by Eastgate Talent [Add these questions in excel tracker]\nAnswer type: Yes/No",
+    "weak heading, answer type below": "Screening Questions\n1. Have you sold SaaS?\nAnswer type: Yes/No",
+    "weak heading, Boolean string below":
+      'Search Keywords\nB2B SaaS, New Business\n\n("B2B Sales" OR "Inside Sales") AND SaaS',
+  };
+  for (const [name, block] of Object.entries(blocks)) {
+    test(`moves out ${name}`, () => {
+      const result = stripInternalRecruiterSection(`${JD}\n\n${block}`);
+      assert.equal(result.cleaned, JD);
+      assert.equal(result.removedText, block);
+      assert.equal(result.removedSection, true);
+      assert.ok(result.removedLabel);
+    });
+  }
+
+  for (const line of [
+    "Prepared by the HR team",
+    "Screening Questions\nTell us why you want this role.",
+    "Search Keywords\nSales, SaaS",
+    "Maintain internal notes in the CRM.",
+    "Brief recruiter notes and vendor remarks for the hiring team.",
+    "Build Boolean search strings to source candidates",
+  ]) {
+    test(`keeps ordinary text: ${line.split("\n")[0]}`, () => {
+      const source = `${JD}\n${line}\nBenefits\nHealth cover`;
+      assert.deepEqual(stripInternalRecruiterSection(source), {
+        cleaned: source,
+        removedSection: false,
+        removedLabel: null,
+        removedText: "",
+      });
+    });
+  }
+
+  test("never leaves an almost empty JD", () => {
+    const source = `Sales Manager\nRecruiter Notes\n${JD}`;
+    assert.equal(stripInternalRecruiterSection(source).cleaned, source);
+  });
+});
+
+describe("appendInternalNotes", () => {
+  test("adds below what is already there, once", () => {
+    const { notes, cut } = appendInternalNotes("Call the client first.\n", "Search text");
+    assert.equal(notes, "Call the client first.\n\nSearch text");
+    assert.equal(cut, false);
+    assert.equal(appendInternalNotes(notes, "Search text").notes, notes);
+    assert.equal(appendInternalNotes("", "Search text").notes, "Search text");
+    assert.equal(appendInternalNotes("Mine", " ").notes, "Mine");
+  });
+
+  test("stays within 8,000 characters without touching existing notes", () => {
+    const existing = "x".repeat(7_990);
+    const { notes, cut } = appendInternalNotes(existing, "0123456789ABC");
+    assert.equal(notes, `${existing}\n\n01234567`);
+    assert.equal(cut, true);
+    const full = "x".repeat(8_000);
+    assert.deepEqual(appendInternalNotes(full, "more"), { notes: full, cut: true });
+  });
+});
+
+describe("inferWorkModel", () => {
+  for (const [text, expected] of [
+    ["Location: Remote", "Remote"],
+    ["Work from home with a small team", "Remote"],
+    ["Work Mode: Work From Office (WFO)", "On-site"],
+    ["Work Mode: On-site\nSupport remote employees", "On-site"],
+    ["Hybrid, 3 days remote", "Hybrid"],
+    ["3 days a week in the office", "Hybrid"],
+    ["This is not a remote role", ""],
+    ["Hybrid cloud and remote monitoring of solar sites", ""],
+    ["Lead the sales team", ""],
+  ]) {
+    test(`${text} -> ${expected || "unknown"}`, () => assert.equal(inferWorkModel(text), expected));
+  }
+});
+
+test("joinDistinct drops blanks and repeats", () => {
+  assert.equal(joinDistinct(["Sales", "Remote", "remote ", null, "3-5 years"]), "Sales · Remote · 3-5 years");
+  assert.equal(joinDistinct([undefined, ""]), "");
+});
+
+test("isUnusuallyLowAnnualPay spots monthly or lakh amounts in rupees only", () => {
+  assert.equal(isUnusuallyLowAnnualPay("INR", "70000", ""), true);
+  assert.equal(isUnusuallyLowAnnualPay("INR", "", "10"), true);
+  assert.equal(isUnusuallyLowAnnualPay("INR", "840000", ""), false);
+  assert.equal(isUnusuallyLowAnnualPay("USD", "70000", ""), false);
+  assert.equal(isUnusuallyLowAnnualPay("INR", "", ""), false);
+});
+
+describe("stays in step with the backend", () => {
+  test("departments", () => assert.deepEqual([...DEPARTMENT_OPTIONS], [...backend.DEPARTMENTS]));
+
+  for (const [text, expected] of [
+    ["Up to 2 years", "Up to 2 years"],
+    ["1.5 years", "1.5+ years"],
+    ["2.5-4 years", "2.5-4 years"],
+    ["Between 3 and 5 years in lending", "3-5 years"],
+    ["Minimum 5+ yrs of relevant experience", "5+ years"],
+    ["6 months to 1 year", "6 months to 1 year"],
+    ["Freshers welcome", "Freshers welcome"],
+    [undefined, ""],
+  ]) {
+    test(`experience: ${text}`, () => {
+      assert.equal(normalizeExperience(text), expected);
+      assert.equal(backend.normalizeExperience(text), expected);
+    });
+  }
+});

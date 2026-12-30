@@ -34,7 +34,8 @@ export function formatLocationParts(
   if (!cleanLocation) {
     return { location: cleanModel || "Location flexible", workModel: null };
   }
-  return { location: cleanLocation, workModel: cleanModel };
+  const isRepeat = cleanModel?.toLowerCase() === cleanLocation.toLowerCase();
+  return { location: cleanLocation, workModel: isRepeat ? null : cleanModel };
 }
 
 export function formatLocationLine(

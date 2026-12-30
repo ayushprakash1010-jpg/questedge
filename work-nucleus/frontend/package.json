@@ -6,7 +6,8 @@
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start -p 3001",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --test test/jd-text.test.cjs test/mandate-utils.test.cjs"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "^4.16.0",

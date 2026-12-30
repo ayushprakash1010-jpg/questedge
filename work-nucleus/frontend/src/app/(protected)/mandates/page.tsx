@@ -10,6 +10,7 @@ import {
   formatCompensationRange,
   formatRequiredExperience,
   getMandateDeadlineState,
+  joinDistinct,
 } from "@/lib/mandate-utils";
 import { useProfile } from "@/hooks/use-profile";
 import { MandateCard } from "@/components/marketplace/MandateCard";
@@ -828,7 +829,7 @@ export default function MandatesPage() {
                           <td className="py-3.5 px-4">
                             <p className="font-semibold text-slate-900 dark:text-slate-100">{m.title}</p>
                             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                              {[m.department, m.location, m.workModel, exp].filter(Boolean).join(" · ")}
+                              {joinDistinct([m.department, m.location, m.workModel, exp])}
                             </p>
                             {(m.partnerAgency?.name || m.clientCompany?.name || m.hideClientIdentity || m.internalRefCode) && (
                               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

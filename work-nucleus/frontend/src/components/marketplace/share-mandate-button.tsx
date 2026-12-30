@@ -27,6 +27,7 @@ import {
 import {
   formatRequiredExperience,
   getMandateDeadlineState,
+  joinDistinct,
 } from "@/lib/mandate-utils";
 import {
   buildUtmShareUrl,
@@ -157,13 +158,7 @@ export function ShareMandateButton({
 
   const formattedExperience = formatRequiredExperience(mandate.requiredExperience);
 
-  const metaLine = [
-    mandate.location,
-    mandate.workModel,
-    formattedExperience,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const metaLine = joinDistinct([mandate.location, mandate.workModel, formattedExperience]);
 
   const skillsLine =
     mandate.mandatorySkills && mandate.mandatorySkills.length > 0

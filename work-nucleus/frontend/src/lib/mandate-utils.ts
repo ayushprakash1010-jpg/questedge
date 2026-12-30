@@ -125,6 +125,96 @@ export function formatRequiredExperience(raw?: string | null): string | null {
   return trimmed;
 }
 
+/** Drops blanks and repeats, so a remote role isn't shown as "Remote · Remote". */
+export function distinctValues(values: Array<string | null | undefined | false>): string[] {
+  const seen: string[] = [];
+  return values.filter((value): value is string => {
+    const key = (value || "").trim().toLowerCase();
+    if (!key || seen.includes(key)) return false;
+    seen.push(key);
+    return true;
+  });
+}
+
+export function joinDistinct(values: Array<string | null | undefined | false>): string {
+  return distinctValues(values).join(" · ");
+}
+
+const YEARS_OR_MONTHS = "(years?|yrs?|months?|mos?)";
+const EXPERIENCE = new RegExp(
+  `(?:^|[^\\d.])(\\d{1,2}(?:\\.\\d)?)\\s*\\+?\\s*${YEARS_OR_MONTHS}?\\s*` +
+    `(?:(?:-|–|—|to)\\s*(\\d{1,2}(?:\\.\\d)?)\\s*(\\+)?\\s*)?${YEARS_OR_MONTHS}\\b`,
+  "i",
+);
+const UPPER_LIMIT = /\b(?:up\s*to|max(?:imum)?|at\s+most|less\s+than|under)\b\D{0,12}$/i;
+
+/**
+ * Shortens a sentence to "3-5 years", "5+ years" or "Up to 2 years".
+ * Keep in step with `normalizeExperience` in backend/src/common/jd-fields.util.ts.
+ */
+export function normalizeExperience(value: unknown): string {
+  const text = (typeof value === "string" ? value.trim() : "").replace(
+    /\bbetween\s+(\d[\d.]*)\s+and\s+(?=\d)/i,
+    "$1-",
+  );
+  const match = text.match(EXPERIENCE);
+  if (!match) return text.slice(0, 40);
+
+  const [whole, first, firstUnit, second, plus = "", lastUnit] = match;
+  const unitOf = (word: string) => (/^m/i.test(word) ? "months" : "years");
+  const unit = unitOf(lastUnit);
+  if (second) {
+    return firstUnit && unitOf(firstUnit) !== unit
+      ? whole.trim().slice(0, 40) // "6 months to 1 year"
+      : `${first}-${second}${plus} ${unit}`;
+  }
+  const before = text.slice(0, (match.index ?? 0) + whole.indexOf(first));
+  return UPPER_LIMIT.test(before) ? `Up to ${first} ${unit}` : `${first}+ ${unit}`;
+}
+
+export type WorkModel = "Remote" | "Hybrid" | "On-site";
+
+/** The work model a JD describes, or "" when it doesn't say. */
+export function inferWorkModel(source: string): WorkModel | "" {
+  const label = source.match(
+    /^[^\w\n]*(?:work(?:ing)?\s*(?:mode|model|type|arrangement)|mode\s+of\s+work)\s*[:–-]\s*(.+)$/im,
+  );
+  const labelled = label && label[1] !== source ? inferWorkModel(label[1]) : "";
+  if (labelled) return labelled;
+
+  const text = source
+    .toLowerCase()
+    // These say nothing about where this person works.
+    .replace(/\b(?:not|no|non)[\s-]+(?:a\s+|fully\s+)?remote\b/g, "")
+    .replace(
+      /\bremote[\s-]+(?:monitoring|sites?|access|support|desktop|locations?|sensing|areas?|control|servers?|management|teams?|diagnostics|assistance)\b/g,
+      "",
+    )
+    .replace(
+      /\bhybrid[\s-]+(?:cloud|apps?|applications?|mobile|infrastructure|environments?|it|vehicles?|inverters?|systems?)\b/g,
+      "",
+    );
+  const someDaysInOffice =
+    /\b[1-4]\s+days?\s+(?:(?:a|per)\s+week\s+)?(?:in|from|at)\s+(?:the\s+)?office\b/;
+  if (/\bhybrid\b/.test(text) || someDaysInOffice.test(text)) return "Hybrid";
+  if (/\b(?:remote|wfh|work(?:ing)?\s+from\s+(?:home|anywhere))\b/.test(text)) return "Remote";
+  if (/\b(?:on-?site|in-office|wfo|work(?:ing)?\s+from\s+(?:the\s+)?office)\b/.test(text)) {
+    return "On-site";
+  }
+  return "";
+}
+
+/** Whether an "annual" INR salary is so low that it was probably entered per month or in lakhs. */
+export function isUnusuallyLowAnnualPay(
+  currency: string,
+  ...amounts: Array<string | number>
+): boolean {
+  return (
+    currency === "INR" &&
+    amounts.map(Number).some((amount) => amount > 0 && amount < 100_000)
+  );
+}
+
 function getSymbolForCurrency(currency?: string | null): string {
   switch ((currency || "INR").toUpperCase()) {
     case "USD":
@@ -186,7 +276,10 @@ export const PUBLIC_DOMAIN_FILTERS = [
   "Legal",
 ] as const;
 
-/** Preset department options shown when creating/editing mandates (aligned so substring filters match automatically). */
+/**
+ * Preset department options shown when creating/editing mandates (aligned so substring filters match automatically).
+ * Keep in step with DEPARTMENTS in backend/src/common/jd-fields.util.ts.
+ */
 export const DEPARTMENT_OPTIONS = [
   "Engineering",
   "Data & AI",
@@ -215,71 +308,91 @@ export interface StripRecruiterSectionResult {
   cleaned: string;
   removedSection: boolean;
   removedLabel: string | null;
+  /** What was cut, so it can be kept in the internal notes. */
+  removedText: string;
 }
 
-const INTERNAL_RECRUITER_HEADER_PATTERN =
-  /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(recruiter\s+screening\s+inputs?|internal\s+recruiter\s+(?:notes?|inputs?)|agency\s+screening\s+(?:inputs?|notes?)|recruiter\s+information(?:\s*[–—\-:]\s*.*)?)(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
+// Bullets, numbering, emoji or markdown in front of a heading, e.g. "**3. ".
+const LINE_DECORATION = /^[^A-Za-z0-9("“]*(?:\d{1,2}[.)]\s*)?[^A-Za-z0-9("“]*/;
+// A heading ends there, or is followed by a separator, so sentences are not matched.
+const HEADING_END = "\\s*(?:\\([^)]{0,80}\\)\\s*)?[*_]*\\s*(?:[:–—]|-\\s|$)";
 
-const INTERNAL_SOURCING_MARKER_PATTERN =
-  /^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?(?:search\s+keywords(?:\s*\([^)]*\))?|boolean\s+(?:search\s+)?string(?:\s*\([^)]*\))?|shortlisting\s+questions(?:\s*\([^)]*\))?|mandatory\s+screening\s+questions(?:\s*[–—\-:]\s*.*)?)(?:\*{1,2}|_{1,2})?\s*:?\s*$/i;
+/** Headings that are only ever internal. */
+const INTERNAL_HEADING = new RegExp(
+  "^(" +
+    [
+      "(?:internal\\s+)?recruiter\\s+(?:notes?|remarks?|information|search\\s+keywords?|(?:screening\\s+)?inputs?)",
+      "internal\\s+(?:notes?|remarks?)",
+      "agency\\s+screening\\s+(?:notes?|inputs?)",
+      "vendor\\s+(?:notes?|remarks?)",
+      "sourcing\\s+(?:notes?|remarks?)",
+      "recruitment\\s+search\\s+details",
+      "mandatory\\s+(?:screening|shortlisting)\\s+questions",
+      "(?:screening|shortlisting)\\s+questions(?=\\s*[-:–—]\\s*prepared\\s+by)",
+    ].join("|") +
+    ")" +
+    HEADING_END,
+  "i",
+);
+
+/** Headings that could be public, so they need another internal cue in the lines below them. */
+const POSSIBLE_HEADING = new RegExp(
+  "^(search\\s+keywords|boolean\\s+(?:search(?:\\s+strings?)?|strings?)|(?:screening|shortlisting)\\s+questions|(?:the\\s+)?below\\s+items(?=\\s+(?:(?:are|were)\\s+)?prepared\\s+by).*)" +
+    HEADING_END,
+  "i",
+);
+const INTERNAL_CUE =
+  /\bexcel\s+tracker\b|\bboolean\s+(?:search|strings?)\b|\bsearch\s+keywords\b|\b(?:answer|response)\s+type\s*:|\bshortlisting\s+(?:questions?|guidance)\b|["”]\s*\)?\s+(?:OR|AND)\s+\(?\s*["“]/;
+const CUE_LINES = 25;
 
 /**
- * Removes trailing internal agency/recruiter sourcing blocks (e.g., "Recruiter Screening Inputs",
- * Excel tracker notes, Boolean strings) from uploaded JD text before
- * populating the public Job Description or sending it to extraction.
- * A "Prepared by ..." line alone is not a cut point: it often sits above or between normal
- * JD sections. The backend content check flags it for review instead.
- * Refuses to truncate if the remaining JD body would be too short (< 80 chars).
+ * Splits the agency's own block ("Recruiter Screening Inputs", Boolean strings, Excel tracker
+ * questions) off the end of an uploaded JD, so it never reaches the public description or the AI.
+ * Everything from the first internal heading on is cut. If that would leave no real JD, nothing is
+ * cut and the content check at publish flags it instead. A lone "Prepared by" line is not a cut
+ * point: it often sits above normal JD sections.
  */
 export function stripInternalRecruiterSection(raw: string): StripRecruiterSectionResult {
   const source = String(raw ?? "");
-  if (!source.trim()) {
-    return { cleaned: source, removedSection: false, removedLabel: null };
-  }
-
+  const unchanged = { cleaned: source, removedSection: false, removedLabel: null, removedText: "" };
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
-  let cutIndex = -1;
-  let removedLabel: string | null = null;
+  const headings = lines.map((line) => line.replace(LINE_DECORATION, "").trim());
 
-  for (let i = 0; i < lines.length; i += 1) {
-    const headerMatch = lines[i].match(INTERNAL_RECRUITER_HEADER_PATTERN);
-    if (headerMatch) {
-      cutIndex = i;
-      removedLabel = headerMatch[1].trim();
-      break;
-    }
+  let label = "";
+  const cutIndex = headings.findIndex((heading, index) => {
+    const internal = heading.match(INTERNAL_HEADING);
+    const possible = heading.match(POSSIBLE_HEADING);
+    const below = lines.slice(index + 1, index + 1 + CUE_LINES).join("\n");
+    // The cue is checked in lower case too, except for the Boolean operators.
+    const hasCue = INTERNAL_CUE.test(below) || INTERNAL_CUE.test(below.toLowerCase());
+    if (internal) label = internal[1].trim();
+    else if (possible && hasCue) label = "Recruiter Screening Inputs";
+    return Boolean(label);
+  });
+  if (cutIndex <= 0) return unchanged;
 
-    // Fallback: standalone "Search Keywords" / "Boolean String" / "Shortlisting Questions" block
-    // only when accompanied by another internal sourcing cue within the following 25 lines.
-    if (INTERNAL_SOURCING_MARKER_PATTERN.test(lines[i])) {
-      const lookahead = lines.slice(i + 1, i + 26).join("\n");
-      if (
-        /\b(?:excel\s+tracker|boolean\s+(?:search\s+)?string|search\s+keywords|answer\s+type:|response\s+type:|shortlisting\s+questions?|shortlisting\s+guidance:)\b/i.test(
-          lookahead,
-        )
-      ) {
-        cutIndex = i;
-        removedLabel = "Recruiter Screening Inputs";
-        break;
-      }
-    }
-  }
+  const tidy = (part: string[]) => part.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const cleaned = tidy(lines.slice(0, cutIndex));
+  if (cleaned.length < 80) return unchanged;
+  return {
+    cleaned,
+    removedSection: true,
+    removedLabel: label,
+    removedText: tidy(lines.slice(cutIndex)),
+  };
+}
 
-  if (cutIndex <= 0) {
-    return { cleaned: source, removedSection: false, removedLabel: null };
-  }
+/** The most the backend accepts (see `internalNotes` in create-mandate.dto.ts). */
+const MAX_INTERNAL_NOTES = 8_000;
 
-  const cleaned = lines
-    .slice(0, cutIndex)
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-
-  if (cleaned.length < 80) {
-    return { cleaned: source, removedSection: false, removedLabel: null };
-  }
-
-  return { cleaned, removedSection: true, removedLabel };
+/** Adds text below the existing notes, which are never changed. `cut` means it didn't all fit. */
+export function appendInternalNotes(existing: string, text: string): { notes: string; cut: boolean } {
+  const addition = text.trim();
+  if (!addition || existing.includes(addition)) return { notes: existing, cut: false };
+  const start = existing.trim() ? `${existing.trimEnd()}\n\n` : "";
+  const room = Math.max(0, MAX_INTERNAL_NOTES - start.length);
+  if (room === 0) return { notes: existing, cut: true };
+  return { notes: start + addition.slice(0, room).trimEnd(), cut: addition.length > room };
 }
 
 /** Returns whether a company user role can manage or delete unpublished DRAFT mandates. */

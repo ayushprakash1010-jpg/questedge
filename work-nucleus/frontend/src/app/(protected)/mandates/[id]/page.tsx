@@ -19,6 +19,7 @@ import {
   canManageCompanyMandates,
   formatCompensationRange,
   formatRequiredExperience,
+  joinDistinct,
 } from "@/lib/mandate-utils";
 import { useProfile } from "@/hooks/use-profile";
 import {
@@ -208,6 +209,12 @@ export default function MandateDetailPage() {
   const scoutCount = (mandate as any).stats?.activeRecruiters ?? mandate._count?.participations ?? 0;
   const compRange = formatCompensationRange(mandate.compensationMin, mandate.compensationMax, mandate.currency);
   const rewardLabel = formatMandateRewardLabel(mandate.referralRewardAmount, mandate.referralRewardType, mandate.currency);
+  const metaLine = joinDistinct([
+    mandate.department,
+    mandate.location,
+    mandate.workModel,
+    formatRequiredExperience(mandate.requiredExperience),
+  ]);
   const formattedDeadline = mandate.applicationDeadline
     ? new Date(mandate.applicationDeadline).toLocaleDateString("en-IN", {
         timeZone: "Asia/Kolkata",
@@ -270,25 +277,7 @@ export default function MandateDetailPage() {
               </h1>
 
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                {[
-                  mandate.department,
-                  mandate.location,
-                  mandate.workModel,
-                  formatRequiredExperience(mandate.requiredExperience),
-                ]
-                  .filter(Boolean)
-                  .join(" · ") && (
-                  <span className="mr-1">
-                    {[
-                      mandate.department,
-                      mandate.location,
-                      mandate.workModel,
-                      formatRequiredExperience(mandate.requiredExperience),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                )}
+                {metaLine && <span className="mr-1">{metaLine}</span>}
 
                 {(compRange || rewardLabel) && (
                   <span className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1 font-mono text-xs font-medium text-slate-700 dark:text-slate-200 tabular-nums">

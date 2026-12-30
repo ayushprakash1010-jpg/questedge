@@ -1255,6 +1255,9 @@ describe('MandatesService', () => {
               (!where.kind || c.kind === where.kind),
           ) ?? null,
         ),
+        findMany: jest.fn(async ({ where }: any) =>
+          companies.filter((c) => c.orgId === where.orgId),
+        ),
       };
       prisma.organization = {
         findUnique: jest.fn().mockResolvedValue({ id: 'org-1', name: 'Agency Account' }),
@@ -1396,6 +1399,72 @@ describe('MandatesService', () => {
         const other = await service.checkPublicContent('org-2', dto);
         expect(other.blockers).toEqual([]);
       });
+    });
+
+    describe('a hidden mandate with no client linked', () => {
+      const unlinked = (overrides: Record<string, any> = {}) =>
+        stored({ hideClientIdentity: true, ...overrides });
+
+      it('can be published and edited while the org has saved clients', async () => {
+        useMandate(unlinked());
+        await service.publish('org-1', stored().id);
+        useMandate(unlinked({ status: 'ACTIVE' }));
+        await service.update('org-1', stored().id, { location: 'Pune' });
+        expect(prisma.mandate.update).toHaveBeenCalledTimes(2);
+      });
+
+      it('cannot name a saved client, active or not', async () => {
+        useMandate(unlinked({ description: 'Join Harbour Finserve.' }));
+        await expect(service.publish('org-1', stored().id)).rejects.toThrow(
+          /Not published.*mentions "Harbour Finserve"/,
+        );
+        useMandate(unlinked({ status: 'ACTIVE' }));
+        await expect(
+          service.update('org-1', stored().id, { description: 'Join Old Client.' }),
+        ).rejects.toThrow(/Changes not saved.*mentions "Old Client"/);
+        expect(prisma.mandate.update).not.toHaveBeenCalled();
+      });
+
+      it('gets a new link when the old one names a saved client', async () => {
+        useMandate(unlinked({ publicSlug: 'harbour-finserve-sales-ab12cd34' }));
+        await service.publish('org-1', stored().id);
+        expect(savedData().publicSlug).toBe('sales-manager-12345678');
+      });
+
+      it('is checked before saving, using only its own organization', async () => {
+        const dto = { title: 'Harbour Finserve – Sales', hideClientIdentity: true };
+        const own = await service.checkPublicContent('org-1', dto);
+        expect(own.blockers.map((b) => b.field)).toEqual(['Job title']);
+        const other = await service.checkPublicContent('org-2', dto);
+        expect(other.blockers).toEqual([]);
+        expect(other.warnings.map((w) => w.field)).toEqual(['Client']);
+      });
+    });
+
+    it('clears saved optional fields that are sent as null, and keeps the rest', async () => {
+      const cleared = {
+        compensationMin: null,
+        compensationMax: null,
+        referralRewardAmount: null,
+        applicationDeadline: null,
+        noticePeriodPref: null,
+        teamDescription: null,
+      };
+      useMandate(stored({ compensationMin: 900_000, compensationMax: 1_200_000 }));
+      await service.update('org-1', stored().id, cleared);
+      expect(savedData()).toMatchObject(cleared);
+
+      prisma.mandate.update.mockClear();
+      await service.update('org-1', stored().id, { compensationMax: 1_000_000 });
+      expect(savedData()).toMatchObject({ compensationMax: 1_000_000 });
+      expect(savedData().compensationMin).toBeUndefined();
+      expect(savedData().applicationDeadline).toBeUndefined();
+
+      // A cleared minimum no longer limits the maximum.
+      await service.update('org-1', stored().id, { compensationMin: null, compensationMax: 500_000 });
+      await expect(
+        service.update('org-1', stored().id, { compensationMax: 500_000 }),
+      ).rejects.toThrow(/compensation/i);
     });
 
     it('returns client and agency details from publish, pause, close and fill', async () => {

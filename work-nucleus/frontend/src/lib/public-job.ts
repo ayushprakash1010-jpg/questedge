@@ -5,6 +5,7 @@ import {
   formatCompensationRange,
   formatRequiredExperience,
   getMandateDeadlineState,
+  joinDistinct,
 } from "@/lib/mandate-utils";
 import { formatMandateRewardLabel, type Mandate } from "@/lib/marketplace-api";
 
@@ -198,20 +199,19 @@ export const fetchUnifiedPublicJob = cache(
 );
 
 export function buildPublicJobExcerpt(job: UnifiedPublicJob): string {
-  const metaParts = [
+  const prefix = joinDistinct([
     job.organization,
     job.location,
     job.workModel,
     job.requiredExperience,
     job.compensationLabel,
-  ].filter(Boolean);
+  ]);
 
   const rawBody = (job.summary || job.description || "")
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
-  const prefix = metaParts.join(" · ");
   if (!rawBody) {
     return prefix || "Explore this open role and apply or refer on QuestEdge.";
   }
