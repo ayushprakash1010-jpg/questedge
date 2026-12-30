@@ -133,7 +133,7 @@ describe('AiScreeningService inline JD drafting', () => {
     expect(salesSkillRes.suggestedSkills).not.toContain('CRM (Salesforce)');
   });
 
-  describe('without AI, on sales roles', () => {
+  describe('role skills without AI', () => {
     const MARKETING = ['Growth Marketing', 'SEO/SEM', 'Content Strategy', 'Google Analytics'];
     const OPERATIONS = ['Operations Management', 'Supply Chain Management'];
     const suggest = async (title: string, department: string, notes = 'Meet customers.') =>
@@ -172,6 +172,29 @@ describe('AiScreeningService inline JD drafting', () => {
     it('still suggests marketing or operations skills for those roles', async () => {
       expect(await suggest('Brand Manager', 'Marketing')).toEqual(MARKETING);
       expect(await suggest('Plant Head', 'Operations')).toEqual(expect.arrayContaining(OPERATIONS));
+    });
+
+    // The frontend has the same two lists in test/skill-suggestions.test.cjs.
+    it.each([
+      'Analog IC Designer',
+      'PCB Layout Designer',
+      'Lead Designer - VLSI',
+      'Interior Designer',
+      'Product Design Engineer',
+    ])('does not suggest Figma for "%s"', async (title) => {
+      for (const department of ['Engineering', 'Design']) {
+        expect(await suggest(title, department)).not.toContain('Figma');
+      }
+    });
+
+    it.each([
+      'Product Designer',
+      'UI/UX Designer',
+      'Senior Graphic Designer',
+      'Designer',
+      'Lead Designer',
+    ])('suggests Figma for "%s"', async (title) => {
+      expect(await suggest(title, 'Design')).toContain('Figma');
     });
 
     it('suggests a CRM the JD names, but never fills it in as mandatory', async () => {

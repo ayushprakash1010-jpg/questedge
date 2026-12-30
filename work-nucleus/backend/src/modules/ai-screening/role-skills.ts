@@ -45,9 +45,10 @@ const ROLE_SKILLS: Array<[RegExp, string[]]> = [
   ],
   [SALES, ['B2B Sales', 'Lead Generation', 'CRM', 'Negotiation']],
   [MARKETING, ['Growth Marketing', 'SEO/SEM', 'Content Strategy', 'Google Analytics']],
-  // Not "analog design engineer": only design roles in the Figma sense.
+  // Design in the Figma sense, not "Analog IC Designer", "Interior Designer" or "Product Design
+  // Engineer". Keep in step with ROLE_SKILL_HINTS in frontend/src/lib/skill-suggestions.ts.
   [
-    /\b(?:ui|ux|designer|(?:product|graphic|visual|web) design)\b/i,
+    /\b(?:ui|ux|(?:product|graphic|visual|web|brand|creative|motion|interaction|communication)\s+design(?:er)?(?!\s+engineer\b))\b|^(?:(?:senior|sr\.?|junior|jr\.?|lead|principal|associate)\s+)*designer(?:\s+(?:design|marketing|product))?$/i,
     ['Figma', 'UI/UX Design', 'Design Systems', 'Wireframing', 'User Research'],
   ],
   [
@@ -72,7 +73,7 @@ export function skillsForRole(title: string, department: string): string[] {
     pattern.test(
       isSalesTitle && (pattern === MARKETING || pattern === OPERATIONS)
         ? titleOutsideBrackets
-        : `${title} ${department}`,
+        : `${title} ${department}`.trim(),
     );
   return Array.from(
     new Set(ROLE_SKILLS.filter(([pattern]) => matchesRole(pattern)).flatMap(([, skills]) => skills)),

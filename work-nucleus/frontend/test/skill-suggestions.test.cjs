@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { describe, test } = require("node:test");
 const load = require("./load-ts.cjs");
 
-const { getContextualSkillSuggestions } = load("lib/skill-suggestions.ts");
+const { getContextualSkillSuggestions, withoutSkillOverlap } = load("lib/skill-suggestions.ts");
 
 // What the form shows: 8 suggestions in the dropdown, the first 6 in the panel below the field.
 const DROPDOWN_LIMIT = 8;
@@ -197,4 +197,96 @@ describe("getContextualSkillSuggestions", () => {
       });
     }
   });
+
+  describe("everyday words in the JD", () => {
+    const techCatalog = [
+      ...catalog,
+      { id: "18", name: "React", category: "TECHNICAL" },
+      { id: "19", name: "Go", category: "TECHNICAL" },
+      { id: "20", name: "SEO/SEM", category: "TECHNICAL" },
+    ];
+    const suggest = (description, title = "Office Coordinator") =>
+      getContextualSkillSuggestions({ title, description, catalog: techCatalog, limit: 50 });
+
+    for (const text of [
+      "Interested candidates can share their CV with HR.",
+      "Shift: 9 hr per day.",
+      "The employee will be on the payroll of the client.",
+      "Mobile: +91 98XXXXXX10",
+      "Mobile phone and laptop provided. Must own an Android phone.",
+      "Ability to react quickly to changing priorities.",
+      "Express your ideas clearly in meetings.",
+      "Ensure swift resolution of queries and spark new ideas.",
+      "Own the Go-to-Market plan and every go-live.",
+      "Coordinate with the sales team and track revenue reports.",
+      "Our infrastructure includes five plants.",
+      "Work with the UI team and the product manager.",
+      "Use analytics to improve reports.",
+      "Reports to the CFO.",
+      "Support client onboarding and retention with the customer success team.",
+      "Join sprint planning and refine user stories with the product owner.",
+      "Quality assurance of documents.",
+      "Final sem students can apply.",
+      "Follow us on social media or visit www.example.net.",
+      "We are a leading semiconductor manufacturing company.",
+    ]) {
+      test(`suggests nothing for "${text}"`, () => assert.deepEqual(suggest(text), []));
+    }
+
+    for (const [text, skill] of [
+      ["HR generalist who runs payroll processing.", "Human Resources"],
+      ["Mobile app development for iOS and Android.", "Flutter"],
+      ["Build screens in React.js and TypeScript.", "React"],
+      ["Achieve monthly sales targets through cold calling.", "B2B Sales"],
+      ["Own the product roadmap end to end.", "Product Management"],
+      ["Create wireframes and UX design in Figma.", "Figma"],
+      ["Services in .NET and C#.", "C#"],
+      ["Backend services in Go.", "Go"],
+    ]) {
+      test(`still suggests ${skill} for "${text}"`, () => assert.ok(suggest(text).includes(skill)));
+    }
+  });
+
+  // The backend has the same two lists in ai-screening.service.spec.ts.
+  describe("designer titles", () => {
+    const suggest = (title, department) =>
+      getContextualSkillSuggestions({ title, department, catalog, limit: 50 });
+
+    for (const title of [
+      "Analog IC Designer",
+      "PCB Layout Designer",
+      "Lead Designer - VLSI",
+      "Interior Designer",
+      "Product Design Engineer",
+    ]) {
+      test(`"${title}" doesn't get Figma`, () => {
+        for (const department of ["", "Engineering", "Design"]) {
+          assert.ok(!suggest(title, department).includes("Figma"), department);
+        }
+      });
+    }
+
+    for (const title of [
+      "Product Designer",
+      "UI/UX Designer",
+      "Senior Graphic Designer",
+      "Designer",
+      "Lead Designer",
+    ]) {
+      test(`"${title}" gets Figma`, () => {
+        for (const department of ["", "Design"]) {
+          assert.ok(suggest(title, department).includes("Figma"), department);
+        }
+      });
+    }
+  });
+});
+
+test("withoutSkillOverlap keeps a skill in Mandatory only", () => {
+  const form = {
+    title: "Sales Manager",
+    mandatorySkills: ["Negotiation", "CRM"],
+    preferredSkills: ["negotiation ", "Excel", "crm"],
+  };
+  assert.deepEqual(withoutSkillOverlap(form), { ...form, preferredSkills: ["Excel"] });
 });
