@@ -1441,6 +1441,27 @@ describe('MandatesService', () => {
       });
     });
 
+    it('compares unsaved text with the employer found in the JD, without saving that employer', async () => {
+      const dto = { title: 'Farrow Sales Manager', detectedEmployerName: 'Farrow Technologies' };
+      const isBlocked = async (fields: any) =>
+        (await service.checkPublicContent('org-1', fields)).blockers.map((b) => b.field);
+      expect(await isBlocked({ ...dto, hideClientIdentity: true })).toEqual(['Job title']);
+      expect(await isBlocked({ ...dto, hideClientIdentity: false })).toEqual([]);
+      expect(prisma.mandate.create).not.toHaveBeenCalled();
+      expect(prisma.mandate.update).not.toHaveBeenCalled();
+    });
+
+    it('stores empty pay and reward as null on create, like an edit does', async () => {
+      const job = { title: 'Sales Manager', description: 'Lead.', mandatorySkills: ['Sales'] };
+      const empty = { compensationMin: null, compensationMax: null, referralRewardAmount: null };
+      const zero = { compensationMin: 0, compensationMax: 0, referralRewardAmount: 0 };
+      for (const pay of [{}, zero, empty] as any[]) {
+        expect(await service.create('org-1', { ...job, ...pay })).toMatchObject(empty);
+      }
+      const pay = { compensationMin: 900_000, compensationMax: 1_200_000, referralRewardAmount: 5 };
+      expect(await service.create('org-1', { ...job, ...pay })).toMatchObject(pay);
+    });
+
     it('clears saved optional fields that are sent as null, and keeps the rest', async () => {
       const cleared = {
         compensationMin: null,

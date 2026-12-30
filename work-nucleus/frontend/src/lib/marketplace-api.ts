@@ -250,7 +250,11 @@ export interface PublicContentReport {
 /** Checks unsaved mandate text for internal details candidates and scouts would see. */
 export async function checkMandatePublicContent(
   token: string,
-  payload: Partial<CreateMandatePayload>,
+  payload: Partial<CreateMandatePayload> & {
+    /** An employer named in the uploaded JD. Only compared with the text, never saved. */
+    detectedEmployerName?: string;
+    detectedEmployerWebsite?: string;
+  },
 ): Promise<PublicContentReport> {
   return apiClient("/api/v1/mandates/check-public-content", {
     method: "POST",

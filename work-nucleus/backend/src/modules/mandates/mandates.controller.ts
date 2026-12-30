@@ -32,7 +32,7 @@ import { MandatesService } from './mandates.service';
 import { SubmitApplicationDto } from '../public-apply/dto/submit-application.dto';
 import { AddMandateCandidateDto } from './dto/add-mandate-candidate.dto';
 import { CreateMandateDto } from './dto/create-mandate.dto';
-import { UpdateMandateDto } from './dto/update-mandate.dto';
+import { CheckPublicContentDto, UpdateMandateDto } from './dto/update-mandate.dto';
 import { FilterMandateDto } from './dto/filter-mandate.dto';
 import { ExportPipelineDto } from './dto/export-pipeline.dto';
 import { GenerateMandateDto } from './dto/generate-mandate.dto';
@@ -118,7 +118,11 @@ export class MandatesController {
     if (typeof body?.prompt !== 'string' || body.prompt.trim().length === 0) {
       throw new BadRequestException('Prompt is required');
     }
-    return this.aiScreening.generateMandate(body.prompt, orgId);
+    return this.aiScreening.generateMandate(
+      body.prompt,
+      orgId,
+      body.hideClientIdentity === true,
+    );
   }
 
   // ── Company: Check public text before publishing ─────────────
@@ -133,7 +137,7 @@ export class MandatesController {
   })
   async checkPublicContent(
     @CurrentUser('orgId') orgId: string,
-    @Body() dto: UpdateMandateDto,
+    @Body() dto: CheckPublicContentDto,
   ) {
     return this.mandatesService.checkPublicContent(orgId, dto);
   }

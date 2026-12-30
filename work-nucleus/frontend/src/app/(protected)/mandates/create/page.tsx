@@ -14,7 +14,7 @@ import {
   Mandate,
   type PublicContentReport,
 } from "@/lib/marketplace-api";
-import { useClientCompanies } from "@/hooks/use-client-companies";
+import { useClientCompanies, type EmployerRecord } from "@/hooks/use-client-companies";
 import { useProfile } from "@/hooks/use-profile";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,16 @@ import {
   MandateEmployerSection,
   type MandateEmployerFormValues,
 } from "@/components/marketplace/mandate-employer-section";
+import {
+  EmployerSuggestionBanner,
+  HiddenClientNotice,
+} from "@/components/marketplace/employer-suggestion-banner";
+import {
+  matchEmployer,
+  mentionsEmployer,
+  readEmployerHints,
+  type EmployerHints,
+} from "@/lib/employer-suggestion";
 import { extractJobDescriptionText, MAX_JD_TEXT_LENGTH } from "@/lib/jd-text";
 import {
   appendInternalNotes,
@@ -36,6 +46,7 @@ import {
   joinDistinct,
   normalizeExperience,
   stripInternalRecruiterSection,
+  withoutImportedNotes,
 } from "@/lib/mandate-utils";
 import { cn } from "@/lib/utils";
 import {
@@ -538,7 +549,7 @@ function formatReadableJdText(raw: string): string {
 function CreateMandateContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { profile } = useProfile();
+  const { profile, isLoading: profileLoading } = useProfile();
   const userId = profile?.id;
   const autosaveKey = userId ? `${AUTOSAVE_KEY_PREFIX}:${userId}` : null;
 
@@ -587,6 +598,13 @@ function CreateMandateContent() {
 
   const [form, setForm] = useState<MandateFormState>(DEFAULT_FORM);
   const [contentReport, setContentReport] = useState<PublicContentReport | null>(null);
+  // Who the uploaded JD says is hiring. Kept out of `form`, so it is never autosaved or saved
+  // with the mandate; only linking the client does that.
+  const [jdEmployer, setJdEmployer] = useState<{
+    hints: EmployerHints;
+    decision: "pending" | "linked" | "ignored";
+  } | null>(null);
+  const [hiddenByJd, setHiddenByJd] = useState(false);
 
   const {
     records: employerRecords,
@@ -595,10 +613,47 @@ function CreateMandateContent() {
     addRecords: addEmployerRecords,
     saveRecord: saveEmployerRecord,
   } = useClientCompanies(
-    showEmployerSection || Boolean(form.clientCompanyId || form.partnerAgencyId),
+    // Loaded as soon as a JD is uploaded, to compare its employer with.
+    showEmployerSection ||
+      isReadingJobDescription ||
+      Boolean(form.clientCompanyId || form.partnerAgencyId),
   );
   const selectedClient = employerRecords.find((r) => r.id === form.clientCompanyId);
   const selectedAgency = employerRecords.find((r) => r.id === form.partnerAgencyId);
+
+  const jdEmployerMatch = jdEmployer
+    ? matchEmployer(jdEmployer.hints, employerRecords, {
+        clientCompanyId: form.clientCompanyId,
+        organization: profile?.organization,
+      })
+    : null;
+  const jdEmployerName =
+    jdEmployerMatch && jdEmployerMatch.type !== "own" && jdEmployer
+      ? jdEmployer.hints.employerName || jdEmployer.hints.employerWebsite
+      : "";
+  /** The server only knows saved clients, so checks are told about this one until it's ignored. */
+  const employerToHide =
+    form.hideClientIdentity && jdEmployerName && jdEmployer?.decision !== "ignored"
+      ? jdEmployer!.hints
+      : null;
+  const jdNamesHiddenEmployer =
+    form.hideClientIdentity &&
+    jdEmployerName !== "" &&
+    mentionsEmployer(
+      [
+        form.title,
+        form.description,
+        form.location,
+        form.requiredExperience,
+        form.educationRequirement,
+        form.noticePeriodPref,
+        form.displayCompanyName,
+        form.displayCompanyDescription,
+        ...form.mandatorySkills,
+        ...form.preferredSkills,
+      ],
+      jdEmployer!.hints,
+    );
 
   const update = <K extends keyof MandateFormState>(key: K, value: MandateFormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -843,6 +898,29 @@ function CreateMandateContent() {
     }
   };
 
+  const clearJdEmployer = () => {
+    setJdEmployer(null);
+    setHiddenByJd(false);
+  };
+
+  const applyJobCode = () => {
+    const code = jdEmployer?.hints.internalRefCode;
+    if (code && !form.internalRefCode.trim()) update("internalRefCode", code);
+  };
+
+  /** The user confirmed who the JD's employer is. */
+  const handleLinkEmployer = (client: EmployerRecord) => {
+    saveEmployerRecord(client);
+    handleEmployerChange("clientCompanyId", client.id);
+    if (client.parentId && client.parentId !== form.partnerAgencyId) {
+      handleEmployerChange("partnerAgencyId", client.parentId);
+    }
+    applyJobCode();
+    setJdEmployer((current) => current && { ...current, decision: "linked" });
+    setShowEmployerSection(true);
+    toast.success(`Linked ${client.name} to this job.`);
+  };
+
   // Autosave fresh mandate progress to localStorage
   useEffect(() => {
     if (
@@ -885,6 +963,7 @@ function CreateMandateContent() {
 
   const handleRestoreSavedDraft = () => {
     if (!pendingSavedDraft) return;
+    clearJdEmployer();
     setForm(pendingSavedDraft.form);
     setShowEmployerSection(hasEmployerDetails(pendingSavedDraft.form));
     setStep(pendingSavedDraft.step);
@@ -914,6 +993,7 @@ function CreateMandateContent() {
     setAiSuggestedSkills([]);
     setStatedPay("");
     importedNotesRef.current = "";
+    clearJdEmployer();
     setIsJdPreviewExpanded(false);
     toast.info("Cleared unsaved draft.");
   };
@@ -981,21 +1061,27 @@ function CreateMandateContent() {
     const compensationMax = getAmount(data?.compensationMax);
     const hasPay = Boolean(compensationMin || compensationMax);
     const lastImportedNotes = importedNotesRef.current;
+    const employerHints = readEmployerHints(data);
+    const isConfidentialJd = Boolean(upload) && employerHints.isConfidential;
 
     if (getText(data?.location, 200) || upload?.replacesJob) autoFilledLocationRef.current = null;
     if (upload) {
       importedNotesRef.current = upload.internalText;
       setPreviousDescription(null);
       setAiSuggestedSkills([]);
-      if (upload.internalText) setShowEmployerSection(true);
+      if (upload.internalText || isConfidentialJd) setShowEmployerSection(true);
+      setJdEmployer({ hints: employerHints, decision: "pending" });
+      setHiddenByJd(isConfidentialJd && (hiddenByJd || !form.hideClientIdentity));
+    } else if (getText(data?.description)) {
+      // The text that named the employer has been replaced.
+      setJdEmployer(null);
     }
     setStatedPay(getText(data?.compensationText, 100));
     setForm((form) => {
       const current = upload?.replacesJob ? { ...form, ...EMPTY_JOB_FIELDS } : form;
-      const ownNotes =
-        upload?.replacesJob && lastImportedNotes
-          ? current.internalNotes.replace(lastImportedNotes, () => "").trim()
-          : current.internalNotes;
+      const ownNotes = upload?.replacesJob
+        ? withoutImportedNotes(current.internalNotes, lastImportedNotes)
+        : current.internalNotes;
       return {
         ...current,
         title: getText(data?.title, 200) || current.title,
@@ -1024,6 +1110,8 @@ function CreateMandateContent() {
         noticePeriodPref: getText(data?.noticePeriodPref, 120) || current.noticePeriodPref,
         teamDescription: getText(data?.teamDescription, 5_000) || current.teamDescription,
         internalNotes: appendInternalNotes(ownNotes, upload?.internalText || "").notes,
+        // A JD can turn this on, never off.
+        hideClientIdentity: current.hideClientIdentity || isConfidentialJd,
       };
     });
   };
@@ -1036,7 +1124,10 @@ function CreateMandateContent() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({
+          prompt,
+          ...(form.hideClientIdentity ? { hideClientIdentity: true } : {}),
+        }),
       });
       if (!res.ok) {
         let errStr = "Failed to generate mandate";
@@ -1280,11 +1371,16 @@ function CreateMandateContent() {
         "</job_description_source>",
       ].join("\n");
 
+      const ownNotes = replacesJob
+        ? withoutImportedNotes(form.internalNotes, importedNotesRef.current)
+        : form.internalNotes;
+      const { cut } = appendInternalNotes(ownNotes, removedText);
+
+      clearJdEmployer();
       setIsReadingJobDescription(false);
       setJobDescriptionFileName(file.name);
       await generateMandateFromPrompt(prompt, { text, internalText: removedText, replacesJob });
       if (removedSection) {
-        const { cut } = appendInternalNotes(form.internalNotes, removedText);
         toast.info(
           `Moved the internal "${removedLabel}" section out of the public job description and into Internal Notes.${
             cut ? " Internal Notes is full, so the end of it was left out." : ""
@@ -1293,8 +1389,8 @@ function CreateMandateContent() {
       }
       if (replacesJob) {
         toast.info(
-          form.clientCompanyId || form.partnerAgencyId
-            ? "Details from the previous job were cleared. The client and agency are unchanged, so check they fit this job."
+          form.clientCompanyId || form.partnerAgencyId || form.hideClientIdentity
+            ? "Details from the previous job were cleared. The client settings are unchanged, so check they fit this job."
             : "Details from the previous job were cleared.",
         );
       }
@@ -1394,6 +1490,26 @@ function CreateMandateContent() {
     internalNotes: form.internalNotes.trim() || null,
   });
 
+  const checkPublicText = (token: string) =>
+    checkMandatePublicContent(token, {
+      ...buildMandatePayload(),
+      ...(employerToHide && {
+        detectedEmployerName: employerToHide.employerName,
+        detectedEmployerWebsite: employerToHide.employerWebsite,
+      }),
+    });
+
+  /** Stops a hidden job from going live while it names the employer found in its JD. */
+  const isStoppedByJdEmployer = async (token: string, outcome: string): Promise<boolean> => {
+    if (!employerToHide) return false;
+    const report = await checkPublicText(token);
+    if (report.blockers.length === 0) return false;
+    setStep(STEPS.length);
+    setContentReport(report);
+    toast.error(`${outcome} ${report.blockers[0].message}`);
+    return true;
+  };
+
   // Public text is only editable on earlier steps, so check it each time Review opens.
   useEffect(() => {
     setContentReport(null);
@@ -1401,7 +1517,7 @@ function CreateMandateContent() {
     let cancelled = false;
     const check = async () => {
       try {
-        const report = await checkMandatePublicContent(await getToken(), buildMandatePayload());
+        const report = await checkPublicText(await getToken());
         if (!cancelled) setContentReport(report);
       } catch {
         // Advisory only: the server runs the same check when publishing.
@@ -1412,7 +1528,7 @@ function CreateMandateContent() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [step, employerToHide, form.clientCompanyId, form.hideClientIdentity]);
 
   const persistPendingRanking = (mandateId: string, jobTitle: string) => {
     if (!importedRankingData?.evaluatedCandidates?.length) return;
@@ -1457,12 +1573,19 @@ function CreateMandateContent() {
     setSaving(true);
     try {
       const token = await getToken();
+      const isLive = editingStatus === "ACTIVE" || editingStatus === "PAUSED";
+      if (isLive && (await isStoppedByJdEmployer(token, "Changes not saved."))) return;
       const payload = buildMandatePayload();
       const mandate = await persistDraftInDb(token, payload);
       persistPendingRanking(mandate.id, mandate.title);
       clearAutosavedDraft();
       if (isEditMode) {
         toast.success("Mandate updated successfully.");
+      }
+      if (!isLive && jdNamesHiddenEmployer) {
+        toast.info(
+          `Saved, but the text still names ${jdEmployerName} and this job hides its client. Remove the name before publishing.`,
+        );
       }
       router.push(`/mandates/${mandate.id}`);
     } catch (err: any) {
@@ -1488,6 +1611,7 @@ function CreateMandateContent() {
     setSaving(true);
     try {
       const token = await getToken();
+      if (await isStoppedByJdEmployer(token, "Not published.")) return;
       const payload = buildMandatePayload();
       const mandate = await persistDraftInDb(token, payload);
       const id = mandate.id;
@@ -1569,6 +1693,50 @@ function CreateMandateContent() {
     form.internalRefCode.trim(),
     form.internalNotes.trim(),
   ].filter(Boolean).length;
+
+  const jdEmployerNotices = !isReadingJobDescription && !isGenerating && (
+    <>
+      {hiddenByJd && form.hideClientIdentity && (
+        <HiddenClientNotice
+          onShowName={() => {
+            update("hideClientIdentity", false);
+            setHiddenByJd(false);
+          }}
+        />
+      )}
+      {jdEmployer?.decision === "pending" && jdEmployerMatch && (
+        <EmployerSuggestionBanner
+          hints={jdEmployer.hints}
+          match={jdEmployerMatch}
+          status={profileLoading ? "loading" : employerStatus}
+          records={employerRecords}
+          linkedClient={selectedClient}
+          partnerAgencyId={form.partnerAgencyId}
+          hideClientIdentity={form.hideClientIdentity}
+          canUseCode={!form.internalRefCode.trim()}
+          onLink={handleLinkEmployer}
+          onUseCode={applyJobCode}
+          onIgnore={() => setJdEmployer({ ...jdEmployer, decision: "ignored" })}
+          onReload={reloadEmployers}
+          onManageClients={() => {
+            setStep(1);
+            setShowEmployerSection(true);
+          }}
+        />
+      )}
+    </>
+  );
+  const reviewWarnings = [
+    ...(contentReport?.warnings ?? []),
+    ...(jdNamesHiddenEmployer && jdEmployer?.decision === "ignored"
+      ? [
+          {
+            field: "Client",
+            message: `The text names "${jdEmployerName}", which you ignored, but this job hides its client. Remove the name if it is the client.`,
+          },
+        ]
+      : []),
+  ];
 
   const hasCustomScoutSettings =
     form.participationType !== "OPEN" || Number(form.ownershipPeriodDays) !== 180;
@@ -2205,6 +2373,7 @@ function CreateMandateContent() {
                     Write your own description, paste rough bullets and click Polish with AI, or draft one on the spot from your role fields.
                   </p>
                 </div>
+                {jdEmployerNotices}
               </div>
 
               {/* Collapsed Optional Accordions */}
@@ -2573,6 +2742,7 @@ function CreateMandateContent() {
           {/* Step 3: Review & Publish */}
           {step === 3 && (
             <div className="space-y-5">
+              {jdEmployerNotices}
               {contentReport && contentReport.blockers.length > 0 && (
                 <ContentIssueList
                   tone="error"
@@ -2581,11 +2751,11 @@ function CreateMandateContent() {
                   onEdit={() => setStep(1)}
                 />
               )}
-              {contentReport && contentReport.warnings.length > 0 && (
+              {reviewWarnings.length > 0 && (
                 <ContentIssueList
                   tone="warning"
                   title="Check these before publishing"
-                  issues={contentReport.warnings}
+                  issues={reviewWarnings}
                   onEdit={() => setStep(1)}
                 />
               )}

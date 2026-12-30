@@ -57,6 +57,8 @@ interface ClientCompanyFormProps {
   kind: ClientCompanyKind;
   /** The record to edit. Leave out to add a new one. */
   record?: EmployerRecord;
+  /** Values to start a new record with. The user can change them before saving. */
+  initial?: Partial<Record<EditableField, string>>;
   /** Partner agency a new client belongs to. */
   parentId?: string | null;
   onSaved: (record: ClientCompany) => void;
@@ -67,6 +69,7 @@ interface ClientCompanyFormProps {
 export function ClientCompanyForm({
   kind,
   record,
+  initial,
   parentId,
   onSaved,
   onCancel,
@@ -74,7 +77,7 @@ export function ClientCompanyForm({
   const [values, setValues] = useState(
     () =>
       Object.fromEntries(
-        EDITABLE_FIELDS.map((field) => [field, record?.[field] ?? ""]),
+        EDITABLE_FIELDS.map((field) => [field, record?.[field] ?? initial?.[field] ?? ""]),
       ) as Record<EditableField, string>,
   );
   const [saving, setSaving] = useState(false);

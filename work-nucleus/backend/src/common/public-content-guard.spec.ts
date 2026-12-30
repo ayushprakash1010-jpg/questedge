@@ -146,15 +146,34 @@ describe('checkPublicMandateContent', () => {
     expect(blockers(mandate(withLink))).toEqual([]);
   });
 
-  it("warns about a shortened client name, such as its first word", () => {
+  it("blocks the client's short name when it is clearly a name, and otherwise warns", () => {
     const named = (name: string, text: string) =>
       hidden({ clientCompany: { name }, description: `${JD}\n${text}` });
-    expect(warnings(named('Farrow Technologies Pvt Ltd', 'Be part of Farrow’s growth'))).toEqual([
+    expect(blockers(named('Farrow Technologies Pvt Ltd', 'Be part of Farrow’s growth'))).toEqual([
+      'Job description mentions "Farrow", but this job hides "Farrow Technologies".',
+    ]);
+    expect(blockers(named('Q4x Systems', 'Q4x is growing'))).toHaveLength(1);
+    expect(blockers(named('Farrow Technologies', 'About FARROW'))).toHaveLength(1);
+    expect(warnings(named('Farrow Technologies', 'Farrow careers'))).toEqual([
       'Job description mentions "Farrow", which may identify the hidden company "Farrow Technologies".',
     ]);
-    expect(warnings(named('Q4x Systems', 'Q4x is growing'))).toHaveLength(1);
+    expect(blockers(hidden({ title: 'Northwind Sales Manager' }))).toHaveLength(1);
+    expect(blockers(hidden({ displayCompanyName: 'Northwind' }))).toHaveLength(1);
     expect(warnings(named('Digital Harbour', 'Digital marketing'))).toEqual([]);
     expect(warnings(named('Farrow Technologies', 'Work on farrowing data'))).toEqual([]);
+  });
+
+  it('also hides an employer found in the JD, whoever is linked', () => {
+    const detectedEmployer = { name: 'Farrow Technologies', website: 'www.farrow.example' };
+    const job = (text: string, overrides: Partial<GuardedMandate> = {}) =>
+      hidden({ detectedEmployer, description: `${JD}\n${text}`, ...overrides });
+    for (const text of ['Join Farrow Technologies', 'See farrow.example/jobs', 'Join Farrow']) {
+      expect(blockers(job(text))).toHaveLength(1);
+      expect(blockers(job(text, { clientCompany: null }))).toHaveLength(1);
+      expect(blockers(job(text, { hideClientIdentity: false }))).toEqual([]);
+    }
+    expect(blockers(job('Join us'))).toEqual([]);
+    expect(blockers(job('Join us', { detectedEmployer: { name: '', website: '' } }))).toEqual([]);
   });
 
   describe('a hidden job with no client linked', () => {
@@ -242,7 +261,10 @@ describe('publicSlugRevealsInternalDetails', () => {
     expect(publicSlugRevealsInternalDetails(slug, mandate({ clientCompany: client }))).toBe(false);
     expect(publicSlugRevealsInternalDetails('sales-manager-1234', hidden())).toBe(false);
 
+    expect(publicSlugRevealsInternalDetails('northwind-sales-1234', hidden())).toBe(true);
+
     const unlinked = hidden({ clientCompany: null, savedCompanies: [client] });
+    expect(publicSlugRevealsInternalDetails('northwind-sales-1234', unlinked)).toBe(false);
     expect(publicSlugRevealsInternalDetails(slug, unlinked)).toBe(true);
     expect(publicSlugRevealsInternalDetails('sales-manager-nwc-0042', unlinked)).toBe(true);
     expect(publicSlugRevealsInternalDetails('sales-manager-1234', unlinked)).toBe(false);

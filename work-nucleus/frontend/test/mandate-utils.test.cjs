@@ -10,6 +10,7 @@ const {
   joinDistinct,
   normalizeExperience,
   stripInternalRecruiterSection,
+  withoutImportedNotes,
 } = load("lib/mandate-utils.ts");
 const backend = load("../../backend/src/common/jd-fields.util.ts");
 
@@ -19,6 +20,18 @@ const JD = [
   "We are looking for a sales leader who will grow our enterprise business across the region.",
   "• Comfortable managing aggressive targets and large teams.",
 ].join("\n");
+
+describe("withoutImportedNotes", () => {
+  test("leaves the user's own notes, so a second JD's block has room", () => {
+    const first = "Recruiter Notes\n" + "a".repeat(7_000);
+    const second = "Recruiter Notes\n" + "b".repeat(7_000);
+    const { notes } = appendInternalNotes("Call after 5 pm", first);
+    assert.equal(withoutImportedNotes(notes, first), "Call after 5 pm");
+    assert.equal(appendInternalNotes(notes, second).cut, true);
+    assert.equal(appendInternalNotes(withoutImportedNotes(notes, first), second).cut, false);
+    assert.equal(withoutImportedNotes("Costs $& more", ""), "Costs $& more");
+  });
+});
 
 describe("stripInternalRecruiterSection", () => {
   // The shapes agencies really use, with made-up names.

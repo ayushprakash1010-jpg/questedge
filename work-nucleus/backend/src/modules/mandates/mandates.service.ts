@@ -19,7 +19,7 @@ import {
   SourceType,
 } from '@prisma/client';
 import { CreateMandateDto } from './dto/create-mandate.dto';
-import { UpdateMandateDto } from './dto/update-mandate.dto';
+import { CheckPublicContentDto, UpdateMandateDto } from './dto/update-mandate.dto';
 import {
   FilterMandateDto,
   MANDATE_SORT_FIELDS,
@@ -496,7 +496,7 @@ export class MandatesService {
   /** Company form check: what would stop this text going live, and what to double-check. */
   async checkPublicContent(
     orgId: string,
-    dto: UpdateMandateDto,
+    { detectedEmployerName, detectedEmployerWebsite, ...dto }: CheckPublicContentDto,
   ): Promise<PublicContentReport> {
     const loadCompany = (id?: string | null) =>
       id
@@ -521,6 +521,7 @@ export class MandatesService {
         organization,
         clientCompany,
         partnerAgency,
+        detectedEmployer: { name: detectedEmployerName, website: detectedEmployerWebsite },
       }),
     );
   }
@@ -652,16 +653,14 @@ export class MandatesService {
         location: dto.location,
         workModel: dto.workModel,
         employmentType: dto.employmentType,
-        compensationMin: dto.compensationMin ? dto.compensationMin : undefined,
-        compensationMax: dto.compensationMax ? dto.compensationMax : undefined,
+        compensationMin: dto.compensationMin || null,
+        compensationMax: dto.compensationMax || null,
         currency: dto.currency ?? 'INR',
         applicationDeadline: this.parseApplicationDeadline(dto.applicationDeadline),
         acceptsDirectApply: dto.acceptsDirectApply ?? true,
         acceptsReferrals: dto.acceptsReferrals ?? true,
         participationType: dto.participationType ?? 'OPEN',
-        referralRewardAmount: dto.referralRewardAmount
-          ? dto.referralRewardAmount
-          : undefined,
+        referralRewardAmount: dto.referralRewardAmount || null,
         referralRewardType: dto.referralRewardType,
         ownershipPeriodDays: dto.ownershipPeriodDays ?? 180,
         expectedTimeline: dto.expectedTimeline,

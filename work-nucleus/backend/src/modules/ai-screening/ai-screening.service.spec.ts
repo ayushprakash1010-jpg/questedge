@@ -62,6 +62,12 @@ describe('AiScreeningService inline JD drafting', () => {
       requiredExperience: '8-12 years',
       mandatorySkills: [],
       preferredSkills: [],
+      employerName: 'Northwind Labs',
+      employerWebsite: '',
+      employerLocation: '',
+      employerDescription: '',
+      internalRefCode: '',
+      isConfidential: false,
       usedFallback: true,
     });
     expect(await read('Join a friendly team.')).toMatchObject({
@@ -541,7 +547,7 @@ describe('AiScreeningService with AI providers', () => {
     const res = await createService().generateMandate(
       '<job_description_source>\nSupport Engineer\n</job_description_source>',
     );
-    expect(res).toEqual({
+    expect(res).toMatchObject({
       title: 'Support Engineer',
       department: 'Engineering',
       requiredExperience: '',
