@@ -7,7 +7,17 @@ export interface BasicSkillOption {
 
 const AMBIGUOUS_CASE_SENSITIVE_SKILLS = new Set(["go", "r", "rust", "swift", "jest", "sales"]);
 
-const ROLE_SKILL_HINTS: Array<{ pattern: RegExp; descPattern?: RegExp; skills: string[] }> = [
+// Catalog entries whose parenthesized part names a specific product rather than an acronym,
+// so generic mentions ("CRM", "ERP") must not suggest the vendor-specific skill.
+const PRODUCT_QUALIFIED_SKILLS = new Set(["crm (salesforce)", "erp systems (sap)"]);
+
+const ROLE_SKILL_HINTS: Array<{
+  pattern: RegExp;
+  descPattern?: RegExp;
+  /** Skips title/department preset when the title is a different primary function (unless descPattern matches). */
+  skipWhenTitleMatches?: RegExp;
+  skills: string[];
+}> = [
   {
     pattern: /\b(hr|human\s+resources?|hrbp|people\s+ops|talent\s+acquisition|recruiter|recruiting|staffing|payroll)\b/i,
     skills: [
@@ -131,12 +141,14 @@ const ROLE_SKILL_HINTS: Array<{ pattern: RegExp; descPattern?: RegExp; skills: s
       "Lead Generation",
       "Account Management",
       "Negotiation",
-      "CRM (Salesforce)",
+      "CRM",
       "Verbal Communication",
     ],
   },
   {
     pattern: /\b(marketing|seo|sem|growth\s+(?:hacker|hacking|marketing|marketer|manager|lead|head|strategy|experiments?)|content\s+creator|social\s+media|brand\s+(?:manager|marketing|strategy|identity|awareness|design|building)|performance\s+marketing|copywriter)\b/i,
+    descPattern: /\b(content\s+marketing|social\s+media(?:\s+marketing)?|seo|sem|google\s+ads|meta\s+ads|performance\s+marketing|copywrit(?:ing|er)|digital\s+marketing|email\s+marketing|paid\s+(?:ads|media|search))\b/i,
+    skipWhenTitleMatches: /\b(sales|business\s+development|bdm|bde|account\s+(?:executive|manager)|inside\s+sales)\b/i,
     skills: [
       "Content Marketing",
       "Social Media Marketing",
@@ -178,18 +190,20 @@ const ROLE_SKILL_HINTS: Array<{ pattern: RegExp; descPattern?: RegExp; skills: s
   },
   {
     pattern: /\b(operations|supply\s+chain|logistics|procurement|inventory|warehouse|manufacturing|plant)\b/i,
+    descPattern: /\b(supply\s+chain|logistics|procurement|inventory|warehouse|manufacturing|production\s+planning)\b/i,
+    skipWhenTitleMatches: /\b(sales|business\s+development|bdm|bde|account\s+(?:executive|manager)|inside\s+sales)\b/i,
     skills: [
       "Operations Management",
       "Supply Chain Management",
       "Production Planning",
       "Quality Control",
-      "ERP Systems (SAP)",
+      "ERP Systems",
       "Stakeholder Management",
     ],
   },
   {
     pattern: /\b(customer\s+success|customer\s+support|client\s+success|client\s+relations)\b/i,
-    skills: ["Customer Success", "Verbal Communication", "Written Communication", "Conflict Resolution", "CRM (Salesforce)"],
+    skills: ["Customer Success", "Verbal Communication", "Written Communication", "Conflict Resolution", "CRM"],
   },
   {
     pattern: /\b(legal|counsel|compliance|contracts|advocate)\b/i,
@@ -212,8 +226,9 @@ function escapeRegex(str: string): string {
 
 function buildAliases(skillName: string): string[] {
   const aliases = new Set<string>([skillName]);
+  const isProductQualified = PRODUCT_QUALIFIED_SKILLS.has(skillName.trim().toLowerCase());
   const parenRemoved = skillName.replace(/\([^)]*\)/g, "").trim();
-  if (parenRemoved && parenRemoved.length >= 2) aliases.add(parenRemoved);
+  if (!isProductQualified && parenRemoved && parenRemoved.length >= 2) aliases.add(parenRemoved);
 
   const parenMatches = skillName.match(/\(([^)]+)\)/g);
   if (parenMatches) {
@@ -223,9 +238,11 @@ function buildAliases(skillName: string): string[] {
     }
   }
 
-  for (const part of skillName.split(/[\/,&]/)) {
-    const cleaned = part.replace(/[()]/g, "").trim();
-    if (cleaned.length >= 3) aliases.add(cleaned);
+  if (!isProductQualified) {
+    for (const part of skillName.split(/[\/,&]/)) {
+      const cleaned = part.replace(/[()]/g, "").trim();
+      if (cleaned.length >= 3) aliases.add(cleaned);
+    }
   }
 
   return Array.from(aliases);
@@ -312,7 +329,8 @@ export function getContextualSkillSuggestions({
   // 2. Role & department preset matches (helps immediately as soon as title is typed)
   if (titleAndDept || cleanDesc) {
     for (const rule of ROLE_SKILL_HINTS) {
-      if (titleAndDept && rule.pattern.test(titleAndDept)) {
+      const skipPresetForTitle = Boolean(cleanTitle && rule.skipWhenTitleMatches?.test(cleanTitle));
+      if (!skipPresetForTitle && titleAndDept && rule.pattern.test(titleAndDept)) {
         rule.skills.forEach((skill, idx) => {
           bump(skill, 40 - idx);
         });

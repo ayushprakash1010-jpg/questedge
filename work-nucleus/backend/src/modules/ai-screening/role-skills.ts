@@ -39,7 +39,7 @@ const ROLE_SKILLS: Array<[RegExp, string[]]> = [
     /\boperations\b/i,
     ['Operations Management', 'Supply Chain Management', 'Stakeholder Management'],
   ],
-  [/\bsales\b/i, ['B2B Sales', 'Lead Generation', 'CRM (Salesforce)', 'Negotiation']],
+  [/\bsales\b/i, ['B2B Sales', 'Lead Generation', 'CRM', 'Negotiation']],
   [/\bmarketing\b/i, ['Growth Marketing', 'SEO/SEM', 'Content Strategy', 'Google Analytics']],
   // Not "analog design engineer": only design roles in the Figma sense.
   [

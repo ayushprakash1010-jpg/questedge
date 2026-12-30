@@ -118,6 +118,19 @@ describe('AiScreeningService inline JD drafting', () => {
     expect(skillRes.suggestedSkills).toEqual(
       expect.arrayContaining(['Human Resources', 'Talent Acquisition', 'Payroll & Compensation']),
     );
+
+    const salesSkillRes = await service.generateMandate(
+      [
+        '[QUESTEDGE_SKILL_SUGGESTIONS_REQUEST]',
+        'Title: Regional Sales Manager',
+        'Department: Sales',
+        '<existing_notes>',
+        'Maintain accurate CRM records and close B2B accounts.',
+        '</existing_notes>',
+      ].join('\n'),
+    );
+    expect(salesSkillRes.suggestedSkills).toContain('CRM');
+    expect(salesSkillRes.suggestedSkills).not.toContain('CRM (Salesforce)');
   });
 
   it('parses and evaluates a Talent Scout resume with domain focus and suggested niches', async () => {

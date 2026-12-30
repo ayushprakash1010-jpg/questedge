@@ -2980,7 +2980,7 @@ function CreateMandateContent() {
                   const isLongPreview =
                     readablePreview.split("\n").length > 6 || readablePreview.length > 360;
                   return (
-                    <div className="px-5 py-4">
+                    <div className="px-5 py-4 min-w-0 overflow-hidden">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                           Job Description Preview
@@ -3008,7 +3008,7 @@ function CreateMandateContent() {
                       </div>
                       <p
                         className={cn(
-                          "text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed",
+                          "text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed",
                           !isJdPreviewExpanded && "line-clamp-6",
                         )}
                       >
