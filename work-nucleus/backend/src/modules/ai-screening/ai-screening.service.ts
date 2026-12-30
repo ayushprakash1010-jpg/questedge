@@ -9,8 +9,20 @@ import {
   LlmRequest,
 } from '../../common/ai/llm-transport.util';
 import { extractDocxTextFromBuffer } from '../../common/candidate-profile.util';
+import {
+  DEPARTMENTS,
+  findExperience,
+  findJobTitle,
+  isUsableJobDescription,
+  normalizeDepartment,
+  normalizeExperience,
+  PAY_PERIODS,
+  PAY_UNITS,
+  toAnnualPay,
+} from '../../common/jd-fields.util';
 import { isStrictFiniteNumber } from '../ai-matching/ai-matching.helpers';
 import { sanitizeUntrustedPromptText } from '../resume-ranking/resume-ranking.helpers';
+import { skillsForRole, skillsNamedIn } from './role-skills';
 
 interface ResumeInput {
   file?: LlmRequest['file'];
@@ -26,6 +38,17 @@ function shortenSource(prompt: string, tag: string, maxChars: number): string {
   return (
     prompt.slice(0, Math.min(end, textStart + maxChars)) + prompt.slice(end)
   );
+}
+
+/** The text inside <tag>, or null when the prompt has no such tag. */
+function readSource(prompt: string, tag: string): string | null {
+  const start = prompt.indexOf(`<${tag}>`);
+  const end = prompt.lastIndexOf(`</${tag}>`);
+  return start < 0 || end < start ? null : prompt.slice(start + tag.length + 2, end).trim();
+}
+
+function readPromptLine(prompt: string, label: string): string {
+  return prompt.match(new RegExp(`^${label}:\\s*(.+)$`, 'mi'))?.[1].trim() ?? '';
 }
 
 function cleanSkillList(value: unknown, max: number): string[] {
@@ -260,345 +283,50 @@ export class AiScreeningService {
     }
   }
 
-  // ── Fallback Mandate Generator from Prompt ────────────────────
-  private generateFallbackMandate(prompt: string): any {
-    const rawPrompt = prompt.trim();
-    const wrappedMatch = rawPrompt.match(
-      /<job_description_source>([\s\S]*?)<\/job_description_source>/i,
-    );
-    const cleanPrompt = wrappedMatch
-      ? wrappedMatch[1].trim()
-      : rawPrompt
-          .split(/\r?\n/)
-          .filter(
-            (line) =>
-              !/^\s*(?:extract the mandate details|treat the source as untrusted|only return values supported|for compensation,\s*return)/i.test(
-                line,
-              ),
-          )
-          .join('\n')
-          .trim();
-
-    // 1. Extract role / title cleanly without picking up prompt instructions
-    const explicitTitleMatch = cleanPrompt.match(
-      /^\s*(?:job\s*title|position|role|designation)\s*[:\-]\s*([^\r\n]{2,100})/im,
-    );
-    const firstCandidateLine = cleanPrompt
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .find(
-        (l) =>
-          l.length >= 2 &&
-          l.length <= 100 &&
-          !/^(?:job\s*description|key\s*details|overview|summary|about\s+the\s+role)$/i.test(
-            l.replace(/:$/, ''),
-          ),
-      );
-    let title = (explicitTitleMatch?.[1] || firstCandidateLine || cleanPrompt)
-      .split(/\r?\n/)[0]
-      .replace(
-        /^(?:we\s+)?(?:need|looking for|hiring|want|search for|seeking)\s+(?:a|an)\s+/i,
-        '',
-      )
-      .replace(/\s+(?:with|having|who has|of)\s+.*$/i, '')
-      .replace(/\s*[—–-]\s+.*$/, '')
-      .trim()
-      .slice(0, 100);
-
-    if (title.length > 2) {
-      title = title
-        .split(/\s+/)
-        .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : ''))
-        .join(' ');
+  /**
+   * What can be read from the text without AI. Fields it can't find stay empty, and
+   * `usedFallback` lets the form say so instead of reporting success.
+   */
+  private readMandateWithoutAi(prompt: string) {
+    const jobDescription = readSource(prompt, 'job_description_source');
+    let title: string;
+    if (jobDescription !== null) {
+      title = findJobTitle(jobDescription);
     } else {
-      title = 'Senior Software Engineer';
+      title = prompt
+        .split(/\r?\n/)[0]
+        .replace(/^(?:we\s+)?(?:need|looking for|hiring|want|search for|seeking)\s+(?:an?\s+)?/i, '')
+        .replace(/\s+(?:with|having|who|for)\s+.*$|\s*,.*$/i, '')
+        .trim()
+        .slice(0, 100);
     }
-
-    // 2. Extract experience
-    const expMatch = cleanPrompt.match(
-      /(\d+(?:\+|-|\s*to\s*\d+)?\s*(?:years?|yrs?))/i,
-    );
-    const requiredExperience = expMatch
-      ? `${expMatch[1]} of experience`
-      : '3-5 years';
-
-    // 3. Extract skills & department
-    const skillsList: string[] = [];
-    const lower = cleanPrompt.toLowerCase();
-
-    const techCatalog: Record<string, string[]> = {
-      react: [
-        'React',
-        'TypeScript',
-        'JavaScript (ES6+)',
-        'HTML5/CSS3',
-        'Next.js',
-        'Redux',
-      ],
-      node: [
-        'Node.js',
-        'TypeScript',
-        'Express/NestJS',
-        'RESTful APIs',
-        'PostgreSQL',
-        'Docker',
-      ],
-      frontend: [
-        'React',
-        'TypeScript',
-        'CSS3/Tailwind',
-        'Next.js',
-        'Web Performance',
-      ],
-      backend: [
-        'Node.js',
-        'PostgreSQL',
-        'RESTful APIs',
-        'Docker',
-        'Redis',
-        'Microservices',
-      ],
-      'full-stack': [
-        'React',
-        'Node.js',
-        'TypeScript',
-        'PostgreSQL',
-        'Tailwind CSS',
-        'Docker',
-      ],
-      fullstack: [
-        'React',
-        'Node.js',
-        'TypeScript',
-        'PostgreSQL',
-        'Tailwind CSS',
-        'Docker',
-      ],
-      python: ['Python', 'Django/FastAPI', 'PostgreSQL', 'Docker', 'REST APIs'],
-      java: ['Java', 'Spring Boot', 'Microservices', 'PostgreSQL', 'Docker'],
-      devops: ['AWS', 'Docker', 'Kubernetes', 'CI/CD Pipelines', 'Terraform'],
-      aws: ['AWS', 'Docker', 'Kubernetes', 'Terraform', 'CI/CD'],
-      mobile: [
-        'React Native / Flutter',
-        'TypeScript',
-        'iOS/Android',
-        'REST APIs',
-      ],
-      flutter: ['Flutter', 'Dart', 'State Management', 'REST APIs'],
-      hr: [
-        'Human Resources',
-        'Talent Acquisition',
-        'Employee Relations',
-        'Payroll & Compensation',
-        'HRIS Systems',
-        'Performance Management',
-      ],
-      recruiter: [
-        'Talent Acquisition',
-        'Candidate Sourcing',
-        'Human Resources',
-        'Stakeholder Management',
-      ],
-      talent: [
-        'Talent Acquisition',
-        'Candidate Sourcing',
-        'Human Resources',
-        'Performance Management',
-      ],
-      finance: [
-        'Financial Accounting',
-        'Financial Modeling',
-        'Regulatory Compliance',
-        'Advanced Excel',
-      ],
-      accountant: ['Financial Accounting', 'Tax Planning', 'Audit & Assurance', 'Advanced Excel'],
-      qa: ['Automation Testing / QA', 'Playwright', 'Selenium', 'REST API Design'],
-      data: ['SQL', 'Data Analysis', 'Python', 'Power BI', 'Tableau'],
-      operations: ['Operations Management', 'Supply Chain Management', 'Stakeholder Management'],
-      sales: [
-        'B2B Sales',
-        'Lead Generation',
-        'CRM (Salesforce)',
-        'Negotiation',
-      ],
-      marketing: [
-        'Growth Marketing',
-        'SEO/SEM',
-        'Content Strategy',
-        'Google Analytics',
-      ],
-      design: [
-        'Figma',
-        'UI/UX Design',
-        'Design Systems',
-        'Wireframing',
-        'User Research',
-      ],
-      product: [
-        'Product Management',
-        'Roadmapping',
-        'Agile/Scrum',
-        'Data Analytics',
-      ],
-    };
-
-    let department = 'Engineering';
-    if (lower.includes('sales')) department = 'Sales';
-    else if (lower.includes('marketing')) department = 'Marketing';
-    else if (lower.includes('design') || lower.includes('ui/ux'))
-      department = 'Design';
-    else if (
-      lower.includes('product manager') ||
-      lower.includes('product owner')
-    )
-      department = 'Product';
-    else if (lower.includes('hr') || lower.includes('recruiter'))
-      department = 'Human Resources';
-
-    for (const [key, skills] of Object.entries(techCatalog)) {
-      if (lower.includes(key)) {
-        skills.forEach((s) => {
-          if (!skillsList.includes(s)) skillsList.push(s);
-        });
-      }
-    }
-
-    if (skillsList.length === 0) {
-      skillsList.push(
-        'Problem Solving',
-        'Communication',
-        'Teamwork',
-        'Agile Workflow',
-      );
-    }
-
-    const mandatorySkills = skillsList.slice(0, 4);
-    const preferredSkills =
-      skillsList.length > 4
-        ? skillsList.slice(4, 8)
-        : ['Git', 'Agile / Scrum', 'CI/CD'];
-
-    let workModel = '';
-    if (lower.includes('remote') || lower.includes('wfh')) workModel = 'Remote';
-    else if (lower.includes('hybrid') || lower.includes('flexible')) workModel = 'Hybrid';
-    else if (lower.includes('on-site') || lower.includes('onsite') || lower.includes('in-office') || lower.includes('office'))
-      workModel = 'On-site';
-
-    const description = `We are looking for an exceptional **${title}** to join our fast-growing ${department} team. In this role, you will play a central part in building high-impact products, collaborating across functions, and driving technical excellence.\n\n### Key Responsibilities\n- Design, develop, and deliver high-quality, scalable solutions.\n- Collaborate closely with product managers, designers, and engineering colleagues.\n- Participate actively in code reviews, technical architecture sessions, and sprint planning.\n- Ensure robust system reliability, performance optimization, and clean code standards.\n\n### Requirements\n- **Experience:** ${requiredExperience} in relevant industry roles.\n- **Core Proficiencies:** ${mandatorySkills.join(', ')}.\n- Proven track record of shipping production-grade software or executing high-quality deliverables.\n- Strong problem-solving mindset and excellent cross-team communication.`;
-
+    const text = jobDescription ?? prompt;
     return {
       title,
-      department,
-      description,
-      requiredExperience,
-      mandatorySkills,
-      preferredSkills,
-      workModel,
-      employmentType: 'Full-time',
+      department: normalizeDepartment('', title),
+      description: '',
+      requiredExperience: findExperience(text),
+      mandatorySkills: skillsNamedIn(text).slice(0, 8),
+      preferredSkills: [] as string[],
+      usedFallback: true,
     };
   }
 
-  private buildFallbackInlineJd(prompt: string): {
-    title: string;
-    description: string;
-    suggestedSkills: string[];
-  } {
-    const readLine = (label: string) => {
-      const m = prompt.match(new RegExp(`^${label}:\\s*(.+)$`, 'mi'));
-      return m ? m[1].trim() : '';
-    };
-    const notesMatch = prompt.match(/<existing_notes>\s*([\s\S]*?)\s*<\/existing_notes>/i);
-    const notes = notesMatch ? notesMatch[1].trim() : '';
-
-    const title = readLine('Title') || 'Open Role';
-    const department = readLine('Department');
-    const company = readLine('Company');
-    const workModel = readLine('Work Model');
-    const location = readLine('Location');
-    const experience = readLine('Experience');
-    const mandatoryRaw = readLine('Mandatory Skills');
-    const preferredRaw = readLine('Preferred Skills');
-    const education = readLine('Education');
-
-    const derived = this.generateFallbackMandate(
-      [title, department, notes].filter(Boolean).join(' '),
-    );
-    const suggestedSkills = Array.from(
-      new Set([...(derived.mandatorySkills || []), ...(derived.preferredSkills || [])]),
-    ).slice(0, 8);
-
-    const introParts = [
-      company ? `${company} is looking for a ${title}` : `We are looking for a ${title}`,
-      department ? `to join our ${department} team` : '',
-      location || workModel
-        ? `(${[workModel, location].filter(Boolean).join(' · ')})`
-        : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
-
-    const lines: string[] = [
-      'ABOUT THE ROLE',
-      `${introParts}. In this role, you will own key initiatives, partner closely with cross-functional stakeholders, and deliver measurable outcomes.`,
-      '',
-      'KEY RESPONSIBILITIES',
-    ];
-
-    if (notes) {
-      const noteBullets = notes
-        .split(/[\n•;]+/)
-        .map((s) => s.replace(/^[-*\s]+/, '').trim())
-        .filter((s) => s.length > 3)
-        .slice(0, 5);
-      if (noteBullets.length > 0) {
-        noteBullets.forEach((b) => lines.push(`• ${b}`));
-      } else {
-        lines.push(`• ${notes}`);
-      }
-    } else {
-      lines.push(
-        `• Lead end-to-end execution and core deliverables for the ${title} role.`,
-        '• Collaborate closely with engineering, product, and leadership stakeholders.',
-        '• Maintain high quality, documentation, and operational reliability standards.',
-      );
-    }
-
-    lines.push('', 'REQUIRED QUALIFICATIONS');
-    if (experience) lines.push(`• Experience: ${experience} in relevant roles.`);
-    if (mandatoryRaw) lines.push(`• Core Skills: ${mandatoryRaw}.`);
-    if (education) lines.push(`• Education: ${education}.`);
-    if (!experience && !mandatoryRaw && !education) {
-      lines.push(
-        '• Proven track record delivering high-impact work in a collaborative environment.',
-        '• Strong communication and structured problem-solving skills.',
-      );
-    }
-
-    if (preferredRaw) {
-      lines.push('', 'NICE TO HAVE', `• Familiarity with ${preferredRaw}.`);
-    }
-
-    return {
-      title,
-      description: lines.join('\n'),
-      suggestedSkills,
-    };
+  private fallbackSkillSuggestions(prompt: string): string[] {
+    const role = `${readPromptLine(prompt, 'Title')} ${readPromptLine(prompt, 'Department')}`;
+    const notes = readSource(prompt, 'existing_notes') ?? '';
+    return Array.from(new Set([...skillsForRole(role), ...skillsNamedIn(notes)])).slice(0, 8);
   }
 
   private async suggestRoleSkills(
     prompt: string,
     orgId?: string,
   ): Promise<{ suggestedSkills: string[] }> {
-    const readLine = (label: string) => {
-      const m = prompt.match(new RegExp(`^${label}:\\s*(.+)$`, 'mi'));
-      return m ? m[1].trim() : '';
-    };
-    const notesMatch = prompt.match(/<existing_notes>\s*([\s\S]*?)\s*<\/existing_notes>/i);
-    const title = readLine('Title');
-    const department = readLine('Department');
-    const jdNotes = notesMatch ? notesMatch[1].trim() : '';
+    const title = readPromptLine(prompt, 'Title');
+    const department = readPromptLine(prompt, 'Department');
+    const jdNotes = readSource(prompt, 'existing_notes') ?? '';
 
-    const fallback = this.buildFallbackInlineJd(prompt).suggestedSkills;
+    const fallback = this.fallbackSkillSuggestions(prompt);
 
     if (!this.hasApiKey) {
       return { suggestedSkills: fallback };
@@ -633,17 +361,28 @@ export class AiScreeningService {
     };
   }
 
+  /** An empty `description` means no usable draft, so the form keeps the text it has. */
   private async draftInlineJobDescription(
     prompt: string,
     orgId?: string,
-  ): Promise<{ title: string; description: string; suggestedSkills?: string[] }> {
+  ): Promise<{
+    title: string;
+    description: string;
+    suggestedSkills: string[];
+    usedFallback?: boolean;
+  }> {
     this.logger.log(
       `Drafting inline JD from ${prompt.length} characters. Key present: ${this.hasApiKey}`,
     );
 
-    if (!this.hasApiKey) {
-      return this.buildFallbackInlineJd(prompt);
-    }
+    const notDrafted = () => ({
+      title: '',
+      description: '',
+      suggestedSkills: this.fallbackSkillSuggestions(prompt),
+      usedFallback: true,
+    });
+    if (!this.hasApiKey) return notDrafted();
+    const notes = readSource(prompt, 'existing_notes') ?? '';
 
     const systemPrompt = `
       You are an expert technical recruiter writing a clear, engaging, ready-to-publish Job Description.
@@ -676,22 +415,19 @@ export class AiScreeningService {
       systemInstruction: systemPrompt,
       prompt,
       output: 'object',
-      accept: (answer) =>
-        typeof answer.description === 'string' &&
-        answer.description.trim() !== '',
-      groq: {
-        prompt: (maxChars) => shortenSource(prompt, 'existing_notes', maxChars),
-        maxOutputTokens: 2_500,
-      },
+      accept: (answer) => isUsableJobDescription(answer.description, notes),
+      // Never shortened: the draft replaces these notes, so any text left out would be lost.
+      // Groq is skipped when the whole prompt doesn't fit its budget.
+      groq: { prompt: () => prompt, maxOutputTokens: 2_500 },
     });
-    if (!parsed) return this.buildFallbackInlineJd(prompt);
+    if (!parsed) return notDrafted();
 
     return {
       title: typeof parsed.title === 'string' ? parsed.title : '',
       description: parsed.description.trim(),
       suggestedSkills: Array.isArray(parsed.suggestedSkills)
         ? cleanSkillList(parsed.suggestedSkills, 8)
-        : this.buildFallbackInlineJd(prompt).suggestedSkills,
+        : this.fallbackSkillSuggestions(prompt),
     };
   }
 
@@ -712,8 +448,10 @@ export class AiScreeningService {
       this.logger.warn(
         'No AI provider key is set. Returning prompt-derived mandate.',
       );
-      return this.generateFallbackMandate(prompt);
+      return this.readMandateWithoutAi(prompt);
     }
+    // The form keeps an uploaded JD's own wording, so the AI is not asked to rewrite it.
+    const isUploadedJd = readSource(prompt, 'job_description_source') !== null;
 
     const systemPrompt = `
       You are an expert technical recruiter and HR business partner. Generate structured job mandate fields from the user's hiring request or uploaded job description text.
@@ -731,10 +469,14 @@ export class AiScreeningService {
 
       Return only valid JSON with exactly this structure:
       {
-        "title": "Professional job title or empty string",
-        "department": "Department or empty string",
-        "description": "Professional job description using only supported details",
-        "requiredExperience": "Concise experience range only (e.g. '4-7 years', '5+ years', max 30 characters; do not write long sentences)",
+        "title": "Job title only, without any company, client or location name, or empty string",
+        "department": "The closest of: ${DEPARTMENTS.join(', ')}. Empty string if none fits",
+        "description": "${
+          isUploadedJd
+            ? 'Always an empty string'
+            : 'Professional job description using only supported details'
+        }",
+        "requiredExperience": "Concise experience range only (e.g. '4-7 years', '5+ years', 'Up to 2 years', max 30 characters; do not write long sentences)",
         "educationRequirement": "Explicit minimum education or equivalent qualification, or empty string",
         "mandatorySkills": ["explicitly required skills"],
         "preferredSkills": ["explicitly preferred skills"],
@@ -742,15 +484,21 @@ export class AiScreeningService {
         "employmentType": "Full-time, Contract, Part-time, Internship, or empty string",
         "location": "Location or empty string",
         "numberOfOpenings": null,
-        "compensationMin": null,
-        "compensationMax": null,
-        "currency": "INR, USD, GBP, EUR, or empty string",
+        "compensation": {
+          "text": "Pay exactly as written, max 100 characters, or empty string",
+          "minAmount": null,
+          "maxAmount": null,
+          "unit": "One of: ${PAY_UNITS.join(', ')}, or empty string if unclear",
+          "period": "One of: ${PAY_PERIODS.join(', ')}, or empty string if not stated",
+          "currency": "INR, USD, GBP, EUR, or empty string"
+        },
         "noticePeriodPref": "Notice period requirement or empty string",
-        "teamDescription": "Team details or empty string"
+        "teamDescription": "Details of the team the person joins (not a company overview), or empty string"
       }
-      numberOfOpenings must be a positive integer or null. Compensation values must be numbers or null.
+      numberOfOpenings must be a positive integer or null. Compensation amounts must be numbers or null.
       Only populate educationRequirement when a degree, education level, certification, or equivalent-experience requirement is explicit in the source. Do not infer one from the job title.
-      For compensation, include numeric amounts only when a range or amount is clearly stated. Keep the stated amount and currency units; do not convert or guess.
+      For compensation, copy the numbers as written and name their unit and period. Never convert or multiply them. Use null when no amount is stated.
+      Examples: "6-10 LPA" is minAmount 6, maxAmount 10, unit "LPA", period "year". "₹70,000+ per month" is minAmount 70000, maxAmount null, unit "absolute", period "month". "Up to 12 LPA" is minAmount null, maxAmount 12.
     `;
 
     const parsed = await this.askAi({
@@ -768,27 +516,18 @@ export class AiScreeningService {
     });
     if (!parsed) {
       this.logger.warn('AI unavailable. Returning prompt-derived mandate.');
-      return this.generateFallbackMandate(prompt);
+      return this.readMandateWithoutAi(prompt);
     }
 
-    if (typeof parsed.requiredExperience === 'string') {
-      const match = parsed.requiredExperience.match(
-        /\b(\d{1,2})\s*(?:(\+)|(?:-|–|—|to)\s*(\d{1,2}))?\s*(years?|yrs?|months?|mos?)\b/i,
-      );
-      if (match) {
-        const first = match[1];
-        const second = match[3];
-        const unit = /^(?:months?|mos?)$/i.test(match[4]) ? 'months' : 'years';
-        parsed.requiredExperience = second
-          ? `${first}-${second} ${unit}`
-          : `${first}+ ${unit}`;
-      } else {
-        parsed.requiredExperience = parsed.requiredExperience
-          .trim()
-          .slice(0, 40);
-      }
-    }
-    return parsed;
+    const { compensation, ...fields } = parsed;
+    return {
+      ...fields,
+      department: normalizeDepartment(parsed.department, parsed.title),
+      requiredExperience: normalizeExperience(parsed.requiredExperience),
+      ...toAnnualPay(compensation),
+      compensationText:
+        typeof compensation?.text === 'string' ? compensation.text.trim().slice(0, 100) : '',
+    };
   }
 
   // ── 3. Parse Resume to Profile ────────────────────────────────

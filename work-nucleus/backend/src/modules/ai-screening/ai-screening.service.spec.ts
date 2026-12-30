@@ -26,51 +26,61 @@ describe('AiScreeningService inline JD drafting', () => {
     );
   };
 
-  it('drafts a structured plain-text JD from role context when no API key is configured', async () => {
-    const service = createService();
-    const res = await service.generateMandate(
-      [
-        '[QUESTEDGE_INLINE_JD_REQUEST]',
-        'Write a clear job description.',
-        '<role_context>',
-        'Title: Senior Backend Engineer',
-        'Department: Engineering',
-        'Company: Acme Labs',
-        'Work Model: Hybrid',
-        'Location: Bengaluru',
-        'Experience: 4-7 years',
-        'Mandatory Skills: Node.js, PostgreSQL',
-        'Preferred Skills: Redis, Docker',
-        '</role_context>',
-      ].join('\n'),
-    );
-
-    expect(res.title).toBe('Senior Backend Engineer');
-    expect(res.description).toContain('ABOUT THE ROLE');
-    expect(res.description).toContain('Acme Labs is looking for a Senior Backend Engineer');
-    expect(res.description).toContain('KEY RESPONSIBILITIES');
-    expect(res.description).toContain('Core Skills: Node.js, PostgreSQL');
-    expect(res.description).toContain('NICE TO HAVE');
-    expect(res.description).not.toContain('###');
-    expect(res.description).not.toContain('**');
-  });
-
-  it('expands existing rough notes cleanly into bullet points', async () => {
-    const service = createService();
-    const res = await service.generateMandate(
+  it('drafts nothing without an API key, so the form keeps the text it has', async () => {
+    const res = await createService().generateMandate(
       [
         '[QUESTEDGE_INLINE_JD_REQUEST]',
         '<role_context>',
-        'Title: Staff Product Designer',
+        'Title: Lead Analog Design Engineer',
         '</role_context>',
         '<existing_notes>',
-        '- Own design system components\n- Partner with engineering leads',
+        'Own the design through tape-out. Python scripting is a plus.',
         '</existing_notes>',
       ].join('\n'),
     );
+    expect(res).toEqual({
+      title: '',
+      description: '',
+      suggestedSkills: ['Python'], // not Figma for "design", nor HR for "through"
+      usedFallback: true,
+    });
+  });
 
-    expect(res.description).toContain('• Own design system components');
-    expect(res.description).toContain('• Partner with engineering leads');
+  it('reads an uploaded JD without AI and leaves unknown fields empty', async () => {
+    const read = (jd: string) =>
+      createService().generateMandate(
+        `Extract the details.\n<job_description_source>\n${jd}\n</job_description_source>`,
+      );
+    expect(
+      await read(
+        'Company: Northwind Labs\nPosition: Cybersecurity Manager\nWork through incidents and react quickly.\nExperience: 8-12 years',
+      ),
+    ).toEqual({
+      title: 'Cybersecurity Manager',
+      department: 'Engineering',
+      description: '',
+      requiredExperience: '8-12 years',
+      mandatorySkills: [],
+      preferredSkills: [],
+      usedFallback: true,
+    });
+    expect(await read('Join a friendly team.')).toMatchObject({
+      title: '',
+      department: '',
+      requiredExperience: '',
+    });
+  });
+
+  it('reads a typed request without AI', async () => {
+    const res = await createService().generateMandate(
+      'We need a Head of Sales with 10+ years of experience in B2B sales',
+    );
+    expect(res).toMatchObject({
+      title: 'Head of Sales',
+      department: 'Sales',
+      requiredExperience: '10+ years',
+      mandatorySkills: ['B2B Sales'],
+    });
   });
 
   it('returns context-aware suggestedSkills when drafting inline JD or requesting skill suggestions', async () => {
@@ -514,6 +524,71 @@ describe('AiScreeningService with AI providers', () => {
       });
     },
   );
+
+  it('copies pay as stated and converts it in code', async () => {
+    geminiReplies({
+      title: 'Support Engineer',
+      department: 'IT Engineering',
+      compensation: {
+        text: '₹70,000+ per month',
+        minAmount: 70_000,
+        maxAmount: null,
+        unit: 'absolute',
+        period: 'month',
+        currency: 'INR',
+      },
+    });
+    const res = await createService().generateMandate(
+      '<job_description_source>\nSupport Engineer\n</job_description_source>',
+    );
+    expect(res).toEqual({
+      title: 'Support Engineer',
+      department: 'Engineering',
+      requiredExperience: '',
+      compensationMin: 840_000,
+      compensationMax: null,
+      currency: 'INR',
+      compensationText: '₹70,000+ per month',
+    });
+    // The form keeps the uploaded wording, so no rewrite is requested.
+    expect(JSON.stringify(mockGenerateContent.mock.calls[0][0])).toContain(
+      'Always an empty string',
+    );
+  });
+
+  describe('inline JD drafts', () => {
+    const notes = 'Own the lending dashboard and work with the risk team every week. '.repeat(20);
+    const draft = (existing: string) =>
+      createService().generateMandate(
+        `[QUESTEDGE_INLINE_JD_REQUEST]\nTitle: Engineer\n<existing_notes>\n${existing}\n</existing_notes>`,
+      );
+
+    it.each([
+      ['is only headings', 'ABOUT THE ROLE\n\nKEY RESPONSIBILITIES\n\nREQUIREMENTS:'],
+      ['drops most of the notes', 'You will own the lending dashboard. '.repeat(6)],
+    ])('discards a draft that %s', async (_name, description) => {
+      geminiReplies({ title: 'Engineer', description });
+      groqReplies({ title: 'Engineer', description });
+      expect(await draft(notes)).toMatchObject({ description: '', usedFallback: true });
+    });
+
+    it('returns a full draft', async () => {
+      geminiReplies({ title: 'Engineer', description: notes });
+      const res = await draft(notes);
+      expect(res.description).toBe(notes.trim());
+      expect(res.usedFallback).toBeUndefined();
+    });
+
+    it('never sends Groq shortened notes', async () => {
+      groqReplies({ title: 'Engineer', description: notes });
+      expect((await draft(notes)).description).toBe(notes.trim());
+      expect(groqPrompt()).toContain(notes.trim());
+
+      mockFetch.mockClear();
+      expect((await draft(notes.repeat(30))).description).toBe('');
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+  });
 
   it('shortens only the job description for Groq and keeps its closing tag', async () => {
     groqReplies({ title: 'Data Engineer', requiredExperience: '3 to 5 years' });

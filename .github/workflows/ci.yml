@@ -65,6 +65,9 @@ jobs:
       - name: TypeScript type-check
         run: npx tsc --noEmit
 
+      - name: Run unit tests
+        run: npm test
+
       - name: Next.js build
         run: npm run build
         env:

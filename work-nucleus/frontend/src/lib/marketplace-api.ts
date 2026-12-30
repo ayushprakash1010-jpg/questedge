@@ -177,14 +177,14 @@ export interface CreateMandatePayload {
   location?: string;
   workModel?: string;
   employmentType?: string;
-  compensationMin?: number;
-  compensationMax?: number;
+  compensationMin?: number | null;
+  compensationMax?: number | null;
   currency?: string;
-  applicationDeadline?: string;
+  applicationDeadline?: string | null;
   acceptsDirectApply?: boolean;
   acceptsReferrals?: boolean;
   participationType?: string;
-  referralRewardAmount?: number;
+  referralRewardAmount?: number | null;
   referralRewardType?: string;
   ownershipPeriodDays?: number;
   clientCompanyId?: string | null;
@@ -194,6 +194,12 @@ export interface CreateMandatePayload {
   displayCompanyDescription?: string | null;
   showPostedVia?: boolean;
   internalRefCode?: string | null;
+  expectedTimeline?: string | null;
+  noticePeriodPref?: string | null;
+  hiringManagerName?: string | null;
+  hiringManagerTitle?: string | null;
+  hiringManagerPhone?: string | null;
+  teamDescription?: string | null;
   internalNotes?: string | null;
 }
 

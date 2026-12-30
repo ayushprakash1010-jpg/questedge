@@ -95,7 +95,7 @@ export class CreateMandateDto {
   @IsNumber()
   @Min(0)
   @Type(() => Number)
-  compensationMin?: number;
+  compensationMin?: number | null;
 
   @ApiPropertyOptional({
     description: 'Maximum compensation',
@@ -105,7 +105,7 @@ export class CreateMandateDto {
   @IsNumber()
   @Min(0)
   @Type(() => Number)
-  compensationMax?: number;
+  compensationMax?: number | null;
 
   @ApiPropertyOptional({ default: 'INR' })
   @IsOptional()
@@ -115,7 +115,7 @@ export class CreateMandateDto {
   @ApiPropertyOptional({ example: '2024-12-31' })
   @IsOptional()
   @IsDateString()
-  applicationDeadline?: string;
+  applicationDeadline?: string | null;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
@@ -140,7 +140,7 @@ export class CreateMandateDto {
   @IsNumber()
   @Min(0)
   @Type(() => Number)
-  referralRewardAmount?: number;
+  referralRewardAmount?: number | null;
 
   @ApiPropertyOptional({ enum: ['FIXED', 'PERCENTAGE'], example: 'FIXED' })
   @IsOptional()
@@ -163,7 +163,7 @@ export class CreateMandateDto {
   })
   @IsOptional()
   @IsString()
-  expectedTimeline?: string;
+  expectedTimeline?: string | null;
 
   @ApiPropertyOptional({
     description: 'Interview process description as JSON array',
@@ -179,7 +179,7 @@ export class CreateMandateDto {
   })
   @IsOptional()
   @IsString()
-  noticePeriodPref?: string;
+  noticePeriodPref?: string | null;
 
   @ApiPropertyOptional({
     description: 'Hiring Manager Name',
@@ -187,7 +187,7 @@ export class CreateMandateDto {
   })
   @IsOptional()
   @IsString()
-  hiringManagerName?: string;
+  hiringManagerName?: string | null;
 
   @ApiPropertyOptional({
     description: 'Hiring Manager Title',
@@ -195,7 +195,7 @@ export class CreateMandateDto {
   })
   @IsOptional()
   @IsString()
-  hiringManagerTitle?: string;
+  hiringManagerTitle?: string | null;
 
   @ApiPropertyOptional({
     description: 'Hiring Manager Phone',
@@ -203,7 +203,7 @@ export class CreateMandateDto {
   })
   @IsOptional()
   @IsString()
-  hiringManagerPhone?: string;
+  hiringManagerPhone?: string | null;
 
   @ApiPropertyOptional({
     description: 'Team Description',
@@ -211,7 +211,7 @@ export class CreateMandateDto {
   })
   @IsOptional()
   @IsString()
-  teamDescription?: string;
+  teamDescription?: string | null;
 
   @ApiPropertyOptional({
     description: 'Optional ClientCompany UUID representing the actual hiring company',

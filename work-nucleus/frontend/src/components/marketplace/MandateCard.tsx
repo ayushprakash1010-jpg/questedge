@@ -407,7 +407,7 @@ export function MandateCard({
                   </span>
                 </span>
               )}
-              {workModel && (
+              {workModel && workModel.toLowerCase() !== location?.trim().toLowerCase() && (
                 <span className="inline-flex items-center gap-1 shrink-0">
                   <Briefcase className="h-3.5 w-3.5 shrink-0" />
                   {workModel}

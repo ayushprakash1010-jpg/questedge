@@ -56,6 +56,11 @@ describe('checkPublicMandateContent', () => {
     'Boolean: (“SAP GRC” AND “S/4HANA”)',
     '(Java OR Kotlin) AND (Spring OR Micronaut)',
     'Client: CLT-0005',
+    '2. RECRUITMENT SEARCH DETAILS',
+    'Recruiter Search Keywords: B2B, SaaS',
+    'Mandatory Screening Questions (Excel tracker)',
+    'Answer Type: Yes/No',
+    'Shortlisting Guidance – reject below 3 years',
   ])('blocks a clear internal marker: %s', (text) => {
     expect(blockers(describedAs(text))).toHaveLength(1);
   });
@@ -141,6 +146,74 @@ describe('checkPublicMandateContent', () => {
     expect(blockers(mandate(withLink))).toEqual([]);
   });
 
+  it("warns about a shortened client name, such as its first word", () => {
+    const named = (name: string, text: string) =>
+      hidden({ clientCompany: { name }, description: `${JD}\n${text}` });
+    expect(warnings(named('Farrow Technologies Pvt Ltd', 'Be part of Farrow’s growth'))).toEqual([
+      'Job description mentions "Farrow", which may identify the hidden company "Farrow Technologies".',
+    ]);
+    expect(warnings(named('Q4x Systems', 'Q4x is growing'))).toHaveLength(1);
+    expect(warnings(named('Digital Harbour', 'Digital marketing'))).toEqual([]);
+    expect(warnings(named('Farrow Technologies', 'Work on farrowing data'))).toEqual([]);
+  });
+
+  describe('a hidden job with no client linked', () => {
+    const agency = {
+      kind: 'PARTNER_AGENCY',
+      name: 'Eastgate Talent',
+      internalCode: 'EGT-0007',
+      contactName: 'Agency Person',
+    };
+    const unlinked = (overrides: Partial<GuardedMandate> = {}) =>
+      hidden({
+        clientCompany: null,
+        savedCompanies: [{ kind: 'CLIENT_COMPANY', ...client }, agency],
+        ...overrides,
+      });
+    const reminder = "No client linked. Confirm the text doesn't name an unnamed client.";
+
+    it('can go live, with a reminder', () => {
+      expect(checkPublicMandateContent(unlinked())).toEqual({
+        blockers: [],
+        warnings: [{ field: 'Client', message: reminder }],
+      });
+      expect(warnings(unlinked({ savedCompanies: undefined }))).toEqual([reminder]);
+    });
+
+    it.each<[string, Partial<GuardedMandate>]>([
+      ['name', { description: `${JD}\nJoin Northwind Credit India today` }],
+      ['name as the public company', { displayCompanyName: 'Northwind Credit India Pvt. Ltd.' }],
+      ['website', { description: `${JD}\nSee northwindcredit.example` }],
+      ['code', { title: 'Sales Manager NWC-0042' }],
+      ['contact name', { description: `${JD}\nAsk for Test Contact` }],
+      ['contact email', { description: `${JD}\nspoc@northwind.example` }],
+      ['contact phone', { description: `${JD}\n98765 43210` }],
+      ['agency code', { title: 'Sales Manager EGT-0007' }],
+      ['agency contact', { description: `${JD}\nAsk for Agency Person` }],
+    ])("is blocked by a saved company's %s", (_name, overrides) => {
+      expect(blockers(unlinked(overrides))).toHaveLength(1);
+    });
+
+    it('only warns about the short name', () => {
+      const job = unlinked({ description: `${JD}\nNorthwind’s sales team` });
+      expect(blockers(job)).toEqual([]);
+      expect(warnings(job)).toEqual([expect.stringContaining('mentions "Northwind"'), reminder]);
+    });
+
+    it('may still name its agency', () => {
+      expect(blockers(unlinked({ description: `${JD}\nPosted by Eastgate Talent` }))).toEqual([]);
+    });
+
+    it('ignores saved companies once a client is linked or the job is not hidden', () => {
+      const named = { description: `${JD}\nJoin Northwind Credit India today` };
+      expect(blockers(unlinked({ ...named, clientCompany: { name: 'Other Client' } }))).toEqual([]);
+      expect(checkPublicMandateContent(unlinked({ ...named, hideClientIdentity: false }))).toEqual({
+        blockers: [],
+        warnings: [],
+      });
+    });
+  });
+
   it('treats a linked client as hidden when nothing says it may be shown', () => {
     const unknown = { hideClientIdentity: undefined, clientCompany: client };
     expect(blockers(mandate({ ...unknown, title: 'Northwind Credit India – Lead' }))).toHaveLength(1);
@@ -168,5 +241,10 @@ describe('publicSlugRevealsInternalDetails', () => {
     expect(publicSlugRevealsInternalDetails(slug, hidden())).toBe(true);
     expect(publicSlugRevealsInternalDetails(slug, mandate({ clientCompany: client }))).toBe(false);
     expect(publicSlugRevealsInternalDetails('sales-manager-1234', hidden())).toBe(false);
+
+    const unlinked = hidden({ clientCompany: null, savedCompanies: [client] });
+    expect(publicSlugRevealsInternalDetails(slug, unlinked)).toBe(true);
+    expect(publicSlugRevealsInternalDetails('sales-manager-nwc-0042', unlinked)).toBe(true);
+    expect(publicSlugRevealsInternalDetails('sales-manager-1234', unlinked)).toBe(false);
   });
 });

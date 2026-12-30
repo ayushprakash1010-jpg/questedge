@@ -218,7 +218,7 @@ export class MandatesService {
     }
   }
 
-  private parseApplicationDeadline(val?: string): Date | undefined {
+  private parseApplicationDeadline(val?: string | null): Date | undefined {
     if (!val) return undefined;
     // Set deadline to 11:59:59 PM in Indian Standard Time (IST, UTC+5:30)
     if (/^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z?)?$/.test(val)) {
@@ -472,6 +472,27 @@ export class MandatesService {
     return { patch, clientCompany, partnerAgency };
   }
 
+  /** Adds the org's saved companies to a hidden job with no client linked, for the text check. */
+  private async withSavedCompanies<T extends GuardedMandate>(
+    orgId: string,
+    mandate: T,
+  ): Promise<T> {
+    if (!mandate.hideClientIdentity || mandate.clientCompany) return mandate;
+    const savedCompanies = await this.prisma.clientCompany.findMany({
+      where: { orgId },
+      select: {
+        kind: true,
+        name: true,
+        website: true,
+        internalCode: true,
+        contactName: true,
+        contactEmail: true,
+        contactPhone: true,
+      },
+    });
+    return { ...mandate, savedCompanies };
+  }
+
   /** Company form check: what would stop this text going live, and what to double-check. */
   async checkPublicContent(
     orgId: string,
@@ -492,14 +513,16 @@ export class MandatesService {
       loadCompany(dto.clientCompanyId),
       loadCompany(dto.partnerAgencyId),
     ]);
-    return checkPublicMandateContent({
-      ...dto,
-      hideClientIdentity: Boolean(dto.hideClientIdentity), // a new mandate is saved as not hidden
-      orgId,
-      organization,
-      clientCompany,
-      partnerAgency,
-    });
+    return checkPublicMandateContent(
+      await this.withSavedCompanies(orgId, {
+        ...dto,
+        hideClientIdentity: Boolean(dto.hideClientIdentity), // a new mandate is saved as not hidden
+        orgId,
+        organization,
+        clientCompany,
+        partnerAgency,
+      }),
+    );
   }
 
   private assertPublicContentIsSafe(mandate: GuardedMandate, intro: string): void {
@@ -588,8 +611,8 @@ export class MandatesService {
 
   async create(orgId: string, dto: CreateMandateDto): Promise<Mandate> {
     if (
-      dto.compensationMin !== undefined &&
-      dto.compensationMax !== undefined &&
+      dto.compensationMin != null &&
+      dto.compensationMax != null &&
       dto.compensationMin > dto.compensationMax
     ) {
       throw new BadRequestException(
@@ -599,7 +622,7 @@ export class MandatesService {
 
     if (
       dto.referralRewardType === 'PERCENTAGE' &&
-      dto.referralRewardAmount !== undefined &&
+      dto.referralRewardAmount != null &&
       (dto.referralRewardAmount < 0 || dto.referralRewardAmount > 100)
     ) {
       throw new BadRequestException(
@@ -675,8 +698,8 @@ export class MandatesService {
         : Number(mandate.compensationMax) || undefined;
 
     if (
-      effectiveMin !== undefined &&
-      effectiveMax !== undefined &&
+      effectiveMin != null &&
+      effectiveMax != null &&
       effectiveMin > effectiveMax
     ) {
       throw new BadRequestException(
@@ -692,7 +715,7 @@ export class MandatesService {
 
     if (
       effectiveType === 'PERCENTAGE' &&
-      effectiveAmount !== undefined &&
+      effectiveAmount != null &&
       (effectiveAmount < 0 || effectiveAmount > 100)
     ) {
       throw new BadRequestException(
@@ -722,13 +745,13 @@ export class MandatesService {
       const definedChanges = Object.fromEntries(
         Object.entries(dto).filter(([, value]) => value !== undefined),
       );
-      const next = {
+      const next = await this.withSavedCompanies(orgId, {
         ...mandate,
         ...definedChanges,
         ...employerFields,
         clientCompany,
         partnerAgency,
-      };
+      });
       this.assertPublicContentIsSafe(next, 'Changes not saved.');
       publicSlug = this.replacementForRevealingSlug(next);
     }
@@ -739,10 +762,11 @@ export class MandatesService {
         ...dto,
         ...employerFields,
         ...(publicSlug ? { publicSlug } : {}),
-        compensationMin: dto.compensationMin ?? undefined,
-        compensationMax: dto.compensationMax ?? undefined,
-        referralRewardAmount: dto.referralRewardAmount ?? undefined,
-        applicationDeadline: this.parseApplicationDeadline(dto.applicationDeadline),
+        // null clears a saved value; undefined leaves it alone.
+        applicationDeadline:
+          dto.applicationDeadline === null
+            ? null
+            : this.parseApplicationDeadline(dto.applicationDeadline),
         interviewProcess: dto.interviewProcess ?? undefined,
       },
       include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
@@ -957,9 +981,10 @@ export class MandatesService {
       );
     }
 
-    this.assertPublicContentIsSafe(mandate, 'Not published.');
+    const guarded = await this.withSavedCompanies(orgId, mandate);
+    this.assertPublicContentIsSafe(guarded, 'Not published.');
     const publicSlug = mandate.publicSlug
-      ? this.replacementForRevealingSlug(mandate)
+      ? this.replacementForRevealingSlug(guarded)
       : this.buildMandatePublicSlug(mandate.title, mandate.id.slice(0, 8));
 
     const updated = await this.prisma.mandate.update({

@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { distinctValues } from "@/lib/mandate-utils";
 import { fetchUnifiedPublicJob } from "@/lib/public-job";
 
 export const runtime = "edge";
@@ -18,12 +19,12 @@ export default async function Image({
 
   const title = job?.title || "Open Role on QuestEdge";
   const org = job?.organization || "QuestEdge";
-  const metaPills = [
+  const metaPills = distinctValues([
     job?.location,
     job?.workModel,
     job?.requiredExperience,
     job?.compensationLabel,
-  ].filter(Boolean) as string[];
+  ]);
   const skills = (job?.mandatorySkills || []).slice(0, 4);
 
   return new ImageResponse(
