@@ -24,12 +24,31 @@ const SENSITIVE_QUERY_PARAMS = [
   'authorization',
 ];
 
+/** Private-link tokens are long hex strings. Record IDs are UUIDs, so they stay readable. */
+const LONG_HEX = /^[0-9a-f]{32,}$/i;
+
 /**
  * Sanitizes URLs to prevent credentials/tokens from being leaked into log collectors (P1-05).
+ * In the path, it hides every route parameter named like a token (`/offers/:token`), whatever
+ * its format, and anything that looks like a private-link token.
  */
-function sanitizeUrl(rawUrl: string): string {
+export function sanitizeUrl(
+  rawUrl: string,
+  routeParams: Record<string, string> = {},
+): string {
   try {
-    const [path, queryString] = rawUrl.split('?');
+    const [rawPath, queryString] = rawUrl.split('?');
+    const tokens = Object.keys(routeParams)
+      .filter((name) => /token/i.test(name))
+      .map((name) => routeParams[name]);
+    const path = rawPath
+      .split('/')
+      .map((segment) =>
+        LONG_HEX.test(segment) || tokens.includes(decodeURIComponent(segment))
+          ? '[REDACTED]'
+          : segment,
+      )
+      .join('/');
     if (!queryString) return path;
 
     const params = new URLSearchParams(queryString);
@@ -40,7 +59,7 @@ function sanitizeUrl(rawUrl: string): string {
     }
     return `${path}?${params.toString()}`;
   } catch {
-    return rawUrl;
+    return '[unreadable URL]';
   }
 }
 
@@ -59,7 +78,7 @@ export class LoggingInterceptor implements NestInterceptor {
     res.setHeader('x-request-id', requestId);
 
     const { method, url } = req;
-    const sanitizedPath = sanitizeUrl(url);
+    const sanitizedPath = sanitizeUrl(url, req.params);
     const now = Date.now();
 
     return next.handle().pipe(

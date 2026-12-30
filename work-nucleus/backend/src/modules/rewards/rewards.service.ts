@@ -23,6 +23,7 @@ import {
 } from './dto/reward-dispute.dto';
 import {
   MANDATE_PUBLIC_EMPLOYER_SELECT,
+  omitOrgId,
   resolvePublicEmployer,
   sanitizeMandateEmployer,
 } from '../../common/organization-profile';
@@ -365,13 +366,13 @@ export class RewardsService {
       rewards: rewards.map((r: any) =>
         r?.referral?.mandate
           ? {
-              ...r,
+              ...omitOrgId(r),
               referral: {
                 ...r.referral,
                 mandate: sanitizeMandateEmployer(r.referral.mandate),
               },
             }
-          : r,
+          : omitOrgId(r),
       ),
       pipelinePotential: pipeline.reduce(
         (sum, ref) => sum + Number(ref.mandate?.referralRewardAmount || 0),
@@ -575,7 +576,7 @@ export class RewardsService {
       throw new BadRequestException('Unauthorized');
     // Idempotent: if already paid, return existing record without error
     if (reward.status === RewardStatus.PAID) {
-      return reward;
+      return omitOrgId(reward);
     }
     if (reward.status !== RewardStatus.APPROVED) {
       throw new BadRequestException(
@@ -606,7 +607,7 @@ export class RewardsService {
       '/recruiter/dashboard',
     );
 
-    return updated;
+    return omitOrgId(updated);
   }
 
   // ── P4-05: Reward Disputes & Immutable Audit Trail ──────────────
@@ -824,7 +825,7 @@ export class RewardsService {
     }
 
     return {
-      ...updated,
+      ...(isRecruiterActor ? omitOrgId(updated) : updated),
       dispute: disputeRecord,
     };
   }
@@ -1118,17 +1119,17 @@ export class RewardsService {
       }
     } catch {}
 
+    const isScout = actor?.userType === 'RECRUITER';
     return {
       rewardId: reward.id,
       rewardAmount: reward.rewardAmount,
       currency: reward.currency,
       status: reward.status,
-      orgId: reward.orgId,
-      orgName:
-        actor?.userType === 'RECRUITER'
-          ? resolvePublicEmployer(reward.referral?.mandate as any)?.name ||
-            reward.referral?.mandate?.organization?.name
-          : reward.referral?.mandate?.organization?.name,
+      ...(isScout ? {} : { orgId: reward.orgId }),
+      orgName: isScout
+        ? resolvePublicEmployer(reward.referral?.mandate as any)?.name ||
+          reward.referral?.mandate?.organization?.name
+        : reward.referral?.mandate?.organization?.name,
       recruiterName: reward.recruiter?.name,
       recruiterEmail: reward.recruiter?.email,
       candidateName: reward.referral?.candidateProfile?.name,
@@ -1136,7 +1137,7 @@ export class RewardsService {
       dispute: parsedNotes?.dispute ?? null,
       history: parsedNotes?.history ?? [],
 
-      auditLogs,
+      auditLogs: isScout ? auditLogs.map(omitOrgId) : auditLogs,
       securityChain: {
         isTamperEvident: true,
         chainIntact: chainStatus.ok,

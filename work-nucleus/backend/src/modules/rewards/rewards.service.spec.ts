@@ -420,6 +420,70 @@ describe('RewardsService', () => {
       expect(auditTrail.auditLogs.length).toBe(1);
     });
 
+    describe("the posting account's ID", () => {
+      const scout = { userId: 'rec-789', userType: 'RECRUITER' };
+      const reward = {
+        ...baseReward,
+        status: 'APPROVED',
+        joinedAt: new Date('2020-01-01'),
+        referral: {
+          mandate: {
+            orgId: 'org-111',
+            title: 'Staff Platform Engineer',
+            hideClientIdentity: true,
+            organization: { id: 'org-111', name: 'Example Staffing' },
+          },
+        },
+      };
+
+      beforeEach(() => {
+        mockPrisma.recruiterProfile = {
+          findFirst: jest.fn().mockResolvedValue({ id: 'rec-789' }),
+          findUnique: jest.fn().mockResolvedValue({ id: 'rec-789' }),
+        };
+        mockPrisma.referral = { findMany: jest.fn().mockResolvedValue([]) };
+        mockPrisma.rewardTracking.findUnique.mockResolvedValue(reward);
+        mockPrisma.rewardTracking.findMany.mockResolvedValue([reward]);
+        // The updates load no more of the mandate than its title.
+        mockPrisma.rewardTracking.update.mockResolvedValue({
+          ...reward,
+          referral: { mandate: { title: 'Staff Platform Engineer' } },
+        });
+        mockPrisma.auditLog.findMany.mockResolvedValue([
+          { id: 'aud-1', orgId: 'org-111', action: 'REWARD_APPROVED' },
+        ]);
+        mockPrisma.securityLog.findMany.mockResolvedValue([]);
+      });
+
+      it.each<[string, () => Promise<unknown>]>([
+        ['reward list', () => disputeService.getRecruiterRewards('auth0|scout')],
+        ['audit trail', () => disputeService.getRewardAuditTrail('rew-123', scout)],
+        ['withdrawal', () => disputeService.withdrawReward('auth0|scout', 'rew-123')],
+        [
+          'dispute',
+          () =>
+            disputeService.raiseDispute('rew-123', scout, {
+              reason: 'AMOUNT_MISMATCH' as any,
+              details: 'Reward differs from mandate',
+            }),
+        ],
+      ])("is left out of a scout's %s", async (_label, call) => {
+        const result = JSON.stringify(await call());
+        expect(result).toContain('50000');
+        expect(result).not.toContain('org-111');
+      });
+
+      it("stays in the company's own audit trail", async () => {
+        const trail = await disputeService.getRewardAuditTrail('rew-123', {
+          userId: 'admin-1',
+          orgId: 'org-111',
+          userType: 'COMPANY_ADMIN',
+        });
+        expect(trail).toHaveProperty('orgId', 'org-111');
+        expect(trail.auditLogs[0]).toHaveProperty('orgId', 'org-111');
+      });
+    });
+
     it('should allow company ADMIN with their own auth0Sub to raise a dispute on their org reward', async () => {
       mockPrisma.rewardTracking.findUnique.mockResolvedValue({
         ...baseReward,

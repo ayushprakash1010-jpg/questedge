@@ -91,7 +91,7 @@ export function RewardAuditModal({
                 Immutable Audit Trail & Cryptographic Proof
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                SOC 2 SC-12 Tamper-Evident SHA-256 Ledger
+                Activity log with tamper check
               </p>
             </div>
           </div>

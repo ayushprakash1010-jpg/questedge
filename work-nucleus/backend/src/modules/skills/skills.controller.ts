@@ -35,30 +35,31 @@ export class SkillsController {
     return this.skillsService.findOrCreate(dto);
   }
 
+  // Skills are shared by every customer, so only support admins may manage the global list.
   @Get('admin/skills')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'List all skills (admin)' })
+  @Roles(Role.SUPPORT_ADMIN)
+  @ApiOperation({ summary: 'List all skills (support admin)' })
   findAll() {
     return this.skillsService.findAll();
   }
 
   @Post('admin/skills')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Create a skill (admin)' })
+  @Roles(Role.SUPPORT_ADMIN)
+  @ApiOperation({ summary: 'Create a skill (support admin)' })
   create(@Body() dto: CreateSkillDto) {
     return this.skillsService.create(dto);
   }
 
   @Patch('admin/skills/:id')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Update a skill (admin)' })
+  @Roles(Role.SUPPORT_ADMIN)
+  @ApiOperation({ summary: 'Update a skill (support admin)' })
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateSkillDto) {
     return this.skillsService.update(id, dto);
   }
 
   @Delete('admin/skills/:id')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Delete a skill (admin)' })
+  @Roles(Role.SUPPORT_ADMIN)
+  @ApiOperation({ summary: 'Delete a skill (support admin)' })
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.skillsService.remove(id);
   }

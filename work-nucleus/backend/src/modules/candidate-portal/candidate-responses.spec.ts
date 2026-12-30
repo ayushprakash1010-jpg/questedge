@@ -204,7 +204,7 @@ describe('what the candidate portal returns', () => {
           title: 'Area Manager',
           designation: 'Area Manager',
           department: 'Sales',
-          organization: { id: 'org-1', name: 'Confidential Lender' },
+          organization: { id: '', name: 'Confidential Lender' },
         },
       },
     ]);

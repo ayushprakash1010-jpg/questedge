@@ -101,7 +101,7 @@ describe('organization-profile employer resolution', () => {
     });
 
     expect(sanitized.organization).toEqual({
-      id: baseOrg.id,
+      id: '',
       name: 'Confidential BFSI Client',
       industry: 'FinTech & Financial Services',
       description: 'Leading non-banking lender expanding in Western India.',
@@ -130,7 +130,7 @@ describe('organization-profile employer resolution', () => {
       displayCompanyDescription: null,
     });
     expect(resolved).toEqual({
-      id: baseOrg.id,
+      id: '',
       name: 'Confidential Client',
       industry: 'FinTech & Financial Services',
       description: null,
@@ -148,7 +148,7 @@ describe('organization-profile employer resolution', () => {
       hideClientIdentity: true,
     });
     expect(resolved).toEqual({
-      id: baseOrg.id,
+      id: '',
       name: 'Confidential Client',
       industry: null,
       description: null,
@@ -170,7 +170,7 @@ describe('organization-profile employer resolution', () => {
         hideClientIdentity,
       });
       expect(sanitized.organization).toMatchObject({
-        id: baseOrg.id,
+        id: '',
         name: 'Confidential Client',
         isConfidential: true,
       });
@@ -186,6 +186,21 @@ describe('organization-profile employer resolution', () => {
     expect(publicApplicationEmployerName({ mandate: hidden, hiringPlan }, 'us')).toBe('Confidential Client');
     expect(publicApplicationEmployerName({ mandate: null, hiringPlan }, 'us')).toBe('Ignova');
     expect(publicApplicationEmployerName(null, 'us')).toBe('us');
+  });
+
+  it('gives nothing that links a confidential role to the same poster\'s named role', () => {
+    const poster = { id: 'org-poster', name: 'Example Staffing' };
+    const named = sanitizeMandateEmployer({ orgId: poster.id, organization: poster });
+    const confidential = sanitizeMandateEmployer({
+      orgId: poster.id,
+      organization: poster,
+      hideClientIdentity: true,
+    });
+
+    expect(named).not.toHaveProperty('orgId');
+    expect(named.organization?.id).toBe(poster.id);
+    expect(confidential.organization?.id).toBe('');
+    expect(JSON.stringify(confidential)).not.toContain(poster.id);
   });
 
   it('sanitizes nested mandate inside referrals, applications, and savedJobs', () => {

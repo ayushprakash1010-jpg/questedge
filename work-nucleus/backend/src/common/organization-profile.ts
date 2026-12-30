@@ -125,6 +125,8 @@ export function stripClientDetails<T extends object>(mandate: T): T {
 }
 
 const INTERNAL_EMPLOYER_MANDATE_KEYS = [
+  // The posting account's ID: it would link a confidential role to the same poster's named roles.
+  'orgId',
   'clientCompany',
   'partnerAgency',
   'clientCompanyId',
@@ -198,7 +200,8 @@ export function resolvePublicEmployer(
     const orgIndustry = org?.industry?.trim() || null;
     const isStaffingAgency = orgIndustry?.toLowerCase() === 'recruiting & staffing';
     return {
-      id: mandate.orgId || org?.id || '',
+      // No ID here: the poster's ID would link this role to their other, named roles.
+      id: '',
       name: overrideName || 'Confidential Client',
       // Do not label a confidential client as "Recruiting & Staffing" when posted by an agency without a client record.
       industry: client?.industry ?? (isStaffingAgency ? null : orgIndustry),
@@ -295,6 +298,14 @@ export function sanitizeMandateEmployer<T extends MandateEmployerLike>(
     copy.organization = resolved;
   }
   return copy as T;
+}
+
+/**
+ * Drops the posting account's ID from a row that is returned to a scout, for the same reason
+ * `sanitizeMandateEmployer` drops it from mandates.
+ */
+export function omitOrgId<T extends object>(row: T): Omit<T, 'orgId'> {
+  return omitKeys(row, ['orgId']);
 }
 
 /** Maps a list of mandates through `sanitizeMandateEmployer`. */
