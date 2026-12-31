@@ -96,12 +96,11 @@ describe('request limits', () => {
   });
 
   it('ignores an address that comes with a wrong secret, or before the secret is set up', async () => {
-    const guess = await Promise.all(
-      ['203.0.113.1', '203.0.113.2', '203.0.113.3', '203.0.113.4'].map((ip) =>
-        send('/public', 1, visitor(ip, 'a guess')),
-      ),
-    );
-    expect(guess.flat().sort()).toEqual([200, 200, 200, 429]);
+    const guess: number[] = [];
+    for (const ip of ['203.0.113.1', '203.0.113.2', '203.0.113.3', '203.0.113.4']) {
+      guess.push(...(await send('/public', 1, visitor(ip, 'a guess'))));
+    }
+    expect(guess).toEqual([200, 200, 200, 429]);
   });
 
   it('keeps working without the secret, counting by the address that connected', async () => {
