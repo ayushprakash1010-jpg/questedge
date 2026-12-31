@@ -219,6 +219,18 @@ describe('a guest application with the email of an existing account', () => {
     expect(application.guestResumeUrl).toBeNull();
   });
 
+  it('can apply again after withdrawing, which keeps one application', async () => {
+    const { data, apply } = setup();
+    const { application, reply } = await apply();
+    await expect(apply()).rejects.toThrow('already applied');
+    application.status = 'WITHDRAWN';
+
+    const again = await apply();
+    expect(again.reply).toEqual(reply);
+    expect(data.candidateApplication).toHaveLength(1);
+    expect(application.status).toBe('ACTIVE');
+  });
+
   it('leaves nothing behind when saving fails', async () => {
     const { data, prisma, email, files, apply } = setup();
     prisma.candidateStageHistory.create.mockRejectedValue(new Error('database went away'));

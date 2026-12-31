@@ -208,6 +208,37 @@ describe('the public joining page', () => {
     expect(JSON.stringify(view)).not.toMatch(SECRET);
   });
 
+  it("stores documents by record, and accepts only this person's own folders", async () => {
+    const files = {
+      uploadOnboardingDoc: jest.fn(async (_file: any, id: string) => `joining/${id}/new.pdf`),
+      getPresignedUrl: jest.fn(async (..._args: any[]) => 'https://files.example/pan'),
+    };
+    const withFiles = new JoiningService(
+      {
+        candidateJoining: prismaTable([{ ...record, offer: { ...record.offer, orgId: 'org-1' } }]),
+      } as any,
+      {} as any,
+      files as any,
+    );
+    await withFiles.getDocumentUrl('org-1', 'join-1', 'pan');
+    expect(files.getPresignedUrl).toHaveBeenCalledWith('joining/tok/QZ.pdf', undefined, 300);
+
+    const { fileUrl } = await withFiles.uploadDocument('tok', {} as any);
+    expect(fileUrl).toBe('joining/join-1/new.pdf');
+
+    // The second is where documents were stored before
+    for (const own of [fileUrl, 'joining/tok/old.pdf']) {
+      await expect(
+        withFiles.submitDocument('tok', { itemKey: 'pan', fileUrl: own }),
+      ).resolves.toMatchObject({ id: 'join-1' });
+    }
+    for (const other of ['joining/join-2/new.pdf', 'joining/join-1/../join-2/new.pdf', 'joining/', '']) {
+      await expect(
+        withFiles.submitDocument('tok', { itemKey: 'pan', fileUrl: other }),
+      ).rejects.toThrow(BadRequestException);
+    }
+  });
+
   it('returns only the status after a document is submitted', async () => {
     expect(
       await service.submitDocument('tok', { itemKey: 'pan', fileUrl: 'joining/tok/new.pdf' }),

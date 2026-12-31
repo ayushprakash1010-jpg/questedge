@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Headers, Ip, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Ip,
+  NotFoundException,
+  Param,
+  Post,
+  Redirect,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Offer } from '@prisma/client';
 import { Public } from '../../auth/decorators/public.decorator';
@@ -43,6 +53,16 @@ export class OffersPublicController {
   async document(@Param('token') token: string) {
     const key = await this.service.findDocumentKeyByToken(token);
     return { url: key ? await this.render.signedUrl(key) : null };
+  }
+
+  /** The page links here, so the letter still opens when the page has been open for hours. */
+  @Get(':token/document/open')
+  @Redirect()
+  @ApiOperation({ summary: 'Open the latest offer document' })
+  async openDocument(@Param('token') token: string) {
+    const { url } = await this.document(token);
+    if (!url) throw new NotFoundException('The offer letter is not ready yet');
+    return { url, statusCode: 302 };
   }
 
   @Post(':token/viewed')

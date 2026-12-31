@@ -6,9 +6,11 @@ import {
   GetObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { randomUUID } from 'crypto';
 import { offerEmployerName } from '../../../common/employer-snapshot';
 import { MANDATE_PUBLIC_EMPLOYER_SELECT } from '../../../common/organization-profile';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { PRIVATE_DOCUMENT_URL_SECONDS } from '../../file-upload/file-upload.service';
 import { stripTrailingOfferSignOff } from './offer-ai.service';
 import { renderOfferPdfBuffer } from './offer-pdf-renderer';
 import { renderTemplate } from './template-renderer';
@@ -180,8 +182,7 @@ export class OfferRenderService {
     });
 
     const nextVersion = (offer.docVersions[0]?.version ?? 0) + 1;
-    const ext = 'pdf';
-    const key = `offers/${offer.orgId}/${offer.id}/v${nextVersion}.${ext}`;
+    const key = `offers/${offer.orgId}/${offer.id}/${randomUUID()}.pdf`;
 
     await this.s3.send(
       new PutObjectCommand({
@@ -214,7 +215,10 @@ export class OfferRenderService {
     return { s3Key: key, pdfUrl, version: nextVersion };
   }
 
-  async signedUrl(s3Key: string, ttlSeconds = 86400): Promise<string> {
+  async signedUrl(
+    s3Key: string,
+    ttlSeconds = PRIVATE_DOCUMENT_URL_SECONDS,
+  ): Promise<string> {
     const cmd = new GetObjectCommand({ Bucket: this.bucket, Key: s3Key });
     return getSignedUrl(this.s3, cmd, { expiresIn: ttlSeconds });
   }

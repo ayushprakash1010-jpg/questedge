@@ -7,6 +7,7 @@ import { AuthService } from './auth/auth.service';
 import { PrismaService } from './prisma/prisma.service';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { validationException } from './common/validation/validation-errors';
 import { validateEnvironment } from './config/env.validation';
 
 async function bootstrap() {
@@ -56,6 +57,7 @@ async function bootstrap() {
       transform: true,
       whitelist: true,
       forbidNonWhitelisted: true, // P0-09: reject unknown fields
+      exceptionFactory: validationException,
     }),
   );
 

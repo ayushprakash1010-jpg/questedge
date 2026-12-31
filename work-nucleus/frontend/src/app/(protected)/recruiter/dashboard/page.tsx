@@ -36,7 +36,12 @@ import { Button } from "@/components/ui/button";
 import { ErrorBanner, ErrorCard } from "@/components/ui/error-state";
 import { TrustProfileCard } from "@/components/recruiter/trust-profile-card";
 import { rampColor, useChartTheme } from "@/lib/chart-theme";
-import { formatCompactInr } from "@/lib/currency";
+import {
+  formatCompactMoney,
+  formatTotals,
+  totalsByCurrency,
+  type RewardTotals,
+} from "@/lib/currency";
 import { getReferralStatusMeta } from "@/lib/referral-status";
 
 type ChartTab = "funnel" | "velocity";
@@ -162,6 +167,19 @@ export default function RecruiterDashboardPage() {
   }
 
   const { stats, recentReferrals, topMandates, profile, funnel, rewardBreakdown, timeToHire } = dashboard;
+  const rewardsByCurrency: RewardTotals[] | undefined = dashboard.rewardsByCurrency;
+  // An older API sends the rupee totals only
+  const earned = totalsByCurrency(
+    rewardsByCurrency?.map((r) => ({ amount: r.earned, currency: r.currency })) ?? [
+      { amount: stats.totalEarnings },
+    ],
+  );
+  const pendingEarnings = totalsByCurrency(
+    rewardsByCurrency?.map((r) => ({
+      amount: r.potential + r.eligible + r.pendingApproval,
+      currency: r.currency,
+    })) ?? [{ amount: stats.pendingEarnings }],
+  );
   const totalReferrals = stats.totalReferrals;
   const hiredCount = funnel?.hired ?? timeToHire?.hiredCount ?? 0;
   const pendingConsents = stats.pendingConsents ?? 0;
@@ -240,10 +258,10 @@ export default function RecruiterDashboardPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard
           title="Total earned"
-          value={formatCompactInr(Number(stats.totalEarnings || 0))}
+          value={formatTotals(earned, formatCompactMoney)}
           subValue={
-            (stats.pendingEarnings ?? 0) > 0
-              ? `${formatCompactInr(Number(stats.pendingEarnings))} pending approval`
+            pendingEarnings.length > 0
+              ? `${formatTotals(pendingEarnings, formatCompactMoney)} pending approval`
               : "Paid & approved rewards"
           }
           icon={<IndianRupee />}
@@ -500,6 +518,7 @@ export default function RecruiterDashboardPage() {
           approved={rewardBreakdown.approved}
           paid={rewardBreakdown.paid}
           average={{ label: "Avg / placement", amount: rewardBreakdown.avgPerHire }}
+          byCurrency={rewardsByCurrency}
         />
       )}
 

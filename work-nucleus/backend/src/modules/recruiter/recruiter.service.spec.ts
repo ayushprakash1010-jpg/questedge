@@ -224,6 +224,35 @@ describe('RecruiterService', () => {
       );
       expect(leaderboard.map((r: any) => r.id)).toEqual(['rec-a', 'rec-b']);
     });
+
+    it('ranks by rupees and shows other currencies next to them, never added up', async () => {
+      const scout = (id: string, hires: number, ...rewards: [number, string][]) => ({
+        id,
+        name: id,
+        _count: { referrals: hires },
+        rewards: rewards.map(([rewardAmount, currency]) => ({ rewardAmount, currency })),
+      });
+      prisma.recruiterProfile.findMany.mockResolvedValue([
+        scout('dollars', 5, [9000, 'USD']),
+        scout('both', 1, [8000, 'INR'], [100, 'USD']),
+        scout('none', 0),
+      ]);
+      const leaderboard = await service.getLeaderboard(10);
+
+      expect(leaderboard.map(({ id, totalEarnings }: any) => [id, totalEarnings])).toEqual([
+        ['both', 8000],
+        ['dollars', 0],
+        ['none', 0],
+      ]);
+      expect(leaderboard.map(({ earnings }: any) => earnings)).toEqual([
+        [
+          { currency: 'INR', amount: 8000 },
+          { currency: 'USD', amount: 100 },
+        ],
+        [{ currency: 'USD', amount: 9000 }],
+        [],
+      ]);
+    });
   });
 
   describe('createProfile', () => {
@@ -490,6 +519,7 @@ describe('RecruiterService', () => {
       hires = [],
       applications = [],
       referredOn = [],
+      rewards = [],
     }: Record<string, any[]>) => {
       const joined = ({ where }: any) =>
         participations.filter(
@@ -515,7 +545,7 @@ describe('RecruiterService', () => {
             .map((createdAt) => ({ createdAt }));
         }),
       };
-      prisma.rewardTracking = { groupBy: jest.fn().mockResolvedValue([]) };
+      prisma.rewardTracking = { groupBy: jest.fn().mockResolvedValue(rewards) };
       prisma.candidateApplication = {
         findMany: jest.fn(async ({ where }) =>
           applications.filter(({ referralId }) =>
@@ -584,6 +614,32 @@ describe('RecruiterService', () => {
       });
 
       expect(timeToHire).toEqual({ avgDays: 15, hiredCount: 3 });
+    });
+
+    it('keeps currencies apart in what a scout earned', async () => {
+      const reward = (status: string, currency: string, amount: number, count: number) => ({
+        status,
+        currency,
+        _sum: { rewardAmount: amount },
+        _count: { id: count },
+      });
+      const { stats, rewardBreakdown, rewardsByCurrency } = await dashboard({
+        rewards: [
+          reward('PAID', 'INR', 60000, 2),
+          reward('ELIGIBLE', 'INR', 10000, 1),
+          reward('PAID', 'USD', 900, 1),
+        ],
+      });
+
+      expect(prisma.rewardTracking.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({ by: ['status', 'currency'], where: { recruiterId: 'scout-1' } }),
+      );
+      expect(stats).toMatchObject({ totalEarnings: 60000, pendingEarnings: 10000 });
+      expect(rewardBreakdown).toMatchObject({ totalEarned: 60000, avgPerHire: 30000 });
+      expect(rewardsByCurrency).toEqual([
+        expect.objectContaining({ currency: 'INR', earned: 60000, eligible: 10000 }),
+        expect.objectContaining({ currency: 'USD', earned: 900, avgPerHire: 900 }),
+      ]);
     });
 
     it('shows no average before the first hire', async () => {

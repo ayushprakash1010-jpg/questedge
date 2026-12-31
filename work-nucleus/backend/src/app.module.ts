@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { IpRateLimitGuard, UserRateLimitGuard } from './common/throttling/rate-limit.guards';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
@@ -67,7 +68,7 @@ import { PrismaService } from './prisma/prisma.service';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
-    // Rate limiting: 100 requests per 60 seconds per IP globally
+    // Default rate limit for each route: 100 requests per 60 seconds, counted by the guards below
     ThrottlerModule.forRoot([
       {
         ttl: 60000, // 60 seconds
@@ -133,13 +134,18 @@ import { PrismaService } from './prisma/prisma.service';
     ResumeRankingModule,
   ],
   providers: [
+    // These run in order: the user limit needs the user that JwtAuthGuard finds
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: IpRateLimitGuard,
     },
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: UserRateLimitGuard,
     },
     {
       provide: APP_GUARD,

@@ -107,16 +107,17 @@ describe('Offer PDF Export (pdfkit)', () => {
       .mockResolvedValue({});
     jest
       .spyOn(service, 'signedUrl')
-      .mockResolvedValue('https://s3.example/offers/org-1/offer-1/v3.pdf');
+      .mockResolvedValue('https://s3.example/signed');
 
     const res = await service.render('offer-1');
 
-    expect(res.s3Key).toBe('offers/org-1/offer-1/v3.pdf');
+    // A name nobody can guess from the offer
+    expect(res.s3Key).toMatch(/^offers\/org-1\/offer-1\/[0-9a-f-]{36}\.pdf$/);
     expect(res.version).toBe(3);
-    expect(res.pdfUrl).toContain('v3.pdf');
+    expect(res.pdfUrl).toBe('https://s3.example/signed');
 
     const putCmd = sendSpy.mock.calls[0][0] as any;
-    expect(putCmd.input.Key).toBe('offers/org-1/offer-1/v3.pdf');
+    expect(putCmd.input.Key).toBe(res.s3Key);
     expect(putCmd.input.ContentType).toBe('application/pdf');
     expect(putCmd.input.Body.subarray(0, 5).toString('ascii')).toBe('%PDF-');
 

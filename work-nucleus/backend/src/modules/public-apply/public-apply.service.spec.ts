@@ -1,9 +1,10 @@
 import { savingClient } from '../../../test/mocks/prisma-rows';
+import { GuestApplicationService } from '../mandates/guest-application.service';
 import { PublicApplyService } from './public-apply.service';
 
 const file: any = { originalname: 'cv.pdf', buffer: Buffer.from('%PDF') };
 
-function setup(candidate: any[] = []) {
+function setup(candidate: any[] = [], candidateProfile: any[] = []) {
   const data: Record<string, any[]> = {
     jobPublishing: [
       {
@@ -20,6 +21,7 @@ function setup(candidate: any[] = []) {
       },
     ],
     candidate,
+    candidateProfile,
     candidateApplication: [],
     candidateStageHistory: [],
   };
@@ -29,14 +31,15 @@ function setup(candidate: any[] = []) {
     deleteFile: jest.fn(async () => undefined),
   };
   const queue = { enqueue: jest.fn(async () => undefined) };
-  const service = new PublicApplyService(prisma, files as any, queue as any);
+  const email = { sendApplicationConfirmation: jest.fn(async (_message: any) => true) };
+  const service = new PublicApplyService(prisma, files as any, queue as any, email as any);
   const apply = () =>
     service.submitApplication(
       'area-manager',
       { name: ' Asha Rao ', email: 'Asha@Example.com', phone: '9876543210' } as any,
       file,
     );
-  return { data, prisma, files, queue, apply };
+  return { data, prisma, files, queue, email, apply };
 }
 
 describe('applying to a published hiring plan', () => {
@@ -84,5 +87,64 @@ describe('applying to a published hiring plan', () => {
     data.candidateApplication.length = 0;
     prisma.candidateApplication.create.mockRejectedValue(Object.assign(new Error(), { code: 'P2002' }));
     await expect(apply()).rejects.toThrow('already applied');
+  });
+});
+
+describe('applying to a hiring plan with the email of an existing account', () => {
+  const account = { id: 'profile-1', name: 'Asha Rao', email: 'asha@example.com', isActive: true };
+  const onFile = () => ({
+    id: 'cand-1',
+    orgId: 'org-1',
+    email: 'asha@example.com',
+    resumeUrl: 'resumes/cand-1/on-file.pdf',
+    notes: null,
+  });
+
+  it('keeps the resume on file until the owner of the email confirms', async () => {
+    const { data, prisma, email, apply } = setup([onFile()], [account]);
+    const reply = await apply();
+
+    expect(data.candidate[0].resumeUrl).toBe('resumes/cand-1/on-file.pdf');
+    expect(data.candidate[0].notes).toContain('once they confirm their email');
+    expect(data.candidateApplication[0]).toMatchObject({
+      guestResumeUrl: 'resumes/cand-1/cv.pdf',
+      guestConfirmProfileId: 'profile-1',
+    });
+    // The reply must not tell a stranger that this email has an account
+    expect(JSON.stringify(reply)).not.toMatch(/confirm|profile/i);
+
+    const { toEmail, confirmToken } = email.sendApplicationConfirmation.mock.calls[0][0];
+    expect(toEmail).toBe('asha@example.com');
+    data.candidateApplication[0].hiringPlan = data.jobPublishing[0].hiringPlan;
+    const confirmed = await new GuestApplicationService(prisma, email as any).confirm(confirmToken);
+
+    expect(confirmed).toMatchObject({ status: 'CONFIRMED', roleTitle: 'Area Manager', companyName: 'Acme' });
+    expect(data.candidate[0].resumeUrl).toBe('resumes/cand-1/cv.pdf');
+    expect(data.candidateApplication[0]).toMatchObject({
+      candidateProfileId: 'profile-1',
+      guestResumeUrl: null,
+    });
+  });
+
+  it('saves the resume right away when none is on file, or the email has no account', async () => {
+    const first = setup([], [account]);
+    await first.apply();
+    expect(first.data.candidate[0].resumeUrl).toMatch(/cv\.pdf$/);
+    expect(first.email.sendApplicationConfirmation.mock.calls[0][0].confirmToken).toEqual(expect.any(String));
+
+    const known = setup([onFile()]);
+    await known.apply();
+    expect(known.data.candidate[0].resumeUrl).toBe('resumes/cand-1/cv.pdf');
+    expect(known.email.sendApplicationConfirmation.mock.calls[0][0].confirmToken).toBeUndefined();
+  });
+
+  it('can be done again after withdrawing', async () => {
+    const { data, apply } = setup([onFile()]);
+    const { applicationId } = await apply();
+    data.candidateApplication[0].status = 'WITHDRAWN';
+
+    expect((await apply()).applicationId).toBe(applicationId);
+    expect(data.candidateApplication).toHaveLength(1);
+    expect(data.candidateApplication[0].status).toBe('ACTIVE');
   });
 });

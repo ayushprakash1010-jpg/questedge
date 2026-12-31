@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { getMandateReferrals, updateReferralStatus } from "@/lib/marketplace-api";
 import { apiClient } from "@/lib/api";
+import { formatMoney } from "@/lib/currency";
 import { getHiddenCandidateText } from "@/lib/referral-status";
 import {
   ArrowLeft,
@@ -809,7 +810,7 @@ function ReferralCard({
 
           {referral.reward && (
             <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-3 py-1 rounded-full">
-              ₹{Number(referral.reward.rewardAmount).toLocaleString()} reward
+              {formatMoney(referral.reward.rewardAmount, referral.reward.currency)} reward
             </span>
           )}
         </div>

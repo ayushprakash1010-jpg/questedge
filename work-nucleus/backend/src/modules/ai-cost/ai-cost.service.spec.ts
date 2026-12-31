@@ -1,3 +1,4 @@
+import { prismaClient, prismaTable } from '../../../test/mocks/prisma-rows';
 import { AiCostService } from './ai-cost.service';
 
 describe('AiCostService.logGeminiCall', () => {
@@ -157,5 +158,36 @@ describe('AiCostService.logGeminiCall', () => {
         startedAtMs: Date.now(),
       }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('AiCostService.countCallsToday', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it("counts a company's answers since midnight UTC, with candidate matching apart", async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-31T10:00:00Z') });
+    const call = (over: Record<string, any> = {}) => ({
+      orgId: 'org-1',
+      agentName: 'offers.draft',
+      status: 'SUCCESS',
+      cacheHit: false,
+      createdAt: new Date('2026-12-31T00:00:00Z'),
+      ...over,
+    });
+    const service = new AiCostService(
+      prismaClient({
+        aiCallLog: prismaTable([
+          call(),
+          call({ agentName: 'resume.rank' }),
+          call({ agentName: 'ai_matching.evaluate' }),
+          call({ createdAt: new Date('2026-12-30T23:59:59Z') }),
+          call({ orgId: 'org-2' }),
+          call({ status: 'ERROR' }),
+          call({ cacheHit: true }),
+        ]),
+      }),
+    );
+    expect(await service.countCallsToday('org-1', 'offers.draft')).toBe(2);
+    expect(await service.countCallsToday('org-1', 'ai_matching.evaluate')).toBe(1);
   });
 });

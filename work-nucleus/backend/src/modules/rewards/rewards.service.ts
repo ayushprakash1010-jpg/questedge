@@ -27,6 +27,7 @@ import {
   resolvePublicEmployer,
   sanitizeMandateEmployer,
 } from '../../common/organization-profile';
+import { rupeesIn, totalsByCurrency } from '../../common/reward-totals';
 
 /**
  * P2-03: Calculates referral reward amount based on mandate reward type (FIXED or PERCENTAGE).
@@ -69,6 +70,16 @@ export function calculateReferralReward(
   }
 
   return Math.round(rawAmount);
+}
+
+/**
+ * What a hire on these terms would probably pay, before there is a salary to work from. A percentage
+ * of a role with no salary range can't be turned into money yet, so it counts as nothing.
+ */
+export function estimatedReward(mandate: Parameters<typeof calculateReferralReward>[0]): number {
+  const hasSalary = Number(mandate.compensationMin) > 0 || Number(mandate.compensationMax) > 0;
+  if (mandate.referralRewardType === 'PERCENTAGE' && !hasSalary) return 0;
+  return calculateReferralReward(mandate);
 }
 
 /** The bounty terms saved on a referral, from the role as it is now. Set on every new referral. */
@@ -419,20 +430,36 @@ export class RewardsService {
       orderBy: { eligibleAt: 'desc' },
     });
 
-    // We can also fetch the "Pipeline Potential" (active referrals not yet hired, capped to 100)
+    // Pipeline potential: what the referrals still in progress would pay if they were hired
     const pipeline = await this.prisma.referral.findMany({
       where: {
         recruiterId: recruiter.id,
-        status: { notIn: ['ACTIVATED', 'WITHDRAWN', 'CANDIDATE_DECLINED'] },
+        status: { notIn: ['REJECTED', 'WITHDRAWN', 'CANDIDATE_DECLINED'] },
         reward: null, // No reward generated yet
       },
-      take: 100,
-      include: {
+      select: {
+        agreedRewardAmount: true,
+        agreedRewardType: true,
+        agreedCurrency: true,
         mandate: {
-          select: { referralRewardAmount: true, referralRewardType: true, currency: true },
+          select: {
+            referralRewardAmount: true,
+            referralRewardType: true,
+            currency: true,
+            compensationMin: true,
+            compensationMax: true,
+          },
         },
       },
     });
+    const pipelineByCurrency = totalsByCurrency(
+      pipeline
+        .filter((referral) => referral.mandate)
+        .map((referral) => {
+          const terms = withAgreedReward(referral, referral.mandate);
+          return { amount: estimatedReward(terms), currency: terms.currency };
+        }),
+    );
 
     return {
       rewards: rewards.map((r: any) =>
@@ -446,12 +473,9 @@ export class RewardsService {
             }
           : omitOrgId(r),
       ),
-      pipelinePotential: pipeline.reduce(
-        (sum, ref) =>
-          sum +
-          Number((ref.mandate && withAgreedReward(ref, ref.mandate).referralRewardAmount) || 0),
-        0,
-      ),
+      // Rupees only. Every currency is in the list below
+      pipelinePotential: rupeesIn(pipelineByCurrency),
+      pipelineByCurrency,
     };
   }
 

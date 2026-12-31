@@ -1,6 +1,12 @@
 "use client";
 
 import { apiClient } from "@/lib/api";
+import {
+  formatCompactMoney,
+  formatTotals,
+  totalsByCurrency,
+  type MoneyTotal,
+} from "@/lib/currency";
 
 import { useEffect, useState } from "react";
 import { Trophy, Star, TrendingUp, Medal, ShieldCheck } from "lucide-react";
@@ -15,8 +21,14 @@ interface LeaderboardEntry {
   isVerified: boolean;
   reputationTier: string;
   hiredCount: number;
+  /** Rupees only. */
   totalEarnings: number;
+  /** Every currency. Missing until the API is updated. */
+  earnings?: MoneyTotal[];
 }
+
+const earningsOf = (leader: LeaderboardEntry): MoneyTotal[] =>
+  leader.earnings ?? totalsByCurrency([{ amount: leader.totalEarnings, currency: "INR" }]);
 
 export default function LeaderboardPage() {
   const [leaders, setLeaders] = useState<LeaderboardEntry[]>([]);
@@ -55,7 +67,9 @@ export default function LeaderboardPage() {
             <div>
               <p className="text-sm font-medium text-amber-900 dark:text-amber-200">Highest Earnings</p>
               <h3 className="text-xl font-bold text-amber-700 dark:text-amber-400">
-                {leaders.length > 0 ? `₹${(leaders[0].totalEarnings / 1000).toFixed(0)}K+` : "..."}
+                {leaders.length > 0
+                  ? formatTotals(earningsOf(leaders[0]), formatCompactMoney)
+                  : "..."}
               </h3>
             </div>
           </CardContent>
@@ -88,7 +102,7 @@ export default function LeaderboardPage() {
             <div>
               <p className="text-sm font-medium text-emerald-900 dark:text-emerald-200">Total Paid Out</p>
               <h3 className="text-xl font-bold text-emerald-700 dark:text-emerald-400">
-                ₹{(leaders.reduce((sum, l) => sum + l.totalEarnings, 0) / 100000).toFixed(1)}L
+                {formatTotals(totalsByCurrency(leaders.flatMap(earningsOf)), formatCompactMoney)}
               </h3>
             </div>
           </CardContent>
@@ -146,7 +160,7 @@ export default function LeaderboardPage() {
                     {leader.hiredCount}
                   </td>
                   <td className="px-6 py-4 text-right font-bold text-emerald-600 dark:text-emerald-400">
-                    ₹{leader.totalEarnings.toLocaleString()}
+                    {formatTotals(earningsOf(leader))}
                   </td>
                 </tr>
               ))}

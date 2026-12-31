@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { forwardUpstreamResponse, getApiUrl, isValidId } from "@/lib/api-url";
+import {
+  forwardUpstreamResponse,
+  getApiUrl,
+  getVisitorHeaders,
+  isValidId,
+} from "@/lib/api-url";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +26,7 @@ export async function POST(
 
     const res = await fetch(targetUrl, {
       method: "POST",
+      headers: getVisitorHeaders(req.headers),
       body: formData,
     });
 

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { hasCandidateConsent } from '../../common/candidate-consent';
+import { countFilledRole } from '../../common/filled-roles';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { randomBytes } from 'crypto';
@@ -960,10 +961,18 @@ export class HireDetectionService {
       });
     }
 
-    await tx.candidateApplication.updateMany({
+    const newlySelected = await tx.candidateApplication.findMany({
       where: { referralId, mandateId, status: { not: 'SELECTED' } },
-      data: { status: 'SELECTED', completedAt: now },
+      select: { id: true, status: true, hiringPlanId: true },
     });
+    for (const { id, status, hiringPlanId } of newlySelected) {
+      await tx.candidateApplication.update({
+        where: { id },
+        data: { status: 'SELECTED', completedAt: now },
+        select: { id: true },
+      });
+      await countFilledRole(tx, hiringPlanId, { from: status, to: 'SELECTED' });
+    }
 
     if (mandate.status !== MandateStatus.FILLED) {
       const hiredCount = await tx.referral.count({

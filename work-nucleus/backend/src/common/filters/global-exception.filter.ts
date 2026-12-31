@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Response } from 'express';
+import { FieldErrors } from '../validation/validation-errors';
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -25,6 +26,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let code = 'INTERNAL_ERROR';
     let message = 'An unexpected error occurred';
     let details: any = undefined;
+    let fields: FieldErrors[] | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -32,8 +34,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       if (typeof res === 'string') {
         message = res;
       } else if (typeof res === 'object') {
-        message = (res as any).message || message;
+        const raw = (res as any).message || message;
+        // Validation sends one message for each problem. Show them all, not only the first
+        message = Array.isArray(raw) ? raw.join('; ') : raw;
         details = (res as any).details || res;
+        fields = (res as any).fields;
       }
       code = this.getCodeFromStatus(status);
     } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
@@ -73,7 +78,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     response.status(status).json({
       error: {
         code,
-        message: Array.isArray(message) ? message[0] : message,
+        message,
+        ...(fields?.length ? { fields } : {}),
         ...(details ? { details } : {}),
       },
       statusCode: status,

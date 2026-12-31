@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { forwardUpstreamResponse, getApiUrl } from "@/lib/api-url";
+import { forwardUpstreamResponse, getApiUrl, getVisitorHeaders } from "@/lib/api-url";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
 
     const res = await fetch(`${getApiUrl()}/api/v1/public/contact`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...getVisitorHeaders(req.headers) },
       body: JSON.stringify(payload),
     });
 

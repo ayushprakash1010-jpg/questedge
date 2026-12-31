@@ -62,7 +62,7 @@ function PublicOfferContent() {
   const backLabel =
     shell?.userType === "company" ? "Back to Offers" : "Back to Applications & Referrals";
   const [offer, setOffer] = useState<OfferView | null>(null);
-  const [docUrl, setDocUrl] = useState<string | null>(null);
+  const [hasLetter, setHasLetter] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<Action>("idle");
   const [signerName, setSignerName] = useState("");
@@ -88,7 +88,7 @@ function PublicOfferContent() {
         const docRes = await fetch(`${API_BASE}/api/v2/public/offers/${token}/document`);
         if (docRes.ok) {
           const d = await docRes.json();
-          setDocUrl(d.url ?? null);
+          setHasLetter(Boolean(d.url));
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load offer");
@@ -316,10 +316,10 @@ function PublicOfferContent() {
                   ))}
               </div>
             )}
-            {docUrl ? (
+            {hasLetter ? (
               <a
                 className="text-emerald-700 dark:text-emerald-400 underline"
-                href={docUrl}
+                href={`${API_BASE}/api/v2/public/offers/${token}/document/open`}
                 target="_blank"
                 rel="noopener noreferrer"
               >

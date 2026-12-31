@@ -4,6 +4,7 @@ import {
   forwardUpstreamResponse,
   getApiUrl,
   getDemoRoleHeader,
+  getVisitorHeaders,
 } from "@/lib/api-url";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     const url = `${target}${search || ""}`;
 
     const isPublic = path[0] === "public" || path[0] === "webhooks" || path[0] === "assessment-take";
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = getVisitorHeaders(req.headers);
     const ct = req.headers.get("content-type");
     if (ct) headers["content-type"] = ct;
     const videoToken = req.headers.get("x-video-token");

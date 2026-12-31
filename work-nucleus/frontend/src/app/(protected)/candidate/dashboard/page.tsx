@@ -560,11 +560,12 @@ export default function CandidateDashboardPage() {
         getApplicationStatusMeta(app.status || "ACTIVE"),
         "/candidate/applications"
       );
+      const role = app.mandate ?? app.hiringPlan;
       return {
         id: `app-${app.id}`,
         kind: "application" as const,
-        title: app.mandate?.title || "Direct Application",
-        company: app.mandate?.organization?.name || "Company",
+        title: role?.title || "Direct Application",
+        company: role?.organization?.name || "Company",
         subtitle: app.mandate?.location || "Direct Application",
         statusMeta: resolved.statusMeta,
         tracker: getTrackerStep(app.status || "ACTIVE", app.offer),

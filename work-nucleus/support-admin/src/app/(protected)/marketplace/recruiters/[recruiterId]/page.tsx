@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useProfile } from "@/hooks/use-profile";
+import { formatMoney } from "@/lib/currency";
 import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface RecruiterDetail {
@@ -280,7 +281,7 @@ export default function RecruiterDetailPage() {
                       <span className="inline-flex items-center rounded-full bg-green-50 border border-green-100 px-2 py-0.5 text-xs font-medium text-green-700">{r.status}</span>
                     </td>
                     <td className="px-4 py-3 font-medium text-sm">
-                      {r.rewardAmount ? `₹${r.rewardAmount.toLocaleString()} ${r.currency}` : "—"}
+                      {r.rewardAmount ? formatMoney(r.rewardAmount, r.currency) : "—"}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{r.hiredAt ? new Date(r.hiredAt).toLocaleDateString() : "—"}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{r.paidAt ? new Date(r.paidAt).toLocaleDateString() : "Pending"}</td>

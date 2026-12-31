@@ -29,6 +29,13 @@ import {
   buildResumeDownloadFilename,
   healDemoHeadlineRecord,
 } from '../../common/candidate-profile.util';
+import {
+  RewardTotals,
+  rewardTotalsByCurrency,
+  rupeeRewards,
+  rupeesIn,
+  totalsByCurrency,
+} from '../../common/reward-totals';
 
 /** A profile as queries return it: the unconfirmed email is left out unless asked for. */
 type RecruiterProfile = Omit<RecruiterProfileRow, 'unverifiedEmail'>;
@@ -40,6 +47,7 @@ export interface RecruiterDashboard {
     totalReferrals: number;
     pendingConsents: number;
     activePipeline: number;
+    /** Rupees only, like pendingEarnings and rewardBreakdown. See rewardsByCurrency. */
     totalEarnings: number;
     pendingEarnings: number;
     placementSuccessRate: number;
@@ -72,6 +80,8 @@ export interface RecruiterDashboard {
     totalEarned: number;
     avgPerHire: number;
   };
+  /** The same money for every currency the scout has rewards in. */
+  rewardsByCurrency?: RewardTotals[];
   recentReferrals: any[];
   topMandates: any[];
   monthlyReferrals: { name: string; count: number }[];
@@ -492,11 +502,12 @@ export class RecruiterService {
         },
       }),
 
-      // Reward amounts by status
+      // Reward amounts by status and currency
       this.prisma.rewardTracking.groupBy({
-        by: ['status'],
+        by: ['status', 'currency'],
         where: { recruiterId },
         _sum: { rewardAmount: true },
+        _count: { id: true },
       }),
 
       // Raw history for charting
@@ -515,11 +526,8 @@ export class RecruiterService {
       refCounts[r.status] = r._count.status;
     }
 
-    // Map earnings
-    const earningsMap: Record<string, number> = {};
-    for (const e of earningsByStatus) {
-      earningsMap[e.status] = Number(e._sum.rewardAmount ?? 0);
-    }
+    const rewardsByCurrency = rewardTotalsByCurrency(earningsByStatus);
+    const rupees = rupeeRewards(rewardsByCurrency);
 
     // Calculate gamified metrics
     const totalReferrals = Object.values(refCounts).reduce((a, b) => a + b, 0);
@@ -629,12 +637,8 @@ export class RecruiterService {
           (refCounts['UNDER_REVIEW'] ?? 0) +
           (refCounts['SHORTLISTED'] ?? 0) +
           (refCounts['INTERVIEW'] ?? 0),
-        totalEarnings:
-          (earningsMap['PAID'] ?? 0) + (earningsMap['APPROVED'] ?? 0),
-        pendingEarnings:
-          (earningsMap['POTENTIAL'] ?? 0) +
-          (earningsMap['ELIGIBLE'] ?? 0) +
-          (earningsMap['PENDING_APPROVAL'] ?? 0),
+        totalEarnings: rupees.earned,
+        pendingEarnings: rupees.potential + rupees.eligible + rupees.pendingApproval,
         placementSuccessRate,
         reputationTier,
       },
@@ -672,21 +676,15 @@ export class RecruiterService {
         hiredCount,
       },
       rewardBreakdown: {
-        potential: earningsMap['POTENTIAL'] ?? 0,
-        eligible: earningsMap['ELIGIBLE'] ?? 0,
-        pendingApproval: earningsMap['PENDING_APPROVAL'] ?? 0,
-        approved: earningsMap['APPROVED'] ?? 0,
-        paid: earningsMap['PAID'] ?? 0,
-        totalEarned:
-          (earningsMap['PAID'] ?? 0) + (earningsMap['APPROVED'] ?? 0),
-        avgPerHire:
-          hiredCount > 0
-            ? Math.round(
-                ((earningsMap['PAID'] ?? 0) + (earningsMap['APPROVED'] ?? 0)) /
-                  hiredCount,
-              )
-            : 0,
+        potential: rupees.potential,
+        eligible: rupees.eligible,
+        pendingApproval: rupees.pendingApproval,
+        approved: rupees.approved,
+        paid: rupees.paid,
+        totalEarned: rupees.earned,
+        avgPerHire: rupees.avgPerHire,
       },
+      rewardsByCurrency,
       recentReferrals: recentReferrals.map((r) =>
         sanitizeNestedMandateEmployer(r),
       ),
@@ -756,16 +754,15 @@ export class RecruiterService {
         },
         rewards: {
           where: { status: { in: ['PAID', 'APPROVED'] } },
-          select: { rewardAmount: true },
+          select: { rewardAmount: true, currency: true },
         },
       },
     });
 
     const mapped = recruiters.map((r) => {
       const hiredCount = r._count.referrals;
-      const totalEarnings = r.rewards.reduce(
-        (sum, rw) => sum + Number(rw.rewardAmount),
-        0,
+      const earnings = totalsByCurrency(
+        r.rewards.map((reward) => ({ amount: reward.rewardAmount, currency: reward.currency })),
       );
       return {
         id: r.id,
@@ -774,11 +771,12 @@ export class RecruiterService {
         isVerified: r.isVerified,
         reputationTier: calculateReputationTier(hiredCount),
         hiredCount,
-        totalEarnings,
+        totalEarnings: rupeesIn(earnings),
+        earnings,
       };
     });
 
-    // Sort globally by earnings descending, then hired count descending
+    // Ranked by rupee earnings, then hires. Other currencies can't be compared without a rate
     mapped.sort(
       (a, b) =>
         b.totalEarnings - a.totalEarnings || b.hiredCount - a.hiredCount,

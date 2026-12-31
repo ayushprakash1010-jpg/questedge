@@ -17,6 +17,8 @@ import {
   PUBLIC_ORG_SELECT,
   serializePublicOrganization,
 } from '../../common/organization-profile';
+import { newGuestConfirmation } from '../../common/guest-application';
+import { saveApplication } from '../../common/save-application';
 import {
   appendApplicationAttributionNote,
   buildCandidateBackgroundPatch,
@@ -131,12 +133,21 @@ export class PublicApplyService {
           },
         },
       });
-      if (existingApp) {
+      if (existingApp && existingApp.status !== 'WITHDRAWN') {
         throw new ConflictException(
           'You have already applied to this position',
         );
       }
     }
+
+    // Anyone can type any email here. If it has an account, the application stays off it, and off
+    // the resume already on file, until the owner of the email opens the link we send them.
+    const account = await this.prisma.candidateProfile.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    const confirmation = account ? newGuestConfirmation(account.id) : null;
+    const holdResume = Boolean(confirmation && existing?.resumeUrl);
 
     const candidateId = existing?.id ?? randomUUID();
     const resumeKey = await this.fileUpload.uploadResume(file, candidateId);
@@ -148,12 +159,14 @@ export class PublicApplyService {
         campaign: dto.utmCampaign,
         linkedinUrl: dto.linkedinUrl,
       },
-      null,
+      holdResume
+        ? 'Sent a new resume. It replaces the one on file once they confirm their email.'
+        : null,
       { mandateId: `hp_${hiringPlanId}` },
     );
     const firstStage = publishing.hiringPlan.pipelineStages[0] || null;
     const details = {
-      resumeUrl: resumeKey,
+      ...(holdResume ? {} : { resumeUrl: resumeKey }),
       ...(dto.phone?.trim() && !existing?.phone ? { phone: dto.phone.trim() } : {}),
       ...(notes && notes !== existing?.notes ? { notes } : {}),
       ...buildCandidateBackgroundPatch(existing ?? {}, dto),
@@ -175,21 +188,15 @@ export class PublicApplyService {
             },
           });
         }
-        const created = await tx.candidateApplication.create({
-          data: {
-            candidateId,
-            hiringPlanId,
-            currentStageId: firstStage?.id || null,
-            coverLetter: dto.coverLetter || null,
-          },
-          select: { id: true },
+        return saveApplication(tx, {
+          candidateId,
+          hiringPlanId,
+          currentStageId: firstStage?.id || null,
+          sourceType: 'DIRECT_APPLICATION',
+          coverLetter: dto.coverLetter || null,
+          ...confirmation?.fields,
+          ...(holdResume ? { guestResumeUrl: resumeKey } : {}),
         });
-        if (firstStage) {
-          await tx.candidateStageHistory.create({
-            data: { applicationId: created.id, stageId: firstStage.id },
-          });
-        }
-        return created;
       })
       .catch(async (err: any) => {
         // Nothing was saved, so don't leave the resume behind in storage
@@ -221,6 +228,7 @@ export class PublicApplyService {
           (publishing.hiringPlan as any)?.organization?.name ||
           'the hiring team',
         mandateTitle: publishing.hiringPlan.title || 'this role',
+        confirmToken: confirmation?.token,
       })
       ?.catch((err) =>
         this.logger.warn(

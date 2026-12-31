@@ -65,6 +65,10 @@ export function matchesWhere(row: any, where: Row = {}): boolean {
     if ('contains' in condition) {
       return String(value ?? '').toLowerCase().includes(condition.contains.toLowerCase());
     }
+    if ('startsWith' in condition) return String(value ?? '').startsWith(condition.startsWith);
+    if ('array_contains' in condition) {
+      return condition.array_contains.every((item: unknown) => [value ?? []].flat().includes(item));
+    }
     if ('equals' in condition) {
       return String(value ?? '').toLowerCase() === String(condition.equals).toLowerCase();
     }
@@ -124,6 +128,7 @@ export function prismaTable(rows: Row[]) {
         .map((row) => project({ ...row, ...data }, { select })),
     ),
     createMany: jest.fn(async ({ data }: Row) => ({ count: [data].flat().length })),
+    deleteMany: jest.fn(async (args?: Row) => ({ count: find({ where: args?.where }).length })),
   };
 }
 
@@ -132,7 +137,9 @@ export function savingTable(rows: Row[]) {
   const matching = (where?: Row) => rows.filter((row) => matchesWhere(row, where));
   const save = (row: Row, data: Row) => {
     for (const [key, value] of Object.entries(data)) {
-      if (value !== undefined) row[key] = value?.increment ? row[key] + value.increment : value;
+      if (value === undefined) continue;
+      const step = value?.increment ?? (value?.decrement && -value.decrement);
+      row[key] = step ? row[key] + step : value;
     }
     return row;
   };
@@ -141,10 +148,10 @@ export function savingTable(rows: Row[]) {
     rows.push(row);
     return project(row, { select });
   };
-  const update = async ({ where, data, select }: Row) => {
+  const update = async ({ where, data, select, include }: Row) => {
     const [row] = matching(where);
     if (!row) throw Object.assign(new Error('Record not found'), { code: 'P2025' });
-    return project(save(row, data), { select });
+    return project(save(row, data), { select, include });
   };
   const updateManyAndReturn = async ({ where, data, select }: Row) =>
     matching(where).map((row) => project(save(row, data), { select }));
@@ -157,6 +164,11 @@ export function savingTable(rows: Row[]) {
     upsert: jest.fn(async ({ where, create: data, update: changes }: Row) =>
       matching(where).length ? update({ where, data: changes }) : create({ data }),
     ),
+    deleteMany: jest.fn(async (args: Row = {}) => {
+      const gone = matching(args.where);
+      rows.splice(0, rows.length, ...rows.filter((row) => !gone.includes(row)));
+      return { count: gone.length };
+    }),
   };
 }
 

@@ -132,6 +132,21 @@ export function getDemoRoleHeader(
   return demoRole ? { "X-Demo-Role": demoRole } : {};
 }
 
+/**
+ * Tells the backend which visitor this server is calling it for, so that people using the site at
+ * the same time don't share one rate limit. Needs PROXY_SHARED_SECRET, with the same value on the
+ * backend. Without it nothing is sent, and the backend counts by the address that connects.
+ */
+export function getVisitorHeaders(headers?: Pick<Headers, "get">): Record<string, string> {
+  const secret = process.env.PROXY_SHARED_SECRET?.trim();
+  // The host sets these. A visitor could write their own x-forwarded-for on other hosts.
+  const ip = headers?.get("x-vercel-forwarded-for") || headers?.get("x-real-ip");
+  const visitor = ip?.split(",")[0].trim();
+  return secret && visitor
+    ? { "X-Proxy-Secret": secret, "X-Visitor-IP": visitor }
+    : {};
+}
+
 export function getProxyHeaders(
   req: NextRequest | undefined,
   accessToken: string,
@@ -141,5 +156,6 @@ export function getProxyHeaders(
     ...(contentType ? { "Content-Type": contentType } : {}),
     Authorization: `Bearer ${accessToken}`,
     ...getDemoRoleHeader(req),
+    ...getVisitorHeaders(req?.headers),
   };
 }

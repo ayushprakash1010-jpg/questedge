@@ -1,5 +1,6 @@
+import { headers } from "next/headers";
 import { cache } from "react";
-import { getApiUrl } from "@/lib/api-url";
+import { getApiUrl, getVisitorHeaders } from "@/lib/api-url";
 import type { PublicOrganizationProfile } from "@/lib/organization-utils";
 import {
   formatCompensationRange,
@@ -164,7 +165,10 @@ export const fetchUnifiedPublicJob = cache(
     const base = getApiUrl();
     const encoded = encodeURIComponent(slug);
 
+    const visitor = getVisitorHeaders(headers());
+
     const mandateRes = await fetch(`${base}/api/v1/mandates/public/${encoded}`, {
+      headers: visitor,
       cache: "no-store",
       signal: createTimeoutSignal(5000),
     });
@@ -180,6 +184,7 @@ export const fetchUnifiedPublicJob = cache(
     }
 
     const legacyRes = await fetch(`${base}/api/v1/public/jobs/${encoded}`, {
+      headers: visitor,
       cache: "no-store",
       signal: createTimeoutSignal(5000),
     });

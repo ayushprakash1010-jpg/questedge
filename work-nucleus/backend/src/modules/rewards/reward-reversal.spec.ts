@@ -162,6 +162,14 @@ describe.each(ways)('%s of a selected candidate', (_label, moveOut, referralStat
     expect(setup.application.status).toBe(applicationStatus);
   });
 
+  it('frees the position on the plan, if the application was counted as a hire', async () => {
+    const setup = selected();
+    await moveOut(setup);
+    // Moving stages is only possible while the application itself was never marked as selected
+    const wasCounted = !moveOut.toString().includes('moveCandidate');
+    expect(setup.hiringPlan.filledRoles).toBe(wasCounted ? 0 : 1);
+  });
+
   it.each(['ELIGIBLE', 'APPROVED', 'PAID', 'DISPUTED'])(
     'is refused, with nothing changed, once the reward is %s',
     async (status) => {
@@ -178,14 +186,26 @@ describe.each(ways)('%s of a selected candidate', (_label, moveOut, referralStat
 
 describe('taking a reward back', () => {
   it('can be repeated, and the reward can be earned again later', async () => {
-    const { mandates, reward, referral } = selected();
+    const { mandates, reward, referral, hiringPlan } = selected();
     await mandates.updateReferralStatus('org-1', 'job-1', 'ref-1', 'SHORTLISTED');
     await mandates.updateReferralStatus('org-1', 'job-1', 'ref-1', 'SHORTLISTED');
     expect(reward.status).toBe('POTENTIAL');
+    expect(hiringPlan.filledRoles).toBe(0);
 
     await mandates.updateReferralStatus('org-1', 'job-1', 'ref-1', 'SELECTED');
     expect(reward).toMatchObject({ status: 'PENDING_APPROVAL', rewardAmount: 50000 });
     expect(referral.status).toBe('SELECTED');
+    expect(hiringPlan.filledRoles).toBe(1);
+  });
+
+  it('puts the position back on the count when the reward cannot be saved', async () => {
+    const { prisma, applications, application, hiringPlan } = selected();
+    prisma.rewardTracking.updateMany.mockRejectedValue(new Error('database went away'));
+    await expect(
+      applications.updateStatus('app-1', { status: 'REJECTED' } as any, 'org-1'),
+    ).rejects.toThrow('database went away');
+    expect(application.status).toBe('SELECTED');
+    expect(hiringPlan.filledRoles).toBe(1);
   });
 
   it.each(['POTENTIAL', 'CANCELLED'])('leaves a %s reward as it is', async (status) => {

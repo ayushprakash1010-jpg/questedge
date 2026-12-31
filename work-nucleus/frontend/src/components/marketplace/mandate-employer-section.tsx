@@ -198,6 +198,13 @@ export function MandateEmployerSection({
           records={records}
           onEdit={(record) => setPanel({ type: "edit", id: record.id })}
           onChanged={onRecordSaved}
+          onMerged={(kept, duplicateId) => {
+            onRecordSaved(kept);
+            // The server already moved saved jobs. This keeps the open form in step with it
+            if (values.partnerAgencyId === duplicateId) onChange("partnerAgencyId", kept.id);
+            if (values.clientCompanyId === duplicateId) selectClient(kept);
+            onReload();
+          }}
         />
       )}
       {panel?.type === "create" && (

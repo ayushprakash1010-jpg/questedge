@@ -10,17 +10,32 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
   CreateBucketCommand,
   HeadBucketCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import * as path from 'path';
+import { randomUUID } from 'crypto';
 
-const ALLOWED_MIME_TYPES = [
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
-  'application/msword', // .doc
-];
+/** What each accepted type is saved as. The uploader's own file name is never kept. */
+const RESUME_EXTENSIONS: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+    'docx',
+  'application/msword': 'doc',
+};
+const ONBOARDING_EXTENSIONS: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+};
+
+/** Offers, identity papers and background-check files. */
+export const PRIVATE_DOCUMENT_URL_SECONDS = 5 * 60;
+const RESUME_URL_SECONDS = 60 * 60;
+
+/** Which files a person's own folders hold, for clearing every version at once. */
+const PERSONAL_FOLDER = /^(?:resumes|joining)\/[\w-]{16,}\/$|^offers\/[\w-]{16,}\/[\w-]{16,}\/$/;
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
@@ -147,7 +162,8 @@ export class FileUploadService implements OnModuleInit {
       throw new BadRequestException('No file content provided.');
     }
 
-    if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+    const extension = RESUME_EXTENSIONS[file.mimetype];
+    if (!extension) {
       throw new BadRequestException(
         'Invalid file type. Only PDF, DOCX, and DOC files are allowed.',
       );
@@ -164,11 +180,9 @@ export class FileUploadService implements OnModuleInit {
       );
     }
 
-    // P0-12: Sanitize candidate ID and filename to prevent path traversal in S3 keys
+    // Sanitize candidate ID to prevent path traversal in S3 keys
     const safeCandidateId = candidateId.replace(/[^a-zA-Z0-9_-]/g, '');
-    const rawFilename = path.basename(file.originalname || 'resume.pdf');
-    const safeFilename = rawFilename.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const key = `resumes/${safeCandidateId}/${Date.now()}-${safeFilename}`;
+    const key = `resumes/${safeCandidateId}/${randomUUID()}.${extension}`;
 
     await this.s3.send(
       new PutObjectCommand({
@@ -184,13 +198,13 @@ export class FileUploadService implements OnModuleInit {
 
   async uploadOnboardingDoc(
     file: Express.Multer.File,
-    token: string,
+    joiningId: string,
   ): Promise<string> {
     if (!file || !file.buffer) {
       throw new BadRequestException('No file content provided.');
     }
-    const allowedMimes = ['application/pdf', 'image/png', 'image/jpeg'];
-    if (!allowedMimes.includes(file.mimetype)) {
+    const extension = ONBOARDING_EXTENSIONS[file.mimetype];
+    if (!extension) {
       throw new BadRequestException(
         'Invalid file type. Only PDF, PNG, and JPEG files are allowed.',
       );
@@ -226,10 +240,8 @@ export class FileUploadService implements OnModuleInit {
       );
     }
 
-    const safeToken = token.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'doc';
-    const rawFilename = path.basename(file.originalname || 'document');
-    const safeFilename = rawFilename.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const key = `joining/${safeToken}/${Date.now()}-${safeFilename}`;
+    const safeJoiningId = joiningId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const key = `joining/${safeJoiningId}/${randomUUID()}.${extension}`;
 
     await this.s3.send(
       new PutObjectCommand({
@@ -243,7 +255,11 @@ export class FileUploadService implements OnModuleInit {
     return key;
   }
 
-  async getPresignedUrl(key: string, filename?: string): Promise<string> {
+  async getPresignedUrl(
+    key: string,
+    filename?: string,
+    expiresIn = RESUME_URL_SECONDS,
+  ): Promise<string> {
     const cleanFilename = filename
       ? filename.trim().replace(/[^a-zA-Z0-9._-]/g, '_')
       : undefined;
@@ -255,7 +271,7 @@ export class FileUploadService implements OnModuleInit {
         ? { ResponseContentDisposition: `inline; filename="${cleanFilename}"` }
         : {}),
     });
-    return getSignedUrl(this.s3, command, { expiresIn: 3600 });
+    return getSignedUrl(this.s3, command, { expiresIn });
   }
 
   async getFileBuffer(key: string): Promise<Buffer> {
@@ -273,14 +289,45 @@ export class FileUploadService implements OnModuleInit {
   async deleteFile(key: string): Promise<void> {
     if (!key || !this.s3 || !this.bucket) return;
     try {
-      await this.s3.send(
-        new DeleteObjectCommand({
-          Bucket: this.bucket,
-          Key: key,
-        }),
-      );
+      await this.removeFile(key);
     } catch (err) {
       this.logger.warn(`Failed to delete S3 object ${key}: ${err}`);
     }
+  }
+
+  /** Like `deleteFile`, but throws when storage refuses, so a job can try again. */
+  async removeFile(key: string): Promise<void> {
+    await this.s3.send(
+      new DeleteObjectCommand({ Bucket: this.bucketOf(key), Key: key }),
+    );
+  }
+
+  /** Removes everything in one person's folder except the files in `keep`. */
+  async removeFolder(folder: string, keep: string[] = []): Promise<void> {
+    // An empty or partial id would match other people's files
+    if (!PERSONAL_FOLDER.test(folder)) {
+      throw new Error('Refusing to clear a folder that is not one person\'s');
+    }
+    let page: string | undefined;
+    do {
+      const listed = await this.s3.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucketOf(folder),
+          Prefix: folder,
+          ContinuationToken: page,
+        }),
+      );
+      for (const { Key: key } of listed.Contents ?? []) {
+        if (key && !keep.includes(key)) await this.removeFile(key);
+      }
+      page = listed.IsTruncated ? listed.NextContinuationToken : undefined;
+    } while (page);
+  }
+
+  /** Offer letters can be kept in a bucket of their own. */
+  private bucketOf(key: string): string {
+    return key.startsWith('offers/')
+      ? this.config.get<string>('S3_OFFERS_BUCKET') || this.bucket
+      : this.bucket;
   }
 }

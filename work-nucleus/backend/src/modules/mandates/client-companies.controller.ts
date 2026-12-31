@@ -21,6 +21,8 @@ import { CLIENT_DETAIL_ROLES } from '../../common/organization-profile';
 import { ClientCompaniesService } from './client-companies.service';
 import {
   CreateClientCompanyDto,
+  MergeClientCompanyDto,
+  SimilarClientCompaniesDto,
   UpdateClientCompanyDto,
 } from './dto/client-company.dto';
 
@@ -57,6 +59,14 @@ export class ClientCompaniesController {
     });
   }
 
+  @Get('similar')
+  @ApiOperation({
+    summary: 'Saved companies with the same name, however it is typed, including inactive ones',
+  })
+  similar(@CurrentUser('orgId') orgId: string, @Query() query: SimilarClientCompaniesDto) {
+    return this.clientCompanies.findSimilar(orgId, query);
+  }
+
   @Post()
   @ApiOperation({ summary: 'Create a client company or partner agency profile' })
   create(
@@ -64,6 +74,18 @@ export class ClientCompaniesController {
     @Body() dto: CreateClientCompanyDto,
   ) {
     return this.clientCompanies.create(orgId, dto);
+  }
+
+  @Post(':id/merge')
+  @ApiOperation({
+    summary: 'Move a duplicate’s jobs and notes to this record, then deactivate the duplicate',
+  })
+  merge(
+    @CurrentUser() user: { id: string; orgId: string },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MergeClientCompanyDto,
+  ) {
+    return this.clientCompanies.merge(user.orgId, user.id, id, dto.duplicateId);
   }
 
   @Patch(':id')

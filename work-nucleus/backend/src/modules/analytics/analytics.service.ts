@@ -9,6 +9,11 @@ import { ApplicationStatus, HiringPlanStatus, Prisma } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 import { generateWithFailover } from '../../common/ai/llm-transport.util';
+import {
+  rewardTotalsByCurrency,
+  rupeeRewards,
+  RUPEES,
+} from '../../common/reward-totals';
 
 const TTL_MS = 60 * 1000; // 1 minute
 
@@ -188,6 +193,7 @@ export class AnalyticsService {
           PAID: { count: 0, total: 0 },
         },
         avgRewardPerHire: 0,
+        rewardsByCurrency: [],
         recentPendingReferrals: [],
         recentActivity: [],
       };
@@ -402,7 +408,6 @@ export class AnalyticsService {
         publishedMandates,
         reviewableReferralCount,
         unreviewedApplicantCount,
-        rewardCommitmentsAgg,
         referralsToReview,
         applicantsToReview,
         recentActivityRaw,
@@ -413,10 +418,6 @@ export class AnalyticsService {
         }),
         this.prisma.referral.count({ where: reviewableReferrals }),
         this.prisma.candidateApplication.count({ where: unreviewedApplicants }),
-        this.prisma.rewardTracking.aggregate({
-          where: { orgId, status: 'POTENTIAL' },
-          _sum: { rewardAmount: true },
-        }),
         this.prisma.referral.findMany({
           where: reviewableReferrals,
           orderBy: { updatedAt: 'desc' },
@@ -452,7 +453,7 @@ export class AnalyticsService {
           },
         }),
         this.prisma.rewardTracking.groupBy({
-          by: ['status'],
+          by: ['status', 'currency'],
           where: { orgId },
           _sum: { rewardAmount: true },
           _count: { id: true },
@@ -483,22 +484,14 @@ export class AnalyticsService {
         APPROVED: { count: 0, total: 0 },
         PAID: { count: 0, total: 0 },
       };
+      // Counts cover every reward. Money here is rupees only, rewardsByCurrency has the rest
       for (const item of rewardBreakdownRaw) {
-        rewardBreakdown[item.status] = {
-          count: item._count.id,
-          total: Number(item._sum.rewardAmount ?? 0),
-        };
+        const row = (rewardBreakdown[item.status] ??= { count: 0, total: 0 });
+        row.count += item._count.id;
+        if (item.currency === RUPEES) row.total += Number(item._sum.rewardAmount ?? 0);
       }
-      const paidOrApprovedHires =
-        (rewardBreakdown['PAID']?.count || 0) +
-        (rewardBreakdown['APPROVED']?.count || 0);
-      const totalPaidOrApproved =
-        (rewardBreakdown['PAID']?.total || 0) +
-        (rewardBreakdown['APPROVED']?.total || 0);
-      const avgRewardPerHire =
-        paidOrApprovedHires > 0
-          ? Math.round(totalPaidOrApproved / paidOrApprovedHires)
-          : 0;
+      const rewardsByCurrency = rewardTotalsByCurrency(rewardBreakdownRaw);
+      const rupees = rupeeRewards(rewardsByCurrency);
 
       return {
         activePlans,
@@ -516,10 +509,10 @@ export class AnalyticsService {
         publishedMandates,
         // Includes direct applicants. The name is kept for the dashboard and the sidebar badge
         pendingReferrals: reviewableReferralCount + unreviewedApplicantCount,
-        rewardCommitments:
-          rewardCommitmentsAgg._sum.rewardAmount?.toNumber() || 0,
+        rewardCommitments: rupees.potential,
         rewardBreakdown,
-        avgRewardPerHire,
+        avgRewardPerHire: rupees.avgPerHire,
+        rewardsByCurrency,
         recentPendingReferrals,
         recentActivity: recentActivityRaw.map((r) => ({
           id: `ref-${r.id}`,

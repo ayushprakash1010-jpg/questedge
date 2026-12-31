@@ -16,6 +16,7 @@ import { DecisionType, ApplicationStatus, Prisma } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { AuditService } from '../audit/audit.service';
 import { RewardsService } from '../rewards/rewards.service';
+import { countFilledRole } from '../../common/filled-roles';
 import { isHiredStatus, reverseRewardForDeselection } from '../rewards/reward-reversal';
 import { NotificationsService } from '../notifications/notifications.service';
 import { generateWithFailover } from '../../common/ai/llm-transport.util';
@@ -134,13 +135,10 @@ export class DecisionsService {
         });
       }
 
-      // If selected, increment filledRoles
-      if (dto.decision === DecisionType.SELECTED) {
-        await tx.hiringPlan.update({
-          where: { id: application.hiringPlanId },
-          data: { filledRoles: { increment: 1 } },
-        });
-      }
+      await countFilledRole(tx, application.hiringPlanId, {
+        from: application.status,
+        to: newStatus,
+      });
 
       // Sync linked Referral status when a selection decision is made
       if (application.referralId) {

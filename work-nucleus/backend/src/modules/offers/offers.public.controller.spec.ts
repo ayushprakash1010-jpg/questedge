@@ -96,9 +96,31 @@ describe('OffersPublicController', () => {
     expect(signedUrl).toHaveBeenCalledWith(offerRow.generatedDocUrl);
   });
 
+  it('opens the letter with a link made at that moment', async () => {
+    expect(await controller.openDocument('tok')).toEqual({
+      url: 'https://files.example/letter',
+      statusCode: 302,
+    });
+  });
+
+  it('says so when there is no letter yet', async () => {
+    const empty = new OffersPublicController(
+      new OffersService(
+        { offer: prismaTable([{ ...offerRow, generatedDocUrl: null, signedDocUrl: null }]) } as any,
+        {} as any,
+        {} as any,
+      ),
+      { signedUrl } as any,
+      {} as any,
+    );
+    expect(await empty.document('tok')).toEqual({ url: null });
+    await expect(empty.openDocument('tok')).rejects.toThrow('not ready yet');
+  });
+
   it('does not find an offer with a wrong token', async () => {
     await expect(controller.get('wrong')).rejects.toThrow('Offer not found');
     await expect(controller.document('wrong')).rejects.toThrow('Offer not found');
+    await expect(controller.openDocument('wrong')).rejects.toThrow('Offer not found');
   });
 });
 

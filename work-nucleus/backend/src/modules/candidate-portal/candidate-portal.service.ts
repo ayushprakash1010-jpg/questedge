@@ -24,9 +24,11 @@ import {
   isOwnApplicationClaim,
   isUnansweredInviteExpired,
 } from '../../common/claim-scope';
+import { reopenedApplication, saveApplication } from '../../common/save-application';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { FileCleanupService } from '../file-upload/file-cleanup.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import {
@@ -48,6 +50,12 @@ import {
   UpsertCandidateProfileDto,
   DirectApplyDto,
 } from './dto/candidate-portal.dto';
+import {
+  ERASED_COMPANY_RECORD,
+  ERASED_PROFILE,
+  erasedEmail,
+  planErasure,
+} from './candidate-erasure';
 import { FilterMandateDto } from '../mandates/dto/filter-mandate.dto';
 import { PaginatedResult } from '../mandates/mandates.service';
 import { calculateReferralReward, withAgreedReward } from '../rewards/rewards.service';
@@ -82,6 +90,17 @@ const CANDIDATE_APPLICATION_SELECT = {
   coverLetter: true,
 } satisfies Prisma.CandidateApplicationSelect;
 
+/**
+ * An application as its owner sees it. Roles published from a hiring plan have no job, so those
+ * show the plan's title. The plan behind a job is internal and can name a client the job hides.
+ */
+function ownApplication<T extends { mandate?: unknown; hiringPlan?: unknown }>(application: T) {
+  return {
+    ...sanitizeNestedMandateEmployer(application as any),
+    hiringPlan: application.mandate ? null : (application.hiringPlan ?? null),
+  };
+}
+
 /** A profile as queries return it: the unconfirmed email is left out unless asked for. */
 type CandidateProfile = Omit<CandidateProfileRow, 'unverifiedEmail'>;
 
@@ -104,6 +123,7 @@ export class CandidatePortalService {
     @Optional() private readonly emailService?: EmailService,
     @Optional() private readonly fileUpload?: FileUploadService,
     @Optional() private readonly queue?: JobQueueService,
+    @Optional() private readonly fileCleanup?: FileCleanupService,
   ) { }
 
   // ── Profile ─────────────────────────────────────────────────────
@@ -1515,26 +1535,18 @@ export class CandidatePortalService {
               },
             });
 
-        const createdApp = await tx.candidateApplication.create({
-          data: {
-            candidateId: savedCandidate.id,
-            hiringPlanId: hiringPlan.id,
-            mandateId,
-            candidateProfileId,
-            currentStageId: firstStage?.id,
-            sourceType: isRecruiter
-              ? SourceType.RECRUITER_SELF_APPLY
-              : SourceType.DIRECT_APPLICATION,
-            coverLetter: dto.coverLetter,
-            status: 'ACTIVE',
-          },
-          select: CANDIDATE_APPLICATION_SELECT,
+        const { id: applicationId } = await saveApplication(tx, {
+          candidateId: savedCandidate.id,
+          hiringPlanId: hiringPlan.id,
+          mandateId,
+          candidateProfileId,
+          currentStageId: firstStage?.id,
+          sourceType: isRecruiter
+            ? SourceType.RECRUITER_SELF_APPLY
+            : SourceType.DIRECT_APPLICATION,
+          coverLetter: dto.coverLetter,
+          status: 'ACTIVE',
         });
-        if (firstStage) {
-          await tx.candidateStageHistory.create({
-            data: { applicationId: createdApp.id, stageId: firstStage.id },
-          });
-        }
         await claimForDirectApplication(tx, {
           candidateProfileId,
           mandateId,
@@ -1543,6 +1555,10 @@ export class CandidatePortalService {
           sourceType: isRecruiter
             ? SourceType.RECRUITER_SELF_APPLY
             : SourceType.DIRECT_APPLICATION,
+        });
+        const createdApp = await tx.candidateApplication.findUniqueOrThrow({
+          where: { id: applicationId },
+          select: CANDIDATE_APPLICATION_SELECT,
         });
         return { createdApp, savedCandidate };
       })
@@ -1628,6 +1644,7 @@ export class CandidatePortalService {
               workModel: true,
             },
           },
+          hiringPlan: { select: { title: true, organization: { select: { name: true } } } },
         },
         orderBy: { appliedAt: 'desc' },
       }),
@@ -1670,7 +1687,7 @@ export class CandidatePortalService {
     if (!emailVerified) {
       return {
         applications: applications.map((a) => ({
-          ...sanitizeNestedMandateEmployer(a),
+          ...ownApplication(a),
           offer: null,
         })),
         referrals: [],
@@ -1832,7 +1849,7 @@ export class CandidatePortalService {
 
     return {
       applications: applications.map((a) => ({
-        ...sanitizeNestedMandateEmployer(a),
+        ...ownApplication(a),
         offer: offerByAppId.get(a.id) ?? null,
       })),
       referrals: referrals.map((r) => ({
@@ -2036,6 +2053,32 @@ export class CandidatePortalService {
       } else {
         txOps.push(rewardDelegate.create({ data: rewardData }));
       }
+    }
+
+    if (accepted) {
+      // They withdrew from this role earlier. Accepting puts them back in, now through the scout
+      const withdrawn = {
+        candidateProfileId: consent.candidateProfileId,
+        mandateId: consent.referral.mandateId,
+        status: 'WITHDRAWN',
+      } satisfies Prisma.CandidateApplicationWhereInput;
+      txOps.push(
+        this.prisma.candidateStageHistory.updateMany({
+          where: { application: withdrawn, exitedAt: null },
+          data: { exitedAt: new Date() },
+        }),
+        this.prisma.candidateApplication.updateMany({
+          where: withdrawn,
+          data: {
+            ...reopenedApplication(),
+            candidateProfileId: consent.candidateProfileId,
+            referralId: consent.referralId,
+            sourceType: SourceType.RECRUITER_REFERRAL,
+            // The job's pipeline puts them in its first stage
+            currentStageId: null,
+          },
+        }),
+      );
     }
 
     if (!accepted && (this.prisma as any).claimScope?.updateMany) {
@@ -2293,27 +2336,19 @@ export class CandidatePortalService {
     const duplicateProfiles = await this.findDuplicateProfiles(profile, true, emailVerified);
     const allProfileIds = [profileId, ...duplicateProfiles.map((d) => d.id)];
     const companyRecords = this.companyRecordsOf(allProfileIds, profile.email, emailVerified);
-    const companyRecordIds = (
-      await this.prisma.candidate.findMany({ where: companyRecords, select: { id: true } })
-    ).map((record) => record.id);
-
-    const erasureResumeKeys = Array.from(
-      new Set(
-        [profile.resumeUrl, ...duplicateProfiles.map((d) => d.resumeUrl)].filter(
-          (k): k is string =>
-            Boolean(k && k.startsWith('resumes/') && !k.includes('..')),
-        ),
+    const companyRecordRows = await this.prisma.candidate.findMany({
+      where: companyRecords,
+      select: { id: true, name: true, resumeUrl: true },
+    });
+    const companyRecordIds = companyRecordRows.map((record) => record.id);
+    const erasure = await planErasure(this.prisma, {
+      profileIds: allProfileIds,
+      profileResumeKeys: [profile, ...duplicateProfiles].flatMap(({ resumeUrl }) =>
+        resumeUrl ? [resumeUrl] : [],
       ),
-    );
-    for (const key of erasureResumeKeys) {
-      await this.fileUpload
-        ?.deleteFile(key)
-        .catch((err: any) =>
-          this.logger.warn(
-            `Failed to delete resume object ${key} during erasure: ${err?.message || err}`,
-          ),
-        );
-    }
+      companyRecords: companyRecordRows,
+      names: [profile, ...duplicateProfiles, ...companyRecordRows].map(({ name }) => name),
+    });
 
     const anonymizedEmail = `erased-${profile.id.slice(0, 8)}@deleted.questedge.local`;
     const anonymizedEmailHash = crypto
@@ -2390,11 +2425,8 @@ export class CandidatePortalService {
           this.prisma.candidate.update({
             where: { id },
             data: {
-              name: 'Deleted Candidate',
-              email: `erased-${id}@deleted.questedge.local`,
-              phone: null,
-              resumeUrl: null,
-              notes: null,
+              ...ERASED_COMPANY_RECORD,
+              email: erasedEmail(id),
             },
           }),
         ),
@@ -2402,34 +2434,11 @@ export class CandidatePortalService {
     }
 
     // 4. Anonymize primary + any unmerged duplicate CandidateProfile PII
-    const anonymizedFields = {
-      name: 'Deleted Candidate',
-      unverifiedEmail: null,
-      phone: null,
-      phoneHash: null,
-      auth0Sub: null,
-      headline: null,
-      currentCompany: null,
-      currentDesignation: null,
-      currentLocation: null,
-      resumeUrl: null,
-      resumeSummary: null,
-      skills: [],
-      education: [],
-      certifications: [],
-      projects: [],
-      preferredLocations: [],
-      preferredRoles: [],
-      preferredIndustries: [],
-      profileLinks: {},
-      isProfileComplete: false,
-      isActive: false,
-    };
     txOps.push(
       this.prisma.candidateProfile.update({
         where: { id: profileId },
         data: {
-          ...anonymizedFields,
+          ...ERASED_PROFILE,
           email: anonymizedEmail,
           emailHash: anonymizedEmailHash,
         },
@@ -2445,7 +2454,7 @@ export class CandidatePortalService {
         this.prisma.candidateProfile.update({
           where: { id: dup.id },
           data: {
-            ...anonymizedFields,
+            ...ERASED_PROFILE,
             email: dupAnonEmail,
             emailHash: dupAnonHash,
           },
@@ -2453,9 +2462,13 @@ export class CandidatePortalService {
       );
     }
 
+    // 5. Clear the applications, offers, checks and joining records about them
+    txOps.push(...erasure.writes);
+
     const linkedIds = await this.collectLinkedRankingIds(allProfileIds, companyRecords, true);
 
     await this.prisma.$transaction(txOps);
+    await this.fileCleanup?.deleteFiles(erasure.files);
     await this.scrubCachedResumeFromRankings(linkedIds, true);
     if (profile.auth0Sub) {
       Auth0JwtStrategy.invalidateCache(profile.auth0Sub);
@@ -2473,7 +2486,7 @@ export class CandidatePortalService {
     return {
       success: true,
       message:
-        'Candidate personal data has been securely scrubbed and anonymized in compliance with GDPR and DPDP standards.',
+        'Your personal data has been removed and anonymized. Your files are deleted within a few minutes. If you accepted an offer, that employer keeps the letter as its legal record.',
       erasedAt: new Date().toISOString(),
     };
   }

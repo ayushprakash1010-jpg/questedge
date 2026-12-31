@@ -16,6 +16,13 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
+import {
+  formatMoney,
+  formatTotals,
+  rewardTotals,
+  totalsByCurrency,
+  type MoneyTotal,
+} from "@/lib/currency";
 import { withdrawReward } from "@/lib/marketplace-api";
 import { StatsGridSkeleton, TableSkeleton } from "@/components/ui/skeleton-states";
 import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
@@ -28,7 +35,11 @@ const ALLOW_SIMULATED_PAYOUTS =
   process.env.NEXT_PUBLIC_ENABLE_SIMULATED_PAYOUTS === "true";
 
 export default function EarningsDashboard() {
-  const [data, setData] = useState<{ rewards: any[]; pipelinePotential: number } | null>(null);
+  const [data, setData] = useState<{
+    rewards: any[];
+    pipelinePotential: number;
+    pipelineByCurrency?: MoneyTotal[];
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
@@ -73,43 +84,13 @@ export default function EarningsDashboard() {
     }
   };
 
-  const formatCurrency = (val: number, currency = "INR") => {
-    try {
-      return new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: currency || "INR",
-        maximumFractionDigits: 0,
-      }).format(val);
-    } catch {
-      return `${currency || "INR"} ${Math.round(val).toLocaleString("en-IN")}`;
-    }
-  };
-
-  const availableToWithdraw = data?.rewards
-    ? data.rewards
-        .filter((r) => r.status === "APPROVED")
-        .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0)
-    : 0;
-
-  const totalWithdrawn = data?.rewards
-    ? data.rewards
-        .filter((r) => r.status === "PAID")
-        .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0)
-    : 0;
-
-  const totalPending = data?.rewards
-    ? data.rewards
-        .filter((r) => r.status === "ELIGIBLE" || r.status === "PENDING_APPROVAL")
-        .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0)
-    : 0;
-
-  const potentialRewardsTotal = data?.rewards
-    ? data.rewards
-        .filter((r) => r.status === "POTENTIAL")
-        .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0)
-    : 0;
-
-  const totalPipelinePotential = Number(data?.pipelinePotential || 0) + potentialRewardsTotal;
+  const availableToWithdraw = rewardTotals(data?.rewards, "APPROVED");
+  const totalWithdrawn = rewardTotals(data?.rewards, "PAID");
+  const totalPending = rewardTotals(data?.rewards, "ELIGIBLE", "PENDING_APPROVAL");
+  const totalPipelinePotential = totalsByCurrency([
+    ...(data?.pipelineByCurrency ?? [{ amount: data?.pipelinePotential, currency: "INR" }]),
+    ...rewardTotals(data?.rewards, "POTENTIAL"),
+  ]);
 
   const getRewardStatusBadge = (status: string) => {
     if (status === "APPROVED" || status === "PAID") {
@@ -185,7 +166,7 @@ export default function EarningsDashboard() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div
                 className={`rounded-2xl border bg-white p-5 shadow-2xs transition-colors dark:bg-slate-900 ${
-                  availableToWithdraw > 0
+                  availableToWithdraw.length > 0
                     ? "border-emerald-300 dark:border-emerald-800"
                     : "border-slate-200 dark:border-slate-800"
                 }`}
@@ -199,7 +180,7 @@ export default function EarningsDashboard() {
                   </div>
                 </div>
                 <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-[#0E3F2B] dark:text-emerald-300">
-                  {formatCurrency(availableToWithdraw)}
+                  {formatTotals(availableToWithdraw)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   Approved &amp; ready for payout
@@ -216,7 +197,7 @@ export default function EarningsDashboard() {
                   </div>
                 </div>
                 <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-900 dark:text-slate-100">
-                  {formatCurrency(totalPending)}
+                  {formatTotals(totalPending)}
                 </p>
                 <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-400">
                   In ownership &amp; finance review
@@ -233,7 +214,7 @@ export default function EarningsDashboard() {
                   </div>
                 </div>
                 <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-900 dark:text-slate-100">
-                  {formatCurrency(totalWithdrawn)}
+                  {formatTotals(totalWithdrawn)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   Settled payouts
@@ -250,7 +231,7 @@ export default function EarningsDashboard() {
                   </div>
                 </div>
                 <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-900 dark:text-slate-100">
-                  {formatCurrency(totalPipelinePotential)}
+                  {formatTotals(totalPipelinePotential)}
                 </p>
                 <p className="mt-1 text-xs font-medium text-teal-700 dark:text-teal-400">
                   Active referrals in review
@@ -318,7 +299,7 @@ export default function EarningsDashboard() {
                             </span>
                           </td>
                           <td className="px-6 py-4 font-mono font-bold tabular-nums text-slate-900 dark:text-slate-100">
-                            {formatCurrency(Number(reward.rewardAmount || 0), reward.currency || "INR")}
+                            {formatMoney(reward.rewardAmount, reward.currency)}
                           </td>
                           <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
                             {(() => {
