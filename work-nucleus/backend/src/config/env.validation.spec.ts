@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { validateEnvironment } from './env.validation';
 
-describe('validateEnvironment AI provider warnings', () => {
+describe('validateEnvironment warnings', () => {
   const originalEnv = process.env;
   let warnings: string[];
 
@@ -14,6 +14,7 @@ describe('validateEnvironment AI provider warnings', () => {
       FRONTEND_URL: 'https://app.example.com',
       SUPPORT_ADMIN_EMAILS: 'admin@example.com',
       RESEND_API_KEY: 'resend',
+      PROXY_SHARED_SECRET: 'shared-secret',
       ...settings,
     };
     validateEnvironment();
@@ -72,6 +73,12 @@ describe('validateEnvironment AI provider warnings', () => {
         BGV_GEMINI_MODEL: 'gemini-2.5-flash',
       }),
     ).toEqual([expect.stringContaining('BGV_GEMINI_MODEL is no longer used')]);
+  });
+
+  it('starts without the shared secret and says what is missing', () => {
+    expect(
+      warnFor({ GEMINI_API_KEY: 'g', GROQ_API_KEY: 'q', PROXY_SHARED_SECRET: '' }),
+    ).toEqual([expect.stringContaining('PROXY_SHARED_SECRET is not set')]);
   });
 
   it('names a misspelled provider', () => {

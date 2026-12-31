@@ -50,7 +50,7 @@ import { AUTO_REFRESH_INTERVAL_MS, useAutoRefresh } from "@/hooks/use-auto-refre
 import { useProfile } from "@/hooks/use-profile";
 import { readResponseError } from "@/lib/api";
 import { rampColor, useChartTheme } from "@/lib/chart-theme";
-import { formatCompactInr, formatInr } from "@/lib/currency";
+import { formatCompactInr, formatInr, type RewardTotals } from "@/lib/currency";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import { escapeCsvCell } from "@/lib/pipeline-export";
 import {
@@ -96,6 +96,7 @@ interface Overview {
   rewardCommitments: number;
   rewardBreakdown?: Record<string, { count: number; total: number }>;
   avgRewardPerHire?: number;
+  rewardsByCurrency?: RewardTotals[];
   /** The newest five of them. */
   recentPendingReferrals: PendingReview[];
   recentActivity?: any[];
@@ -1333,6 +1334,7 @@ function CompanyDashboardContent({
           approved={overview.rewardBreakdown.APPROVED?.total}
           paid={overview.rewardBreakdown.PAID?.total}
           average={{ label: "Avg reward / hire", amount: overview.avgRewardPerHire }}
+          byCurrency={overview.rewardsByCurrency}
         />
       )}
 

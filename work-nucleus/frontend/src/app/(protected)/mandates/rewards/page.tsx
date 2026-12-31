@@ -13,6 +13,7 @@ import {
 } from "@/components/rewards/reward-joining";
 import { useProfile } from "@/hooks/use-profile";
 import { apiClient } from "@/lib/api";
+import { formatMoney, formatTotals, rewardTotals } from "@/lib/currency";
 
 export default function CompanyRewardsDashboard() {
   const [rewards, setRewards] = useState<any[]>([]);
@@ -72,15 +73,11 @@ export default function CompanyRewardsDashboard() {
     );
   }
 
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
-  };
-
   const pendingApprovals = rewards.filter(r => r.status === "PENDING_APPROVAL" || r.status === "ELIGIBLE");
   const approvedPayouts = rewards.filter(r => r.status === "APPROVED" || r.status === "PAID");
 
-  const totalPending = pendingApprovals.reduce((sum, r) => sum + Number(r.rewardAmount), 0);
-  const totalApproved = approvedPayouts.reduce((sum, r) => sum + Number(r.rewardAmount), 0);
+  const totalPending = rewardTotals(rewards, "PENDING_APPROVAL", "ELIGIBLE");
+  const totalApproved = rewardTotals(rewards, "APPROVED", "PAID");
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8">
@@ -106,7 +103,7 @@ export default function CompanyRewardsDashboard() {
               <div className="p-2 bg-amber-50 rounded-lg"><Clock className="h-5 w-5" /></div>
               <span className="font-semibold text-sm">Action Required: Pending Approvals</span>
             </div>
-            <p className="text-3xl font-bold text-slate-900">{formatCurrency(totalPending)}</p>
+            <p className="text-3xl font-bold text-slate-900">{formatTotals(totalPending)}</p>
             <p className="text-sm text-slate-500 mt-2">{pendingApprovals.length} candidates hired</p>
           </div>
         </div>
@@ -118,7 +115,7 @@ export default function CompanyRewardsDashboard() {
               <div className="p-2 bg-emerald-50 rounded-lg"><CheckCircle2 className="h-5 w-5" /></div>
               <span className="font-semibold text-sm">Total Disbursed / Approved</span>
             </div>
-            <p className="text-3xl font-bold text-slate-900">{formatCurrency(totalApproved)}</p>
+            <p className="text-3xl font-bold text-slate-900">{formatTotals(totalApproved)}</p>
             <p className="text-sm text-slate-500 mt-2">{approvedPayouts.length} successful payouts</p>
           </div>
         </div>
@@ -164,7 +161,7 @@ export default function CompanyRewardsDashboard() {
                       <p className="text-xs text-slate-500">{reward.recruiter?.email}</p>
                     </td>
                     <td className="p-4 font-bold text-emerald-600">
-                      {formatCurrency(Number(reward.rewardAmount))}
+                      {formatMoney(reward.rewardAmount, reward.currency)}
                     </td>
                     <td className="p-4 text-sm">
                       <RewardJoiningCell

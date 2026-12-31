@@ -1,6 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import {
+  formatMoney,
+  formatTotals,
+  rewardTotals,
+  totalsByCurrency,
+  type MoneyTotal,
+} from "@/lib/currency";
 import { getRecruiterRewards } from "@/lib/marketplace-api";
 import { IndianRupee, Loader2, CreditCard, Wallet, Clock, ArrowUpRight, History, AlertTriangle, TrendingUp } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -11,7 +18,11 @@ const ALLOW_SIMULATED_PAYOUTS =
 
 export default function RecruiterFinancialsPage() {
   const router = useRouter();
-  const [data, setData] = useState<{ rewards: any[]; pipelinePotential: number } | null>(null);
+  const [data, setData] = useState<{
+    rewards: any[];
+    pipelinePotential: number;
+    pipelineByCurrency?: MoneyTotal[];
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -38,33 +49,15 @@ export default function RecruiterFinancialsPage() {
   }
 
   const rewards = data?.rewards || [];
-  const potentialFromRewards = rewards
-    .filter((r) => r.status === "POTENTIAL")
-    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
-  const pipelinePotential = Number(data?.pipelinePotential || 0) + potentialFromRewards;
+  const pipelinePotential = totalsByCurrency([
+    ...(data?.pipelineByCurrency ?? [{ amount: data?.pipelinePotential, currency: "INR" }]),
+    ...rewardTotals(rewards, "POTENTIAL"),
+  ]);
 
   // Aggregate stats matching RewardStatus enum
-  const availableToWithdraw = rewards
-    .filter((r) => r.status === "APPROVED")
-    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
-  const totalPaid = rewards
-    .filter((r) => r.status === "PAID")
-    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
-  const totalPending = rewards
-    .filter((r) => r.status === "ELIGIBLE" || r.status === "PENDING_APPROVAL")
-    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
-
-  const formatCurrency = (val: number, currency = "INR") => {
-    try {
-      return new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: currency || "INR",
-        maximumFractionDigits: 0,
-      }).format(val);
-    } catch {
-      return `${currency || "INR"} ${Math.round(val).toLocaleString("en-IN")}`;
-    }
-  };
+  const availableToWithdraw = rewardTotals(rewards, "APPROVED");
+  const totalPaid = rewardTotals(rewards, "PAID");
+  const totalPending = rewardTotals(rewards, "ELIGIBLE", "PENDING_APPROVAL");
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -126,15 +119,15 @@ export default function RecruiterFinancialsPage() {
             <p className="text-slate-500 dark:text-slate-400 font-medium mb-1 flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-emerald-500" /> Available Balance
             </p>
-            <h2 className="text-4xl font-bold text-slate-900 dark:text-slate-100">{formatCurrency(availableToWithdraw)}</h2>
-            <p className="text-sm text-slate-400 dark:text-slate-500 mt-2">Total lifetime paid: {formatCurrency(totalPaid)}</p>
+            <h2 className="text-4xl font-bold text-slate-900 dark:text-slate-100">{formatTotals(availableToWithdraw)}</h2>
+            <p className="text-sm text-slate-400 dark:text-slate-500 mt-2">Total lifetime paid: {formatTotals(totalPaid)}</p>
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
             <p className="text-slate-500 dark:text-slate-400 font-medium mb-1 flex items-center gap-2">
               <Clock className="h-4 w-4 text-amber-500" /> Pending Approval
             </p>
-            <h2 className="text-4xl font-bold text-slate-900 dark:text-slate-100">{formatCurrency(totalPending)}</h2>
+            <h2 className="text-4xl font-bold text-slate-900 dark:text-slate-100">{formatTotals(totalPending)}</h2>
             <p className="text-sm text-slate-400 dark:text-slate-500 mt-2">Awaiting company clearance</p>
           </div>
 
@@ -142,7 +135,7 @@ export default function RecruiterFinancialsPage() {
             <p className="text-slate-500 dark:text-slate-400 font-medium mb-1 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-teal-600 dark:text-teal-400" /> Pipeline Potential
             </p>
-            <h2 className="text-4xl font-bold text-slate-900 dark:text-slate-100">{formatCurrency(pipelinePotential)}</h2>
+            <h2 className="text-4xl font-bold text-slate-900 dark:text-slate-100">{formatTotals(pipelinePotential)}</h2>
             <p className="text-sm text-slate-400 dark:text-slate-500 mt-2">From active referrals not yet hired</p>
           </div>
         </div>
@@ -187,7 +180,7 @@ export default function RecruiterFinancialsPage() {
                         </p>
                       </td>
                       <td className="px-6 py-4 font-bold text-slate-900 dark:text-slate-100">
-                        {formatCurrency(Number(reward.rewardAmount || 0), reward.currency || "INR")}
+                        {formatMoney(reward.rewardAmount, reward.currency)}
                       </td>
                       <td className="px-6 py-4">
                         {getStatusBadge(reward.status)}

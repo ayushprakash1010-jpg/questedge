@@ -5,10 +5,12 @@ import {
   agreedRewardTerms,
   calculateReferralReward,
   createPaymentRef,
+  estimatedReward,
   getHiredAnnualSalary,
   getPayoutBlocker,
   withAgreedReward,
 } from './rewards.service';
+import { prismaClient, prismaTable } from '../../../test/mocks/prisma-rows';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   BadRequestException,
@@ -1017,5 +1019,86 @@ describe('createPaymentRef', () => {
 
     expect(new Set(refs).size).toBe(refs.length);
     expect(refs[0]).toMatch(/^PAY-[0-9A-F]{20}$/);
+  });
+});
+
+describe("a scout's pipeline potential", () => {
+  const mandate = (over: Record<string, any> = {}) => ({
+    referralRewardAmount: 50000,
+    referralRewardType: 'FIXED',
+    currency: 'INR',
+    compensationMin: null,
+    compensationMax: null,
+    ...over,
+  });
+  const potential = async (...referrals: any[]) => {
+    const service = new RewardsService(
+      prismaClient({
+        recruiterProfile: prismaTable([{ id: 'scout-1', auth0Sub: 'auth0|scout' }]),
+        referral: prismaTable(
+          referrals.map((referral) => ({
+            recruiterId: 'scout-1',
+            status: 'ACTIVATED',
+            reward: null,
+            agreedRewardAmount: null,
+            agreedRewardType: null,
+            agreedCurrency: null,
+            mandate: mandate(),
+            ...referral,
+          })),
+        ),
+      }),
+    );
+    const { pipelinePotential, pipelineByCurrency } = await service.getRecruiterRewards('auth0|scout');
+    return { pipelinePotential, pipelineByCurrency };
+  };
+
+  it('counts referrals still in progress, not those that ended or already have a reward', async () => {
+    // A different amount for each, so the total shows which ones were counted
+    const paying = (referralRewardAmount: number, over: Record<string, any>) => ({
+      ...over,
+      mandate: mandate({ referralRewardAmount }),
+    });
+    const result = await potential(
+      paying(1, { status: 'ACTIVATED' }),
+      paying(20, { status: 'INTERVIEW' }),
+      paying(300, { status: 'REJECTED' }),
+      paying(4000, { status: 'WITHDRAWN' }),
+      paying(50000, { status: 'CANDIDATE_DECLINED' }),
+      paying(600000, { status: 'HIRED', reward: { id: 'rew-1' } }),
+      paying(7000000, { recruiterId: 'scout-2' }),
+    );
+    expect(result.pipelinePotential).toBe(21);
+  });
+
+  it('turns a percentage into money, and keeps currencies apart', async () => {
+    const percentage = { referralRewardAmount: 10, referralRewardType: 'PERCENTAGE' };
+    const result = await potential(
+      { mandate: mandate({ ...percentage, compensationMin: 1000000, compensationMax: 2000000 }) },
+      { mandate: mandate({ ...percentage, currency: 'USD', compensationMax: 90000 }) },
+      // No salary range, so there is nothing to take 10% of
+      { mandate: mandate(percentage) },
+    );
+    expect(result).toEqual({
+      pipelinePotential: 150000,
+      pipelineByCurrency: [
+        { currency: 'INR', amount: 150000 },
+        { currency: 'USD', amount: 9000 },
+      ],
+    });
+  });
+
+  it('uses the bounty the scout was promised', async () => {
+    const agreed = { agreedRewardAmount: 700, agreedRewardType: 'FIXED', agreedCurrency: 'USD' };
+    expect(await potential(agreed)).toEqual({
+      pipelinePotential: 0,
+      pipelineByCurrency: [{ currency: 'USD', amount: 700 }],
+    });
+  });
+
+  it('never shows a percentage as an amount of money', () => {
+    const percentage = { referralRewardAmount: 8, referralRewardType: 'PERCENTAGE' };
+    expect(estimatedReward(percentage as any)).toBe(0);
+    expect(estimatedReward({ ...percentage, compensationMin: 100000 } as any)).toBe(8000);
   });
 });

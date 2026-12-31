@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { describe, test } = require("node:test");
 const load = require("./load-ts.cjs");
 
-const { matchEmployer, mentionsEmployer, readEmployerHints } = load("lib/employer-suggestion.ts");
+const { isSameCompanyName, matchEmployer, mentionsEmployer, readEmployerHints } = load("lib/employer-suggestion.ts");
 
 const client = (id, name, extra = {}) => ({
   id,
@@ -20,6 +20,17 @@ const match = (found, records, current = {}) =>
 
 const farrow = client("c1", "Farrow Technologies", { website: "https://www.farrow.example/about" });
 const northwind = client("c2", "Northwind Labs");
+
+describe("isSameCompanyName", () => {
+  test("ignores case, punctuation, spaces and legal endings, like the API does", () => {
+    for (const name of ["FARROW TECHNOLOGIES", "Farrow-Technologies", "FarrowTechnologies Pvt. Ltd."]) {
+      assert.equal(isSameCompanyName("Farrow Technologies", name), true, name);
+    }
+    assert.equal(isSameCompanyName("Farrow Technologies", "Farrow Tech"), false);
+    assert.equal(isSameCompanyName("", ""), false);
+    assert.equal(isSameCompanyName(null, undefined), false);
+  });
+});
 
 describe("matchEmployer", () => {
   test("suggests the one active client with the same name, however it is typed", () => {

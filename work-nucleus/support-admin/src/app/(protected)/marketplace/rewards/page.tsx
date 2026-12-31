@@ -5,6 +5,7 @@ import { CheckCircle2, IndianRupee, Trophy } from "lucide-react";
 import { ConfirmJoiningDialog, formatDay } from "@/components/confirm-joining-dialog";
 import { useProfile } from "@/hooks/use-profile";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { formatMoney } from "@/lib/currency";
 import { isSupportAdminProfile } from "@/lib/support-role";
 
 interface Reward {
@@ -173,7 +174,7 @@ export default function RewardsPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-sm font-medium">
-                        {r.rewardAmount != null ? `₹${r.rewardAmount.toLocaleString()}` : <span className="text-muted-foreground text-xs">Hidden</span>}
+                        {r.rewardAmount != null ? formatMoney(r.rewardAmount, r.currency) : <span className="text-muted-foreground text-xs">Hidden</span>}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         <HireDatesCell reward={r} isAdmin={isAdmin} onEdit={() => setJoiningReward(r)} />
@@ -239,7 +240,7 @@ export default function RewardsPage() {
               </p>
               {settlingReward.rewardAmount != null && (
                 <p className="mt-2 inline-flex items-center rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-sm font-semibold text-emerald-700">
-                  Payout Amount: ₹{settlingReward.rewardAmount.toLocaleString("en-IN")}
+                  Payout Amount: {formatMoney(settlingReward.rewardAmount, settlingReward.currency)}
                 </p>
               )}
             </div>

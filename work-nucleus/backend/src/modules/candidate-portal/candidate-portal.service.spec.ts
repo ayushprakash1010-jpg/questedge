@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { prismaClient, prismaTable } from '../../../test/mocks/prisma-rows';
 import { CandidatePortalService } from './candidate-portal.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AiScreeningService } from '../ai-screening/ai-screening.service';
@@ -93,21 +94,23 @@ describe('CandidatePortalService', () => {
   };
 
   beforeEach(async () => {
-    prisma = {
+    prisma = prismaClient({
       mandate: {
         findUnique: jest.fn(),
         findMany: jest.fn(),
         count: jest.fn(),
       },
       candidateApplication: {
+        ...prismaTable([]),
         findFirst: jest.fn(),
-        findMany: jest.fn(),
       },
       referral: {
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
       candidateProfile: {
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
@@ -131,7 +134,7 @@ describe('CandidatePortalService', () => {
       $transaction: jest.fn(async (work: any) =>
         typeof work === 'function' ? work(prisma) : Promise.all(work),
       ),
-    };
+    });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -201,7 +204,7 @@ describe('CandidatePortalService', () => {
     });
   });
 
-  describe('eraseCandidateData (P2-12)', () => {
+  describe('eraseCandidateData', () => {
     it('should throw NotFoundException if profile does not exist', async () => {
       prisma.candidateProfile.findUnique.mockResolvedValue(null);
       await expect(service.eraseCandidateData('non-existent')).rejects.toThrow(
@@ -756,15 +759,18 @@ describe('CandidatePortalService', () => {
     });
 
     it('scrubs External* records, legacy Candidate rows, and S3 resume in eraseCandidateData', async () => {
-      const mockFileUpload: any = { deleteFile: jest.fn().mockResolvedValue(undefined) };
-      (service as any).fileUpload = mockFileUpload;
+      const fileCleanup = { deleteFiles: jest.fn().mockResolvedValue(undefined) };
+      (service as any).fileCleanup = fileCleanup;
       prisma.candidateProfile.findUnique.mockResolvedValue(mockProfile);
       prisma.candidateProfile.update.mockResolvedValue({ id: 'profile-uuid-1' });
       prisma.externalSavedJob = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
       prisma.externalJobClick = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
       prisma.externalJobMatch = { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) };
       prisma.candidate = {
-        findMany: jest.fn().mockResolvedValue([{ id: 'cand-a' }, { id: 'cand-b' }]),
+        findMany: jest.fn(async ({ where }: any) =>
+          // The second question is who else uses these files
+          where.id?.notIn ? [] : ['cand-a', 'cand-b'].map((id) => ({ id, name: 'Jane Doe', resumeUrl: null })),
+        ),
         update: jest.fn().mockResolvedValue({}),
       };
       prisma.candidateApplication.updateMany = jest.fn().mockResolvedValue({ count: 2 });
@@ -772,7 +778,11 @@ describe('CandidatePortalService', () => {
 
       await service.eraseCandidateData('profile-uuid-1');
 
-      expect(mockFileUpload.deleteFile).toHaveBeenCalledWith('resumes/jane.pdf');
+      expect(fileCleanup.deleteFiles).toHaveBeenCalledWith({
+        keys: ['resumes/jane.pdf'],
+        folders: ['resumes/profile-uuid-1/', 'resumes/cand-a/', 'resumes/cand-b/'],
+        keep: [],
+      });
       expect(prisma.externalSavedJob.deleteMany).toHaveBeenCalled();
       expect(prisma.externalJobClick.deleteMany).toHaveBeenCalled();
       expect(prisma.externalJobMatch.deleteMany).toHaveBeenCalled();
@@ -786,6 +796,12 @@ describe('CandidatePortalService', () => {
             phone: null,
             resumeUrl: null,
             notes: null,
+            currentRole: null,
+            currentCompany: null,
+            experienceYears: null,
+            education: null,
+            expectedCtc: null,
+            noticePeriodDays: null,
           },
         })),
       );
@@ -888,11 +904,10 @@ describe('CandidatePortalService', () => {
       });
       prisma.candidateProfile.findUnique.mockResolvedValue(mockProfile);
       prisma.candidateApplication.findFirst.mockResolvedValue(null);
-      prisma.candidateApplication.create = jest.fn().mockResolvedValue({
-        id: 'app-reapply-1',
-        mandateId: 'mandate-1',
-        status: 'ACTIVE',
-      });
+      // The application they withdrew is still there, so it starts again
+      const earlier = { id: 'app-reapply-1', mandateId: 'mandate-1', status: 'ACTIVE' };
+      prisma.candidateApplication.updateMany.mockResolvedValue({ count: 1 });
+      prisma.candidateApplication.findUniqueOrThrow.mockResolvedValue(earlier);
       prisma.claimScope = {
         findFirst: jest.fn().mockResolvedValue({
           id: 'claim-1',
@@ -931,7 +946,6 @@ describe('CandidatePortalService', () => {
       };
       prisma.hiringPlan = { findFirst: jest.fn().mockResolvedValue({ id: 'hp-1' }) };
       prisma.pipelineStage = { findFirst: jest.fn().mockResolvedValue({ id: 'stage-1' }) };
-      prisma.candidateStageHistory = { create: jest.fn().mockResolvedValue({ id: 'hist-1' }) };
       prisma.referral.updateMany = jest.fn().mockResolvedValue({ count: 1 });
 
       const result = await service.applyDirectly(
@@ -943,6 +957,15 @@ describe('CandidatePortalService', () => {
       );
 
       expect(result.id).toBe('app-reapply-1');
+      expect(prisma.candidateApplication.create).not.toHaveBeenCalled();
+      expect(prisma.candidateApplication.updateMany).toHaveBeenCalledWith({
+        where: { candidateId: 'legacy-cand-1', hiringPlanId: 'hp-1', status: 'WITHDRAWN' },
+        data: expect.objectContaining({
+          status: 'ACTIVE',
+          coverLetter: 'Excited to apply again',
+          currentStageId: 'stage-1',
+        }),
+      });
       expect(prisma.candidateApplication.findFirst).toHaveBeenCalledWith({
         where: {
           candidateProfileId: 'profile-uuid-1',
@@ -1048,7 +1071,7 @@ describe('CandidatePortalService', () => {
         id: 'profile-uuid-1',
       });
       prisma.candidateProfile.update = jest.fn().mockResolvedValue({ ...mockProfile });
-      prisma.recruiterProfile = { count: jest.fn().mockResolvedValue(0) };
+      prisma.recruiterProfile = prismaTable([]);
       prisma.resumeRankingResult = {
         findMany: jest.fn().mockResolvedValue([
           {

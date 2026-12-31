@@ -54,6 +54,8 @@ const CONFIRMATION_SELECT = {
       ...MANDATE_PUBLIC_EMPLOYER_SELECT,
     },
   },
+  // Applications made through a published hiring plan have no job of their own
+  hiringPlan: { select: { title: true, organization: { select: { name: true } } } },
 } satisfies Prisma.CandidateApplicationSelect;
 
 type PendingApplication = Prisma.CandidateApplicationGetPayload<{
@@ -65,6 +67,17 @@ const MESSAGES: Record<GuestConfirmationStatus, string> = {
   CONFIRMED: 'Your application is confirmed. Sign in to follow its progress.',
   NOT_NEEDED: 'This application no longer needs to be confirmed.',
 };
+
+function roleOf({ mandate, hiringPlan }: PendingApplication) {
+  // The plan behind a job is internal and can name a client the job hides
+  const [roleTitle, companyName] = mandate
+    ? [mandate.title, resolvePublicEmployer(mandate as any)?.name]
+    : [hiringPlan?.title, hiringPlan?.organization.name];
+  return {
+    roleTitle: roleTitle || 'this role',
+    companyName: companyName || 'the hiring team',
+  };
+}
 
 /**
  * Anyone can type any email into the public apply form. When that email belongs to an account, the
@@ -254,8 +267,7 @@ export class GuestApplicationService {
   ): GuestConfirmation {
     return {
       status,
-      roleTitle: application.mandate?.title || 'this role',
-      companyName: resolvePublicEmployer(application.mandate as any)?.name || 'the hiring team',
+      ...roleOf(application),
       message: MESSAGES[status],
     };
   }

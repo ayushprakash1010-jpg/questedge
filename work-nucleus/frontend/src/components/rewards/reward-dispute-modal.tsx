@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatMoney } from "@/lib/currency";
 import { raiseRewardDispute, DisputePayload } from "@/lib/marketplace-api";
 import {
   AlertTriangle,
@@ -146,7 +147,7 @@ export function RewardDisputeModal({
             <div>
               <span className="text-slate-400 block font-medium">Bounty Amount</span>
               <span className="font-bold text-slate-900 text-sm">
-                ₹{Number(reward.rewardAmount).toLocaleString("en-IN")}
+                {formatMoney(reward.rewardAmount, reward.currency)}
               </span>
             </div>
             {reward.candidateName && (

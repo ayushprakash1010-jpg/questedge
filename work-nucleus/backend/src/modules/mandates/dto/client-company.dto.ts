@@ -90,7 +90,8 @@ export class CreateClientCompanyDto {
   @ApiPropertyOptional({ description: 'Internal remarks (never shown to candidates or scouts)' })
   @IsOptional()
   @IsString()
-  @MaxLength(4000)
+  // Merging adds the other record's notes, so there has to be room for more than one set
+  @MaxLength(20000)
   internalNotes?: string | null;
 }
 
@@ -99,4 +100,31 @@ export class UpdateClientCompanyDto extends PartialType(CreateClientCompanyDto) 
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+}
+
+export class SimilarClientCompaniesDto {
+  @ApiProperty({ example: 'Acme Labs' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(160)
+  name: string;
+
+  @ApiPropertyOptional({
+    enum: ClientCompanyKind,
+    default: ClientCompanyKind.CLIENT_COMPANY,
+  })
+  @IsOptional()
+  @IsEnum(ClientCompanyKind)
+  kind?: ClientCompanyKind;
+
+  @ApiPropertyOptional({ description: 'The record being edited, which is left out of the results' })
+  @IsOptional()
+  @IsUUID()
+  excludeId?: string;
+}
+
+export class MergeClientCompanyDto {
+  @ApiProperty({ description: 'The duplicate. Its jobs move to the kept record, then it is deactivated' })
+  @IsUUID()
+  duplicateId: string;
 }

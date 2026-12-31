@@ -56,6 +56,12 @@ function normalizeName(name?: string | null): string {
   );
 }
 
+/** Whether two saved names are one company typed differently. The API's check is the final one. */
+export function isSameCompanyName(a?: string | null, b?: string | null): boolean {
+  const key = (name?: string | null) => normalizeName(name).replace(/ /g, "");
+  return key(a) !== "" && key(a) === key(b);
+}
+
 // Profile pages on these hosts don't identify a company.
 const SHARED_HOSTS = /(?:^|\.)(?:linkedin|facebook|instagram|google|github|twitter|x)\.com$/;
 

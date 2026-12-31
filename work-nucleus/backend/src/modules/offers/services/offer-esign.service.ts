@@ -21,6 +21,7 @@ import {
   candidateContactEmail,
 } from '../../../common/candidate-email';
 import { offerEmployerName } from '../../../common/employer-snapshot';
+import { countFilledRole } from '../../../common/filled-roles';
 import { MANDATE_PUBLIC_EMPLOYER_SELECT } from '../../../common/organization-profile';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ESignService } from '../../../integrations/esign/esign.service';
@@ -587,7 +588,7 @@ export class OfferESignService {
   private async markOfferAsHire(
     tx: Prisma.TransactionClient,
     params: {
-      app: { id: string; status: string; referralId: string | null };
+      app: { id: string; status: string; hiringPlanId: string; referralId: string | null };
       orgId: string;
       acceptedAt: Date;
       compensation: any;
@@ -599,6 +600,7 @@ export class OfferESignService {
         where: { id: app.id },
         data: { status: 'SELECTED', completedAt: acceptedAt },
       });
+      await countFilledRole(tx, app.hiringPlanId, { from: app.status, to: 'SELECTED' });
     }
     if (!app.referralId) return null;
     const ref = await tx.referral.findUnique({

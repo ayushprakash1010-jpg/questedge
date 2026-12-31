@@ -8,10 +8,14 @@ import { toast } from "@/components/ui/toaster";
 import {
   createClientCompany,
   deactivateClientCompany,
+  findSimilarClientCompanies,
+  mergeClientCompany,
   updateClientCompany,
   type ClientCompany,
   type ClientCompanyKind,
+  type SimilarClientCompany,
 } from "@/lib/client-companies-api";
+import { isSameCompanyName } from "@/lib/employer-suggestion";
 import type { EmployerRecord } from "@/hooks/use-client-companies";
 import { COMPANY_SIZE_OPTIONS, getOrganizationIndustryOptions } from "@/lib/organization-utils";
 
@@ -61,7 +65,7 @@ interface ClientCompanyFormProps {
   initial?: Partial<Record<EditableField, string>>;
   /** Partner agency a new client belongs to. */
   parentId?: string | null;
-  onSaved: (record: ClientCompany) => void;
+  onSaved: (record: EmployerRecord) => void;
   onCancel: () => void;
 }
 
@@ -81,6 +85,8 @@ export function ClientCompanyForm({
       ) as Record<EditableField, string>,
   );
   const [saving, setSaving] = useState(false);
+  /** Saved companies with the same name. While they are shown, saving again goes ahead. */
+  const [similar, setSimilar] = useState<SimilarClientCompany[]>([]);
 
   const isAgency = kind === "PARTNER_AGENCY";
   const kindLabel = isAgency ? "Partner Agency" : "Hiring Client Company";
@@ -93,8 +99,10 @@ export function ClientCompanyForm({
 
   const bind = (field: EditableField) => ({
     value: values[field],
-    onChange: (e: { target: { value: string } }) =>
-      setValues((current) => ({ ...current, [field]: e.target.value })),
+    onChange: (e: { target: { value: string } }) => {
+      setValues((current) => ({ ...current, [field]: e.target.value }));
+      if (field === "name") setSimilar([]);
+    },
   });
   const sizeOptions: string[] = [...COMPANY_SIZE_OPTIONS];
   if (record?.companySize && !sizeOptions.includes(record.companySize)) {
@@ -110,6 +118,19 @@ export function ClientCompanyForm({
     setSaving(true);
     try {
       const token = await fetchToken();
+      if (similar.length === 0 && (!record || changes.name)) {
+        // A check that fails is no reason to stop the user from saving
+        const matches = await findSimilarClientCompanies(token, {
+          name,
+          kind,
+          excludeId: record?.id,
+        }).catch(() => []);
+        if (matches.length > 0) {
+          setSimilar(matches);
+          setSaving(false);
+          return;
+        }
+      }
       const saved = record
         ? await updateClientCompany(token, record.id, changes)
         : await createClientCompany(token, { kind, parentId: parentId || null, ...changes, name });
@@ -121,6 +142,24 @@ export function ClientCompanyForm({
       onSaved(saved);
     } catch (err: any) {
       toast.error(err?.message || "Could not save company profile.");
+      setSaving(false);
+    }
+  };
+
+  const chooseExisting = async (match: SimilarClientCompany) => {
+    if (match.isActive) {
+      onSaved(match);
+      return;
+    }
+    setSaving(true);
+    try {
+      const reactivated = await updateClientCompany(await fetchToken(), match.id, {
+        isActive: true,
+      });
+      toast.success(`Reactivated ${match.name}.`);
+      onSaved(reactivated);
+    } catch (err: any) {
+      toast.error(err?.message || `Could not reactivate ${match.name}.`);
       setSaving(false);
     }
   };
@@ -220,6 +259,51 @@ export function ClientCompanyForm({
         </div>
       </div>
 
+      {similar.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <p className="font-semibold">
+            {similar.length === 1
+              ? `You already have ${isAgency ? "an agency" : "a client"} with this name.`
+              : `You already have ${similar.length} ${isAgency ? "agencies" : "clients"} with this name.`}
+          </p>
+          <ul className="mt-1.5 space-y-1">
+            {similar.map((match) => (
+              <li key={match.id} className="flex items-center justify-between gap-3">
+                <span className="min-w-0 truncate">
+                  {[
+                    match.name,
+                    match.location,
+                    match.internalCode,
+                    match.parent?.name,
+                    match.isActive ? null : "Inactive",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+                {!record && (
+                  <button
+                    type="button"
+                    onClick={() => chooseExisting(match)}
+                    disabled={saving}
+                    className="shrink-0 font-semibold underline disabled:opacity-50"
+                  >
+                    {match.isActive ? "Use this one" : "Reactivate and use"}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5">
+            {record
+              ? "If they are the same company, cancel and choose Merge in the list."
+              : "If yours is a different company, save it anyway."}
+          </p>
+        </div>
+      )}
+
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Cancel
@@ -231,7 +315,13 @@ export function ClientCompanyForm({
           onClick={handleSave}
           className="bg-emerald-700 hover:bg-emerald-800 text-white"
         >
-          {saving ? "Saving..." : record ? "Save changes" : "Save & Select"}
+          {saving
+            ? "Saving..."
+            : similar.length > 0
+              ? "Save anyway"
+              : record
+                ? "Save changes"
+                : "Save & Select"}
         </Button>
       </div>
     </div>
@@ -242,27 +332,77 @@ interface ClientCompanyListProps {
   records: EmployerRecord[];
   onEdit: (record: EmployerRecord) => void;
   onChanged: (record: ClientCompany) => void;
+  /** Jobs and notes moved to `kept`, and the duplicate is now inactive. */
+  onMerged: (kept: ClientCompany, duplicateId: string) => void;
 }
 
-/** Every client and agency, with edit and deactivate / reactivate. */
-export function ClientCompanyList({ records, onEdit, onChanged }: ClientCompanyListProps) {
+/** The list scrolls, so a panel that opens near its end would have its buttons cut off. */
+const showWhole = (panel: HTMLElement | null) => panel?.scrollIntoView({ block: "nearest" });
+
+/** Every client and agency, with edit, merge and deactivate / reactivate. */
+export function ClientCompanyList({
+  records,
+  onEdit,
+  onChanged,
+  onMerged,
+}: ClientCompanyListProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** The duplicate being merged, and the company to keep. */
+  const [merging, setMerging] = useState<{ id: string; keptId: string } | null>(null);
+
+  const mergeOptions = (record: EmployerRecord) =>
+    records
+      .filter(
+        (other) =>
+          other.id !== record.id && other.kind === record.kind && other.isActive !== false,
+      )
+      .sort(
+        (a, b) =>
+          Number(isSameCompanyName(b.name, record.name)) -
+          Number(isSameCompanyName(a.name, record.name)),
+      );
+
+  const merge = async (duplicate: EmployerRecord, keptId: string) => {
+    setBusyId(duplicate.id);
+    try {
+      const { mergedId, movedJobs, ...kept } = await mergeClientCompany(
+        await fetchToken(),
+        keptId,
+        duplicate.id,
+      );
+      toast.success(
+        `Merged "${duplicate.name}" into "${kept.name}"${
+          movedJobs ? ` and moved ${movedJobs} job${movedJobs === 1 ? "" : "s"}` : ""
+        }.`,
+      );
+      setMerging(null);
+      onMerged(kept, mergedId);
+    } catch (err: any) {
+      toast.error(err?.message || `Could not merge ${duplicate.name}.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const toggleActive = async (record: EmployerRecord) => {
     setBusyId(record.id);
     try {
       const token = await fetchToken();
-      const reactivating = record.isActive === false;
-      onChanged(
-        reactivating
-          ? await updateClientCompany(token, record.id, { isActive: true })
-          : await deactivateClientCompany(token, record.id),
-      );
-      toast.success(
-        reactivating
-          ? `Reactivated ${record.name}.`
-          : `Deactivated ${record.name}. Jobs already using it stay as they are.`,
-      );
+      if (record.isActive === false) {
+        const { possibleDuplicates, ...reactivated } = await updateClientCompany(
+          token,
+          record.id,
+          { isActive: true },
+        );
+        onChanged(reactivated);
+        toast.success(`Reactivated ${record.name}.`);
+        if (possibleDuplicates?.some((other) => other.isActive)) {
+          toast.warning(`Another active company is also called ${record.name}. You can merge them.`);
+        }
+      } else {
+        onChanged(await deactivateClientCompany(token, record.id));
+        toast.success(`Deactivated ${record.name}. Jobs already using it stay as they are.`);
+      }
     } catch (err: any) {
       toast.error(err?.message || `Could not update ${record.name}.`);
     } finally {
@@ -278,6 +418,10 @@ export function ClientCompanyList({ records, onEdit, onChanged }: ClientCompanyL
       records.find((other) => other.id === record.parentId)?.name,
       record.internalCode,
       jobs ? `${jobs} job${jobs === 1 ? "" : "s"}` : null,
+      record.isActive !== false &&
+      mergeOptions(record).some((other) => isSameCompanyName(other.name, record.name))
+        ? "Possible duplicate"
+        : null,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -289,39 +433,99 @@ export function ClientCompanyList({ records, onEdit, onChanged }: ClientCompanyL
       className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800"
     >
       {records.map((record) => (
-        <li key={record.id} className="flex items-center justify-between gap-3 px-3 py-2">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
-              {record.name}
-              {record.isActive === false && (
-                <span className="ml-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                  Inactive
-                </span>
+        <li key={record.id} className="px-3 py-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+                {record.name}
+                {record.isActive === false && (
+                  <span className="ml-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                    Inactive
+                  </span>
+                )}
+              </p>
+              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                {describe(record)}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-3 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => onEdit(record)}
+                aria-label={`Edit ${record.name}`}
+                className="text-emerald-700 dark:text-emerald-400 hover:underline"
+              >
+                Edit
+              </button>
+              {mergeOptions(record).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMerging(
+                      merging?.id === record.id
+                        ? null
+                        : { id: record.id, keptId: mergeOptions(record)[0].id },
+                    )
+                  }
+                  disabled={busyId !== null}
+                  aria-expanded={merging?.id === record.id}
+                  aria-label={`Merge ${record.name} into another company`}
+                  className="text-slate-600 dark:text-slate-400 hover:underline disabled:opacity-50"
+                >
+                  Merge
+                </button>
               )}
-            </p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-              {describe(record)}
-            </p>
+              <button
+                type="button"
+                onClick={() => toggleActive(record)}
+                disabled={busyId !== null}
+                aria-label={`${record.isActive === false ? "Reactivate" : "Deactivate"} ${record.name}`}
+                className="text-slate-600 dark:text-slate-400 hover:underline disabled:opacity-50"
+              >
+                {record.isActive === false ? "Reactivate" : "Deactivate"}
+              </button>
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-3 text-[11px] font-semibold">
-            <button
-              type="button"
-              onClick={() => onEdit(record)}
-              aria-label={`Edit ${record.name}`}
-              className="text-emerald-700 dark:text-emerald-400 hover:underline"
+          {merging?.id === record.id && (
+            <div
+              ref={showWhole}
+              className="mt-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900/60 dark:bg-amber-950/30"
             >
-              Edit
-            </button>
-            <button
-              type="button"
-              onClick={() => toggleActive(record)}
-              disabled={busyId !== null}
-              aria-label={`${record.isActive === false ? "Reactivate" : "Deactivate"} ${record.name}`}
-              className="text-slate-600 dark:text-slate-400 hover:underline disabled:opacity-50"
-            >
-              {record.isActive === false ? "Reactivate" : "Deactivate"}
-            </button>
-          </div>
+              <LabelledField label={`Merge ${record.name} into`}>
+                <select
+                  value={merging.keptId}
+                  onChange={(e) => setMerging({ id: record.id, keptId: e.target.value })}
+                  className={EMPLOYER_SELECT_CLASS}
+                >
+                  {mergeOptions(record).map((other) => (
+                    <option key={other.id} value={other.id}>
+                      {other.name}
+                      {other.internalCode ? ` (${other.internalCode})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </LabelledField>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                Every job using {record.name} moves to the company you choose, and published jobs
+                show its name straight away. Notes are kept, and {record.name} becomes inactive. You
+                can&apos;t undo this.
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setMerging(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busyId !== null}
+                  onClick={() => merge(record, merging.keptId)}
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                >
+                  {busyId === record.id ? "Merging..." : "Merge"}
+                </Button>
+              </div>
+            </div>
+          )}
         </li>
       ))}
     </ul>

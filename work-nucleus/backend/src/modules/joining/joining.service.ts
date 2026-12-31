@@ -18,11 +18,15 @@ import {
   OFFER_EMPLOYER_SELECT,
   offerEmployerName,
 } from '../../common/employer-snapshot';
+import { joiningFolders } from '../../common/joining-files';
 import { MANDATE_PUBLIC_EMPLOYER_SELECT } from '../../common/organization-profile';
 import { PrismaService } from '../../prisma/prisma.service';
 import { maskEmail } from '../email/brevo-transport.util';
 import { EmailService } from '../email/email.service';
-import { FileUploadService } from '../file-upload/file-upload.service';
+import {
+  FileUploadService,
+  PRIVATE_DOCUMENT_URL_SECONDS,
+} from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { CreateChecklistDto } from './dto/checklist.dto';
 import {
@@ -487,12 +491,11 @@ export class JoiningService implements OnModuleInit {
     if (item.owner !== 'CANDIDATE')
       throw new BadRequestException('Item is not candidate-owned');
 
-    const safeToken = token.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'doc';
-    const expectedPrefix = `joining/${safeToken}/`;
     const cleanFileUrl = (dto.fileUrl || '').trim();
     if (
-      !cleanFileUrl ||
-      !cleanFileUrl.startsWith(expectedPrefix) ||
+      !joiningFolders({ id: j.id, candidateToken: token }).some((folder) =>
+        cleanFileUrl.startsWith(folder),
+      ) ||
       cleanFileUrl.includes('..') ||
       cleanFileUrl.includes('\\') ||
       cleanFileUrl.includes('?') ||
@@ -546,11 +549,11 @@ export class JoiningService implements OnModuleInit {
   }
 
   async uploadDocument(token: string, file: Express.Multer.File) {
-    await this.findRawByToken(token);
+    const { id } = await this.findRawByToken(token);
     if (!this.fileUpload) {
       throw new ServiceUnavailableException('File upload service is not configured');
     }
-    const key = await this.fileUpload.uploadOnboardingDoc(file, token);
+    const key = await this.fileUpload.uploadOnboardingDoc(file, id);
     return { key, fileUrl: key };
   }
 
@@ -574,6 +577,12 @@ export class JoiningService implements OnModuleInit {
     if (!this.fileUpload) {
       throw new ServiceUnavailableException('File storage service is not configured');
     }
-    return { url: await this.fileUpload.getPresignedUrl(fileUrl) };
+    return {
+      url: await this.fileUpload.getPresignedUrl(
+        fileUrl,
+        undefined,
+        PRIVATE_DOCUMENT_URL_SECONDS,
+      ),
+    };
   }
 }

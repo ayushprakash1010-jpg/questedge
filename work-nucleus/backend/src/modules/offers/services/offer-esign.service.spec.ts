@@ -16,10 +16,12 @@ describe('OfferESignService hire sync', () => {
             candidateId: 'cand-1',
             referralId: 'ref-1',
             mandateId: 'm-1',
+            hiringPlanId: 'plan-1',
             status: 'ACTIVE',
           },
         }),
       },
+      hiringPlan: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       orgSettings: {
         findUnique: jest.fn().mockResolvedValue(null),
       },
@@ -75,6 +77,10 @@ describe('OfferESignService hire sync', () => {
         data: expect.objectContaining({ status: 'SELECTED' }),
       }),
     );
+    expect(mockPrisma.hiringPlan.updateMany).toHaveBeenCalledWith({
+      where: { id: 'plan-1' },
+      data: { filledRoles: { increment: 1 } },
+    });
     expect(mockPrisma.referral.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'ref-1' },

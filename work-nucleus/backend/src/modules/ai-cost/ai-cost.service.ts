@@ -3,6 +3,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 
 const ANOMALY_MULTIPLIER = 2;
 
+/** Runs when candidates browse a company's jobs, not when the company does something. */
+const CANDIDATE_MATCHING = 'ai_matching.evaluate';
+
 const PAISE_PER_USD = 9_200;
 // List prices in USD per 1M tokens, input then output. The first match wins; unknown models cost as full Flash.
 const MODEL_PRICES: Array<[RegExp, number, number]> = [
@@ -95,6 +98,26 @@ export class AiCostService {
     } catch {
       // Telemetry must never break primary workflows
     }
+  }
+
+  /**
+   * AI answers this company got since midnight UTC, the same day the dashboard below uses. Failed
+   * calls and cached answers don't count. Candidate matching is counted apart from everything else,
+   * so a busy job can't use up the AI its own company needs.
+   */
+  async countCallsToday(orgId: string, agentName: string): Promise<number> {
+    const midnight = new Date();
+    midnight.setUTCHours(0, 0, 0, 0);
+    return this.prisma.aiCallLog.count({
+      where: {
+        orgId,
+        createdAt: { gte: midnight },
+        status: 'SUCCESS',
+        cacheHit: false,
+        agentName:
+          agentName === CANDIDATE_MATCHING ? CANDIDATE_MATCHING : { not: CANDIDATE_MATCHING },
+      },
+    });
   }
 
   /**

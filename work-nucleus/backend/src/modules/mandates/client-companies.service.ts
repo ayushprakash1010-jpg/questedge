@@ -5,7 +5,9 @@ import {
 } from '@nestjs/common';
 import { ClientCompany, ClientCompanyKind, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { companyNameKey } from '../../common/company-name';
 import {
+  MANDATE_INTERNAL_EMPLOYER_INCLUDE,
   normalizeOrganizationWebsite,
   trimNullableOrgField,
 } from '../../common/organization-profile';
@@ -17,6 +19,42 @@ import {
   CreateClientCompanyDto,
   UpdateClientCompanyDto,
 } from './dto/client-company.dto';
+
+const LIST_INCLUDE = {
+  parent: { select: { id: true, name: true, kind: true } },
+  _count: { select: { clientMandates: true, agencyMandates: true } },
+} satisfies Prisma.ClientCompanyInclude;
+
+/** Filled in on the kept record when it has nothing there, never replaced. */
+const FILLED_ON_MERGE = [
+  'industry',
+  'description',
+  'website',
+  'location',
+  'companySize',
+  'internalCode',
+] as const;
+
+/** The kept record's notes, then what the duplicate had that would otherwise be lost. */
+function mergedNotes(kept: ClientCompany, duplicate: ClientCompany, filled: Partial<ClientCompany>) {
+  const contact = [duplicate.contactName, duplicate.contactPhone, duplicate.contactEmail];
+  const keptContact = [kept.contactName, kept.contactPhone, kept.contactEmail];
+  const extra = [
+    duplicate.internalCode &&
+    duplicate.internalCode !== (filled.internalCode ?? kept.internalCode)
+      ? `Internal code: ${duplicate.internalCode}`
+      : null,
+    // Contacts are filled in as a whole, so a name never ends up with someone else's number
+    !('contactName' in filled) && contact.some((part, i) => part && part !== keptContact[i])
+      ? `Contact: ${contact.filter(Boolean).join(', ')}`
+      : null,
+    duplicate.internalNotes?.trim() || null,
+  ].filter((line): line is string => Boolean(line) && !kept.internalNotes?.includes(line!));
+  if (extra.length === 0) return kept.internalNotes;
+  return [kept.internalNotes?.trim(), [`From "${duplicate.name}":`, ...extra].join('\n')]
+    .filter(Boolean)
+    .join('\n\n');
+}
 
 @Injectable()
 export class ClientCompaniesService {
@@ -98,17 +136,161 @@ export class ClientCompaniesService {
         ...(opts?.parentId ? { parentId: opts.parentId } : {}),
         ...(opts?.includeInactive ? {} : { isActive: true }),
       },
-      include: {
-        parent: { select: { id: true, name: true, kind: true } },
-        _count: {
-          select: {
-            clientMandates: true,
-            agencyMandates: true,
-          },
-        },
-      },
+      include: LIST_INCLUDE,
       orderBy: [{ kind: 'asc' }, { name: 'asc' }],
     });
+  }
+
+  /**
+   * Saved companies of the same kind with the same name, however it's typed. Inactive ones count,
+   * because reactivating one is better than adding it again. This only warns: two companies can
+   * really share a name, so nothing stops the user from saving.
+   */
+  async findSimilar(
+    orgId: string,
+    { name, kind, excludeId }: { name: string; kind?: ClientCompanyKind; excludeId?: string },
+  ) {
+    const key = companyNameKey(name);
+    if (!key) return [];
+    const saved = await this.prisma.clientCompany.findMany({
+      where: {
+        orgId,
+        kind: kind ?? ClientCompanyKind.CLIENT_COMPANY,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: {
+        id: true,
+        kind: true,
+        parentId: true,
+        name: true,
+        location: true,
+        internalCode: true,
+        isActive: true,
+        ...LIST_INCLUDE,
+      },
+      orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
+    });
+    return saved.filter((company) => companyNameKey(company.name) === key);
+  }
+
+  /**
+   * Merges a duplicate into the record that is kept: its jobs and clients move over, blanks on the
+   * kept record are filled in, its notes are added to the kept notes, and it is deactivated.
+   * Nothing is deleted, so the duplicate's own details can still be looked up.
+   */
+  async merge(orgId: string, userId: string, keptId: string, duplicateId: string) {
+    if (keptId === duplicateId) {
+      throw new BadRequestException('Choose two different companies to merge.');
+    }
+    return this.prisma.$transaction(
+      async (tx) => {
+        const both = { id: { in: [keptId, duplicateId] }, orgId };
+        // Locks both rows, so two merges of the same pair can't run at once
+        await tx.clientCompany.updateMany({ where: both, data: { updatedAt: new Date() } });
+        const found = await tx.clientCompany.findMany({ where: both });
+        const kept = found.find((company) => company.id === keptId);
+        const duplicate = found.find((company) => company.id === duplicateId);
+        if (!kept || !duplicate) throw new NotFoundException('Client company not found.');
+        if (kept.kind !== duplicate.kind) {
+          throw new BadRequestException('A client company and a partner agency can’t be merged.');
+        }
+        if (!kept.isActive) {
+          throw new BadRequestException(
+            `"${kept.name}" is inactive. Reactivate it first, or keep the other one.`,
+          );
+        }
+
+        const filled: Partial<ClientCompany> = {};
+        for (const field of FILLED_ON_MERGE) {
+          if (!kept[field]?.trim() && duplicate[field]?.trim()) filled[field] = duplicate[field];
+        }
+        if (!kept.contactName && !kept.contactPhone && !kept.contactEmail) {
+          filled.contactName = duplicate.contactName;
+          filled.contactPhone = duplicate.contactPhone;
+          filled.contactEmail = duplicate.contactEmail;
+        }
+        // Records made before parents were checked can point at each other
+        const parentId = kept.parentId === duplicateId ? null : kept.parentId;
+        filled.parentId = parentId ?? (duplicate.parentId === keptId ? null : duplicate.parentId);
+        filled.internalNotes = mergedNotes(kept, duplicate, filled);
+
+        await this.assertJobsStaySafe(tx, orgId, { ...kept, ...filled }, duplicateId);
+
+        const [clientJobs, agencyJobs, clients] = [
+          await tx.mandate.updateMany({
+            where: { orgId, clientCompanyId: duplicateId },
+            data: { clientCompanyId: keptId },
+          }),
+          await tx.mandate.updateMany({
+            where: { orgId, partnerAgencyId: duplicateId },
+            data: { partnerAgencyId: keptId },
+          }),
+          await tx.clientCompany.updateMany({
+            where: { orgId, parentId: duplicateId, id: { not: keptId } },
+            data: { parentId: keptId },
+          }),
+        ];
+        await tx.clientCompany.update({
+          where: { id: duplicateId },
+          data: { isActive: false },
+        });
+        const saved = await tx.clientCompany.update({
+          where: { id: keptId },
+          data: filled,
+          include: LIST_INCLUDE,
+        });
+        const movedJobs = clientJobs.count + agencyJobs.count;
+        await tx.auditLog.create({
+          data: {
+            orgId,
+            userId,
+            action: 'CLIENT_COMPANY_MERGED',
+            entityType: 'ClientCompany',
+            entityId: keptId,
+            changes: { duplicateId, movedJobs, movedClients: clients.count },
+          },
+        });
+        return { ...saved, mergedId: duplicateId, movedJobs };
+      },
+      { timeout: 20_000 },
+    );
+  }
+
+  /**
+   * Every published job of either company shows the kept record after a merge. Stops the merge when
+   * that would put internal details in front of candidates that weren't there before.
+   */
+  private async assertJobsStaySafe(
+    tx: Prisma.TransactionClient,
+    orgId: string,
+    merged: ClientCompany,
+    duplicateId: string,
+  ) {
+    const pair = { in: [merged.id, duplicateId] };
+    const jobs = await tx.mandate.findMany({
+      where: {
+        orgId,
+        status: { not: 'DRAFT' },
+        OR: [{ clientCompanyId: pair }, { partnerAgencyId: pair }],
+      },
+      include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
+    });
+    const isMerged = (id?: string | null) => id === merged.id || id === duplicateId;
+    for (const job of jobs) {
+      const known = checkPublicMandateContent(job).blockers.map((issue) => issue.message);
+      const { blockers } = checkPublicMandateContent({
+        ...job,
+        clientCompany: isMerged(job.clientCompanyId) ? merged : job.clientCompany,
+        partnerAgency: isMerged(job.partnerAgencyId) ? merged : job.partnerAgency,
+      });
+      const added = blockers.filter((issue) => !known.includes(issue.message));
+      if (added.length === 0) continue;
+      throw new BadRequestException(
+        `Not merged. On the job "${job.title}", candidates and scouts would see internal details: ${added
+          .map((issue) => issue.message)
+          .join(' ')}`,
+      );
+    }
   }
 
   async create(orgId: string, dto: CreateClientCompanyDto) {
@@ -122,7 +304,8 @@ export class ClientCompaniesService {
         ? null
         : (await this.assertValidParent(orgId, dto.parentId)) ?? null;
 
-    return this.prisma.clientCompany.create({
+    const possibleDuplicates = await this.findSimilar(orgId, { name, kind });
+    const created = await this.prisma.clientCompany.create({
       data: {
         orgId,
         kind,
@@ -143,6 +326,7 @@ export class ClientCompaniesService {
         parent: { select: { id: true, name: true, kind: true } },
       },
     });
+    return { ...created, possibleDuplicates };
   }
 
   async update(orgId: string, id: string, dto: UpdateClientCompanyDto) {
@@ -172,7 +356,7 @@ export class ClientCompaniesService {
       if (dto.name !== undefined) await this.assertSafeAsPostedVia(orgId, edited);
     }
 
-    return this.prisma.clientCompany.update({
+    const updated = await this.prisma.clientCompany.update({
       where: { id },
       data: {
         ...(dto.kind !== undefined ? { kind: dto.kind } : {}),
@@ -214,6 +398,18 @@ export class ClientCompaniesService {
         parent: { select: { id: true, name: true, kind: true } },
       },
     });
+    // Only edits that can make it a duplicate: a new name or kind, or bringing it back
+    const canDuplicate = dto.name !== undefined || dto.kind !== undefined || dto.isActive === true;
+    return {
+      ...updated,
+      possibleDuplicates: canDuplicate
+        ? await this.findSimilar(orgId, {
+            name: dto.name ?? existing.name,
+            kind: nextKind,
+            excludeId: id,
+          })
+        : [],
+    };
   }
 
   async deactivate(orgId: string, id: string) {

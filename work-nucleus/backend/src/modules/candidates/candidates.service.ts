@@ -19,6 +19,25 @@ import {
   mergeNotesPreservingAttribution,
 } from '../../common/candidate-profile.util';
 
+/** The best AI score a candidate has, on one role when the list is for one role. */
+function bestAiScore(candidate: { applications?: any[] }, roleId?: string): number | null {
+  const scores = (candidate.applications ?? [])
+    .filter((app) => !roleId || app.mandateId === roleId || app.hiringPlanId === roleId)
+    .filter((app) => app.aiMatchScore !== null && app.aiMatchScore !== undefined)
+    .map((app) => Number(app.aiMatchScore));
+  return scores.length > 0 ? Math.max(...scores) : null;
+}
+
+/** Sorts in place. Candidates nobody has scored stay at the end either way. */
+function sortByBestScore(candidates: any[], order: 'asc' | 'desc', roleId?: string): void {
+  const scores = new Map(candidates.map((c) => [c, bestAiScore(c, roleId)]));
+  candidates.sort((a, b) => {
+    const [left, right] = [scores.get(a) ?? null, scores.get(b) ?? null];
+    if (left === null || right === null) return Number(left === null) - Number(right === null);
+    return order === 'asc' ? left - right : right - left;
+  });
+}
+
 @Injectable()
 export class CandidatesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -129,13 +148,12 @@ export class CandidatesService {
       return this.findTopByAiScore(orgId, planOrMandateId, topN, where);
     }
 
-    // Determine orderBy — if sorting by aiMatchScore, sort via applications
+    // The top N are always the best scores, whatever the list was sorted by
+    const sortByScore = Boolean(topN) || sortBy === 'aiMatchScore';
+    // Scores come from applications and referrals together, so that sort waits for the full list
     let orderBy: Prisma.CandidateOrderByWithRelationInput;
-    if (sortBy === 'aiMatchScore') {
-      // Sort candidates by their best AI score across applications
-      orderBy = {
-        applications: { _count: sortOrder },
-      };
+    if (sortByScore) {
+      orderBy = { createdAt: 'desc' };
     } else if (sortBy === 'name') {
       orderBy = { name: sortOrder };
     } else {
@@ -370,6 +388,9 @@ export class CandidatesService {
     }
 
     const combined = Array.from(candidateMap.values());
+    if (sortByScore) {
+      sortByBestScore(combined, topN ? 'desc' : sortOrder, planOrMandateId);
+    }
     const total = combined.length;
     const paginated = combined.slice(skip, skip + effectiveLimit);
 

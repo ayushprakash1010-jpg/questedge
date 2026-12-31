@@ -695,6 +695,7 @@ describe('MandatesService', () => {
     };
     prisma.candidateApplication = {
       findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       create: jest.fn().mockResolvedValue({ id: 'app-guest-1' }),
     };
     prisma.candidateStageHistory = {
@@ -963,6 +964,7 @@ describe('MandatesService', () => {
     };
     prisma.candidateApplication = {
       findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       create: jest.fn().mockResolvedValue({ id: 'app-1' }),
     };
     prisma.candidateStageHistory = { create: jest.fn().mockResolvedValue({}) };
@@ -1083,6 +1085,7 @@ describe('MandatesService', () => {
     };
     prisma.candidateApplication = {
       findFirst: jest.fn().mockResolvedValue({ id: 'app-existing' }),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       create: jest.fn().mockResolvedValue({ id: 'app-dm-1' }),
     };
     prisma.candidateStageHistory = { create: jest.fn().mockResolvedValue({}) };

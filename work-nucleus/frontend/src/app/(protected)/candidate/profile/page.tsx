@@ -1298,7 +1298,7 @@ export default function CandidateProfilePage() {
         onConfirm={handleEraseData}
         variant="danger"
         title="Erase personal data?"
-        description="This will scrub your name, phone, email, resume, and profile links. This action cannot be undone."
+        description="This removes your name, contact details, résumés, salary details, cover letters and the documents you uploaded, from your profile and from every company you applied to. If you accepted an offer, that employer keeps the offer letter as their record. This can't be undone."
         confirmLabel="Erase Data"
         loading={isErasing}
       />

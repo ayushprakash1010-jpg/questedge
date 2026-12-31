@@ -46,6 +46,8 @@ import {
   isOwnApplicationClaim,
 } from '../../common/claim-scope';
 import { newGuestConfirmation } from '../../common/guest-application';
+import { countFilledRole } from '../../common/filled-roles';
+import { saveApplication } from '../../common/save-application';
 import { isHiredStatus, reverseRewardForDeselection } from '../rewards/reward-reversal';
 import { listedMandateWhere } from '../../common/mandate-projection';
 import {
@@ -1330,7 +1332,8 @@ export class MandatesService {
     if (existingCandidate) {
       const existingApp = await this.prisma.candidateApplication.findFirst({
         where: {
-          status: { not: 'WITHDRAWN' },
+          // Applicants can come back after withdrawing. Staff reopen that application instead.
+          ...(params.isGuest ? { status: { not: 'WITHDRAWN' } } : {}),
           candidateId: existingCandidate.id,
           OR: [{ mandateId: mandate.id }, { hiringPlanId: backingPlanId }],
         },
@@ -1391,27 +1394,18 @@ export class MandatesService {
             },
           });
         }
-        const created = await tx.candidateApplication.create({
-          data: {
-            candidateId,
-            hiringPlanId: backingPlanId,
-            mandateId: mandate.id,
-            candidateProfileId: null,
-            currentStageId: firstStage?.id ?? null,
-            sourceType: 'DIRECT_APPLICATION',
-            coverLetter: dto.coverLetter?.trim() || null,
-            status: 'ACTIVE',
-            ...confirmation?.fields,
-            ...(holdResume ? { guestResumeUrl: resumeKey } : {}),
-          },
-          select: { id: true },
+        return saveApplication(tx, {
+          candidateId,
+          hiringPlanId: backingPlanId,
+          mandateId: mandate.id,
+          candidateProfileId: null,
+          currentStageId: firstStage?.id ?? null,
+          sourceType: 'DIRECT_APPLICATION',
+          coverLetter: dto.coverLetter?.trim() || null,
+          status: 'ACTIVE',
+          ...confirmation?.fields,
+          ...(holdResume ? { guestResumeUrl: resumeKey } : {}),
         });
-        if (firstStage) {
-          await tx.candidateStageHistory.create({
-            data: { applicationId: created.id, stageId: firstStage.id },
-          });
-        }
-        return created;
       })
       .catch(async (err: any) => {
         // Nothing was saved, so don't leave the resume behind in storage
@@ -2769,6 +2763,10 @@ export class MandatesService {
           : {}),
         completedAt: nextAppStatus === 'ACTIVE' ? null : new Date(),
       },
+    });
+    await countFilledRole(tx, linkedApp.hiringPlanId, {
+      from: linkedApp.status,
+      to: nextAppStatus,
     });
   }
 

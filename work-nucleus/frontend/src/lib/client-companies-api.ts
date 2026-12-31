@@ -25,6 +25,15 @@ export interface ClientCompany {
   _count?: { clientMandates: number; agencyMandates: number };
 }
 
+/** A saved company with the same name as another, however it is typed. */
+export type SimilarClientCompany = Pick<
+  ClientCompany,
+  "id" | "kind" | "parentId" | "name" | "location" | "internalCode" | "isActive" | "parent" | "_count"
+>;
+
+/** What saving returns. The list is missing until the API is updated. */
+export type SavedClientCompany = ClientCompany & { possibleDuplicates?: SimilarClientCompany[] };
+
 export interface CreateClientCompanyPayload {
   kind?: ClientCompanyKind;
   parentId?: string | null;
@@ -59,11 +68,34 @@ export async function listClientCompanies(
   });
 }
 
+/** Saved companies with this name, including inactive ones. */
+export async function findSimilarClientCompanies(
+  token: string,
+  params: { name: string; kind: ClientCompanyKind; excludeId?: string },
+): Promise<SimilarClientCompany[]> {
+  const query = new URLSearchParams({ name: params.name, kind: params.kind });
+  if (params.excludeId) query.set("excludeId", params.excludeId);
+  return apiClient<SimilarClientCompany[]>(`/api/v1/client-companies/similar?${query}`, { token });
+}
+
+/** Moves the duplicate's jobs and notes to the kept company, then deactivates the duplicate. */
+export async function mergeClientCompany(
+  token: string,
+  keptId: string,
+  duplicateId: string,
+): Promise<ClientCompany & { mergedId: string; movedJobs: number }> {
+  return apiClient(`/api/v1/client-companies/${keptId}/merge`, {
+    token,
+    method: "POST",
+    body: JSON.stringify({ duplicateId }),
+  });
+}
+
 export async function createClientCompany(
   token: string,
   payload: CreateClientCompanyPayload,
-): Promise<ClientCompany> {
-  return apiClient<ClientCompany>("/api/v1/client-companies", {
+): Promise<SavedClientCompany> {
+  return apiClient<SavedClientCompany>("/api/v1/client-companies", {
     token,
     method: "POST",
     body: JSON.stringify(payload),
@@ -74,8 +106,8 @@ export async function updateClientCompany(
   token: string,
   id: string,
   payload: Partial<CreateClientCompanyPayload> & { isActive?: boolean },
-): Promise<ClientCompany> {
-  return apiClient<ClientCompany>(`/api/v1/client-companies/${id}`, {
+): Promise<SavedClientCompany> {
+  return apiClient<SavedClientCompany>(`/api/v1/client-companies/${id}`, {
     token,
     method: "PATCH",
     body: JSON.stringify(payload),

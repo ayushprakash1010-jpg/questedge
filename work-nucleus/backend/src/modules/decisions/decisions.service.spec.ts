@@ -55,7 +55,7 @@ describe('DecisionsService communication drafting', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       hiringPlan: {
-        update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       referral: {
         update: jest.fn().mockResolvedValue({}),
@@ -107,6 +107,11 @@ describe('DecisionsService communication drafting', () => {
       },
       'org-1',
     );
+
+    expect(mockPrisma.hiringPlan.updateMany).toHaveBeenCalledWith({
+      where: { id: 'plan-1' },
+      data: { filledRoles: { increment: 1 } },
+    });
 
     // Wait briefly for fire-and-forget draftCommunication promise
     await new Promise((r) => setTimeout(r, 20));

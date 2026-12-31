@@ -1,4 +1,4 @@
-import { prismaClient, prismaTable } from '../../../test/mocks/prisma-rows';
+import { prismaClient, prismaTable, savingTable } from '../../../test/mocks/prisma-rows';
 import { CandidatePortalService } from './candidate-portal.service';
 
 /** Every value a candidate must never receive contains "QZ". */
@@ -105,7 +105,7 @@ const service = new CandidatePortalService(
         savedJobs: [],
       },
     ]),
-    candidateApplication: prismaTable([applicationRow]),
+    candidateApplication: savingTable([applicationRow]),
     referral: prismaTable([referralRow]),
     candidateConsent: prismaTable([consentRow]),
     mandate: prismaTable([mandate, { ...mandate, id: 'job-2' }]),
@@ -127,6 +127,8 @@ describe('what the candidate portal returns', () => {
         appliedAt: at,
         mandateId: 'job-1',
         coverLetter: 'I would like to join',
+        // The job says it all. A plan's own title is internal here
+        hiringPlan: null,
         mandate: shownMandate,
         offer: null,
       },
@@ -186,7 +188,12 @@ describe('what the candidate portal returns', () => {
   it('returns only the application details after a direct application', async () => {
     const created = await service.applyDirectly('profile-1', 'job-2', { coverLetter: 'Hello' });
 
-    expect(created).toEqual({ status: 'ACTIVE', mandateId: 'job-2', coverLetter: 'Hello' });
+    expect(created).toEqual({
+      id: expect.any(String),
+      status: 'ACTIVE',
+      mandateId: 'job-2',
+      coverLetter: 'Hello',
+    });
   });
 
   it('exports personal data with the job title candidates see, and no HR fields', async () => {

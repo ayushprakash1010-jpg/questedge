@@ -15,6 +15,7 @@ import { ApplicationStatus, Prisma, ReferralStatus } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 
 import { RewardsService } from '../rewards/rewards.service';
+import { countFilledRole } from '../../common/filled-roles';
 import { isHiredStatus, reverseRewardForDeselection } from '../rewards/reward-reversal';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -416,7 +417,6 @@ export class ApplicationsService {
       },
     });
     if (!application) throw new NotFoundException('Application not found');
-    const wasSelected = application.status === ApplicationStatus.SELECTED;
 
     await this.prisma.$transaction(async (tx) => {
       const updateData: Prisma.CandidateApplicationUpdateManyMutationInput = {
@@ -448,14 +448,6 @@ export class ApplicationsService {
         updateData.selectionNotes = dto.reason || null;
         updateData.completedAt = new Date();
 
-        // Increment filledRoles on the hiring plan, once per selection
-        if (!wasSelected) {
-          await tx.hiringPlan.update({
-            where: { id: application.hiringPlanId },
-            data: { filledRoles: { increment: 1 } },
-          });
-        }
-
         // Close current stage history as PASSED
         if (application.currentStageId) {
           await tx.candidateStageHistory.updateMany({
@@ -475,6 +467,10 @@ export class ApplicationsService {
         data: updateData,
       });
       if (count !== 1) throw new ConflictException(CHANGED_MEANWHILE);
+      await countFilledRole(tx, application.hiringPlanId, {
+        from: application.status,
+        to: dto.status,
+      });
 
       const referralStatus = this.referralStatusAfter(dto.status, application);
       if (application.referralId && referralStatus) {

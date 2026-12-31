@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Lock } from "lucide-react";
-import { formatInr, type Amount } from "@/lib/currency";
+import { formatMoney, type Amount, type RewardTotals } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 
 // Where referral bounty money stands, on the Company and Talent Scouts dashboards.
@@ -17,6 +17,8 @@ export interface BountyStripProps {
   approved: Amount;
   paid: Amount;
   average: { label: string; amount: Amount };
+  /** The same money for each currency. When it's here, it's shown instead of the amounts above. */
+  byCurrency?: RewardTotals[];
 }
 
 export function BountyStrip({
@@ -28,14 +30,18 @@ export function BountyStrip({
   approved,
   paid,
   average,
+  byCurrency,
 }: BountyStripProps) {
+  const rows = byCurrency?.length
+    ? byCurrency
+    : [{ currency: "INR", potential, pendingApproval, approved, paid, avgPerHire: average.amount }];
   const columns = [
-    { label: "Potential pool", amount: potential, color: "text-slate-900 dark:text-slate-100" },
-    { label: "Pending approval", amount: pendingApproval, color: "text-amber-700 dark:text-amber-400" },
-    { label: "Approved rewards", amount: approved, color: "text-forest-900 dark:text-emerald-300" },
-    { label: "Paid", amount: paid, color: "text-forest-900 dark:text-emerald-300" },
-    { ...average, color: "text-emerald-700 dark:text-emerald-400" },
-  ];
+    { key: "potential", label: "Potential pool", color: "text-slate-900 dark:text-slate-100" },
+    { key: "pendingApproval", label: "Pending approval", color: "text-amber-700 dark:text-amber-400" },
+    { key: "approved", label: "Approved rewards", color: "text-forest-900 dark:text-emerald-300" },
+    { key: "paid", label: "Paid", color: "text-forest-900 dark:text-emerald-300" },
+    { key: "avgPerHire", label: average.label, color: "text-emerald-700 dark:text-emerald-400" },
+  ] as const;
 
   return (
     <div className="space-y-3.5 rounded-xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -63,9 +69,14 @@ export function BountyStrip({
         {columns.map((column) => (
           <div key={column.label} className="lg:px-5 lg:first:pl-0 lg:last:pr-0">
             <dt className="text-xs text-slate-500 dark:text-slate-400">{column.label}</dt>
-            <dd className={cn("mt-1 font-mono text-base font-semibold tabular-nums", column.color)}>
-              {formatInr(column.amount)}
-            </dd>
+            {rows.map((row) => (
+              <dd
+                key={row.currency}
+                className={cn("mt-1 font-mono text-base font-semibold tabular-nums", column.color)}
+              >
+                {formatMoney(row[column.key], row.currency)}
+              </dd>
+            ))}
           </div>
         ))}
       </dl>

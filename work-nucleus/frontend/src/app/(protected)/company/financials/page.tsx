@@ -27,6 +27,7 @@ import {
   type JoiningReward,
 } from "@/components/rewards/reward-joining";
 import { useProfile } from "@/hooks/use-profile";
+import { formatMoney, formatTotals, rewardTotals } from "@/lib/currency";
 import { escapeCsvCell } from "@/lib/pipeline-export";
 
 export default function CompanyFinancialsPage() {
@@ -42,7 +43,7 @@ export default function CompanyFinancialsPage() {
   const canConfirmJoining = profile?.role === "ADMIN" || profile?.role === "HR";
 
   const exportLedgerCsv = () => {
-    const header = ["Date", "Candidate", "Mandate", "Talent Scout", "AmountINR", "Status"];
+    const header = ["Date", "Candidate", "Mandate", "Talent Scout", "Amount", "Currency", "Status"];
     const rows = rewards.map((r) => {
       const raw = r.paidAt || r.approvedAt || r.eligibleAt || r.createdAt;
       const dateStr = raw && !isNaN(new Date(raw).getTime()) ? new Date(raw).toISOString().slice(0, 10) : "";
@@ -52,6 +53,7 @@ export default function CompanyFinancialsPage() {
         r.referral?.mandate?.title ?? "",
         r.recruiter?.name ?? "",
         Number(r.rewardAmount || 0),
+        r.currency || "INR",
         r.status ?? "",
       ].map(escapeCsvCell).join(",");
     });
@@ -114,20 +116,9 @@ export default function CompanyFinancialsPage() {
     );
   }
 
-  // Aggregate stats safely using Number() on Prisma Decimal values
-  const totalPaid = rewards
-    .filter((r) => r.status === "PAID")
-    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
-  const totalApprovedPending = rewards
-    .filter((r) => r.status === "APPROVED")
-    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
-  const totalInEscrow = rewards
-    .filter((r) =>
-      ["ELIGIBLE", "PENDING_APPROVAL", "APPROVED"].includes(r.status)
-    )
-    .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
-  const formatMoney = (val: number) =>
-    `₹${Math.round(val).toLocaleString("en-IN")}`;
+  const totalPaid = rewardTotals(rewards, "PAID");
+  const totalApprovedPending = rewardTotals(rewards, "APPROVED");
+  const totalInEscrow = rewardTotals(rewards, "ELIGIBLE", "PENDING_APPROVAL", "APPROVED");
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-8">
@@ -179,10 +170,10 @@ export default function CompanyFinancialsPage() {
             </div>
             <div>
               <p className="text-slate-500 dark:text-slate-400 font-medium mb-1">Committed Payouts Queue</p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100">{formatMoney(totalInEscrow)}</h2>
+              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100">{formatTotals(totalInEscrow)}</h2>
               <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">
-                {totalApprovedPending > 0
-                  ? `${formatMoney(totalApprovedPending)} approved & awaiting transfer`
+                {totalApprovedPending.length > 0
+                  ? `${formatTotals(totalApprovedPending)} approved & awaiting transfer`
                   : "Eligible & pending approval bounties"}
               </p>
             </div>
@@ -194,7 +185,7 @@ export default function CompanyFinancialsPage() {
             </div>
             <div>
               <p className="text-slate-500 dark:text-slate-400 font-medium mb-1">Total Payouts Released</p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100">{formatMoney(totalPaid)}</h2>
+              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100">{formatTotals(totalPaid)}</h2>
               <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Settled to talent scout accounts</p>
             </div>
           </div>
@@ -243,7 +234,7 @@ export default function CompanyFinancialsPage() {
                         {reward.recruiter?.name}
                       </td>
                       <td className="px-6 py-4 font-bold text-slate-900 dark:text-slate-100">
-                        ₹{Number(reward.rewardAmount || 0).toLocaleString("en-IN")}
+                        {formatMoney(reward.rewardAmount, reward.currency)}
                       </td>
                       <td className="px-6 py-4">
                         <RewardJoiningCell

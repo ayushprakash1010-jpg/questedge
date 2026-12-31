@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { formatMoney } from "@/lib/currency";
 import { getRewardAuditTrail } from "@/lib/marketplace-api";
 import {
   ShieldCheck,
@@ -166,7 +167,7 @@ export function RewardAuditModal({
                 <div>
                   <span className="text-slate-400 dark:text-slate-500 font-medium block">Amount</span>
                   <span className="font-bold text-slate-800 dark:text-slate-200 text-sm">
-                    ₹{Number(data.rewardAmount).toLocaleString("en-IN")}
+                    {formatMoney(data.rewardAmount, data.currency)}
                   </span>
                 </div>
                 <div>

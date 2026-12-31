@@ -61,7 +61,8 @@ type ConfigReader = Pick<ConfigService, 'get'>;
 
 export interface LlmDeps {
   config: ConfigReader;
-  aiCost?: Pick<AiCostService, 'logGeminiCall'>;
+  aiCost?: Pick<AiCostService, 'logGeminiCall'> &
+    Partial<Pick<AiCostService, 'countCallsToday'>>;
 }
 
 export type LlmFailureKind =
@@ -121,6 +122,8 @@ const DEFAULT_FAST_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite';
 const DEFAULT_HEAVY_MODELS = 'gemini-3.8-flash,gemini-3.1-flash-lite';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
 const DEFAULT_GROQ_TPM_LIMIT = 8_000;
+// Far more than one company needs in a normal day. It only stops one from using everyone's share.
+const DEFAULT_DAILY_CALLS_PER_COMPANY = 1_000;
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 
 const MIN_ATTEMPT_MS = SECOND_MS;
@@ -145,6 +148,8 @@ const freshState = () => ({
   geminiModelPauses: new Map<string, { until: number; kind: LlmFailureKind }>(),
   groqPausedUntil: 0,
   groqTokens: { left: Number.POSITIVE_INFINITY, at: 0 },
+  /** The last day each company was reported as over its limit, so the log says it once a day. */
+  overLimitLogged: new Map<string, string>(),
 });
 let state = freshState();
 
@@ -208,6 +213,39 @@ export function resolveGeminiModels(
   );
 }
 
+/** AI answers one company can get in a day. 0 means no limit. */
+export function dailyCallsPerCompany(config: ConfigReader): number {
+  const raw = readSetting(config, 'AI_DAILY_CALLS_PER_COMPANY');
+  const limit = Number(raw);
+  return raw && Number.isInteger(limit) && limit >= 0
+    ? limit
+    : DEFAULT_DAILY_CALLS_PER_COMPANY;
+}
+
+async function isOverDailyLimit(
+  { orgId, agentName }: LlmRequest,
+  { config, aiCost }: LlmDeps,
+): Promise<boolean> {
+  const limit = dailyCallsPerCompany(config);
+  if (!orgId || limit === 0 || !aiCost?.countCallsToday) return false;
+  let used: number;
+  try {
+    used = await aiCost.countCallsToday(orgId, agentName);
+  } catch (err: any) {
+    logger.warn(`Could not count today's AI calls, so no limit applies: ${err?.message || err}`);
+    return false;
+  }
+  if (!(used >= limit)) return false;
+  const today = new Date().toISOString().slice(0, 10);
+  if (state.overLimitLogged.get(orgId) !== today) {
+    state.overLimitLogged.set(orgId, today);
+    logger.warn(
+      `Company ${orgId} has used its ${limit} AI calls for today (at ${agentName}). Its AI features use their fallbacks until midnight UTC. Change AI_DAILY_CALLS_PER_COMPANY to allow more.`,
+    );
+  }
+  return true;
+}
+
 interface Run {
   request: LlmRequest;
   deps: LlmDeps;
@@ -226,6 +264,11 @@ export async function generateWithFailover(
   request: LlmRequest,
   deps: LlmDeps,
 ): Promise<LlmResult> {
+  if (await isOverDailyLimit(request, deps)) {
+    throw new LlmUnavailableError(request.agentName, [
+      'this company has reached its daily AI limit',
+    ]);
+  }
   const run: Run = {
     request,
     deps,

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { forwardUpstreamResponse, getApiUrl } from "@/lib/api-url";
+import { forwardUpstreamResponse, getApiUrl, getVisitorHeaders } from "@/lib/api-url";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +29,7 @@ export async function GET(req: NextRequest) {
     const res = await fetch(
       `${getApiUrl()}/api/v1/mandates/public${qs ? `?${qs}` : ""}`,
       {
+        headers: getVisitorHeaders(req.headers),
         cache: "no-store",
         signal: AbortSignal.timeout(8000),
       },

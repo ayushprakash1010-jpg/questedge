@@ -15,6 +15,7 @@ jest.mock('./gemini-rate-limiter', () => ({
 import { Logger } from '@nestjs/common';
 import {
   AUTH_COOLDOWN_MS,
+  dailyCallsPerCompany,
   generateWithFailover,
   LlmRequest,
   LlmUnavailableError,
@@ -807,6 +808,50 @@ describe('llm-transport', () => {
       await jest.advanceTimersByTimeAsync(10_000);
       expect((await pending).message).toMatch(/groq timeout/);
       expect(mockFetch.mock.calls[0][1].signal.aborted).toBe(true);
+    });
+  });
+
+  describe("a company's daily limit", () => {
+    const costs = (used: number | Error) => ({
+      logGeminiCall: jest.fn(),
+      countCallsToday: jest.fn(async () => {
+        if (used instanceof Error) throw used;
+        return used;
+      }),
+    });
+    beforeEach(() => mockGenerateContent.mockResolvedValue(geminiAnswer('{"score":70}')));
+
+    it('stops at the limit without calling a provider, and says so once a day', async () => {
+      const settings = { AI_DAILY_CALLS_PER_COMPANY: '5' };
+      await expect(run(baseRequest, settings, costs(4))).resolves.toBeDefined();
+      mockGenerateContent.mockClear();
+
+      for (let i = 0; i < 3; i++) {
+        await expect(run(baseRequest, settings, costs(5))).rejects.toBeInstanceOf(LlmUnavailableError);
+      }
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(logged).toEqual([expect.stringContaining('org-1 has used its 5 AI calls')]);
+
+      jest.setSystemTime(new Date('2026-12-24T00:00:01Z'));
+      await expect(run(baseRequest, settings, costs(5))).rejects.toThrow();
+      expect(logged).toHaveLength(2);
+    });
+
+    it('allows 1000 a day by default, and 0 turns the limit off', () => {
+      const limit = (value?: string) =>
+        dailyCallsPerCompany(config(value === undefined ? {} : { AI_DAILY_CALLS_PER_COMPANY: value }));
+      expect([limit(), limit(''), limit('lots'), limit('-1'), limit('2.5')]).toEqual(Array(5).fill(1000));
+      expect([limit('0'), limit('250')]).toEqual([0, 250]);
+    });
+
+    it('never blocks when it is off, when nobody is asking, or when counting fails', async () => {
+      const off = costs(1_000_000);
+      await expect(run(baseRequest, { AI_DAILY_CALLS_PER_COMPANY: '0' }, off)).resolves.toBeDefined();
+      expect(off.countCallsToday).not.toHaveBeenCalled();
+      await expect(run({ ...baseRequest, orgId: undefined }, {}, costs(1_000_000))).resolves.toBeDefined();
+      await expect(run(baseRequest, {}, costs(new Error('database is busy')))).resolves.toBeDefined();
+      await expect(run(baseRequest, {}, { logGeminiCall: jest.fn() })).resolves.toBeDefined();
     });
   });
 

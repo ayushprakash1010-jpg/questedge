@@ -174,18 +174,18 @@ export default function CandidateApplicationsPage() {
                       className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs flex items-start gap-4 hover:shadow-sm transition-shadow"
                     >
                       <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 flex items-center justify-center text-xl font-bold text-slate-700 dark:text-slate-300 shrink-0">
-                        {app.mandate?.organization?.name?.[0] ?? "J"}
+                        {(app.mandate ?? app.hiringPlan)?.organization?.name?.[0] ?? "J"}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between">
                           <div>
                             <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-                              {app.mandate?.title}
+                              {(app.mandate ?? app.hiringPlan)?.title}
                             </h3>
                             <div className="flex items-center gap-3 mt-1 text-sm text-slate-500 dark:text-slate-400 flex-wrap">
                               <span className="flex items-center gap-1">
                                 <Building2 className="h-3.5 w-3.5" />{" "}
-                                {app.mandate?.organization?.name}
+                                {(app.mandate ?? app.hiringPlan)?.organization?.name}
                               </span>
                               {app.mandate?.location && (
                                 <span className="flex items-center gap-1">

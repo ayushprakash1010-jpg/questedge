@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { prismaTable, savingTable } from '../../../test/mocks/prisma-rows';
 import { HireDetectionService } from './hire-detection.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../comms/email.service';
@@ -191,9 +192,12 @@ describe('HireDetectionService', () => {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'rew-1' }),
       };
-      prisma.candidateApplication = {
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      };
+      prisma.candidateApplication = savingTable([
+        { id: 'app-1', referralId: 'ref-1', mandateId: 'mandate-1', status: 'ACTIVE', hiringPlanId: 'plan-1' },
+        // Already counted, so confirming the hire again must not count it twice
+        { id: 'app-2', referralId: 'ref-1', mandateId: 'mandate-1', status: 'SELECTED', hiringPlanId: 'plan-1' },
+      ]);
+      prisma.hiringPlan = savingTable([{ id: 'plan-1', filledRoles: 1 }]);
       prisma.referral.count = jest.fn().mockResolvedValue(1);
       prisma.mandate.update = jest.fn().mockResolvedValue({ id: 'mandate-1', status: 'FILLED' });
 
@@ -216,11 +220,11 @@ describe('HireDetectionService', () => {
           }),
         }),
       );
-      expect(prisma.candidateApplication.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { referralId: 'ref-1', mandateId: 'mandate-1', status: { not: 'SELECTED' } },
-        }),
-      );
+      expect(await prisma.candidateApplication.findMany()).toEqual([
+        expect.objectContaining({ id: 'app-1', status: 'SELECTED', completedAt: expect.any(Date) }),
+        expect.objectContaining({ id: 'app-2', status: 'SELECTED' }),
+      ]);
+      expect(await prisma.hiringPlan.findMany()).toEqual([{ id: 'plan-1', filledRoles: 2 }]);
       expect(prisma.mandate.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'mandate-1' },
@@ -411,7 +415,7 @@ describe('HireDetectionService', () => {
         Object.assign(referral, data),
       );
       prisma.referral.count = jest.fn().mockResolvedValue(1);
-      prisma.candidateApplication = { updateMany: jest.fn() };
+      prisma.candidateApplication = prismaTable([]);
       prisma.rewardTracking = {
         findUnique: jest.fn(async () => reward && { ...reward }),
         create: jest.fn(async ({ data }: any) => (reward = { id: 'rew-1', ...data })),

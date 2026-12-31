@@ -50,12 +50,14 @@ Migration history is stored in `backend/prisma/migrations/0001_baseline`.
    - `SUPPORT_ADMIN_SUBS` / `SUPPORT_ADMIN_EMAILS` *(comma-separated allowlist for platform admins)*
    - `FRONTEND_URL` *(exact production Vercel URL, e.g. `https://app.questedge.in`)*
    - `EXTRA_CORS_ORIGINS` *(optional comma-separated additional origins)*
+   - `PROXY_SHARED_SECRET` *(optional; a long random value, e.g. `openssl rand -hex 32`, set to the same value here and on Vercel. The website calls this API for its visitors, so without it everyone who isn't signed in shares one request limit. With it, each visitor gets their own. Set it in any order: until both sides have the same value, nothing breaks and the shared limit applies. Signed-in people always have their own limit)*
    - `SENDGRID_API_KEY` + `SENDGRID_FROM_EMAIL` *(or `RESEND_API_KEY` + `RESEND_FROM_EMAIL`)*
    - `GEMINI_API_KEY` *(AI JD generation, match scoring, feedback & BGV summaries)*
    - `GROQ_API_KEY` *(optional backup when Gemini is rate-limited or down, for candidate matching and screening, reports, job descriptions, interview questions, feedback and analytics. BGV, appraisal, peer feedback, decision and offer data only goes to Gemini. Turn on Zero Data Retention in the Groq console first. Set `AI_PROVIDER_ORDER=gemini` to switch Groq off)*
    - `GEMINI_MODEL`, `GEMINI_FAST_MODELS`, `GEMINI_HEAVY_MODELS`, `GROQ_MODEL`, `GROQ_TPM_LIMIT` *(optional; defaults and usage in `backend/.env.example`)*
+   - `AI_DAILY_CALLS_PER_COMPANY` *(optional, default `1000`; the most AI answers one company gets in a day, so one company can't use up the quota everyone shares. `0` turns the limit off. The count starts again at midnight UTC / 05:30 IST. Matching candidates to a company's jobs is counted separately, with the same limit. Over the limit, AI features use their fallbacks or say AI is unavailable, and the log names the company once a day)*
    - `RESUME_SCORING_NIGHTLY_CAP` *(optional, default `100`; most resumes one scoring run picks up. The daily run starts at 06:30 UTC / 12:00 IST, shortly before Gemini's free quota resets, so daytime requests keep theirs)*
-   - `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_OFFERS_BUCKET`
+   - `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_OFFERS_BUCKET` *(the key needs to read, write, delete and list objects in both buckets. Deleting an account removes the person's files; without delete and list access those jobs keep failing for about two weeks and then stop, and the files stay)*
    - Vendor webhook secrets (unique strong secrets; required if corresponding vendor API key is configured):
      - `DIGIO_WEBHOOK_SECRET` *(when `DIGIO_CLIENT_ID` / `DIGIO_CLIENT_SECRET` are set)*
      - `AUTHBRIDGE_WEBHOOK_SECRET` *(when `AUTHBRIDGE_API_KEY` is set)*
@@ -74,6 +76,7 @@ Migration history is stored in `backend/prisma/migrations/0001_baseline`.
    - `AUTH0_AUDIENCE` *(same Auth0 API identifier)*
    - `APP_BASE_URL` *(production frontend URL, e.g. `https://app.questedge.in`)*
    - `NEXT_PUBLIC_API_URL` *(Render backend URL, e.g. `https://questedge-api.onrender.com`)*
+   - `PROXY_SHARED_SECRET` *(optional; the same value as on Render, see Step 3. Keep it a server-side variable, never `NEXT_PUBLIC_`)*
    - `NEXT_PUBLIC_POSTHOG_KEY` *(optional PostHog project key)* and `NEXT_PUBLIC_POSTHOG_HOST=/ingest`
 
 ---

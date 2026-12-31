@@ -477,6 +477,34 @@ describe('AnalyticsService dashboard numbers', () => {
     });
   });
 
+  it('counts every reward, but adds up only one currency at a time', async () => {
+    const service = company({ mandate: [{ ...mandate, id: 'mandate-1' }] });
+    const reward = (status: string, currency: string, amount: number, count: number) => ({
+      status,
+      currency,
+      _sum: { rewardAmount: amount },
+      _count: { id: count },
+    });
+    (service as any).prisma.rewardTracking.groupBy.mockResolvedValue([
+      reward('PAID', 'INR', 50000, 1),
+      reward('PAID', 'USD', 900, 2),
+      reward('POTENTIAL', 'INR', 20000, 1),
+      reward('POTENTIAL', 'USD', 300, 1),
+    ]);
+    const kpis: any = await service.getOverview('org-1', LIVE);
+
+    expect(kpis.rewardBreakdown).toMatchObject({
+      PAID: { count: 3, total: 50000 },
+      POTENTIAL: { count: 2, total: 20000 },
+      APPROVED: { count: 0, total: 0 },
+    });
+    expect(kpis).toMatchObject({ rewardCommitments: 20000, avgRewardPerHire: 50000 });
+    expect(kpis.rewardsByCurrency).toEqual([
+      expect.objectContaining({ currency: 'INR', paid: 50000, potential: 20000 }),
+      expect.objectContaining({ currency: 'USD', paid: 900, potential: 300, avgPerHire: 450 }),
+    ]);
+  });
+
   it('still knows mandates were published after the last active one closes', async () => {
     const overview = await company({
       mandate: ['DRAFT', 'PAUSED', 'FILLED', 'CLOSED'].map((status) => ({
