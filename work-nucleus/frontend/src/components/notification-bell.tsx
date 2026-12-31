@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import {
+  fetchUnreadCount,
   useOptionalWorkspaceShell,
   type WorkspaceNotificationItem,
 } from "@/components/workspace-shell-context";
@@ -96,21 +97,24 @@ export function NotificationBell() {
 
   useEffect(() => {
     if (hasShell) return;
-    void fetchAllAndCount();
-    const interval = setInterval(() => {
-      void fetchAllAndCount();
-    }, 30000);
+    const refreshCount = async () => {
+      const count = await fetchUnreadCount();
+      if (count !== null) setLocalUnreadCount(count);
+    };
+    void refreshCount();
+    const interval = setInterval(refreshCount, 30000);
     return () => clearInterval(interval);
-  }, [hasShell, fetchAllAndCount]);
+  }, [hasShell]);
 
+  // Also when the count changes while the bell is open, so a new item shows up in the list
   useEffect(() => {
     if (!open) return;
     if (refreshShell) {
       void refreshShell({ force: true, minAgeMs: 10_000 });
-    } else if (!localLoaded) {
+    } else {
       void fetchAllAndCount();
     }
-  }, [open, refreshShell, localLoaded, fetchAllAndCount]);
+  }, [open, unreadCount, refreshShell, fetchAllAndCount]);
 
   const unreadFromRecent = allNotifications.filter((n) => !n.read);
 

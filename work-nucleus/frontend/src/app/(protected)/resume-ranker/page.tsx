@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useUser } from "@auth0/nextjs-auth0/client";
+import { useProfile } from "@/hooks/use-profile";
 import { SkillComboboxInput } from "@/components/ui/skill-combobox-input";
 import {
   Upload,
@@ -318,7 +318,7 @@ export default function ResumeRankerPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
   const [sessionRestored, setSessionRestored] = useState(false);
-  const { user } = useUser();
+  const { user } = useProfile();
 
   const getStorageKey = () => {
     const userIdentifier = user?.sub || user?.email;

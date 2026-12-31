@@ -1,9 +1,8 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useUser } from "@auth0/nextjs-auth0/client";
 import { ArrowLeft, Eye, ShieldCheck } from "lucide-react";
 import { useProfile } from "@/hooks/use-profile";
 import { WorkspaceShell } from "@/components/workspace-shell";
@@ -26,8 +25,7 @@ function TokenWorkspaceShellInner({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, isLoading: authLoading } = useUser();
-  const { profile, isLoading: profileLoading } = useProfile();
+  const { user, profile, isLoading } = useProfile();
   const pathname = usePathname() || "/";
   const searchParams = useSearchParams();
   const isPreview = searchParams.get("preview") === "1";
@@ -36,17 +34,24 @@ function TokenWorkspaceShellInner({
 
   // Hold mounting children briefly while an active Auth0 session resolves its profile
   // so offer view tracking / token fetches do not fire twice across shell changes.
-  if (!isPreview && !IS_MOCK && (authLoading || (user && profileLoading))) {
+  // Once the page is open its shell stays, because changing it would clear a form being filled in.
+  const isWaiting = !isPreview && isLoading;
+  const shellNow: PortalRole | "public" =
+    !isPreview && hasAuthenticatedSession && profile?.isProvisioned
+      ? resolveTokenPortalRole(profile.userType)
+      : "public";
+  const [openedShell, setOpenedShell] = useState<PortalRole | "public" | null>(null);
+  useEffect(() => {
+    if (!isWaiting) setOpenedShell((opened) => opened ?? shellNow);
+  }, [isWaiting, shellNow]);
+
+  if (isWaiting && !openedShell) {
     return <BrandLoader message="Loading workspace..." />;
   }
 
-  if (IS_MOCK && profileLoading && !isPreview) {
-    return <BrandLoader message="Loading workspace..." />;
-  }
-
-  if (!isPreview && hasAuthenticatedSession && profile?.isProvisioned) {
-    const portalRole = resolveTokenPortalRole(profile.userType);
-    return <WorkspaceShell userType={portalRole}>{children}</WorkspaceShell>;
+  const shell = openedShell ?? shellNow;
+  if (shell !== "public") {
+    return <WorkspaceShell userType={shell}>{children}</WorkspaceShell>;
   }
 
   const signInHref = `/auth/login?returnTo=${encodeURIComponent(pathname)}`;

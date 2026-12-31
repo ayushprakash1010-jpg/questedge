@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { buildJobPostingSchema } from "@/lib/job-posting-schema";
 import { buildPublicJobExcerpt, fetchUnifiedPublicJob } from "@/lib/public-job";
 import { PublicJobView } from "./public-job-view";
 
 export const dynamic = "force-dynamic";
+// Room for a second try while the server wakes up.
+export const maxDuration = 30;
 
 export async function generateMetadata({
   params,
@@ -67,36 +70,7 @@ export default async function PublicJobPage({
   );
 
   const jsonLd =
-    job && !job.isClosed
-      ? {
-          "@context": "https://schema.org/",
-          "@type": "JobPosting",
-          title: job.title,
-          description: buildPublicJobExcerpt(job),
-          datePosted: job.publishedAt || undefined,
-          validThrough: job.applicationDeadline || undefined,
-          employmentType: job.employmentType || undefined,
-          hiringOrganization: {
-            "@type": "Organization",
-            name: job.organization,
-            sameAs: job.organizationProfile?.website || undefined,
-          },
-          ...(job.workModel?.toLowerCase() === "remote"
-            ? { jobLocationType: "TELECOMMUTE" }
-            : job.location
-            ? {
-                jobLocation: {
-                  "@type": "Place",
-                  address: {
-                    "@type": "PostalAddress",
-                    addressLocality: job.location,
-                  },
-                },
-              }
-            : {}),
-          url: `${baseUrl}/jobs/${encodeURIComponent(job.slug)}`,
-        }
-      : null;
+    job && buildJobPostingSchema(job, `${baseUrl}/jobs/${encodeURIComponent(job.slug)}`);
 
   return (
     <>

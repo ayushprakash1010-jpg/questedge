@@ -18,6 +18,7 @@ import {
   RESUME_FILE_ACCEPT,
 } from "@/lib/pdf-extract";
 import { apiClient } from "@/lib/api";
+import { useProfile } from "@/hooks/use-profile";
 import {
   User,
   Briefcase,
@@ -72,6 +73,7 @@ function mapNichesToProfileOptions(suggested: string[]): string[] {
 }
 
 export default function RecruiterProfilePage() {
+  const { refreshProfile } = useProfile();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -388,6 +390,7 @@ export default function RecruiterProfilePage() {
         wasNew ? "Profile created! Welcome aboard!" : "Profile updated!"
       );
       if (wasNew) window.location.href = "/recruiter/dashboard";
+      else void refreshProfile();
     } catch (err: any) {
       console.error("Save profile error:", err);
       toast.error(err.message || "Failed to save profile. Please try again.");

@@ -71,6 +71,8 @@ describe('NotificationsService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         upsert: jest.fn().mockResolvedValue({}),
       },
+      // There is no database here, so counts come from the list unless a test says otherwise
+      $queryRaw: jest.fn().mockRejectedValue(new Error('no database')),
     };
 
     emailService = {
@@ -627,6 +629,64 @@ describe('NotificationsService', () => {
       expect(intTitles).not.toContain('Bounty Approval Needed: ₹25,000');
       expect(intTitles).not.toContain('BGV Review Needed: Kabir Mehta');
       expect(intTitles).not.toContain('Offer Accepted: Kabir Mehta');
+    });
+  });
+
+  describe('getUnreadCount', () => {
+    const people = {
+      company: { id: 'user-uuid-1', orgId: 'org-uuid-1', role: 'ADMIN', userType: 'COMPANY_USER' },
+      scout: { id: 'rec-1', userType: 'RECRUITER' },
+      candidate: { id: 'cand-1', userType: 'CANDIDATE', emailVerified: true },
+    };
+    const lastQuery = () => prisma.$queryRaw.mock.calls.at(-1)[0];
+
+    beforeEach(() => {
+      prisma.$queryRaw = jest.fn().mockResolvedValue([{ unreadCount: 7 }]);
+    });
+
+    it.each(Object.entries(people))('counts in one query for a %s, without the list', async (_, user) => {
+      const buildList = jest.spyOn(service, 'findAll');
+
+      expect(await service.getUnreadCount(user)).toEqual({ unreadCount: 7 });
+
+      expect(buildList).not.toHaveBeenCalled();
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(prisma.referral.findMany).not.toHaveBeenCalled();
+      expect(prisma.candidateApplication.findMany).not.toHaveBeenCalled();
+    });
+
+    it('leaves out what was marked read but could not be saved, for that person only', async () => {
+      prisma.notificationReadState.upsert.mockRejectedValue(new Error('no table'));
+      await service.markAsRead(people.scout, ['rec-mandate-1']);
+
+      await service.getUnreadCount(people.scout);
+      expect(lastQuery().values).toContainEqual(['rec-mandate-1']);
+      await service.getUnreadCount(people.candidate);
+      expect(lastQuery().values).not.toContainEqual(['rec-mandate-1']);
+    });
+
+    it('only counts offers, rewards and background checks for the people told about them', async () => {
+      const sources = async (role: string) => {
+        await service.getUnreadCount({ ...people.company, role });
+        return ['offers', 'reward_tracking', 'bgv_profiles'].filter((table) =>
+          lastQuery().sql.includes(table),
+        );
+      };
+      expect(await sources('HR')).toEqual(['offers', 'reward_tracking', 'bgv_profiles']);
+      expect(await sources('HIRING_MANAGER')).toEqual(['offers']);
+      expect(await sources('EMPLOYEE')).toEqual([]);
+    });
+
+    it('leaves out private links until the email is confirmed', async () => {
+      await service.getUnreadCount({ ...people.candidate, emailVerified: false });
+      expect(lastQuery().sql).not.toMatch(/offers|candidate_joinings|bgv_profiles|candidate_consents/);
+      await service.getUnreadCount(people.candidate);
+      expect(lastQuery().sql).toMatch(/candidate_consents/);
+    });
+
+    it('counts the list when the query fails', async () => {
+      prisma.$queryRaw.mockRejectedValue(new Error('timeout'));
+      expect(await service.getUnreadCount(people.company)).toEqual({ unreadCount: 1 });
     });
   });
 

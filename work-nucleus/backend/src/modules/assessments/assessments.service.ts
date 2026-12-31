@@ -29,23 +29,12 @@ import {
 @Injectable()
 export class AssessmentsService {
   private readonly logger = new Logger(AssessmentsService.name);
-  private readonly aiServiceUrl: string;
-  private readonly internalApiKey: string;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     @Optional() private readonly aiCost?: AiCostService,
-  ) {
-    this.aiServiceUrl = this.config.get<string>(
-      'AI_SERVICE_URL',
-      'http://localhost:8000',
-    );
-    this.internalApiKey = this.config.get<string>(
-      'INTERNAL_API_KEY',
-      'dev-internal-key',
-    );
-  }
+  ) {}
 
   async start(
     orgId: string,

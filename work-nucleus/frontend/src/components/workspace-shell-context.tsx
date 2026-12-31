@@ -75,6 +75,18 @@ const WorkspaceShellContext = createContext<WorkspaceShellContextValue | null>(
   null
 );
 
+/** The number on the bell, without loading the notifications. Null when it is not known. */
+export async function fetchUnreadCount(): Promise<number | null> {
+  try {
+    const res = await fetch("/api/notifications?type=unread-count", { cache: "no-store" });
+    if (!res.ok) return null;
+    const count = (await res.json())?.unreadCount;
+    return typeof count === "number" ? count : null;
+  } catch {
+    return null;
+  }
+}
+
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
@@ -240,7 +252,7 @@ export function WorkspaceShellProvider({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isMobileOpen, toggleCollapsed, toggleMobileOpen]);
 
-  // Unified notifications & unread count fetcher shared across TopBar bell & Notification Center
+  // The list, for the TopBar bell and the Notification Center. Loaded when someone looks at it.
   const refreshNotifications = useCallback(
     async (opts?: { force?: boolean; minAgeMs?: number }) => {
       if (IS_MOCK) return;
@@ -305,9 +317,13 @@ export function WorkspaceShellProvider({
     []
   );
 
+  // Only the number, because every open tab keeps asking for it.
   const refreshUnreadCount = useCallback(async () => {
-    await refreshNotifications({ force: true });
-  }, [refreshNotifications]);
+    if (IS_MOCK || document.visibilityState === "hidden") return;
+    const fetchVersion = portalVersionRef.current;
+    const count = await fetchUnreadCount();
+    if (count !== null && portalVersionRef.current === fetchVersion) setUnreadCount(count);
+  }, []);
 
   // Lightweight role-specific actionable counters (pending reviews, referrals, consent requests)
   const refreshActionBadges = useCallback(async () => {
@@ -357,18 +373,19 @@ export function WorkspaceShellProvider({
     setNotificationsLoaded(false);
     setUnreadCount(0);
     void refreshActionBadges();
-    void refreshNotifications();
-  }, [userType, refreshActionBadges, refreshNotifications]);
+    void refreshUnreadCount();
+  }, [userType, refreshActionBadges, refreshUnreadCount]);
 
   useEffect(() => {
     const unreadTimer = setInterval(() => {
-      void refreshNotifications();
+      void refreshUnreadCount();
     }, 30000);
     const badgeTimer = setInterval(() => {
       void refreshActionBadges();
     }, 90000);
     const handleCustomRefresh = () => {
-      void refreshNotifications({ force: true });
+      lastNotifFetchedAtRef.current = 0; // The list is out of date too, so load it on the next look.
+      void refreshUnreadCount();
       void refreshActionBadges();
     };
     window.addEventListener("questedge:refresh-counts", handleCustomRefresh);
@@ -377,7 +394,7 @@ export function WorkspaceShellProvider({
       clearInterval(badgeTimer);
       window.removeEventListener("questedge:refresh-counts", handleCustomRefresh);
     };
-  }, [refreshNotifications, refreshActionBadges]);
+  }, [refreshUnreadCount, refreshActionBadges]);
 
   const value = useMemo<WorkspaceShellContextValue>(
     () => ({

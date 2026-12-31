@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { EyeOff, Lock, Pencil, Plus } from "lucide-react";
+import { FieldIssues, fieldElementId } from "@/components/marketplace/mandate-authoring-notices";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import type { ClientCompanyKind } from "@/lib/client-companies-api";
@@ -34,6 +35,8 @@ interface MandateEmployerSectionProps {
   onReload: () => void;
   /** A client or agency was added, edited, deactivated or reactivated. */
   onRecordSaved: (record: EmployerRecord) => void;
+  /** What must be removed from a field before the job can be public. */
+  issuesOf: (field: keyof MandateEmployerFormValues) => string[];
 }
 
 /** What is open under the two dropdowns. */
@@ -49,6 +52,7 @@ export function MandateEmployerSection({
   status,
   onReload,
   onRecordSaved,
+  issuesOf,
 }: MandateEmployerSectionProps) {
   const [panel, setPanel] = useState<OpenPanel | null>(null);
 
@@ -131,7 +135,7 @@ export function MandateEmployerSection({
         </div>
 
         {/* Client Company */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5" id={fieldElementId("clientCompanyId")}>
           <div className="flex items-center justify-between gap-2">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Hiring Client Company <span className="font-normal text-slate-400">(optional)</span>
@@ -164,6 +168,7 @@ export function MandateEmployerSection({
               </option>
             ))}
           </select>
+          <FieldIssues messages={issuesOf("clientCompanyId")} />
         </div>
       </div>
 
@@ -255,7 +260,10 @@ export function MandateEmployerSection({
           </span>
         </label>
 
-        <label className="flex items-start gap-2.5 cursor-pointer text-xs">
+        <label
+          id={fieldElementId("showPostedVia")}
+          className="flex items-start gap-2.5 cursor-pointer text-xs"
+        >
           <input
             type="checkbox"
             checked={values.showPostedVia}
@@ -269,13 +277,14 @@ export function MandateEmployerSection({
             <span className="block text-[11px] text-slate-500 dark:text-slate-400">
               Displays the partner agency name (or your organization name) as a subtle tag.
             </span>
+            <FieldIssues messages={issuesOf("showPostedVia")} />
           </span>
         </label>
       </div>
 
       {/* Public Display Name & Description Override */}
       <div className="grid grid-cols-1 gap-3">
-        <div className="space-y-1">
+        <div className="space-y-1" id={fieldElementId("displayCompanyName")}>
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
             {values.hideClientIdentity
               ? "Public Masked Name (shown instead of real client)"
@@ -292,8 +301,9 @@ export function MandateEmployerSection({
                   : "Optional custom public name"
             }
           />
+          <FieldIssues messages={issuesOf("displayCompanyName")} />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1" id={fieldElementId("displayCompanyDescription")}>
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
             {values.hideClientIdentity
               ? "Public “About the Organisation” Description (safe blind copy)"
@@ -312,6 +322,7 @@ export function MandateEmployerSection({
             }
             className="w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
           />
+          <FieldIssues messages={issuesOf("displayCompanyDescription")} />
         </div>
       </div>
 

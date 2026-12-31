@@ -63,8 +63,8 @@ function SystemHealthContent() {
   const services = health
     ? [
         { name: "API Server", status: health.status, description: "Backend NestJS application" },
-        { name: "Database", status: health.db ?? health.status, description: "PostgreSQL via Neon" },
-        { name: "Cache", status: health.redis ?? "unknown", description: "In-memory LRU / Redis" },
+        { name: "Database", status: health.db ?? health.status, description: "PostgreSQL" },
+        { name: "Cache", status: health.redis ?? "unknown", description: "In memory, on each server" },
         { name: "Storage", status: health.storage ?? "unknown", description: "S3-compatible object storage" },
       ]
     : [];

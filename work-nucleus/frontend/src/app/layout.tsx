@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Auth0Provider } from "@auth0/nextjs-auth0/client";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
+import { ProfileProvider } from "@/components/providers/profile-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
@@ -135,7 +136,7 @@ export default function RootLayout({
               enableSystem={false}
               disableTransitionOnChange
             >
-              {children}
+              <ProfileProvider>{children}</ProfileProvider>
               <Toaster />
             </ThemeProvider>
           </PostHogProvider>

@@ -1,9 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 /**
- * In-memory LRU-ish cache wrapper. Redis-backed swap-in lands once cache-manager
- * + cache-manager-redis-store is wired (the deps are already in package.json
- * from Phase 0). Until then this gives the rest of the codebase a stable API.
+ * In-memory cache. Each server keeps its own copy, and it is empty after a
+ * restart, so only put values here that can be worked out again.
  */
 @Injectable()
 export class HotCacheService {

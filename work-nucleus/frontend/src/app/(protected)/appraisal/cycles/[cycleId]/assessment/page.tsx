@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
+import { useProfile } from "@/hooks/use-profile";
 import { cn } from "@/lib/utils";
 
 interface Assessment {
@@ -39,26 +40,23 @@ export default function SelfAssessmentPage() {
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const { profile, error: profileError, isLoading: isProfileLoading } = useProfile();
+  const employeeId = profile?.id;
+  const managerId = profile?.managerId ?? employeeId;
+  const hasNoProfile = !isProfileLoading && !employeeId;
+  const loadError =
+    error ??
+    (hasNoProfile ? profileError ?? "Profile ID is unavailable for this account." : null);
+
   useEffect(() => {
+    if (!employeeId) return;
     setError(null);
-    fetch("/api/profile")
-      .then(async (r) => {
-        if (!r.ok) {
-          throw new Error(await readResponseError(r, "Failed to load user profile"));
-        }
-        return r.json();
-      })
-      .then(async (profile) => {
-        const managerId = profile?.managerId ?? profile?.id;
-        const employeeId = profile?.id;
-        if (!employeeId) {
-          throw new Error("Profile ID is unavailable for this account.");
-        }
-        const res = await fetch("/api/v2/appraisal/assessments", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cycleId, employeeId, managerId, type: "SELF" }),
-        });
+    fetch("/api/v2/appraisal/assessments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cycleId, employeeId, managerId, type: "SELF" }),
+    })
+      .then(async (res) => {
         if (!res.ok) {
           throw new Error(await readResponseError(res, "Failed to load self-assessment"));
         }
@@ -73,7 +71,7 @@ export default function SelfAssessmentPage() {
       .catch((err) => {
         setError(err instanceof Error ? err.message : "Could not initialize self-assessment");
       });
-  }, [cycleId]);
+  }, [cycleId, employeeId, managerId]);
 
   function autosave(next: { summary?: string; ratings?: Record<string, number> }) {
     if (!a) return;
@@ -106,7 +104,7 @@ export default function SelfAssessmentPage() {
     }
   }
 
-  if (error) {
+  if (loadError) {
     return (
       <div className="mx-auto max-w-2xl py-12">
         <Card className="border-rose-200 bg-rose-50/40">
@@ -114,7 +112,7 @@ export default function SelfAssessmentPage() {
             <CardTitle className="text-rose-900">Unable to load self-assessment</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-rose-700">{error}</p>
+            <p className="text-sm text-rose-700">{loadError}</p>
             <Button variant="outline" onClick={() => window.location.reload()}>
               Retry
             </Button>

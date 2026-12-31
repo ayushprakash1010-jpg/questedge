@@ -47,6 +47,20 @@ export const CONSENTED_REFERRAL_WHERE = {
   ],
 } satisfies Prisma.ReferralWhereInput;
 
+/**
+ * The same rule as `hasCandidateConsent`, for raw SQL. Pass the two status columns; the second is
+ * null when there is no consent row.
+ */
+export function consentedReferralSql(status: Prisma.Sql, consentStatus: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`(
+    ${status}::text NOT IN (${Prisma.join(NOT_CONSENTED)})
+    AND CASE
+      WHEN ${consentStatus} IS NULL THEN ${status}::text IN (${Prisma.join(CONSENT_IMPLIED)})
+      ELSE ${consentStatus}::text = ${ConsentStatus.ACCEPTED}
+    END
+  )`;
+}
+
 /** How a company user's notifications and activity refer to the candidate. */
 export function companyCandidateName(
   referral: ConsentSource & { candidateProfile?: { name?: string | null } | null },

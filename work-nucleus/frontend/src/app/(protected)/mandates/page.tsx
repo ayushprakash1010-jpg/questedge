@@ -39,7 +39,6 @@ import {
   ArrowRight,
   Trash2,
 } from "lucide-react";
-import { useUser } from "@auth0/nextjs-auth0/client";
 import { CardGridSkeleton } from "@/components/ui/skeleton-states";
 import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
 import { ErrorBanner } from "@/components/ui/error-state";
@@ -101,8 +100,7 @@ const SORT_OPTIONS: Record<string, { label: string; sortBy: string; sortOrder: "
 
 export default function MandatesPage() {
   const router = useRouter();
-  const { user } = useUser();
-  const { profile } = useProfile();
+  const { user, profile } = useProfile();
   const [mandates, setMandates] = useState<Mandate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

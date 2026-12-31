@@ -31,8 +31,6 @@ const DEFAULT_NIGHTLY_CAP = 100;
 @Injectable()
 export class ResumeScoringWorker implements OnModuleInit {
   private readonly logger = new Logger(ResumeScoringWorker.name);
-  private readonly aiServiceUrl: string;
-  private readonly internalApiKey: string;
 
   constructor(
     private readonly queue: JobQueueService,
@@ -40,16 +38,7 @@ export class ResumeScoringWorker implements OnModuleInit {
     private readonly fileUpload: FileUploadService,
     private readonly config: ConfigService,
     @Optional() private readonly aiCost?: AiCostService,
-  ) {
-    this.aiServiceUrl = this.config.get<string>(
-      'AI_SERVICE_URL',
-      'http://localhost:8000',
-    );
-    this.internalApiKey = this.config.get<string>(
-      'INTERNAL_API_KEY',
-      'dev-internal-key',
-    );
-  }
+  ) {}
 
   async onModuleInit() {
     // Ensure queues exist before scheduling or registering workers

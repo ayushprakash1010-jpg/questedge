@@ -6,22 +6,19 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { ArrowLeft, Download, Settings, Trash2, CheckCircle } from "lucide-react";
+import { ArrowLeft, Download, Trash2, CheckCircle } from "lucide-react";
 import Link from "next/link";
 import { AdminOnlyGate } from "@/components/admin-only-gate";
 
 interface OrgOption { id: string; name: string; }
-interface FeatureFlags { [key: string]: boolean; }
 
 function BulkToolsContent() {
-  const [tab, setTab] = useState<"export" | "flags" | "bulk">("export");
+  const [tab, setTab] = useState<"export" | "bulk">("export");
   const [orgs, setOrgs] = useState<OrgOption[]>([]);
   const [selectedOrg, setSelectedOrg] = useState("");
   const [exportTypes, setExportTypes] = useState<string[]>(["users"]);
   const [exporting, setExporting] = useState(false);
   const [exportResult, setExportResult] = useState<any>(null);
-  const [flags, setFlags] = useState<FeatureFlags>({});
-  const [flagsLoading, setFlagsLoading] = useState(false);
   const [bulkAction, setBulkAction] = useState("close-old-tickets");
   const [bulkDays, setBulkDays] = useState("30");
   const [bulkResult, setBulkResult] = useState<string | null>(null);
@@ -44,25 +41,6 @@ function BulkToolsContent() {
     const data = await res.json();
     setExportResult(data);
     setExporting(false);
-  };
-
-  const loadFlags = async (orgId: string) => {
-    setSelectedOrg(orgId);
-    setFlagsLoading(true);
-    const res = await fetch(`/api/support/tools/feature-flags/${orgId}`);
-    const data = await res.json();
-    setFlags(data.featureFlags || {});
-    setFlagsLoading(false);
-  };
-
-  const toggleFlag = async (key: string) => {
-    const updated = { ...flags, [key]: !flags[key] };
-    setFlags(updated);
-    await fetch(`/api/support/tools/feature-flags/${selectedOrg}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ [key]: !flags[key] }),
-    });
   };
 
   const [bulkReason, setBulkReason] = useState("");
@@ -98,7 +76,6 @@ function BulkToolsContent() {
 
   const tabs = [
     { key: "export", label: "Data Export" },
-    { key: "flags", label: "Feature Flags" },
     { key: "bulk", label: "Bulk Actions" },
   ] as const;
 
@@ -176,50 +153,6 @@ function BulkToolsContent() {
                 </pre>
               </div>
             )}
-          </CardContent>
-        </Card>
-      )}
-
-      {tab === "flags" && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Settings className="h-5 w-5" /> Feature Flags</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <label className="text-sm font-medium">Organization</label>
-              <Select value={selectedOrg} onChange={(e) => loadFlags(e.target.value)}>
-                <option value="">Select organization</option>
-                {orgs.map((o) => (
-                  <option key={o.id} value={o.id}>{o.name}</option>
-                ))}
-              </Select>
-            </div>
-            {flagsLoading ? (
-              <div className="py-4 text-center text-muted-foreground">Loading flags...</div>
-            ) : selectedOrg && Object.keys(flags).length > 0 ? (
-              <div className="space-y-2">
-                {Object.entries(flags).map(([key, enabled]) => (
-                  <div key={key} className="flex items-center justify-between rounded-md border p-3">
-                    <span className="text-sm font-medium">{key.replace(/([A-Z])/g, " $1").trim()}</span>
-                    <button
-                      onClick={() => toggleFlag(key)}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                        enabled ? "bg-primary" : "bg-gray-300"
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                          enabled ? "translate-x-6" : "translate-x-1"
-                        }`}
-                      />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : selectedOrg ? (
-              <p className="text-sm text-muted-foreground">No feature flags configured.</p>
-            ) : null}
           </CardContent>
         </Card>
       )}

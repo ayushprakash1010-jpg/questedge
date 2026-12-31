@@ -1,14 +1,14 @@
 "use client";
 
-import { useUser } from "@auth0/nextjs-auth0/client";
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { useProfile } from "@/hooks/use-profile";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import { isPurePlatformAccount } from "@/lib/portal-access";
 import { registerServiceWorker } from "@/lib/pwa";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { Button } from "@/components/ui/button";
 
 const IS_MOCK =
   process.env.NODE_ENV !== "production" &&
@@ -94,8 +94,16 @@ export default function ProtectedLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, isLoading: authLoading } = useUser();
-  const { profile, error: profileError, isLoading: profileLoading, refreshProfile } = useProfile();
+  const {
+    user,
+    profile,
+    error: profileError,
+    isLoading,
+    isSessionUnknown,
+    recheckSession,
+    refreshProfile,
+  } = useProfile();
+  const [isRetrying, setIsRetrying] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -105,7 +113,7 @@ export default function ProtectedLayout({
 
   useEffect(() => {
     if (IS_MOCK) return; // skip auth checks in mock mode
-    if (authLoading || profileLoading) return;
+    if (isLoading || isSessionUnknown) return;
 
     // Not logged in — redirect to Auth0 login
     if (!user) {
@@ -199,19 +207,47 @@ export default function ProtectedLayout({
         return;
       }
     }
-  }, [user, profile, profileError, authLoading, profileLoading, router, pathname]);
+  }, [user, profile, profileError, isLoading, isSessionUnknown, router, pathname]);
+
+  const retryProfile = async () => {
+    setIsRetrying(true);
+    await refreshProfile();
+    setIsRetrying(false);
+  };
 
   const sidebarUserType = resolveSidebarUserType((profile as any)?.userType, pathname);
 
   if (IS_MOCK) {
-    if (profileLoading) {
+    if (isLoading) {
       return <BrandLoader message="Loading workspace..." />;
     }
     return <WorkspaceShell userType={sidebarUserType}>{children}</WorkspaceShell>;
   }
 
-  if (authLoading || profileLoading) {
+  if (isLoading) {
     return <BrandLoader message="Preparing your workspace..." />;
+  }
+
+  if (isSessionUnknown) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <div className="max-w-md space-y-4 text-center" role="alert">
+          <h1 className="text-lg font-semibold text-slate-900">We could not check your sign-in</h1>
+          <p className="text-sm text-slate-600">
+            The connection may have dropped. We will keep trying, or you can try again now.
+          </p>
+          <div className="flex justify-center gap-2">
+            <Button onClick={recheckSession}>Try again</Button>
+            <a
+              href="/auth/login"
+              className="inline-flex h-10 items-center rounded-md border border-slate-200 px-4 text-sm font-medium text-slate-800 hover:bg-slate-50"
+            >
+              Sign in again
+            </a>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!user) return null;
@@ -259,16 +295,22 @@ export default function ProtectedLayout({
   }
 
   const errorBanner = profileError ? (
-    <div className="mb-4 flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-sm">
-      <div className="flex items-center gap-2">
-        <span className="font-semibold">⚠️ Backend Service Notice:</span>
-        <span>{profileError}. The backend API may be booting up or connecting.</span>
-      </div>
+    <div
+      role="status"
+      className="mb-4 flex items-center justify-between gap-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-sm"
+    >
+      <p>
+        <span className="font-semibold">
+          {profile ? "Your account details may be out of date." : "Your account details did not load."}
+        </span>{" "}
+        {profileError}
+      </p>
       <button
-        onClick={() => refreshProfile()}
-        className="rounded bg-amber-600 px-3 py-1 font-medium text-white hover:bg-amber-700 transition-colors"
+        onClick={retryProfile}
+        disabled={isRetrying}
+        className="shrink-0 rounded bg-amber-700 px-3 py-1 font-medium text-white transition-colors hover:bg-amber-800 disabled:opacity-60"
       >
-        Retry
+        {isRetrying ? "Retrying..." : "Retry"}
       </button>
     </div>
   ) : null;

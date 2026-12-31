@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useUser } from "@auth0/nextjs-auth0/client";
 import { motion, AnimatePresence } from "framer-motion";
 import { QuestEdgeLogo } from "@/components/QuestEdgeLogo";
 import { BrandLoader } from "@/components/ui/brand-loader";
@@ -149,8 +148,7 @@ function mergeSkillLists(existing: string[], incoming: unknown[]): string[] {
 }
 
 function OnboardingContent() {
-  const { user } = useUser();
-  const { profile, isLoading: profileLoading } = useProfile();
+  const { user, profile, isLoading: profileLoading } = useProfile();
   const router = useRouter();
   const searchParams = useSearchParams();
 

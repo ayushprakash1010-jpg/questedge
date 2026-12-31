@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { getCandidateProfile, upsertCandidateProfile, parseResumeText, exportCandidateData, eraseCandidateData, deleteCandidateResume } from "@/lib/marketplace-api";
 import { getClientApiUrl, getDemoRole } from "@/lib/api";
+import { useProfile } from "@/hooks/use-profile";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -395,6 +396,7 @@ const emptyProfile = {
 };
 
 export default function CandidateProfilePage() {
+  const { refreshProfile } = useProfile();
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [profile, setProfile] = useState(emptyProfile);
@@ -648,6 +650,7 @@ export default function CandidateProfilePage() {
         profileLinks: profile.profileLinks,
       };
       await upsertCandidateProfile(accessToken, payload);
+      void refreshProfile();
       setSaved(true);
       toast.success("Profile saved successfully!");
       setTimeout(() => {

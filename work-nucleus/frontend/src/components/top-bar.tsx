@@ -2,7 +2,6 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useUser } from "@auth0/nextjs-auth0/client";
 import { usePathname } from "next/navigation";
 import {
   LogOut,
@@ -47,8 +46,7 @@ import { cn } from "@/lib/utils";
 const IS_MOCK = process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
 
 export function TopBar() {
-  const { user } = useUser();
-  const { profile } = useProfile();
+  const { user, profile } = useProfile();
 
   const displayName = IS_MOCK ? "Priya Sharma" : profile?.name || user?.name;
   const displayPicture = IS_MOCK ? undefined : user?.picture || undefined;
