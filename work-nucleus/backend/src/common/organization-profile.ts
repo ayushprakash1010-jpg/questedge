@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 
 /**
  * Public-safe organization projection returned in mandate, candidate,
@@ -125,6 +125,8 @@ export function stripClientDetails<T extends object>(mandate: T): T {
 }
 
 const INTERNAL_EMPLOYER_MANDATE_KEYS = [
+  // The posting account's ID: it would link a confidential role to the same poster's named roles.
+  'orgId',
   'clientCompany',
   'partnerAgency',
   'clientCompanyId',
@@ -135,6 +137,7 @@ const INTERNAL_EMPLOYER_MANDATE_KEYS = [
   'showPostedVia',
   'internalRefCode',
   'internalNotes',
+  'hiringManagerWhatsappOptIn',
 ] as const;
 
 /** Free-text fields that can identify the employer, so they are blanked on hidden mandates. */
@@ -175,11 +178,26 @@ export function isEmployerHidden(mandate: {
 }
 
 /**
+ * Matches the employer name candidates and scouts are shown on a mandate. A hidden role only
+ * matches its public label: matching the client or the posting account would give it away.
+ */
+export function shownEmployerMatches(query: string): Prisma.MandateWhereInput[] {
+  const name = { contains: query, mode: 'insensitive' as const };
+  const shownAsIs = { hideClientIdentity: false, displayCompanyName: null };
+  return [
+    { displayCompanyName: name },
+    { ...shownAsIs, clientCompany: { name } },
+    { ...shownAsIs, clientCompanyId: null, organization: { name } },
+  ];
+}
+
+/**
  * Resolves the single public/candidate/scout/email-safe employer profile for a mandate.
  * - When the employer is hidden (see `isEmployerHidden`), masks real client/org identity,
  *   website, HQ, and size.
  * - When `clientCompany` is linked and not hidden, shows the client hiring company.
- * - Otherwise preserves `mandate.organization` identically to non-agency companies.
+ * - Otherwise shows `mandate.organization`, the account that posted the role.
+ * - A display name that replaces the real one also drops the details that would reveal it.
  */
 export function resolvePublicEmployer(
   mandate: MandateEmployerLike | null | undefined,
@@ -198,7 +216,8 @@ export function resolvePublicEmployer(
     const orgIndustry = org?.industry?.trim() || null;
     const isStaffingAgency = orgIndustry?.toLowerCase() === 'recruiting & staffing';
     return {
-      id: mandate.orgId || org?.id || '',
+      // No ID here: the poster's ID would link this role to their other, named roles.
+      id: '',
       name: overrideName || 'Confidential Client',
       // Do not label a confidential client as "Recruiting & Staffing" when posted by an agency without a client record.
       industry: client?.industry ?? (isStaffingAgency ? null : orgIndustry),
@@ -207,6 +226,21 @@ export function resolvePublicEmployer(
       location: null,
       companySize: null,
       isConfidential: true,
+      ...(postedVia ? { postedVia } : {}),
+    };
+  }
+
+  const employer = client ?? org;
+  // Some callers load the employer without its name.
+  if (overrideName && overrideName.toLowerCase() !== employer?.name?.trim().toLowerCase()) {
+    return {
+      id: '',
+      name: overrideName,
+      industry: employer?.industry ?? null,
+      description: overrideDesc,
+      website: null,
+      location: null,
+      companySize: null,
       ...(postedVia ? { postedVia } : {}),
     };
   }
@@ -225,10 +259,10 @@ export function resolvePublicEmployer(
   }
 
   if (!org) {
-    if (!overrideName && !postedVia) return undefined;
+    if (!postedVia) return undefined;
     return {
       id: mandate.orgId || '',
-      name: overrideName || 'Company',
+      name: 'Company',
       industry: null,
       description: overrideDesc || null,
       website: null,
@@ -295,6 +329,14 @@ export function sanitizeMandateEmployer<T extends MandateEmployerLike>(
     copy.organization = resolved;
   }
   return copy as T;
+}
+
+/**
+ * Drops the posting account's ID from a row that is returned to a scout, for the same reason
+ * `sanitizeMandateEmployer` drops it from mandates.
+ */
+export function omitOrgId<T extends object>(row: T): Omit<T, 'orgId'> {
+  return omitKeys(row, ['orgId']);
 }
 
 /** Maps a list of mandates through `sanitizeMandateEmployer`. */

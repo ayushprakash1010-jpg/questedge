@@ -206,6 +206,13 @@ export class CreateMandateDto {
   hiringManagerPhone?: string | null;
 
   @ApiPropertyOptional({
+    description: 'The hiring manager agreed to receive WhatsApp messages on this number',
+  })
+  @IsOptional()
+  @IsBoolean()
+  hiringManagerWhatsappOptIn?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Team Description',
     example: 'You will join a dynamic 5-person squad',
   })

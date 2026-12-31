@@ -32,7 +32,9 @@ describe('MandatesService', () => {
               update: jest.fn(),
             },
             hiringPlan: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-            $transaction: jest.fn((writes: any[]) => Promise.all(writes)),
+            $transaction: jest.fn(function (this: any, work: any) {
+              return typeof work === 'function' ? work(this) : Promise.all(work);
+            }),
           },
         },
         {
@@ -291,7 +293,8 @@ describe('MandatesService', () => {
         },
         candidateProfile: { applications: [] },
       }),
-      update: jest.fn().mockResolvedValue({
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findUniqueOrThrow: jest.fn().mockResolvedValue({
         id: 'ref-1',
         status: 'HIRED',
         recruiter: { email: 'rec@example.com', name: 'Rec', auth0Sub: null },
@@ -322,7 +325,8 @@ describe('MandatesService', () => {
       'Company internal approval note',
     );
 
-    const updateArgs = prisma.referral.update.mock.calls[0][0];
+    const updateArgs = prisma.referral.updateMany.mock.calls[0][0];
+    expect(updateArgs).toMatchObject({ where: { status: 'SELECTED' }, data: { status: 'HIRED' } });
     expect(updateArgs.data.recruiterNote).toBeUndefined();
     expect(prisma.rewardTracking.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -354,6 +358,9 @@ describe('MandatesService', () => {
       const prisma = (service as any).prisma;
       jest.spyOn(service as any, 'findOwnMandate').mockResolvedValue({});
       jest
+        .spyOn(service, 'ensureMandatePipelineSetup')
+        .mockResolvedValue({ stages: [] } as any);
+      jest
         .spyOn(service as any, 'syncReferralApplication')
         .mockResolvedValue(undefined);
       jest
@@ -378,7 +385,8 @@ describe('MandatesService', () => {
           },
           candidateProfile: { applications: opts.applications ?? [] },
         }),
-        update: jest.fn().mockResolvedValue({
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
           recruiter: {},
           candidateProfile: {},
           mandate: {},
@@ -432,49 +440,62 @@ describe('MandatesService', () => {
     });
   });
 
-  it('calls ensureMandatePipelineSetup before looking up linked application in syncReferralApplication', async () => {
+  it('creates missing pipeline stages before the transaction that moves the application', async () => {
     const prisma = (service as any).prisma;
+    jest.spyOn(service as any, 'findOwnMandate').mockResolvedValue({});
     const ensureSpy = jest
       .spyOn(service, 'ensureMandatePipelineSetup')
       .mockResolvedValue({
         stages: [{ id: 'stage-sel', stageType: 'OFFER', name: 'Selected' }],
       } as any);
+    prisma.referral = {
+      findFirst: jest.fn().mockResolvedValue({ id: 'ref-1', status: 'ACTIVATED', mandate: null }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findUniqueOrThrow: jest.fn().mockResolvedValue({
+        recruiter: {},
+        candidateProfile: {},
+        mandate: {},
+      }),
+      findUnique: jest.fn().mockResolvedValue(null),
+    };
     prisma.candidateApplication = {
       findFirst: jest.fn().mockResolvedValue({
         id: 'app-1',
         currentStageId: null,
         status: 'ACTIVE',
       }),
+      update: jest.fn().mockResolvedValue({}),
     };
-    prisma.candidateStageHistory = {
-      updateMany: jest.fn(),
-      create: jest.fn(),
-    };
-    prisma.$transaction = jest.fn(async (fn: any) =>
-      fn({
-        candidateStageHistory: prisma.candidateStageHistory,
-        candidateApplication: { update: jest.fn().mockResolvedValue({}) },
-      }),
-    );
+    (service as any).emailService.sendReferralStatusUpdate.mockResolvedValue(undefined);
 
-    await (service as any).syncReferralApplication('org-1', 'm-1', 'ref-1', 'SELECTED');
+    await service.updateReferralStatus('org-1', 'm-1', 'ref-1', 'SHORTLISTED');
 
     expect(ensureSpy).toHaveBeenCalledWith('org-1', 'm-1');
-    expect(prisma.candidateApplication.findFirst).toHaveBeenCalledTimes(1);
     expect(ensureSpy.mock.invocationCallOrder[0]).toBeLessThan(
-      prisma.candidateApplication.findFirst.mock.invocationCallOrder[0],
+      prisma.$transaction.mock.invocationCallOrder[0],
     );
+    expect(prisma.candidateApplication.update).toHaveBeenCalledWith({
+      where: { id: 'app-1' },
+      data: expect.objectContaining({ status: 'ACTIVE' }),
+    });
   });
 
   it('auto-closes expired mandates and excludes expired deadlines in publicDiscover', async () => {
     const prisma = (service as any).prisma;
-    prisma.mandate.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    prisma.mandate.updateManyAndReturn = jest.fn().mockResolvedValue([{ id: 'm-late' }]);
     prisma.mandate.findMany = jest.fn().mockResolvedValue([]);
     prisma.mandate.count = jest.fn().mockResolvedValue(0);
 
     await service.publicDiscover({ page: 1, limit: 20 } as any);
 
-    expect(prisma.mandate.updateMany).toHaveBeenCalled();
+    expect(prisma.mandate.updateManyAndReturn).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'CLOSED' }) }),
+    );
+    // The same follow-up as closing it by hand: referred candidates are asked what happened
+    expect((service as any).hireDetection.onMandateStatusChange).toHaveBeenCalledWith(
+      'm-late',
+      'CLOSED',
+    );
     const findArg = prisma.mandate.findMany.mock.calls[0][0];
     expect(findArg.where.status).toBe('ACTIVE');
     expect(findArg.where.AND).toEqual(
@@ -532,7 +553,7 @@ describe('MandatesService', () => {
 
   it('sanitizes invalid sortBy fields and throttles repeated global autoCloseExpiredMandates calls', async () => {
     const prisma = (service as any).prisma;
-    prisma.mandate.updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    prisma.mandate.updateManyAndReturn = jest.fn().mockResolvedValue([]);
     prisma.mandate.findMany = jest.fn().mockResolvedValue([]);
     prisma.mandate.count = jest.fn().mockResolvedValue(0);
 
@@ -556,7 +577,7 @@ describe('MandatesService', () => {
       referralRewardAmount: 'desc',
     });
     // Second global autoClose call within 60s window is throttled
-    expect(prisma.mandate.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.mandate.updateManyAndReturn).toHaveBeenCalledTimes(1);
   });
 
   it('applies partial insensitive department matching and custom sort in findByOrg', async () => {
@@ -716,12 +737,13 @@ describe('MandatesService', () => {
         }),
       }),
     );
-    expect(mockFileUpload.uploadResume).toHaveBeenCalledTimes(1);
+    const candidateId = prisma.candidate.create.mock.calls[0][0].data.id;
+    expect(mockFileUpload.uploadResume.mock.calls).toEqual([[expect.anything(), candidateId]]);
     expect(mockQueue.enqueue).toHaveBeenCalledWith(
       'resume-score-one',
       expect.objectContaining({
         applicationId: 'app-guest-1',
-        candidateId: 'cand-1',
+        candidateId,
         hiringPlanId: 'hp-1',
       }),
     );
@@ -985,7 +1007,7 @@ describe('MandatesService', () => {
       'resume-score-one',
       expect.objectContaining({
         applicationId: 'app-1',
-        candidateId: 'cand-1',
+        candidateId: prisma.candidate.create.mock.calls[0][0].data.id,
       }),
     );
   });
@@ -1076,7 +1098,7 @@ describe('MandatesService', () => {
     expect(created).toEqual({
       message: 'Candidate added to pipeline',
       applicationId: 'app-dm-1',
-      candidateId: 'cand-dm-1',
+      candidateId: prisma.candidate.create.mock.calls[0][0].data.id,
       aiScoringQueued: false,
     });
     expect(prisma.candidateApplication.create).toHaveBeenCalledWith(
@@ -1335,6 +1357,94 @@ describe('MandatesService', () => {
             clientCompanyId: independent.id,
           }),
         ).rejects.toThrow(/does not belong/i);
+      });
+    });
+
+    describe('publishing and the verified-email switch', () => {
+      const env = process.env.REQUIRE_VERIFIED_EMAIL_TO_PUBLISH;
+      afterEach(() => {
+        if (env === undefined) delete process.env.REQUIRE_VERIFIED_EMAIL_TO_PUBLISH;
+        else process.env.REQUIRE_VERIFIED_EMAIL_TO_PUBLISH = env;
+      });
+      const publishAs = (publisher?: object) => {
+        prisma.mandate.update.mockClear();
+        useMandate(stored());
+        return service.publish('org-1', stored().id, publisher as any);
+      };
+
+      it.each([undefined, '', 'false', '1', 'TRUE'])(
+        'lets every company publish while the switch is %p',
+        async (value) => {
+          if (value === undefined) delete process.env.REQUIRE_VERIFIED_EMAIL_TO_PUBLISH;
+          else process.env.REQUIRE_VERIFIED_EMAIL_TO_PUBLISH = value;
+          for (const publisher of [{ emailVerified: false }, {}, undefined]) {
+            await publishAs(publisher);
+            expect(savedData().status).toBe('ACTIVE');
+          }
+        },
+      );
+
+      it('asks for a verified email once it is on, except for the demo account', async () => {
+        process.env.REQUIRE_VERIFIED_EMAIL_TO_PUBLISH = 'true';
+        for (const publisher of [{ emailVerified: false }, {}, undefined]) {
+          await expect(publishAs(publisher)).rejects.toThrow(/verify your email/);
+          expect(prisma.mandate.update).not.toHaveBeenCalled();
+        }
+        for (const publisher of [{ emailVerified: true }, { isDemoAccount: true }]) {
+          await publishAs(publisher);
+          expect(savedData().status).toBe('ACTIVE');
+        }
+      });
+    });
+
+    describe("the hiring manager's WhatsApp opt-in", () => {
+      const phone = '9876543210';
+
+      it.each([
+        [{ hiringManagerPhone: phone, hiringManagerWhatsappOptIn: true }, true],
+        [{ hiringManagerPhone: phone }, false],
+        [{ hiringManagerPhone: ' ', hiringManagerWhatsappOptIn: true }, false],
+      ])('is saved for %j as %s', async (dto, expected) => {
+        await service.create('org-1', {
+          title: 'Sales Manager',
+          description: 'Lead the sales team.',
+          mandatorySkills: ['Sales'],
+          ...dto,
+        } as any);
+        const { data } = prisma.mandate.create.mock.calls.at(-1)[0];
+        expect(data.hiringManagerWhatsappOptIn).toBe(expected);
+      });
+
+      it('is lost when the number changes, unless it is given again', async () => {
+        const save = async (dto: object) => {
+          prisma.mandate.update.mockClear();
+          useMandate(stored({ hiringManagerPhone: phone, hiringManagerWhatsappOptIn: true }));
+          await service.update('org-1', stored().id, dto as any);
+          return savedData().hiringManagerWhatsappOptIn;
+        };
+        expect(await save({ hiringManagerPhone: '9123456780' })).toBe(false);
+        expect(await save({ hiringManagerPhone: null })).toBe(false);
+        expect(
+          await save({ hiringManagerPhone: '9123456780', hiringManagerWhatsappOptIn: true }),
+        ).toBe(true);
+        // Not touched by other edits
+        expect(await save({ location: 'Pune' })).toBeUndefined();
+        expect(await save({ hiringManagerPhone: phone })).toBeUndefined();
+        expect(await save({ hiringManagerPhone: phone, hiringManagerWhatsappOptIn: false })).toBe(false);
+      });
+
+      it.each([true, false])('is passed on as %s when the job is published', async (hasOptedIn) => {
+        const send = jest.fn().mockResolvedValue({});
+        (service as any).whatsappService.sendWhatsAppNotification = send;
+        const mandate = stored({
+          hiringManagerName: 'Meera',
+          hiringManagerPhone: phone,
+          hiringManagerWhatsappOptIn: hasOptedIn,
+        });
+        useMandate(mandate);
+        prisma.mandate.update.mockResolvedValueOnce({ ...mandate, status: 'ACTIVE' });
+        await service.publish('org-1', stored().id);
+        expect(send).toHaveBeenCalledWith(expect.objectContaining({ phone, hasOptedIn }));
       });
     });
 

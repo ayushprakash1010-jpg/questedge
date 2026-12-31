@@ -299,7 +299,9 @@ export function MandateEmployerSection({
             placeholder={
               values.hideClientIdentity
                 ? "e.g. An AI-powered global B2B trade platform across agro commodities & FMCG..."
-                : "Leave blank to use the selected client company's saved description."
+                : selectedClient && values.displayCompanyName.trim()
+                  ? "Shown with the display name above. The client's saved description stays private."
+                  : "Leave blank to use the selected client company's saved description."
             }
             className="w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
           />

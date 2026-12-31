@@ -6,6 +6,7 @@ import { sharedGeminiLimiter } from '../../common/ai/gemini-rate-limiter';
 import { resetLlmTransportForTests } from '../../common/ai/llm-transport.util';
 import { ResumeRankingService } from './resume-ranking.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CONSENTED_REFERRAL_WHERE } from '../../common/candidate-consent';
 import {
   normalizeCoverageRatio,
   normalizeKnockoutResult,
@@ -153,6 +154,7 @@ describe('ResumeRankingService', () => {
                 referrals: expect.objectContaining({
                   some: {
                     mandate: { id: 'mandate-123', orgId: 'org-123' },
+                    AND: [CONSENTED_REFERRAL_WHERE],
                   },
                 }),
               }),
@@ -167,6 +169,7 @@ describe('ResumeRankingService', () => {
           where: {
             id: { in: ['cand-foreign-1'] },
             mandate: { id: 'mandate-123', orgId: 'org-123' },
+            AND: [CONSENTED_REFERRAL_WHERE],
           },
         }),
       );

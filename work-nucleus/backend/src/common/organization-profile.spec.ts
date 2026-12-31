@@ -101,7 +101,7 @@ describe('organization-profile employer resolution', () => {
     });
 
     expect(sanitized.organization).toEqual({
-      id: baseOrg.id,
+      id: '',
       name: 'Confidential BFSI Client',
       industry: 'FinTech & Financial Services',
       description: 'Leading non-banking lender expanding in Western India.',
@@ -130,7 +130,7 @@ describe('organization-profile employer resolution', () => {
       displayCompanyDescription: null,
     });
     expect(resolved).toEqual({
-      id: baseOrg.id,
+      id: '',
       name: 'Confidential Client',
       industry: 'FinTech & Financial Services',
       description: null,
@@ -148,7 +148,7 @@ describe('organization-profile employer resolution', () => {
       hideClientIdentity: true,
     });
     expect(resolved).toEqual({
-      id: baseOrg.id,
+      id: '',
       name: 'Confidential Client',
       industry: null,
       description: null,
@@ -170,7 +170,7 @@ describe('organization-profile employer resolution', () => {
         hideClientIdentity,
       });
       expect(sanitized.organization).toMatchObject({
-        id: baseOrg.id,
+        id: '',
         name: 'Confidential Client',
         isConfidential: true,
       });
@@ -186,6 +186,21 @@ describe('organization-profile employer resolution', () => {
     expect(publicApplicationEmployerName({ mandate: hidden, hiringPlan }, 'us')).toBe('Confidential Client');
     expect(publicApplicationEmployerName({ mandate: null, hiringPlan }, 'us')).toBe('Ignova');
     expect(publicApplicationEmployerName(null, 'us')).toBe('us');
+  });
+
+  it('gives nothing that links a confidential role to the same poster\'s named role', () => {
+    const poster = { id: 'org-poster', name: 'Example Staffing' };
+    const named = sanitizeMandateEmployer({ orgId: poster.id, organization: poster });
+    const confidential = sanitizeMandateEmployer({
+      orgId: poster.id,
+      organization: poster,
+      hideClientIdentity: true,
+    });
+
+    expect(named).not.toHaveProperty('orgId');
+    expect(named.organization?.id).toBe(poster.id);
+    expect(confidential.organization?.id).toBe('');
+    expect(JSON.stringify(confidential)).not.toContain(poster.id);
   });
 
   it('sanitizes nested mandate inside referrals, applications, and savedJobs', () => {
@@ -207,4 +222,36 @@ describe('organization-profile employer resolution', () => {
     expect(JSON.stringify(row)).not.toContain('SMFG');
     expect(JSON.stringify(row)).not.toContain('Boolean string secret');
   });
+
+  it.each(['organization', 'clientCompany'])(
+    'shows only the industry of the %s behind a display name',
+    (source) => {
+      const employer = {
+        id: 'real-id',
+        name: 'Harbour Works',
+        industry: 'Software',
+        description: 'Harbour Works builds port software.',
+        website: 'https://harbourworks.example',
+        location: 'Pune',
+        companySize: '51-200 employees',
+      };
+      const role = { hideClientIdentity: false, [source]: employer };
+
+      expect(
+        resolvePublicEmployer({ ...role, displayCompanyName: 'A logistics software company' }),
+      ).toEqual({
+        id: '',
+        name: 'A logistics software company',
+        industry: 'Software',
+        description: null,
+        website: null,
+        location: null,
+        companySize: null,
+      });
+      // Repeating the real name is not an alias
+      expect(
+        resolvePublicEmployer({ ...role, displayCompanyName: ' harbour works ' }),
+      ).toMatchObject({ website: 'https://harbourworks.example', location: 'Pune' });
+    },
+  );
 });

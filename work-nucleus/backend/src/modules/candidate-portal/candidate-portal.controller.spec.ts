@@ -64,6 +64,7 @@ describe('CandidatePortalController', () => {
       );
       expect(candidatePortalService.exportCandidateData).toHaveBeenCalledWith(
         'profile-uuid-1',
+        false,
       );
       expect(result.compliance).toBe('GDPR_ARTICLE_20_AND_DPDP_SECTION_11');
     });
@@ -83,6 +84,7 @@ describe('CandidatePortalController', () => {
       );
       expect(candidatePortalService.eraseCandidateData).toHaveBeenCalledWith(
         'profile-uuid-1',
+        false,
       );
       expect(result.success).toBe(true);
     });
@@ -154,6 +156,7 @@ describe('CandidatePortalController', () => {
         'victim@example.com',
         { name: 'User' },
         false,
+        undefined,
       );
     });
 
@@ -176,6 +179,7 @@ describe('CandidatePortalController', () => {
           'auth0_no_email@placeholder.com',
           { name: 'Attacker', fallbackEmail: 'victim@example.com' },
           false,
+          undefined,
         );
       } finally {
         if (prevEnv === undefined) delete process.env.NODE_ENV;

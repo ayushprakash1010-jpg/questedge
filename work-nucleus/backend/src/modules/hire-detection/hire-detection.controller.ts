@@ -132,6 +132,7 @@ export class HireDetectionController {
       return { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } };
     }
     return this.hireDetection.getBypassFlags({
+      forCompany: !isPlatformRole,
       orgId: scopedOrgId,
       riskLevel: riskLevel as any,
       isResolved:

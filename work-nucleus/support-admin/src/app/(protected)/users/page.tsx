@@ -17,6 +17,8 @@ interface User {
   id: string;
   name: string;
   email: string;
+  /** What they typed at sign-up. It is not confirmed, so check who they are before relying on it. */
+  unverifiedEmail?: string | null;
   role: string;
   supportRole?: string | null;
   isPlatformOnly?: boolean;
@@ -473,7 +475,16 @@ export default function UsersPage() {
                     </td>
                   )}
                   <td className="px-4 py-3 font-medium">{user.name}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{user.email}</td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {user.unverifiedEmail ? (
+                      <>
+                        {user.unverifiedEmail}
+                        <span className="block text-xs">Email not verified</span>
+                      </>
+                    ) : (
+                      user.email
+                    )}
+                  </td>
                   <td className="px-4 py-3"><StatusBadge value={user.userType || "COMPANY_USER"} label={user.userType === "RECRUITER" ? "Talent Scout" : undefined} /></td>
                   <td className="px-4 py-3">
                     {user.orgName ? (

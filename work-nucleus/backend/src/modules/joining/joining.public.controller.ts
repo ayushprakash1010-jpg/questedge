@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
+  Ip,
   Param,
   Post,
   UploadedFile,
@@ -41,7 +43,12 @@ export class JoiningPublicController {
 
   @Post(':token/submit')
   @ApiOperation({ summary: 'Submit a document for a checklist item' })
-  submit(@Param('token') token: string, @Body() dto: SubmitDocumentDto) {
-    return this.service.submitDocument(token, dto);
+  submit(
+    @Param('token') token: string,
+    @Body() dto: SubmitDocumentDto,
+    @Ip() ipAddress?: string,
+    @Headers('user-agent') userAgent?: string,
+  ) {
+    return this.service.submitDocument(token, dto, { ipAddress, userAgent });
   }
 }

@@ -11,10 +11,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AddToPipelineDto } from './dto/add-to-pipeline.dto';
 import { MoveCandidateDto } from './dto/move-candidate.dto';
 import { UpdateApplicationStatusDto } from './dto/update-status.dto';
-import { ApplicationStatus } from '@prisma/client';
+import { ApplicationStatus, Prisma, ReferralStatus } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 
 import { RewardsService } from '../rewards/rewards.service';
+import { isHiredStatus, reverseRewardForDeselection } from '../rewards/reward-reversal';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { formatEducationSummary } from '../../common/candidate-profile.util';
@@ -27,6 +28,20 @@ import {
   generateWithFailover,
   MAX_SOURCE_CHARS,
 } from '../../common/ai/llm-transport.util';
+
+const CHANGED_MEANWHILE =
+  'Someone else just updated this candidate. Please refresh the page and try again.';
+
+/** The scout sees this status while the candidate is in the given pipeline stage. */
+function referralStatusForStage(stage: {
+  stageOrder: number;
+  stageType: string;
+}): ReferralStatus {
+  if (stage.stageType === 'OFFER' || stage.stageOrder >= 5) return ReferralStatus.SELECTED;
+  if (stage.stageOrder === 4) return ReferralStatus.INTERVIEW;
+  if (stage.stageOrder === 3) return ReferralStatus.SHORTLISTED;
+  return stage.stageOrder === 2 ? ReferralStatus.UNDER_REVIEW : ReferralStatus.ACTIVATED;
+}
 
 @Injectable()
 export class ApplicationsService {
@@ -111,7 +126,7 @@ export class ApplicationsService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       const application = await tx.candidateApplication.create({
         data: {
           candidateId: dto.candidateId,
@@ -129,8 +144,9 @@ export class ApplicationsService {
         },
       });
 
-      return this.getDetail(application.id, orgId);
+      return application;
     });
+    return this.getDetail(created.id, orgId);
   }
 
   async getKanbanBoard(hiringPlanId: string, orgId?: string) {
@@ -264,7 +280,21 @@ export class ApplicationsService {
       );
     }
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
+      // Checked in the write, so two people moving the same candidate can't both succeed
+      const { count } = await tx.candidateApplication.updateMany({
+        where: {
+          id: applicationId,
+          status: ApplicationStatus.ACTIVE,
+          currentStageId: application.currentStageId,
+        },
+        data: {
+          currentStageId: dto.targetStageId,
+          stageEnteredAt: new Date(),
+        },
+      });
+      if (count !== 1) throw new ConflictException(CHANGED_MEANWHILE);
+
       // Close current stage history
       if (application.currentStageId) {
         await tx.candidateStageHistory.updateMany({
@@ -277,15 +307,6 @@ export class ApplicationsService {
         });
       }
 
-      // Update application
-      await tx.candidateApplication.update({
-        where: { id: applicationId },
-        data: {
-          currentStageId: dto.targetStageId,
-          stageEnteredAt: new Date(),
-        },
-      });
-
       // Create new stage history
       await tx.candidateStageHistory.create({
         data: {
@@ -294,39 +315,16 @@ export class ApplicationsService {
         },
       });
 
-      return this.getDetail(applicationId, orgId);
-    });
-
-    if (application.referralId) {
-      const stageOrder = targetStage.stageOrder;
-      const stageType = targetStage.stageType;
-      const mappedReferralStatus =
-        stageType === 'OFFER' || stageOrder >= 5
-          ? 'SELECTED'
-          : stageOrder === 4
-            ? 'INTERVIEW'
-            : stageOrder === 3
-              ? 'SHORTLISTED'
-              : stageOrder === 2
-                ? 'UNDER_REVIEW'
-                : 'ACTIVATED';
-
-      await this.prisma.referral
-        .update({
-          where: { id: application.referralId },
-          data: {
-            status: mappedReferralStatus as any,
-            activatedAt: new Date(),
-          },
-        })
-        .catch(() => {});
-
-      if (mappedReferralStatus === 'SELECTED') {
-        await this.rewardsService
-          .triggerRewardEligibility(application.referralId)
-          .catch(() => {});
+      if (application.referralId) {
+        await this.syncReferral(
+          tx,
+          application.referralId,
+          referralStatusForStage(targetStage),
+          { activatedAt: new Date() },
+        );
       }
-    }
+    });
+    const updated = await this.getDetail(applicationId, orgId);
 
     if (application.currentStageId !== dto.targetStageId) {
       const roleTitle =
@@ -346,6 +344,48 @@ export class ApplicationsService {
     return updated;
   }
 
+  /** What a scout's referral becomes when its application gets this status, if it changes. */
+  private referralStatusAfter(
+    status: ApplicationStatus,
+    application: {
+      status: ApplicationStatus;
+      currentStage?: { stageOrder: number; stageType: string } | null;
+    },
+  ): ReferralStatus | null {
+    if (status === ApplicationStatus.SELECTED) return ReferralStatus.SELECTED;
+    if (status === ApplicationStatus.REJECTED) return ReferralStatus.REJECTED;
+    if (application.status !== ApplicationStatus.SELECTED) return null;
+    if (status === ApplicationStatus.WITHDRAWN) return ReferralStatus.WITHDRAWN;
+    // Back in progress. The last stage counts as selected, so show the one before it
+    const stage = application.currentStage;
+    const fromStage = stage ? referralStatusForStage(stage) : ReferralStatus.ACTIVATED;
+    return fromStage === ReferralStatus.SELECTED ? ReferralStatus.INTERVIEW : fromStage;
+  }
+
+  /** Updates the scout's referral and its reward together with the application. */
+  private async syncReferral(
+    tx: Prisma.TransactionClient,
+    referralId: string,
+    status: ReferralStatus,
+    extra: Prisma.ReferralUpdateInput = {},
+  ): Promise<void> {
+    const before = await tx.referral.findUnique({
+      where: { id: referralId },
+      select: { status: true },
+    });
+    if (!before) return;
+    if (isHiredStatus(before.status) && !isHiredStatus(status)) {
+      const reversed = await reverseRewardForDeselection(tx, referralId);
+      if (reversed) {
+        this.logger.log(`Reward for referral ${referralId} is no longer due: moved to ${status}`);
+      }
+    }
+    await tx.referral.update({ where: { id: referralId }, data: { status, ...extra } });
+    if (status === ReferralStatus.SELECTED) {
+      await this.rewardsService.triggerRewardEligibility(referralId, tx);
+    }
+  }
+
   async updateStatus(applicationId: string, dto: UpdateApplicationStatusDto, orgId?: string) {
     // P0-04: Scope lookup through hiring plan org
     const application = await this.prisma.candidateApplication.findFirst({
@@ -355,6 +395,7 @@ export class ApplicationsService {
       },
       include: {
         candidate: { select: { id: true, name: true, email: true } },
+        currentStage: { select: { stageOrder: true, stageType: true } },
         hiringPlan: {
           select: {
             id: true,
@@ -375,10 +416,15 @@ export class ApplicationsService {
       },
     });
     if (!application) throw new NotFoundException('Application not found');
+    const wasSelected = application.status === ApplicationStatus.SELECTED;
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      const updateData: any = {
+    await this.prisma.$transaction(async (tx) => {
+      const updateData: Prisma.CandidateApplicationUpdateManyMutationInput = {
         status: dto.status,
+        // Reopened, so it no longer has an end date
+        ...(dto.status === ApplicationStatus.ACTIVE || dto.status === ApplicationStatus.ON_HOLD
+          ? { completedAt: null }
+          : {}),
       };
 
       if (dto.status === ApplicationStatus.REJECTED) {
@@ -402,11 +448,13 @@ export class ApplicationsService {
         updateData.selectionNotes = dto.reason || null;
         updateData.completedAt = new Date();
 
-        // Increment filledRoles on the hiring plan
-        await tx.hiringPlan.update({
-          where: { id: application.hiringPlanId },
-          data: { filledRoles: { increment: 1 } },
-        });
+        // Increment filledRoles on the hiring plan, once per selection
+        if (!wasSelected) {
+          await tx.hiringPlan.update({
+            where: { id: application.hiringPlanId },
+            data: { filledRoles: { increment: 1 } },
+          });
+        }
 
         // Close current stage history as PASSED
         if (application.currentStageId) {
@@ -421,36 +469,19 @@ export class ApplicationsService {
         }
       }
 
-      await tx.candidateApplication.update({
-        where: { id: applicationId },
+      // Checked in the write, so two people deciding on the same candidate can't both succeed
+      const { count } = await tx.candidateApplication.updateMany({
+        where: { id: applicationId, status: application.status },
         data: updateData,
       });
+      if (count !== 1) throw new ConflictException(CHANGED_MEANWHILE);
 
-      return this.getDetail(applicationId, orgId);
-    });
-
-    if (application.referralId) {
-      if (dto.status === ApplicationStatus.REJECTED) {
-        await this.prisma.referral
-          .update({
-            where: { id: application.referralId },
-            data: { status: 'REJECTED' },
-          })
-          .catch(() => {});
-      } else if (dto.status === ApplicationStatus.SELECTED) {
-        await this.prisma.referral
-          .update({
-            where: { id: application.referralId },
-            data: { status: 'SELECTED' },
-          })
-          .catch(() => {});
-        await this.rewardsService
-          .triggerRewardEligibility(application.referralId)
-          .catch((err) => {
-            console.error('Failed to trigger reward eligibility:', err);
-          });
+      const referralStatus = this.referralStatusAfter(dto.status, application);
+      if (application.referralId && referralStatus) {
+        await this.syncReferral(tx, application.referralId, referralStatus);
       }
-    }
+    });
+    const result = await this.getDetail(applicationId, orgId);
 
     const roleTitle =
       application.mandate?.title ||

@@ -91,7 +91,7 @@ describe('PlatformMarketplaceService - Reward Settlement', () => {
     }));
 
     const res = await svc.settleReward('rew-2', 'admin-1', {});
-    expect(res.paymentRef).toMatch(/^PAY-\d{6}$/);
+    expect(res.paymentRef).toMatch(/^PAY-[0-9A-F]{20}$/);
   });
 
   it('throws NotFoundException or BadRequestException when reward is missing or not APPROVED', async () => {

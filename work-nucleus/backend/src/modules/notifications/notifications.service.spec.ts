@@ -366,6 +366,7 @@ describe('NotificationsService', () => {
       const candidate = {
         id: 'cand-profile-1',
         email: 'ayush@example.com',
+        emailVerified: true,
         userType: 'CANDIDATE',
       };
 
@@ -395,6 +396,13 @@ describe('NotificationsService', () => {
       });
       expect(refRes.data).toHaveLength(1);
       expect(refRes.data[0].type).toBe('REFERRAL');
+
+      // The same account before it confirms its email: no link that only the owner may open
+      for (const emailVerified of [false, undefined]) {
+        const { data } = await service.findAll({ ...candidate, emailVerified }, { page: 1, limit: 20 });
+        expect(JSON.stringify(data)).not.toMatch(/tok-1/);
+        expect(data.map((n) => n.type)).not.toContain('OFFER');
+      }
     });
 
     it('should synthesize comprehensive deduplicated notifications across referrals, pipeline, offers, BGV, assessments, and rewards for company admins', async () => {

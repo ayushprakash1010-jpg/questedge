@@ -16,6 +16,7 @@ import { DecisionType, ApplicationStatus, Prisma } from '@prisma/client';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { AuditService } from '../audit/audit.service';
 import { RewardsService } from '../rewards/rewards.service';
+import { isHiredStatus, reverseRewardForDeselection } from '../rewards/reward-reversal';
 import { NotificationsService } from '../notifications/notifications.service';
 import { generateWithFailover } from '../../common/ai/llm-transport.util';
 import {
@@ -143,23 +144,25 @@ export class DecisionsService {
 
       // Sync linked Referral status when a selection decision is made
       if (application.referralId) {
+        const isSelected = dto.decision === DecisionType.SELECTED;
+        const referral = await tx.referral.findUnique({
+          where: { id: application.referralId },
+          select: { status: true },
+        });
+        if (!isSelected && isHiredStatus(referral?.status)) {
+          await reverseRewardForDeselection(tx, application.referralId);
+        }
         await tx.referral.update({
           where: { id: application.referralId },
-          data: {
-            status:
-              dto.decision === DecisionType.SELECTED ? 'SELECTED' : 'REJECTED',
-          },
+          data: { status: isSelected ? 'SELECTED' : 'REJECTED' },
         });
+        if (isSelected) {
+          await this.rewardsService?.triggerRewardEligibility(application.referralId, tx);
+        }
       }
 
       return created;
     });
-
-    if (dto.decision === DecisionType.SELECTED && application.referralId) {
-      await this.rewardsService
-        ?.triggerRewardEligibility(application.referralId)
-        .catch(() => {});
-    }
 
     // Draft communication via AI (non-blocking)
     this.draftCommunication(decision.id, application, dto).catch(() => {});

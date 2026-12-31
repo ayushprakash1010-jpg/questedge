@@ -906,7 +906,7 @@ export function PublicJobView({
                     Application Submitted!
                   </h3>
                   <p className="mt-2 max-w-md text-sm text-green-700">
-                    Thank you for applying to {job.title} at {job.organization}. You&apos;ll receive a confirmation email at <span className="font-medium">{email.trim()}</span> shortly — the hiring team will reach out if shortlisted.
+                    Thank you for applying to {job.title} at {job.organization}. We&apos;ll email <span className="font-medium">{email.trim()}</span> shortly. If that email asks you to confirm your application, open the link in it. The hiring team will reach out if you&apos;re shortlisted.
                   </p>
                   <a
                     href={candidateSignInHref}

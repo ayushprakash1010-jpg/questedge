@@ -70,3 +70,23 @@ export function getReferralStatusMeta(status: string): ReferralStatusMeta {
 export function getApplicationStatusMeta(status: string): ReferralStatusMeta {
   return resolveStatusMeta(status, APPLICATION_STATUS_META);
 }
+
+/**
+ * What a company reads in place of a referred candidate's name. The server sends no name, contact
+ * details or resume until the candidate accepts the referral.
+ */
+export function getHiddenCandidateText(
+  consentStatus?: string | null,
+  referralStatus?: string | null,
+): { title: string; hint: string } {
+  if (consentStatus === "DECLINED" || referralStatus === "CANDIDATE_DECLINED") {
+    return { title: "Candidate declined", hint: "Their details stay private" };
+  }
+  if (consentStatus === "EXPIRED" || referralStatus === "WITHDRAWN") {
+    return { title: "Consent no longer active", hint: "Their details are private" };
+  }
+  return {
+    title: "Awaiting candidate consent",
+    hint: "Name, contact details and resume appear once they accept",
+  };
+}

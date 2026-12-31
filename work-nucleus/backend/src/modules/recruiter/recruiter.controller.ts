@@ -34,6 +34,7 @@ import {
   CreateVerificationRequestDto,
   ReviewVerificationDto,
 } from './dto/verification-request.dto';
+import { isPlaceholderEmail } from '../../common/account-email';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UserTypes } from '../../auth/decorators/user-types.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -59,7 +60,7 @@ export class RecruiterController {
     @Body() dto: CreateRecruiterProfileDto,
   ) {
     const hasTokenEmail = Boolean(
-      user.email && !user.email.includes('@placeholder.com'),
+      user.email && !isPlaceholderEmail(user.email),
     );
     const allowClientFallback = process.env.NODE_ENV !== 'production';
     const emailToUse = hasTokenEmail
@@ -80,6 +81,7 @@ export class RecruiterController {
       emailToUse,
       safeDto,
       isEmailVerified,
+      user.unverifiedEmail,
     );
   }
 

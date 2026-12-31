@@ -111,11 +111,44 @@ export function createTenantSafetyExtension() {
  * Columns left out of every query unless the query asks for them.
  *
  * A referral's consentToken is the only thing needed to answer the public consent link, so
- * whoever reads it can approve consent for the candidate. A query that needs it on the server
- * must pass `omit: { consentToken: false }`, and must never return it to a scout or company.
+ * whoever reads it can approve consent for the candidate. The same goes for the offer and joining
+ * links: whoever holds a candidateToken can act as the candidate. A query that needs one on the
+ * server must pass `omit: { consentToken: false }` (or name it in `select`), and must never return
+ * it to a scout or company.
  */
 export const PRISMA_GLOBAL_OMIT = {
   referral: { consentToken: true },
+  offer: {
+    candidateToken: true,
+    acceptCodeHash: true,
+    acceptCodeSentAt: true,
+    acceptCodeExpiresAt: true,
+    acceptCodeAttempts: true,
+    // Evidence of who signed. Only the offer's own detail view asks for it
+    acceptedIp: true,
+    acceptedUserAgent: true,
+  },
+  candidateJoining: { candidateToken: true },
+  bgvProfile: {
+    consentToken: true,
+    consentOtp: true,
+    consentOtpExp: true,
+    consentOtpSentAt: true,
+    consentOtpAttempts: true,
+    consentIp: true,
+    consentUserAgent: true,
+  },
+  candidateApplication: {
+    guestConfirmTokenHash: true,
+    guestConfirmExpiresAt: true,
+    guestConfirmProfileId: true,
+    guestConfirmedAt: true,
+    guestResumeUrl: true,
+  },
+  // What someone typed at sign-up. Nobody has proven it is theirs, so ask for it by name
+  user: { unverifiedEmail: true },
+  recruiterProfile: { unverifiedEmail: true },
+  candidateProfile: { unverifiedEmail: true },
 } as const satisfies Prisma.GlobalOmitConfig;
 
 @Injectable()

@@ -92,6 +92,7 @@ export class AuthController {
         const candidateProfile = await this.authService.getCandidateMe(
           user.auth0Sub,
           user.email,
+          user.emailVerified === true,
         );
         if (candidateProfile) {
           return {
@@ -157,6 +158,7 @@ export class AuthController {
         const candidateProfile = await this.authService.getCandidateMe(
           user.auth0Sub,
           user.email,
+          user.emailVerified === true,
         );
         if (candidateProfile) {
           return {
@@ -195,6 +197,7 @@ export class AuthController {
     const candidateProfile = await this.authService.getCandidateMe(
       user.auth0Sub,
       user.email,
+      user.emailVerified === true,
     );
     if (candidateProfile) {
       return {

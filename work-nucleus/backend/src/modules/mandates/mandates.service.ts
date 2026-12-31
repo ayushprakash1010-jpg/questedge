@@ -7,8 +7,13 @@ import {
   ConflictException,
   Optional,
 } from '@nestjs/common';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  CONSENTED_REFERRAL_WHERE,
+  hasCandidateConsent,
+  maskReferralForCompany,
+} from '../../common/candidate-consent';
 import {
   CandidateSource,
   ConsentStatus,
@@ -16,7 +21,6 @@ import {
   MandateStatus,
   OwnershipStatus,
   Prisma,
-  SourceType,
 } from '@prisma/client';
 import { CreateMandateDto } from './dto/create-mandate.dto';
 import { CheckPublicContentDto, UpdateMandateDto } from './dto/update-mandate.dto';
@@ -34,7 +38,16 @@ import { UPDATABLE_REFERRAL_STATUSES } from './dto/update-referral-status.dto';
 import {
   calculateReferralReward,
   getHiredAnnualSalary,
+  withAgreedReward,
 } from '../rewards/rewards.service';
+import {
+  CLAIM_REFERRAL_INCLUDE,
+  isClaimInForce,
+  isOwnApplicationClaim,
+} from '../../common/claim-scope';
+import { newGuestConfirmation } from '../../common/guest-application';
+import { isHiredStatus, reverseRewardForDeselection } from '../rewards/reward-reversal';
+import { listedMandateWhere } from '../../common/mandate-projection';
 import {
   canViewClientDetails,
   MANDATE_INTERNAL_EMPLOYER_INCLUDE,
@@ -42,6 +55,7 @@ import {
   resolvePublicEmployer,
   sanitizeMandateEmployer,
   sanitizeMandateEmployerList,
+  shownEmployerMatches,
   stripClientDetails,
   trimNullableOrgField,
 } from '../../common/organization-profile';
@@ -139,6 +153,12 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { WhatsappService } from '../notifications/whatsapp.service';
 import { HireDetectionService } from '../hire-detection/hire-detection.service';
 
+/** The signed-in person publishing a job. */
+interface MandatePublisher {
+  emailVerified?: boolean;
+  isDemoAccount?: boolean;
+}
+
 @Injectable()
 export class MandatesService {
   private readonly logger = new Logger(MandatesService.name);
@@ -187,6 +207,21 @@ export class MandatesService {
   }
 
   /**
+   * What has to follow when jobs close, whether by hand or at their deadline: ask the candidates
+   * still in progress whether they were hired, so a scout's hire isn't missed.
+   */
+  private afterClose(mandateIds: string[]): void {
+    void (async () => {
+      // One at a time, so closing many jobs at once doesn't flood the database or the mail queue
+      for (const id of mandateIds) {
+        await this.hireDetection
+          .onMandateStatusChange(id, 'CLOSED')
+          .catch((e) => this.logger.error(`Hire detection failed for mandate ${id}: ${e}`));
+      }
+    })();
+  }
+
+  /**
    * Auto-close mandates whose application deadline has passed.
    */
   async autoCloseExpiredMandates(orgId?: string): Promise<void> {
@@ -201,7 +236,8 @@ export class MandatesService {
       this.lastGlobalAutoCloseMs = now;
     }
     try {
-      await this.prisma.mandate.updateMany({
+      // Returns only the jobs this call closed, so candidates are asked once per job
+      const closed = await this.prisma.mandate.updateManyAndReturn({
         where: {
           status: MandateStatus.ACTIVE,
           applicationDeadline: {
@@ -212,7 +248,9 @@ export class MandatesService {
         data: {
           status: MandateStatus.CLOSED,
         },
+        select: { id: true },
       });
+      if (closed.length > 0) this.afterClose(closed.map((mandate) => mandate.id));
     } catch (err) {
       this.logger.warn(`Failed to auto-close expired mandates: ${err}`);
     }
@@ -271,12 +309,7 @@ export class MandatesService {
             ]
           : [
               // Never allow probing confidential client names via public/candidate/scout search
-              {
-                hideClientIdentity: false,
-                clientCompany: {
-                  name: { contains: filter.q, mode: 'insensitive' as const },
-                },
-              },
+              ...shownEmployerMatches(filter.q),
             ]),
       ];
     }
@@ -669,6 +702,8 @@ export class MandatesService {
         hiringManagerName: dto.hiringManagerName,
         hiringManagerTitle: dto.hiringManagerTitle,
         hiringManagerPhone: dto.hiringManagerPhone,
+        hiringManagerWhatsappOptIn:
+          dto.hiringManagerWhatsappOptIn === true && Boolean(dto.hiringManagerPhone?.trim()),
         teamDescription: dto.teamDescription,
         status: 'DRAFT',
       },
@@ -755,12 +790,18 @@ export class MandatesService {
       publicSlug = this.replacementForRevealingSlug(next);
     }
 
+    // Consent was given for the old number, so a new one has to be agreed to again
+    const isNewPhone =
+      dto.hiringManagerPhone !== undefined &&
+      (dto.hiringManagerPhone ?? '').trim() !== (mandate.hiringManagerPhone ?? '').trim();
+
     const updateMandate = this.prisma.mandate.update({
       where: { id },
       data: {
         ...dto,
         ...employerFields,
         ...(publicSlug ? { publicSlug } : {}),
+        ...(isNewPhone ? { hiringManagerWhatsappOptIn: dto.hiringManagerWhatsappOptIn === true } : {}),
         // null clears a saved value; undefined leaves it alone.
         applicationDeadline:
           dto.applicationDeadline === null
@@ -957,11 +998,32 @@ export class MandatesService {
         isJoined = true;
       }
     }
+    // The same answer as for a wrong ID, so a guessed or forwarded link reveals nothing
+    if (mandate.participationType === 'INVITE_ONLY' && !isJoined) {
+      throw new NotFoundException('Mandate not found or not active');
+    }
 
     return { ...sanitizeMandateEmployer(mandate), isJoined };
   }
 
-  async publish(orgId: string, id: string): Promise<Mandate> {
+  /**
+   * Off unless REQUIRE_VERIFIED_EMAIL_TO_PUBLISH is exactly "true". Turn it on only after every
+   * live company account has a verified email in Auth0, or those companies can't publish.
+   */
+  private assertCanPublish(publisher?: MandatePublisher): void {
+    if (process.env.REQUIRE_VERIFIED_EMAIL_TO_PUBLISH !== 'true') return;
+    if (publisher?.emailVerified === true || publisher?.isDemoAccount === true) return;
+    throw new ForbiddenException(
+      'Please verify your email address before you publish this job. Your draft is saved. Open the verification email we sent you, then sign in again.',
+    );
+  }
+
+  async publish(
+    orgId: string,
+    id: string,
+    publisher?: MandatePublisher,
+  ): Promise<Mandate> {
+    this.assertCanPublish(publisher);
     const mandate = await this.findOwnMandate(orgId, id);
 
     if (mandate.status !== 'DRAFT' && mandate.status !== 'PAUSED') {
@@ -1002,14 +1064,15 @@ export class MandatesService {
       const appLink = `${baseUrl}/jobs/${updated.publicSlug || updated.id}`;
       if (updated.hiringManagerPhone) {
         this.whatsappService
-          .sendWhatsAppNotification(
-            updated.hiringManagerPhone,
-            updated.hiringManagerName,
-            updated.title,
-            'ACTIVE',
-            appLink,
-          )
-          .catch((e) => console.error(e));
+          .sendWhatsAppNotification({
+            phone: updated.hiringManagerPhone,
+            hasOptedIn: updated.hiringManagerWhatsappOptIn === true,
+            managerName: updated.hiringManagerName,
+            title: updated.title,
+            status: 'ACTIVE',
+            link: appLink,
+          })
+          .catch((e) => this.logger.warn(`WhatsApp message not sent: ${e?.message || e}`));
       }
     }
 
@@ -1039,10 +1102,7 @@ export class MandatesService {
       include: MANDATE_INTERNAL_EMPLOYER_INCLUDE,
     });
 
-    // Hire bypass detection: auto-trigger candidate check-ins
-    this.hireDetection
-      .onMandateStatusChange(id, 'CLOSED')
-      .catch((e) => console.error('Hire detection hook failed:', e));
+    this.afterClose([id]);
 
     return updated;
   }
@@ -1090,7 +1150,7 @@ export class MandatesService {
     await this.autoCloseExpiredMandates();
     const where = this.buildWhereClause(filter);
     where.status = 'ACTIVE';
-    where.participationType = { not: 'INVITE_ONLY' };
+    Object.assign(where, listedMandateWhere());
     const deadlineFilter: Prisma.MandateWhereInput = {
       OR: [
         { applicationDeadline: null },
@@ -1100,10 +1160,6 @@ export class MandatesService {
     where.AND = Array.isArray(where.AND)
       ? [...where.AND, deadlineFilter]
       : [deadlineFilter];
-    where.organization = {
-      ...(where.organization as object),
-      users: { none: { isDemoAccount: true } },
-    };
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
@@ -1156,10 +1212,7 @@ export class MandatesService {
       where: {
         ...(isUuid ? { id: key } : { publicSlug: key }),
         status: { not: 'DRAFT' },
-        participationType: { not: 'INVITE_ONLY' },
-        organization: {
-          users: { none: { isDemoAccount: true } },
-        },
+        ...listedMandateWhere(),
       },
       select,
     });
@@ -1200,11 +1253,7 @@ export class MandatesService {
    * and HR manual intake inside the Mandate Pipeline Kanban.
    */
   private async upsertCandidateAndCreateApplication(params: {
-    mandate: {
-      id: string;
-      orgId: string;
-      ownershipPeriodDays?: number | null;
-    };
+    mandate: { id: string; orgId: string };
     dto: {
       name: string;
       email: string;
@@ -1223,15 +1272,16 @@ export class MandatesService {
     };
     file?: Express.Multer.File;
     extraNote?: string;
-    checkClaimConflict: boolean;
-    updateClaimScope: boolean;
-    linkCandidateProfile: boolean;
+    /** A guest typed this email. If it has an account, its owner must confirm the application. */
+    isGuest: boolean;
     duplicateMessage: string;
-    claimConflictMessage: string;
+    /** Stops company staff adding someone a scout already referred. Never shown to guests. */
+    claimConflictMessage?: string;
   }): Promise<{
     applicationId: string;
     candidateId: string;
     aiScoringQueued: boolean;
+    confirmToken?: string;
   }> {
     const { mandate, dto, file } = params;
     const email = dto.email.trim().toLowerCase();
@@ -1252,81 +1302,37 @@ export class MandatesService {
         })
       : null;
 
-    if (
-      params.checkClaimConflict &&
-      candidateProfile &&
-      (this.prisma as any).claimScope?.findFirst
-    ) {
-      const existingClaim = await (this.prisma as any).claimScope.findFirst({
+    if (params.claimConflictMessage && candidateProfile) {
+      const existingClaim = await this.prisma.claimScope.findFirst({
         where: {
           candidateProfileId: candidateProfile.id,
           mandateId: mandate.id,
           status: OwnershipStatus.ACTIVE,
         },
-        include: {
-          referral: {
-            select: {
-              status: true,
-              consent: { select: { status: true, expiresAt: true } },
-            },
-          },
-        },
+        include: CLAIM_REFERRAL_INCLUDE,
       });
-      if (
-        existingClaim &&
-        new Date(existingClaim.ownershipExpiresAt).getTime() > Date.now()
-      ) {
-        const refStatus = existingClaim.referral?.status;
-        const consent = existingClaim.referral?.consent;
-        const isExpiredConsent =
-          refStatus === 'PENDING_CONSENT' &&
-          consent?.status === 'PENDING' &&
-          consent?.expiresAt &&
-          new Date(consent.expiresAt).getTime() < Date.now();
-        const isInactive =
-          Boolean(isExpiredConsent) ||
-          (refStatus && ['CANDIDATE_DECLINED', 'WITHDRAWN'].includes(refStatus));
-        if (!isInactive) {
-          if (
-            existingClaim.sourceType === SourceType.DIRECT_APPLICATION ||
-            existingClaim.sourceType === (SourceType as any).RECRUITER_SELF_APPLY
-          ) {
-            throw new ConflictException(params.duplicateMessage);
-          }
-          throw new ConflictException(params.claimConflictMessage);
-        }
+      if (isClaimInForce(existingClaim)) {
+        throw new ConflictException(
+          isOwnApplicationClaim(existingClaim)
+            ? params.duplicateMessage
+            : params.claimConflictMessage,
+        );
       }
     }
 
-    let legacyCandidate = await this.prisma.candidate.findFirst({
+    const existingCandidate = await this.prisma.candidate.findFirst({
       where: {
         orgId: mandate.orgId,
         email: { equals: email, mode: 'insensitive' },
       },
     });
 
-    if (legacyCandidate || (params.linkCandidateProfile && candidateProfile)) {
-      const duplicateCheckClauses: Prisma.CandidateApplicationWhereInput[] = [];
-      if (legacyCandidate) {
-        duplicateCheckClauses.push({ candidateId: legacyCandidate.id });
-      }
-      if (params.linkCandidateProfile && candidateProfile) {
-        duplicateCheckClauses.push({
-          candidateProfileId: candidateProfile.id,
-        });
-      }
+    if (existingCandidate) {
       const existingApp = await this.prisma.candidateApplication.findFirst({
         where: {
           status: { not: 'WITHDRAWN' },
-          OR: duplicateCheckClauses,
-          AND: [
-            {
-              OR: [
-                { mandateId: mandate.id },
-                { hiringPlanId: backingPlanId },
-              ],
-            },
-          ],
+          candidateId: existingCandidate.id,
+          OR: [{ mandateId: mandate.id }, { hiringPlanId: backingPlanId }],
         },
       });
       if (existingApp) {
@@ -1340,128 +1346,81 @@ export class MandatesService {
       campaign: dto.utmCampaign,
       linkedinUrl: dto.linkedinUrl,
     };
-    const submittedBackground = buildCandidateBackgroundPatch({}, dto);
-    const mappedSource = mapUtmToCandidateSource(dto.utmSource);
-    const initialNotes = appendApplicationAttributionNote(
-      null,
+    // The application stays off the account, and off the resume the company already has for this
+    // person, until the owner of the email confirms it.
+    const confirmation =
+      params.isGuest && candidateProfile ? newGuestConfirmation(candidateProfile.id) : null;
+    const holdResume = Boolean(confirmation && existingCandidate?.resumeUrl);
+
+    const candidateId = existingCandidate?.id ?? randomUUID();
+    const resumeKey = file ? await this.fileUpload!.uploadResume(file, candidateId) : null;
+    const notes = appendApplicationAttributionNote(
+      existingCandidate?.notes ?? null,
       attributionInput,
-      params.extraNote,
+      holdResume
+        ? 'Sent a new resume. It replaces the one on file once they confirm their email.'
+        : params.extraNote,
       { mandateId: mandate.id },
     );
-
-    if (!legacyCandidate) {
-      legacyCandidate = await this.prisma.candidate.create({
-        data: {
-          orgId: mandate.orgId,
-          name,
-          email,
-          phone: dto.phone?.trim() || null,
-          source: CandidateSource[mappedSource],
-          ...(initialNotes ? { notes: initialNotes } : {}),
-          ...submittedBackground,
-        },
-      });
-    }
-
-    let resumeKey: string | null = null;
-    if (file) {
-      resumeKey = await this.fileUpload!.uploadResume(file, legacyCandidate.id);
-    }
-
-    const mergedNotes = appendApplicationAttributionNote(
-      legacyCandidate.notes,
-      attributionInput,
-      params.extraNote,
-      { mandateId: mandate.id },
-    );
-    const candidateUpdateData: Record<string, unknown> = {
-      ...(resumeKey ? { resumeUrl: resumeKey } : {}),
-      ...(dto.phone?.trim() && !legacyCandidate.phone
-        ? { phone: dto.phone.trim() }
-        : {}),
-      ...(mergedNotes && mergedNotes !== legacyCandidate.notes
-        ? { notes: mergedNotes }
-        : {}),
-      ...buildCandidateBackgroundPatch(legacyCandidate, dto),
-    };
-    if (Object.keys(candidateUpdateData).length > 0) {
-      await this.prisma.candidate.update({
-        where: { id: legacyCandidate.id },
-        data: candidateUpdateData,
-      });
-    }
-
     const firstStage = stages[0] || null;
-    let application: any;
-    try {
-      application = await this.prisma.candidateApplication.create({
-        data: {
-          candidateId: legacyCandidate.id,
-          hiringPlanId: backingPlanId,
-          mandateId: mandate.id,
-          candidateProfileId: params.linkCandidateProfile
-            ? (candidateProfile?.id ?? null)
-            : null,
-          currentStageId: firstStage?.id ?? null,
-          sourceType: 'DIRECT_APPLICATION',
-          coverLetter: dto.coverLetter?.trim() || null,
-          status: 'ACTIVE',
-        },
-      });
-    } catch (err: any) {
-      if (err?.code === 'P2002') {
-        throw new ConflictException(params.duplicateMessage);
-      }
-      throw err;
-    }
 
-    if (firstStage && this.prisma.candidateStageHistory?.create) {
-      await this.prisma.candidateStageHistory
-        .create({
-          data: {
-            applicationId: application.id,
-            stageId: firstStage.id,
-          },
-        })
-        .catch(() => {});
-    }
-
-    if (
-      params.updateClaimScope &&
-      candidateProfile &&
-      (this.prisma as any).claimScope?.upsert
-    ) {
-      const ownershipExpiresAt = new Date();
-      ownershipExpiresAt.setDate(
-        ownershipExpiresAt.getDate() + (mandate.ownershipPeriodDays || 90),
-      );
-      await (this.prisma as any).claimScope
-        .upsert({
-          where: {
-            candidateProfileId_mandateId: {
-              candidateProfileId: candidateProfile.id,
-              mandateId: mandate.id,
+    const application = await this.prisma
+      .$transaction(async (tx) => {
+        if (existingCandidate) {
+          const changes: Prisma.CandidateUpdateInput = {
+            ...(resumeKey && !holdResume ? { resumeUrl: resumeKey } : {}),
+            ...(dto.phone?.trim() && !existingCandidate.phone ? { phone: dto.phone.trim() } : {}),
+            ...(notes && notes !== existingCandidate.notes ? { notes } : {}),
+            ...buildCandidateBackgroundPatch(existingCandidate, dto),
+          };
+          if (Object.keys(changes).length > 0) {
+            await tx.candidate.update({ where: { id: candidateId }, data: changes });
+          }
+        } else {
+          await tx.candidate.create({
+            data: {
+              id: candidateId,
+              orgId: mandate.orgId,
+              name,
+              email,
+              phone: dto.phone?.trim() || null,
+              source: CandidateSource[mapUtmToCandidateSource(dto.utmSource)],
+              ...(resumeKey ? { resumeUrl: resumeKey } : {}),
+              ...(notes ? { notes } : {}),
+              ...buildCandidateBackgroundPatch({}, dto),
             },
-          },
-          update: {
-            sourceType: SourceType.DIRECT_APPLICATION,
-            ownedByRecruiterId: null,
-            referralId: null,
-            status: OwnershipStatus.ACTIVE,
-            ownershipStartsAt: new Date(),
-            ownershipExpiresAt,
-          },
-          create: {
-            candidateProfileId: candidateProfile.id,
+          });
+        }
+        const created = await tx.candidateApplication.create({
+          data: {
+            candidateId,
+            hiringPlanId: backingPlanId,
             mandateId: mandate.id,
-            orgId: mandate.orgId,
-            sourceType: SourceType.DIRECT_APPLICATION,
-            status: OwnershipStatus.ACTIVE,
-            ownershipExpiresAt,
+            candidateProfileId: null,
+            currentStageId: firstStage?.id ?? null,
+            sourceType: 'DIRECT_APPLICATION',
+            coverLetter: dto.coverLetter?.trim() || null,
+            status: 'ACTIVE',
+            ...confirmation?.fields,
+            ...(holdResume ? { guestResumeUrl: resumeKey } : {}),
           },
-        })
-        .catch(() => {});
-    }
+          select: { id: true },
+        });
+        if (firstStage) {
+          await tx.candidateStageHistory.create({
+            data: { applicationId: created.id, stageId: firstStage.id },
+          });
+        }
+        return created;
+      })
+      .catch(async (err: any) => {
+        // Nothing was saved, so don't leave the resume behind in storage
+        if (resumeKey) await this.fileUpload?.deleteFile(resumeKey).catch(() => undefined);
+        if (err?.code === 'P2002') {
+          throw new ConflictException(params.duplicateMessage);
+        }
+        throw err;
+      });
 
     let aiScoringQueued = false;
     if (this.queue && resumeKey) {
@@ -1469,7 +1428,7 @@ export class MandatesService {
       await this.queue
         .enqueue('resume-score-one', {
           applicationId: application.id,
-          candidateId: legacyCandidate.id,
+          candidateId,
           hiringPlanId: backingPlanId,
           candidateName: name,
           resumeKey,
@@ -1484,8 +1443,9 @@ export class MandatesService {
 
     return {
       applicationId: application.id,
-      candidateId: legacyCandidate.id,
+      candidateId,
       aiScoringQueued,
+      ...(confirmation ? { confirmToken: confirmation.token } : {}),
     };
   }
 
@@ -1510,10 +1470,7 @@ export class MandatesService {
     }
     this.validateResumeFile(file);
 
-    const mandate = await this.queryPublicMandate(idOrSlug, {
-      ...PUBLIC_MANDATE_SELECT,
-      ownershipPeriodDays: true,
-    });
+    const mandate = await this.queryPublicMandate(idOrSlug, PUBLIC_MANDATE_SELECT);
 
     if (mandate.status !== 'ACTIVE') {
       throw new BadRequestException(
@@ -1538,14 +1495,11 @@ export class MandatesService {
       mandate,
       dto,
       file,
-      checkClaimConflict: true,
-      updateClaimScope: true,
-      linkCandidateProfile: true,
+      isGuest: true,
       duplicateMessage: 'You have already applied to this position.',
-      claimConflictMessage:
-        'You already have an active talent scout referral for this position. Please sign in to respond via your Referral Requests.',
     });
 
+    // The reply is the same whether or not the email has an account; only the inbox sees the link
     void this.emailService
       ?.sendApplicationConfirmation?.({
         toEmail: dto.email.trim().toLowerCase(),
@@ -1553,6 +1507,7 @@ export class MandatesService {
         companyName:
           resolvePublicEmployer(mandate as any)?.name || 'the hiring team',
         mandateTitle: mandate.title,
+        confirmToken: result.confirmToken,
       })
       ?.catch((err) =>
         this.logger.warn(
@@ -1615,9 +1570,7 @@ export class MandatesService {
       },
       file,
       extraNote: dto.notes,
-      checkClaimConflict: true,
-      updateClaimScope: false,
-      linkCandidateProfile: false,
+      isGuest: false,
       duplicateMessage:
         'This candidate is already in the pipeline for this mandate.',
       claimConflictMessage:
@@ -1635,10 +1588,21 @@ export class MandatesService {
   async discover(
     recruiterId: string,
     filter: FilterMandateDto,
+    viewerIsDemo = false,
   ): Promise<PaginatedResult<Mandate & { isJoined: boolean }>> {
     await this.autoCloseExpiredMandates();
     const where = this.buildWhereClause(filter);
     where.status = 'ACTIVE';
+    // Scouts keep the roles they already work on, e.g. one that became invite-only later.
+    const visible: Prisma.MandateWhereInput = {
+      OR: [
+        listedMandateWhere(viewerIsDemo),
+        ...(recruiterId
+          ? [{ participations: { some: { recruiterId, status: 'ACTIVE' as const } } }]
+          : []),
+      ],
+    };
+    where.AND = Array.isArray(where.AND) ? [...where.AND, visible] : [visible];
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
@@ -2184,6 +2148,8 @@ export class MandatesService {
             'REJECTED',
           ],
         },
+        // This copies the candidate into the company's own records
+        AND: [CONSENTED_REFERRAL_WHERE],
       },
       include: {
         candidateProfile: true,
@@ -2450,7 +2416,7 @@ export class MandatesService {
   async getMandateReferrals(orgId: string, mandateId: string) {
     await this.findOwnMandate(orgId, mandateId);
 
-    return this.prisma.referral.findMany({
+    const referrals = await this.prisma.referral.findMany({
       where: { mandateId },
       include: {
         candidateProfile: {
@@ -2504,6 +2470,7 @@ export class MandatesService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    return referrals.map(maskReferralForCompany);
   }
 
   async updateReferralStatus(
@@ -2568,122 +2535,39 @@ export class MandatesService {
       ...(newStatus === 'ACTIVATED' ? { activatedAt: new Date() } : {}),
     };
 
-    if (newStatus === 'HIRED' || newStatus === 'SELECTED') {
-      const actualSalary = getHiredAnnualSalary(
-        referral.candidateProfile?.applications?.[0]?.offer?.compensation,
-        referral.mandate?.currency,
-      );
+    // Creates the pipeline stages if the job has none yet, so it can't run in the transaction
+    const { stages } = await this.ensureMandatePipelineSetup(orgId, mandateId);
+    const now = new Date();
 
-      const calculatedReward = calculateReferralReward(
-        referral.mandate,
-        actualSalary,
-      );
-
-      const now = new Date();
-      const updatedReferral = await this.prisma.referral.update({
-        where: { id: referralId },
+    // The referral, reward, job and application change together or not at all
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.referral.updateMany({
+        where: { id: referralId, status: referral.status },
         data: updateData,
+      });
+      if (count !== 1) {
+        throw new ConflictException(
+          'Someone else just updated this referral. Please refresh the page and try again.',
+        );
+      }
+      if (isHiredStatus(newStatus)) {
+        await this.requestReward(tx, orgId, referral, newStatus, now, notes);
+        if (newStatus === 'HIRED') await this.fillMandateIfComplete(tx, referral.mandate, now);
+      } else if (isHiredStatus(referral.status)) {
+        const reversed = await reverseRewardForDeselection(tx, referralId);
+        if (reversed) {
+          this.logger.log(`Reward for referral ${referralId} is no longer due: moved to ${newStatus}`);
+        }
+      }
+      await this.syncReferralApplication(tx, mandateId, referralId, stages, newStatus);
+      return tx.referral.findUniqueOrThrow({
+        where: { id: referralId },
         include: {
           recruiter: { select: { email: true, name: true, auth0Sub: true } },
           candidateProfile: { select: { name: true } },
           mandate: { select: { title: true } },
         },
       });
-
-      const existingReward = await this.prisma.rewardTracking.findUnique({
-        where: { referralId },
-      });
-
-      if (!existingReward) {
-        await this.prisma.rewardTracking.create({
-          data: {
-            referralId,
-            recruiterId: referral.recruiterId,
-            mandateId,
-            orgId,
-            rewardAmount: calculatedReward,
-            currency: referral.mandate?.currency || 'INR',
-            status: 'PENDING_APPROVAL',
-            eligibleAt: now,
-            ...(newStatus === 'HIRED' ? { hiredAt: now } : {}),
-            ...(notes ? { notes } : {}),
-          },
-        });
-      } else {
-        // The status is checked in the write itself, so a reward approved,
-        // paid or disputed in the meantime is left alone
-        await this.prisma.rewardTracking.updateMany({
-          where: {
-            id: existingReward.id,
-            status: { in: ['POTENTIAL', 'PENDING_APPROVAL'] },
-          },
-          data: {
-            status: 'PENDING_APPROVAL',
-            rewardAmount: calculatedReward,
-            eligibleAt: existingReward.eligibleAt || now,
-            ...(newStatus === 'HIRED'
-              ? { hiredAt: existingReward.hiredAt || now }
-              : {}),
-            ...(notes ? { notes } : {}),
-          },
-        });
-      }
-
-      if (
-        newStatus === 'HIRED' &&
-        referral.mandate &&
-        referral.mandate.status !== MandateStatus.FILLED
-      ) {
-        const hiredCount = await this.prisma.referral.count({
-          where: { mandateId, status: 'HIRED' },
-        });
-        if (hiredCount >= (referral.mandate.numberOfOpenings || 1)) {
-          await this.prisma.mandate.update({
-            where: { id: mandateId },
-            data: { status: MandateStatus.FILLED, filledAt: now },
-          });
-        }
-      }
-
-      this.emailService
-        .sendReferralStatusUpdate({
-          toEmail: updatedReferral.recruiter.email,
-          recruiterName: updatedReferral.recruiter.name,
-          candidateName: updatedReferral.candidateProfile.name,
-          mandateTitle: updatedReferral.mandate.title,
-          newStatus,
-        })
-        .catch((err) =>
-          console.error('Failed to send referral status email', err),
-        );
-
-      if (updatedReferral.recruiter?.auth0Sub) {
-        await this.notifications.create({
-          userId: updatedReferral.recruiter.auth0Sub,
-          orgId,
-          type: 'REFERRAL_STATUS_UPDATED',
-          title: 'Referral Status Updated',
-          body: `${updatedReferral.candidateProfile.name}'s referral for ${updatedReferral.mandate.title} has moved to ${newStatus}.`,
-          entityType: 'REFERRAL',
-          entityId: referralId,
-          actionUrl: `/recruiter/dashboard`,
-        });
-      }
-
-      await this.syncReferralApplication(orgId, mandateId, referralId, newStatus);
-      await this.notifyCandidateReferralStatus(orgId, referralId, newStatus);
-
-      return updatedReferral;
-    }
-
-    const updated = await this.prisma.referral.update({
-      where: { id: referralId },
-      data: updateData,
-      include: {
-        recruiter: { select: { email: true, name: true, auth0Sub: true } },
-        candidateProfile: { select: { name: true } },
-        mandate: { select: { title: true } },
-      },
     });
 
     this.emailService
@@ -2711,10 +2595,79 @@ export class MandatesService {
       });
     }
 
-    await this.syncReferralApplication(orgId, mandateId, referralId, newStatus);
     await this.notifyCandidateReferralStatus(orgId, referralId, newStatus);
 
     return updated;
+  }
+
+  /** Asks for the scout's reward to be approved, now that their candidate is selected or hired. */
+  private async requestReward(
+    tx: Prisma.TransactionClient,
+    orgId: string,
+    referral: any,
+    newStatus: string,
+    now: Date,
+    notes?: string,
+  ): Promise<void> {
+    const terms = withAgreedReward(referral, referral.mandate);
+    const actualSalary = getHiredAnnualSalary(
+      referral.candidateProfile?.applications?.[0]?.offer?.compensation,
+      terms?.currency,
+    );
+    const rewardAmount = calculateReferralReward(terms, actualSalary);
+    const existingReward = await tx.rewardTracking.findUnique({
+      where: { referralId: referral.id },
+    });
+
+    if (!existingReward) {
+      await tx.rewardTracking.create({
+        data: {
+          referralId: referral.id,
+          recruiterId: referral.recruiterId,
+          mandateId: referral.mandateId,
+          orgId,
+          rewardAmount,
+          currency: terms?.currency || 'INR',
+          status: 'PENDING_APPROVAL',
+          eligibleAt: now,
+          ...(newStatus === 'HIRED' ? { hiredAt: now } : {}),
+          ...(notes ? { notes } : {}),
+        },
+      });
+      return;
+    }
+    // The status is checked in the write itself, so a reward approved,
+    // paid or disputed in the meantime is left alone
+    await tx.rewardTracking.updateMany({
+      where: {
+        id: existingReward.id,
+        status: { in: ['POTENTIAL', 'PENDING_APPROVAL'] },
+      },
+      data: {
+        status: 'PENDING_APPROVAL',
+        rewardAmount,
+        eligibleAt: existingReward.eligibleAt || now,
+        ...(newStatus === 'HIRED' ? { hiredAt: existingReward.hiredAt || now } : {}),
+        ...(notes ? { notes } : {}),
+      },
+    });
+  }
+
+  private async fillMandateIfComplete(
+    tx: Prisma.TransactionClient,
+    mandate: { id: string; status: MandateStatus; numberOfOpenings: number | null } | null,
+    now: Date,
+  ): Promise<void> {
+    if (!mandate || mandate.status === MandateStatus.FILLED) return;
+    const hiredCount = await tx.referral.count({
+      where: { mandateId: mandate.id, status: 'HIRED' },
+    });
+    if (hiredCount >= (mandate.numberOfOpenings || 1)) {
+      await tx.mandate.update({
+        where: { id: mandate.id },
+        data: { status: MandateStatus.FILLED, filledAt: now },
+      });
+    }
   }
 
   private async notifyCandidateReferralStatus(
@@ -2770,68 +2723,53 @@ export class MandatesService {
     }
   }
 
+  /** Moves the referral's application to the matching stage and status. */
   private async syncReferralApplication(
-    orgId: string,
+    tx: Prisma.TransactionClient,
     mandateId: string,
     referralId: string,
+    stages: any[],
     newStatus: string,
-  ) {
-    try {
-      const { stages } = await this.ensureMandatePipelineSetup(orgId, mandateId);
-      const linkedApp = await this.prisma.candidateApplication.findFirst({
-        where: { referralId, mandateId },
+  ): Promise<void> {
+    const linkedApp = await tx.candidateApplication.findFirst({
+      where: { referralId, mandateId },
+    });
+    if (!linkedApp) return;
+    const targetStage = this.resolveStageForReferralStatus(stages, newStatus);
+    const changesStage = targetStage && linkedApp.currentStageId !== targetStage.id;
+    const nextAppStatus = isHiredStatus(newStatus)
+      ? 'SELECTED'
+      : newStatus === 'REJECTED'
+        ? 'REJECTED'
+        : 'ACTIVE';
+
+    if (changesStage && linkedApp.currentStageId) {
+      await tx.candidateStageHistory.updateMany({
+        where: {
+          applicationId: linkedApp.id,
+          stageId: linkedApp.currentStageId,
+          exitedAt: null,
+        },
+        data: {
+          exitedAt: new Date(),
+          outcome: nextAppStatus === 'REJECTED' ? 'REJECTED' : 'PASSED',
+        },
       });
-      if (!linkedApp) return;
-      const targetStage = this.resolveStageForReferralStatus(stages, newStatus);
-      const nextAppStatus =
-        newStatus === 'SELECTED' || newStatus === 'HIRED'
-          ? 'SELECTED'
-          : newStatus === 'REJECTED'
-            ? 'REJECTED'
-            : 'ACTIVE';
-
-      await this.prisma.$transaction(async (tx) => {
-        if (
-          targetStage &&
-          linkedApp.currentStageId &&
-          linkedApp.currentStageId !== targetStage.id
-        ) {
-          await tx.candidateStageHistory.updateMany({
-            where: {
-              applicationId: linkedApp.id,
-              stageId: linkedApp.currentStageId,
-              exitedAt: null,
-            },
-            data: {
-              exitedAt: new Date(),
-              outcome: nextAppStatus === 'REJECTED' ? 'REJECTED' : 'PASSED',
-            },
-          });
-
-          await tx.candidateStageHistory.create({
-            data: {
-              applicationId: linkedApp.id,
-              stageId: targetStage.id,
-            },
-          });
-        }
-
-        await tx.candidateApplication.update({
-          where: { id: linkedApp.id },
-          data: {
-            status: nextAppStatus as any,
-            ...(targetStage && linkedApp.currentStageId !== targetStage.id
-              ? { currentStageId: targetStage.id, stageEnteredAt: new Date() }
-              : {}),
-            ...(nextAppStatus === 'SELECTED' || nextAppStatus === 'REJECTED'
-              ? { completedAt: new Date() }
-              : {}),
-          },
-        });
+      await tx.candidateStageHistory.create({
+        data: { applicationId: linkedApp.id, stageId: targetStage.id },
       });
-    } catch (err) {
-      this.logger.warn(`Failed to sync application for referral ${referralId}: ${err}`);
     }
+
+    await tx.candidateApplication.update({
+      where: { id: linkedApp.id },
+      data: {
+        status: nextAppStatus,
+        ...(changesStage
+          ? { currentStageId: targetStage.id, stageEnteredAt: new Date() }
+          : {}),
+        completedAt: nextAppStatus === 'ACTIVE' ? null : new Date(),
+      },
+    });
   }
 
   async assertReferralInMandateOrg(
@@ -2845,10 +2783,13 @@ export class MandatesService {
         mandateId,
         mandate: { orgId },
       },
-      select: { id: true },
+      select: { id: true, status: true, consent: { select: { status: true } } },
     });
     if (!referral) {
       throw new NotFoundException('Referral not found in this mandate');
+    }
+    if (!hasCandidateConsent(referral)) {
+      throw new BadRequestException('The candidate has not accepted this referral yet.');
     }
     return referral;
   }

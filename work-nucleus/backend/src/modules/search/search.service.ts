@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { listedMandateWhere } from '../../common/mandate-projection';
 import {
   canViewClientDetails,
   MANDATE_PUBLIC_EMPLOYER_SELECT,
   MandateEmployerLike,
   sanitizeMandateEmployer,
+  shownEmployerMatches,
 } from '../../common/organization-profile';
 
 export interface SearchUserContext {
@@ -13,24 +14,11 @@ export interface SearchUserContext {
   orgId?: string;
   userType?: string;
   role?: string;
+  isDemoAccount?: boolean;
 }
 
 const OFFER_ROLES = new Set(['ADMIN', 'HR', 'HIRING_MANAGER']);
 const BGV_ROLES = new Set(['ADMIN', 'HR']);
-
-/**
- * Matches the employer name candidates and scouts are shown on a mandate. A hidden role only
- * matches its public label: matching the client or the posting account would give it away.
- */
-function shownEmployerMatches(query: string): Prisma.MandateWhereInput[] {
-  const name = { contains: query, mode: 'insensitive' as const };
-  const shownAsIs = { hideClientIdentity: false, displayCompanyName: null };
-  return [
-    { displayCompanyName: name },
-    { ...shownAsIs, clientCompany: { name } },
-    { ...shownAsIs, clientCompanyId: null, organization: { name } },
-  ];
-}
 
 /** Search results carry only the employer's public name, never the fields used to work it out. */
 function withPublicEmployerName<T extends MandateEmployerLike>(mandate: T) {
@@ -77,10 +65,10 @@ export class SearchService {
     }
 
     if (user.userType === 'RECRUITER') {
-      return this.searchRecruiter(user.id, query);
+      return this.searchRecruiter(user.id, query, user.isDemoAccount === true);
     }
     if (user.userType === 'CANDIDATE') {
-      return this.searchCandidate(user.id, query);
+      return this.searchCandidate(user.id, query, user.isDemoAccount === true);
     }
     if (
       user.userType === 'COMPANY_ADMIN' ||
@@ -280,7 +268,11 @@ export class SearchService {
     };
   }
 
-  private async searchRecruiter(recruiterId: string | undefined, query: string) {
+  private async searchRecruiter(
+    recruiterId: string | undefined,
+    query: string,
+    viewerIsDemo: boolean,
+  ) {
     if (!recruiterId) {
       return this.emptyResult('recruiter');
     }
@@ -291,6 +283,12 @@ export class SearchService {
         where: {
           status: 'ACTIVE',
           AND: [
+            {
+              OR: [
+                listedMandateWhere(viewerIsDemo),
+                { participations: { some: { recruiterId, status: 'ACTIVE' } } },
+              ],
+            },
             {
               OR: [
                 { applicationDeadline: null },
@@ -360,6 +358,7 @@ export class SearchService {
   private async searchCandidate(
     candidateProfileId: string | undefined,
     query: string,
+    viewerIsDemo: boolean,
   ) {
     if (!candidateProfileId) {
       return this.emptyResult('candidate');
@@ -371,6 +370,7 @@ export class SearchService {
         where: {
           status: 'ACTIVE',
           acceptsDirectApply: true,
+          ...listedMandateWhere(viewerIsDemo),
           AND: [
             {
               OR: [

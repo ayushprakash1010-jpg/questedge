@@ -10,6 +10,7 @@ import { MandateStatus, RewardStatus } from '@prisma/client';
 import { Auth0ManagementService } from '../../auth/auth0-management.service';
 import { syncAuth0ActivationState } from '../../auth/auth0-activation.util';
 import {
+  createPaymentRef,
   getPayableFrom,
   getPayoutBlocker,
   rejectStaleReward,
@@ -396,7 +397,7 @@ export class PlatformMarketplaceService {
 
     const settledAt = new Date();
     const resolvedRef =
-      dto.paymentRef?.trim() || `PAY-${settledAt.getTime().toString().slice(-6)}`;
+      dto.paymentRef?.trim() || createPaymentRef();
     const noteText = dto.notes?.trim() || undefined;
 
     let existingMeta: any = {};

@@ -164,7 +164,9 @@ export default function RankingPage() {
 
       if (candidatesRes.ok) {
         const data = await candidatesRes.json();
-        const candidateList = (data.data || data || []).map((c: any) => ({
+        // Referred candidates who haven't accepted yet can't be ranked
+        const rankable = (data.data || data || []).filter((c: any) => !c.isCandidateHidden);
+        const candidateList = rankable.map((c: any) => ({
           id: c.candidateProfileId || c.id,
           name: c.name || c.candidateProfile?.name || "Unknown",
           email: c.email || c.candidateProfile?.email || "",

@@ -13,7 +13,8 @@ import {
   CreateRecruiterProfileDto,
   UpdateRecruiterProfileDto,
 } from './dto/recruiter-profile.dto';
-import { Prisma, RecruiterProfile } from '@prisma/client';
+import { Prisma, RecruiterProfile as RecruiterProfileRow } from '@prisma/client';
+import { accountEmailFields, isPlaceholderEmail } from '../../common/account-email';
 import {
   MANDATE_PUBLIC_EMPLOYER_SELECT,
   sanitizeMandateEmployer,
@@ -28,6 +29,9 @@ import {
   buildResumeDownloadFilename,
   healDemoHeadlineRecord,
 } from '../../common/candidate-profile.util';
+
+/** A profile as queries return it: the unconfirmed email is left out unless asked for. */
+type RecruiterProfile = Omit<RecruiterProfileRow, 'unverifiedEmail'>;
 
 export interface RecruiterDashboard {
   profile: RecruiterProfile;
@@ -147,17 +151,22 @@ export class RecruiterService {
 
   // ── Profile CRUD ────────────────────────────────────────────────
 
+  /** `unverifiedEmail` is what the scout typed at sign-up, while `email` is still a placeholder. */
   async createProfile(
     auth0Sub: string,
     email: string,
     dto: CreateRecruiterProfileDto,
     isEmailVerified = false,
+    unverifiedEmail?: string,
   ): Promise<RecruiterProfile> {
     const cleanEmail =
-      email && !email.includes('@placeholder.com')
-        ? email.toLowerCase().trim()
-        : null;
-    const resolvedEmail = cleanEmail || `${auth0Sub}@placeholder.com`;
+      email && !isPlaceholderEmail(email) ? email.toLowerCase().trim() : null;
+    // Only a confirmed address goes in `email`, because later sign-ins are matched on it
+    const emailFields = accountEmailFields(
+      `${auth0Sub}@placeholder.com`,
+      cleanEmail ?? unverifiedEmail,
+      Boolean(cleanEmail) && isEmailVerified,
+    );
 
     let existing = await this.prisma.recruiterProfile.findUnique({
       where: { auth0Sub },
@@ -185,10 +194,10 @@ export class RecruiterService {
         where: { id: existing.id },
         data: {
           auth0Sub,
-          ...(cleanEmail && existing.email?.includes('@placeholder.com')
-            ? { email: cleanEmail }
-            : cleanEmail && isEmailVerified
-              ? { email: cleanEmail }
+          ...(cleanEmail && isEmailVerified
+            ? { email: cleanEmail, unverifiedEmail: null }
+            : isPlaceholderEmail(existing.email) && emailFields.unverifiedEmail
+              ? { unverifiedEmail: emailFields.unverifiedEmail }
               : {}),
           name: dto.name || existing.name,
           phone: dto.phone ?? existing.phone,
@@ -230,7 +239,7 @@ export class RecruiterService {
     const created = await this.prisma.recruiterProfile.create({
       data: {
         auth0Sub,
-        email: resolvedEmail,
+        ...emailFields,
         name: dto.name,
         phone: dto.phone,
         headline: dto.headline,

@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { toast } from "@/components/ui/toaster";
 import { useProfile } from "@/hooks/use-profile";
 import { readResponseError } from "@/lib/api";
+import { escapeCsvCell } from "@/lib/pipeline-export";
 import { CreateGoalDialog } from "@/components/appraisal/create-goal-dialog";
 import {
   DataTable,
@@ -233,11 +234,10 @@ export default function AppraisalHomePage() {
 
   const exportAppraisalCsv = () => {
     if (!data) return;
-    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const header = ["RecordType", "Cycle", "TitleOrAssessment", "Status", "SelfOrRating", "Weight"];
     const goalRows = data.goals.map((g) =>
       ["GOAL", g.cycle.name, g.title, g.status, g.selfRating ?? g.managerRating ?? "", `${g.weight}%`]
-        .map(esc)
+        .map(escapeCsvCell)
         .join(",")
     );
     const assessRows = data.assessments.map((a) =>
@@ -249,7 +249,7 @@ export default function AppraisalHomePage() {
         a.ratingLabel ?? a.finalRating ?? "",
         "",
       ]
-        .map(esc)
+        .map(escapeCsvCell)
         .join(",")
     );
     const csv = [header.join(","), ...goalRows, ...assessRows].join("\n");

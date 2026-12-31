@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsString } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class SyncDto {
@@ -10,6 +10,13 @@ export class SyncDto {
   @IsEmail()
   @IsOptional()
   email?: string;
+
+  @ApiPropertyOptional({
+    description: "Auth0's email_verified. The email is ignored unless this is true",
+  })
+  @IsBoolean()
+  @IsOptional()
+  emailVerified?: boolean;
 
   @ApiPropertyOptional({ description: 'Updated name' })
   @IsString()

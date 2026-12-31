@@ -47,7 +47,9 @@ export async function GET(req: NextRequest) {
       );
     }
     const email =
-      !data.email || data.email.includes("@placeholder.com")
+      !data.email ||
+      data.email.includes("@placeholder.com") ||
+      data.email.endsWith("@questedge.user")
         ? session.user?.email || data.email
         : data.email;
     const name = data.name || session.user?.name;

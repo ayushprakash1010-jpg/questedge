@@ -5,6 +5,10 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  CONSENTED_REFERRAL_WHERE,
+  maskReferralForCompany,
+} from '../../common/candidate-consent';
 import { CreateCandidateDto } from './dto/create-candidate.dto';
 import { UpdateCandidateDto } from './dto/update-candidate.dto';
 import { QueryCandidatesDto } from './dto/query-candidates.dto';
@@ -260,12 +264,15 @@ export class CandidatesService {
             { email: { contains: q, mode: 'insensitive' } },
           ],
         };
+        // Otherwise a search would confirm the name behind a hidden referral
+        referralWhere.AND = [CONSENTED_REFERRAL_WHERE];
       }
 
       const referrals = await this.prisma.referral.findMany({
         where: referralWhere,
         include: {
           candidateProfile: true,
+          consent: { select: { status: true } },
           mandate: { select: { id: true, title: true } },
         },
         orderBy: { createdAt: sortOrder },
@@ -273,15 +280,20 @@ export class CandidatesService {
 
       referralCandidates = referrals
         .filter((r) => r.candidateProfile && r.candidateProfile.email)
+        .map(maskReferralForCompany)
         .map((r) => ({
-          id: r.candidateProfile.id,
+          // A hidden candidate is listed by referral, so nothing links them to other records
+          id: r.candidateProfile.id ?? r.id,
           orgId,
-          name: r.candidateProfile.name || 'Candidate',
+          isCandidateHidden: r.isCandidateHidden,
+          consentStatus: r.consent?.status ?? null,
+          name: r.isCandidateHidden ? null : r.candidateProfile.name || 'Candidate',
           email: r.candidateProfile.email,
           phone: r.candidateProfile.phone,
           resumeUrl: r.candidateProfile.resumeUrl,
+          headline: r.candidateProfile.headline,
           source: 'REFERRAL',
-          currentCompany: r.candidateProfile.currentCompany,
+          currentCompany: r.isCandidateHidden ? null : r.candidateProfile.currentCompany,
           currentRole: r.candidateProfile.currentDesignation,
           experienceYears: r.candidateProfile.experienceYears
             ? new Prisma.Decimal(r.candidateProfile.experienceYears)
@@ -327,7 +339,9 @@ export class CandidatesService {
       }
     }
     for (const rc of referralCandidates) {
-      if (rc && rc.email) {
+      if (rc?.isCandidateHidden) {
+        candidateMap.set(`referral:${rc.id}`, rc);
+      } else if (rc && rc.email) {
         const key = rc.email.toLowerCase();
         if (candidateMap.has(key)) {
           const existing = candidateMap.get(key);

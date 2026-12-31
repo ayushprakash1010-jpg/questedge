@@ -38,6 +38,7 @@ import {
   UpdateResumeDto,
 } from './dto/candidate-portal.dto';
 import { FilterMandateDto } from '../mandates/dto/filter-mandate.dto';
+import { canOpenPrivateLinks, isPlaceholderEmail } from '../../common/account-email';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { buildResumeDownloadFilename } from '../../common/candidate-profile.util';
 import { Public } from '../../auth/decorators/public.decorator';
@@ -67,7 +68,7 @@ export class CandidatePortalController {
     @CurrentUser() user: any,
     @Body() dto: UpsertCandidateProfileDto,
   ) {
-    const isTokenEmail = !!(user.email && !user.email.includes('@placeholder.com'));
+    const isTokenEmail = !!(user.email && !isPlaceholderEmail(user.email));
     const allowClientFallback = process.env.NODE_ENV !== 'production';
     const emailToUse = isTokenEmail
       ? user.email
@@ -80,6 +81,7 @@ export class CandidatePortalController {
       emailToUse,
       dto,
       isEmailVerified,
+      user.unverifiedEmail,
     );
   }
 
@@ -196,7 +198,7 @@ export class CandidatePortalController {
       user.email,
       user.emailVerified === true,
     );
-    return this.candidatePortalService.deleteMyResume(profile.id);
+    return this.candidatePortalService.deleteMyResume(profile.id, canOpenPrivateLinks(user));
   }
 
   @Post('profile/upload-resume')
@@ -219,6 +221,7 @@ export class CandidatePortalController {
       user.email,
       user.name,
       user.emailVerified === true,
+      user.unverifiedEmail,
     );
     const resumeKey = await this.fileUploadService.uploadResume(
       file,
@@ -243,7 +246,11 @@ export class CandidatePortalController {
       user.email,
       user.emailVerified === true,
     );
-    return this.candidatePortalService.discoverJobs(profile.id, filter);
+    return this.candidatePortalService.discoverJobs(
+      profile.id,
+      filter,
+      user.isDemoAccount === true,
+    );
   }
 
   @Post('jobs/:mandateId/save')
@@ -286,6 +293,7 @@ export class CandidatePortalController {
       user.email,
       user.name,
       user.emailVerified === true,
+      user.unverifiedEmail,
     );
     const isRecruiter = user.userType === 'RECRUITER';
     return this.candidatePortalService.applyDirectly(
@@ -293,6 +301,7 @@ export class CandidatePortalController {
       mandateId,
       dto,
       isRecruiter,
+      canOpenPrivateLinks(user),
     );
   }
 
@@ -301,6 +310,7 @@ export class CandidatePortalController {
     summary: 'Get all applications and active referrals for candidate',
   })
   async getMyApplications(@CurrentUser() user: any) {
+    const canSeeEverything = canOpenPrivateLinks(user);
     let profile;
     try {
       profile = await this.candidatePortalService.getMyProfile(
@@ -309,12 +319,14 @@ export class CandidatePortalController {
         user.emailVerified === true,
       );
     } catch {
-      return { applications: [], referrals: [] };
+      return {
+        applications: [],
+        referrals: [],
+        bgvRequests: [],
+        emailVerificationRequired: !canSeeEverything,
+      };
     }
-    return this.candidatePortalService.getMyApplications(
-      profile.id,
-      user.emailVerified === true,
-    );
+    return this.candidatePortalService.getMyApplications(profile.id, canSeeEverything);
   }
 
   @Post('applications/:applicationId/withdraw')
@@ -332,6 +344,7 @@ export class CandidatePortalController {
     return this.candidatePortalService.withdrawDirectApplication(
       profile.id,
       applicationId,
+      canOpenPrivateLinks(user),
     );
   }
 
@@ -350,6 +363,7 @@ export class CandidatePortalController {
     return this.candidatePortalService.withdrawReferralConsent(
       profile.id,
       referralId,
+      canOpenPrivateLinks(user),
     );
   }
 
@@ -366,7 +380,10 @@ export class CandidatePortalController {
       user.email,
       user.emailVerified === true,
     );
-    return this.candidatePortalService.getPendingConsents(profile.id);
+    return this.candidatePortalService.getPendingConsents(
+      profile.id,
+      canOpenPrivateLinks(user),
+    );
   }
 
   @Get('consents/:token/preview')
@@ -427,7 +444,10 @@ export class CandidatePortalController {
       user.email,
       user.emailVerified === true,
     );
-    return this.candidatePortalService.exportCandidateData(profile.id);
+    return this.candidatePortalService.exportCandidateData(
+      profile.id,
+      canOpenPrivateLinks(user),
+    );
   }
 
   @Post('privacy/erasure')
@@ -442,6 +462,9 @@ export class CandidatePortalController {
       user.email,
       user.emailVerified === true,
     );
-    return this.candidatePortalService.eraseCandidateData(profile.id);
+    return this.candidatePortalService.eraseCandidateData(
+      profile.id,
+      canOpenPrivateLinks(user),
+    );
   }
 }

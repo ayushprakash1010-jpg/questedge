@@ -13,9 +13,7 @@ import {
   Users,
   AlertTriangle,
   Mail,
-  Send,
   Plus,
-  Copy,
   Loader2,
   X,
 } from "lucide-react";
@@ -29,6 +27,7 @@ import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/shared/page-header";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
+import { EmailConsentLinkButton } from "@/components/bgv/email-consent-link-button";
 import {
   DataTable,
   DataTableBody,
@@ -56,7 +55,6 @@ interface BgvRow {
   id: string;
   status: string;
   vendor: string;
-  consentToken?: string;
   riskScore: string | null;
   consentedAt?: string | null;
   candidate: { id: string; name: string; email: string };
@@ -401,7 +399,7 @@ export default function BgvListPage() {
         throw new Error(await readResponseError(res, "Failed to initiate BGV"));
       }
       const created: BgvRow = await res.json();
-      toast.success("BGV initiated — DPDP consent link generated");
+      toast.success("BGV initiated. The consent link is being emailed to the candidate.");
       setInitiateOpen(false);
       await loadProfiles();
       setSelectedId(created.id);
@@ -957,17 +955,7 @@ function BgvDetailRail({
   const discrepancyChecks = row.checks.filter(
     (c) => c.finding === "DISCREPANCY"
   );
-  const consentPath = row.consentToken ? `/bgv/consent/${row.consentToken}` : null;
-
-  const copyConsentUrl = () => {
-    if (!consentPath) {
-      toast.error("Consent token unavailable for this profile");
-      return;
-    }
-    const url = `${window.location.origin}${consentPath}`;
-    navigator.clipboard?.writeText(url).catch(() => {});
-    toast.success("Candidate consent link copied to clipboard");
-  };
+  const awaitingConsent = row.status === "CONSENT_PENDING";
 
   return (
     <aside className="flex w-full max-w-md shrink-0 flex-col overflow-y-auto border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:w-[320px]">
@@ -1036,35 +1024,32 @@ function BgvDetailRail({
             size="sm"
             className="flex-1 justify-center"
             onClick={() => setShowEmailPreview((v) => !v)}
-            disabled={!consentPath}
+            disabled={!awaitingConsent}
           >
             <Mail className="h-3 w-3" />
             {showEmailPreview ? "Hide Email" : "Preview Email"}
           </Button>
-          <Button
-            size="sm"
-            className="flex-1 justify-center"
-            disabled={!!row.consentedAt || !consentPath}
-            onClick={copyConsentUrl}
-          >
-            <Send className="h-3 w-3" />
-            {row.consentedAt ? "Consent Received" : "Copy Consent Link"}
-          </Button>
+          {awaitingConsent ? (
+            <EmailConsentLinkButton profileId={row.id} className="flex-1 justify-center" />
+          ) : (
+            <Button size="sm" className="flex-1 justify-center" disabled>
+              {row.consentedAt ? "Consent Received" : "No Consent Needed"}
+            </Button>
+          )}
         </div>
-        {showEmailPreview && consentPath && (
+        {showEmailPreview && awaitingConsent && (
           <div className="mt-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-[11px] text-slate-700 dark:text-slate-300 space-y-1.5">
             <p className="font-semibold text-slate-900 dark:text-slate-100">
-              Subject: Background Verification Consent Request
+              Subject: Action Required: Background Verification Consent
             </p>
             <p>
-              Hi {row.candidate.name}, please review your DPDP notice and verify via OTP:
+              Hi {row.candidate.name}, please review and authorize your background verification
+              checks using the secure link below. You will verify your consent with a one-time email
+              code.
             </p>
-            <div className="flex items-center justify-between gap-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2 py-1 font-mono text-[10px] text-emerald-800 dark:text-emerald-300">
-              <span className="truncate">{consentPath}</span>
-              <button type="button" onClick={copyConsentUrl} aria-label="Copy consent URL">
-                <Copy className="h-3 w-3 shrink-0" />
-              </button>
-            </div>
+            <p className="text-slate-500 dark:text-slate-400">
+              The link is private to the candidate, so only they receive it.
+            </p>
           </div>
         )}
       </div>

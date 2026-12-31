@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Ip, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Offer } from '@prisma/client';
 import { Public } from '../../auth/decorators/public.decorator';
@@ -51,12 +51,30 @@ export class OffersPublicController {
     return candidateResponse(await this.service.markViewed(token));
   }
 
+  @Post(':token/accept-code')
+  @ApiOperation({ summary: 'Email the candidate the code needed to accept' })
+  sendAcceptCode(@Param('token') token: string) {
+    return this.offerESign.sendAcceptCode(token);
+  }
+
   @Post(':token/accept')
   @ApiOperation({
     summary: 'Candidate accepts and electronically signs the offer via portal',
   })
-  async accept(@Param('token') token: string, @Body() dto: AcceptOfferDto) {
-    return candidateResponse(await this.offerESign.acceptViaPortal(token, dto.signerName));
+  async accept(
+    @Param('token') token: string,
+    @Body() dto: AcceptOfferDto,
+    @Ip() ipAddress?: string,
+    @Headers('user-agent') userAgent?: string,
+  ) {
+    return candidateResponse(
+      await this.offerESign.acceptViaPortal(token, {
+        signerName: dto.signerName,
+        code: dto.code,
+        ipAddress,
+        userAgent,
+      }),
+    );
   }
 
   @Post(':token/decline')

@@ -4,7 +4,10 @@ const load = require("./load-ts.cjs");
 
 const {
   appendInternalNotes,
+  defaultJobLocation,
   DEPARTMENT_OPTIONS,
+  formatCompensationRange,
+  getAiDraftEmployer,
   inferWorkModel,
   isMandateCompanyHidden,
   isUnusuallyLowAnnualPay,
@@ -22,6 +25,30 @@ const JD = [
   "We are looking for a sales leader who will grow our enterprise business across the region.",
   "• Comfortable managing aggressive targets and large teams.",
 ].join("\n");
+
+describe("formatCompensationRange", () => {
+  for (const [min, max, currency, shown] of [
+    [840_000, 840_000, "INR", "₹8.4L"],
+    [825_000, 825_000, "INR", "₹8.25L"],
+    [800_000, 825_000, "INR", "₹8L–₹8.25L"],
+    [1_200_000, 1_850_000, "INR", "₹12L–₹18.5L"],
+    // Different amounts that look the same are shown once.
+    [840_000, 840_100, "INR", "₹8.4L"],
+  ]) {
+    test(`${min} to ${max} ${currency} is ${shown}`, () => {
+      assert.equal(formatCompensationRange(min, max, currency), shown);
+    });
+  }
+});
+
+describe("defaultJobLocation", () => {
+  test("is the company's own location, except for recruitment agencies", () => {
+    assert.equal(defaultJobLocation({ location: " Pune ", industry: "Software" }), "Pune");
+    assert.equal(defaultJobLocation({ location: "Pune", industry: " Recruiting & staffing " }), "");
+    assert.equal(defaultJobLocation({ location: null, industry: null }), "");
+    assert.equal(defaultJobLocation(undefined), "");
+  });
+});
 
 describe("withoutImportedNotes", () => {
   test("leaves the user's own notes, so a second JD's block has room", () => {
@@ -238,5 +265,36 @@ describe("resolveMandateDisplayCompany / isMandateCompanyHidden", () => {
     assert.equal(resolveMandateDisplayCompany({ organization: "Harbor Labs" }), "Harbor Labs");
     assert.equal(resolveMandateDisplayCompany({}), "QuestEdge");
     assert.equal(resolveMandateDisplayCompany({}, "Company"), "Company");
+  });
+});
+
+describe("getAiDraftEmployer", () => {
+  const employer = { name: "Harbour Works", description: "Harbour Works builds port software." };
+  const role = { hideClientIdentity: false, displayCompanyName: "", displayCompanyDescription: "" };
+
+  for (const [name, form, shownName] of [
+    ["a hidden role", { hideClientIdentity: true }, "Confidential Client"],
+    ["a hidden role with a label", { hideClientIdentity: true, displayCompanyName: "A bank" }, "A bank"],
+    ["a role under another name", { displayCompanyName: "A software company" }, "A software company"],
+  ]) {
+    test(`tells the AI nothing about the real employer of ${name}`, () => {
+      const draft = getAiDraftEmployer({ ...role, ...form }, employer);
+      assert.deepEqual(draft, { name: shownName, overview: "", isMasked: true });
+    });
+  }
+
+  test("uses the description written for a role under another name", () => {
+    const form = { ...role, displayCompanyName: "A bank", displayCompanyDescription: "A private bank." };
+    assert.equal(getAiDraftEmployer(form, employer).overview, "A private bank.");
+  });
+
+  test("uses the saved profile when the role shows the real name", () => {
+    for (const displayCompanyName of ["", " harbour works "]) {
+      assert.deepEqual(getAiDraftEmployer({ ...role, displayCompanyName }, employer), {
+        name: "Harbour Works",
+        overview: "Harbour Works builds port software.",
+        isMasked: false,
+      });
+    }
   });
 });

@@ -39,8 +39,10 @@ import { extractJobDescriptionText, MAX_JD_TEXT_LENGTH } from "@/lib/jd-text";
 import {
   appendInternalNotes,
   canManageCompanyMandates,
+  defaultJobLocation,
   formatCompensationRange,
   formatRequiredExperience,
+  getAiDraftEmployer,
   inferWorkModel,
   isUnusuallyLowAnnualPay,
   joinDistinct,
@@ -136,6 +138,7 @@ interface MandateFormState {
   hiringManagerName: string;
   hiringManagerTitle: string;
   hiringManagerPhone: string;
+  hiringManagerWhatsappOptIn: boolean;
   teamDescription: string;
   clientCompanyId: string;
   partnerAgencyId: string;
@@ -174,6 +177,7 @@ const DEFAULT_FORM: MandateFormState = {
   hiringManagerName: "",
   hiringManagerTitle: "",
   hiringManagerPhone: "",
+  hiringManagerWhatsappOptIn: false,
   teamDescription: "",
   clientCompanyId: "",
   partnerAgencyId: "",
@@ -215,6 +219,7 @@ interface UploadedJd {
 
 type ExtendedMandate = Mandate & {
   hiringManagerPhone?: string | null;
+  hiringManagerWhatsappOptIn?: boolean;
   expectedTimeline?: string | null;
   noticePeriodPref?: string | null;
 };
@@ -266,6 +271,7 @@ function mapMandateToForm(
       hiringManagerName: mandate.hiringManagerName || "",
       hiringManagerTitle: mandate.hiringManagerTitle || "",
       hiringManagerPhone: mandate.hiringManagerPhone || "",
+      hiringManagerWhatsappOptIn: Boolean(mandate.hiringManagerWhatsappOptIn),
       teamDescription: mandate.teamDescription || "",
       clientCompanyId: mandate.clientCompanyId || "",
       partnerAgencyId: mandate.partnerAgencyId || "",
@@ -870,14 +876,10 @@ function CreateMandateContent() {
   }, [autosaveKey, userId, sourceMandateId, loadingMandate]);
 
   // Auto-prefill Location from company HQ profile once when blank in fresh create mode.
-  // Skip for Recruiting & Staffing agencies, whose open roles are typically at client sites.
+  const hqLocation = defaultJobLocation(profile?.organization);
   useEffect(() => {
-    const hqLocation = profile?.organization?.location?.trim();
-    const isStaffingAgency =
-      profile?.organization?.industry?.trim().toLowerCase() === "recruiting & staffing";
     if (
       !hqLocation ||
-      isStaffingAgency ||
       sourceMandateId ||
       loadingMandate ||
       !hydratedRef.current ||
@@ -890,8 +892,7 @@ function CreateMandateContent() {
     autoFilledLocationRef.current = hqLocation;
     setForm((prev) => ({ ...prev, location: hqLocation }));
   }, [
-    profile?.organization?.location,
-    profile?.organization?.industry,
+    hqLocation,
     sourceMandateId,
     loadingMandate,
     form.location,
@@ -1002,7 +1003,6 @@ function CreateMandateContent() {
 
   const handleResetDraft = () => {
     clearAutosavedDraft();
-    const hqLocation = profile?.organization?.location?.trim() || "";
     setForm({ ...DEFAULT_FORM, location: hqLocation });
     autoFilledLocationRef.current = hqLocation || null;
     setStep(1);
@@ -1214,7 +1214,11 @@ function CreateMandateContent() {
       );
       return;
     }
-    if (form.clientCompanyId && !selectedClient && !form.hideClientIdentity) {
+    const aiEmployer = getAiDraftEmployer(
+      form,
+      form.clientCompanyId ? selectedClient : profile?.organization,
+    );
+    if (form.clientCompanyId && !selectedClient && !aiEmployer.isMasked) {
       toast.info(
         employerStatus === "error" || employerStatus === "ready"
           ? "Couldn't load the selected client. Check it in the client section, then try again."
@@ -1228,19 +1232,6 @@ function CreateMandateContent() {
     const suggestionsVersion = aiSuggestionsVersionRef.current;
     const snapshot = form.description;
     try {
-      const aiCompanyName = form.hideClientIdentity
-        ? form.displayCompanyName.trim() || "Confidential Client"
-        : form.displayCompanyName.trim() ||
-          (form.clientCompanyId ? selectedClient?.name : profile?.organization?.name) ||
-          "";
-      const aiCompanyOverview = form.hideClientIdentity
-        ? form.displayCompanyDescription.trim()
-        : form.displayCompanyDescription.trim() ||
-          (form.clientCompanyId
-            ? selectedClient?.description
-            : profile?.organization?.description) ||
-          "";
-
       const promptParts = [
         "[QUESTEDGE_INLINE_JD_REQUEST]",
         hasExistingNotes
@@ -1249,12 +1240,12 @@ function CreateMandateContent() {
         "<role_context>",
         `Title: ${form.title.trim() || "Open Role"}`,
         form.department.trim() ? `Department: ${form.department.trim()}` : "",
-        aiCompanyName ? `Company: ${aiCompanyName}` : "",
-        form.hideClientIdentity
+        aiEmployer.name ? `Company: ${aiEmployer.name}` : "",
+        aiEmployer.isMasked
           ? "Confidentiality: Do not reveal or invent the real employer name; refer to the company only as the label above."
           : "",
-        aiCompanyOverview
-          ? `Company Overview: ${aiCompanyOverview.slice(0, 500)}`
+        aiEmployer.overview
+          ? `Company Overview: ${aiEmployer.overview.slice(0, 500)}`
           : "",
         form.workModel ? `Work Model: ${form.workModel}` : "",
         form.location.trim() ? `Location: ${form.location.trim()}` : "",
@@ -1511,6 +1502,8 @@ function CreateMandateContent() {
     hiringManagerName: form.hiringManagerName || null,
     hiringManagerTitle: form.hiringManagerTitle || null,
     hiringManagerPhone: form.hiringManagerPhone || null,
+    hiringManagerWhatsappOptIn:
+      form.hiringManagerWhatsappOptIn && Boolean(form.hiringManagerPhone.trim()),
     teamDescription: form.teamDescription || null,
     clientCompanyId: form.clientCompanyId || null,
     partnerAgencyId: form.partnerAgencyId || null,
@@ -2478,11 +2471,32 @@ function CreateMandateContent() {
                     <FormField label="Hiring Manager Phone" hint="For WhatsApp alerts">
                       <Input
                         value={form.hiringManagerPhone}
-                        onChange={(e) => update("hiringManagerPhone", e.target.value)}
+                        onChange={(e) =>
+                          // Another number may belong to someone else, so it needs its own yes
+                          setForm((f) => ({
+                            ...f,
+                            hiringManagerPhone: e.target.value,
+                            hiringManagerWhatsappOptIn: false,
+                          }))
+                        }
                         placeholder="e.g. +919876543210"
                       />
                     </FormField>
                   </div>
+                  {form.hiringManagerPhone.trim() && (
+                    <label className="flex cursor-pointer items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={form.hiringManagerWhatsappOptIn}
+                        onChange={(e) => update("hiringManagerWhatsappOptIn", e.target.checked)}
+                        className="mt-0.5 h-4 w-4 cursor-pointer rounded border-slate-300 accent-emerald-700 dark:border-slate-700"
+                      />
+                      <span className="text-sm text-slate-700 dark:text-slate-300">
+                        The hiring manager agreed to get WhatsApp alerts on this number. We
+                        don&apos;t send any without this.
+                      </span>
+                    </label>
+                  )}
                   <FormField label="Team Description" hint="Briefly describe the team size, goals, or culture.">
                     <textarea
                       value={form.teamDescription}
@@ -2877,7 +2891,13 @@ function CreateMandateContent() {
                   <ReviewRow label="Education / Qualification" value={form.educationRequirement} />
                   <ReviewRow
                     label="Hiring Manager"
-                    value={[form.hiringManagerName, form.hiringManagerTitle, form.hiringManagerPhone]
+                    value={[
+                      form.hiringManagerName,
+                      form.hiringManagerTitle,
+                      form.hiringManagerPhone,
+                      form.hiringManagerPhone.trim() &&
+                        `WhatsApp alerts ${form.hiringManagerWhatsappOptIn ? "on" : "off"}`,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                     note={form.hideClientIdentity ? HIDDEN_FROM_PUBLIC : undefined}

@@ -14,6 +14,8 @@ async function bootstrap() {
   validateEnvironment();
 
   const app = await NestFactory.create(AppModule, { bodyParser: false });
+  // On a deploy or restart, let services finish and close the database connection
+  app.enableShutdownHooks();
   const logger = new Logger('Bootstrap');
   const isProduction = process.env.NODE_ENV === 'production';
 

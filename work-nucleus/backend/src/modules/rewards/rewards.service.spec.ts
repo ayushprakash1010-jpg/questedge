@@ -2,9 +2,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   REWARD_TENURE_DAYS,
   RewardsService,
+  agreedRewardTerms,
   calculateReferralReward,
+  createPaymentRef,
   getHiredAnnualSalary,
   getPayoutBlocker,
+  withAgreedReward,
 } from './rewards.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -420,6 +423,97 @@ describe('RewardsService', () => {
       expect(auditTrail.auditLogs.length).toBe(1);
     });
 
+    describe("the posting account's ID", () => {
+      const scout = { userId: 'rec-789', userType: 'RECRUITER' };
+      const reward = {
+        ...baseReward,
+        status: 'APPROVED',
+        joinedAt: new Date('2020-01-01'),
+        referral: {
+          mandate: {
+            orgId: 'org-111',
+            title: 'Staff Platform Engineer',
+            hideClientIdentity: true,
+            organization: { id: 'org-111', name: 'Example Staffing' },
+          },
+        },
+      };
+
+      beforeEach(() => {
+        mockPrisma.recruiterProfile = {
+          findFirst: jest.fn().mockResolvedValue({ id: 'rec-789' }),
+          findUnique: jest.fn().mockResolvedValue({ id: 'rec-789' }),
+        };
+        mockPrisma.referral = { findMany: jest.fn().mockResolvedValue([]) };
+        mockPrisma.rewardTracking.findUnique.mockResolvedValue(reward);
+        mockPrisma.rewardTracking.findMany.mockResolvedValue([reward]);
+        // The updates load no more of the mandate than its title.
+        mockPrisma.rewardTracking.update.mockResolvedValue({
+          ...reward,
+          referral: { mandate: { title: 'Staff Platform Engineer' } },
+        });
+        mockPrisma.auditLog.findMany.mockResolvedValue([
+          {
+            id: 'aud-1',
+            orgId: 'org-111',
+            userId: 'staff-1',
+            action: 'REWARD_APPROVED',
+            entityType: 'RewardTracking',
+            entityId: 'rew-123',
+            createdAt: new Date('2026-01-05'),
+            changes: { before: { status: 'ELIGIBLE' }, after: { status: 'APPROVED' } },
+            ipAddress: '203.0.113.7',
+            userAgent: 'Staff browser',
+            user: { id: 'staff-1', name: 'Asha Rao', email: 'asha@example.com', role: 'HR' },
+          },
+        ]);
+        mockPrisma.securityLog.findMany.mockResolvedValue([]);
+      });
+
+      it.each<[string, () => Promise<unknown>]>([
+        ['reward list', () => disputeService.getRecruiterRewards('auth0|scout')],
+        ['audit trail', () => disputeService.getRewardAuditTrail('rew-123', scout)],
+        ['withdrawal', () => disputeService.withdrawReward('auth0|scout', 'rew-123')],
+        [
+          'dispute',
+          () =>
+            disputeService.raiseDispute('rew-123', scout, {
+              reason: 'AMOUNT_MISMATCH' as any,
+              details: 'Reward differs from mandate',
+            }),
+        ],
+      ])("is left out of a scout's %s", async (_label, call) => {
+        const result = JSON.stringify(await call());
+        expect(result).toContain('50000');
+        expect(result).not.toContain('org-111');
+      });
+
+      it("stays in the company's own audit trail", async () => {
+        const trail = await disputeService.getRewardAuditTrail('rew-123', {
+          userId: 'admin-1',
+          orgId: 'org-111',
+          userType: 'COMPANY_ADMIN',
+        });
+        expect(trail).toHaveProperty('orgId', 'org-111');
+        expect(trail.auditLogs[0]).toHaveProperty('orgId', 'org-111');
+        expect(trail.auditLogs[0]).toHaveProperty('user.name', 'Asha Rao');
+      });
+
+      it('and the staff member behind each step are left out of a scout\'s audit trail', async () => {
+        const trail = await disputeService.getRewardAuditTrail('rew-123', scout);
+        expect(trail.auditLogs).toEqual([
+          {
+            id: 'aud-1',
+            action: 'REWARD_APPROVED',
+            entityType: 'RewardTracking',
+            entityId: 'rew-123',
+            createdAt: new Date('2026-01-05'),
+            changes: { before: { status: 'ELIGIBLE' }, after: { status: 'APPROVED' } },
+          },
+        ]);
+      });
+    });
+
     it('should allow company ADMIN with their own auth0Sub to raise a dispute on their org reward', async () => {
       mockPrisma.rewardTracking.findUnique.mockResolvedValue({
         ...baseReward,
@@ -570,7 +664,7 @@ describe('RewardsService', () => {
         ],
       ])('blocks approval when %s', async (_name, over) => {
         load(over);
-        await expect(svc.approveReward('org-1', 'rew-1')).rejects.toThrow(
+        await expect(svc.approveReward('org-1', 'rew-1', 'user-1')).rejects.toThrow(
           BadRequestException,
         );
         expect(prisma.rewardTracking.update).not.toHaveBeenCalled();
@@ -580,7 +674,7 @@ describe('RewardsService', () => {
         'approves an eligible %s reward, guarded by its current status',
         async (status) => {
           load({ status, joinedAt: daysAgo(REWARD_TENURE_DAYS) });
-          const res = await svc.approveReward('org-1', 'rew-1');
+          const res = await svc.approveReward('org-1', 'rew-1', 'user-1');
           expect(res.status).toBe('APPROVED');
           expect(written().where).toEqual({ id: 'rew-1', status });
         },
@@ -590,15 +684,38 @@ describe('RewardsService', () => {
         'rejects approval from %s',
         async (status) => {
           load({ status, joinedAt: daysAgo(120) });
-          await expect(svc.approveReward('org-1', 'rew-1')).rejects.toThrow(
+          await expect(svc.approveReward('org-1', 'rew-1', 'user-1')).rejects.toThrow(
             'not pending approval',
           );
         },
       );
 
+      it('records who approved it, on the reward and in the audit log', async () => {
+        load({ joinedAt: daysAgo(120), currency: 'INR' });
+        await svc.approveReward('org-1', 'rew-1', 'user-7');
+
+        expect(written().data).toMatchObject({ status: 'APPROVED', approvedById: 'user-7' });
+        expect(audit.logSafe).toHaveBeenCalledWith(
+          expect.objectContaining({
+            orgId: 'org-1',
+            userId: 'user-7',
+            action: 'REWARD_APPROVED',
+            entityId: 'rew-1',
+          }),
+        );
+      });
+
+      it('is refused without an approver', async () => {
+        load({ joinedAt: daysAgo(120) });
+        await expect(
+          svc.approveReward('org-1', 'rew-1', undefined as any),
+        ).rejects.toThrow('approver');
+        expect(prisma.rewardTracking.update).not.toHaveBeenCalled();
+      });
+
       it("rejects another company's reward", async () => {
         load({ joinedAt: daysAgo(120) });
-        await expect(svc.approveReward('org-2', 'rew-1')).rejects.toThrow(
+        await expect(svc.approveReward('org-2', 'rew-1', 'user-1')).rejects.toThrow(
           'Unauthorized',
         );
       });
@@ -606,7 +723,7 @@ describe('RewardsService', () => {
       it('returns a conflict when the reward changed since it was read', async () => {
         load({ joinedAt: daysAgo(120) });
         prisma.rewardTracking.update.mockRejectedValue(staleRow);
-        await expect(svc.approveReward('org-1', 'rew-1')).rejects.toThrow(
+        await expect(svc.approveReward('org-1', 'rew-1', 'user-1')).rejects.toThrow(
           ConflictException,
         );
       });
@@ -647,10 +764,11 @@ describe('RewardsService', () => {
         await resolve('REJECTED');
         await resolve('SETTLED', 30000);
         const [dismissed, settled] = prisma.rewardTracking.update.mock.calls;
-        expect(dismissed[0].data).toMatchObject({
-          status: 'ELIGIBLE',
-          approvedAt: null,
-        });
+        expect(dismissed[0].data).toMatchObject({ status: 'ELIGIBLE' });
+        for (const [{ data }] of [dismissed, settled]) {
+          expect(data).not.toHaveProperty('approvedAt');
+          expect(data).not.toHaveProperty('approvedById');
+        }
         expect(settled[0].data).toMatchObject({
           status: 'ELIGIBLE',
           rewardAmount: 30000,
@@ -815,5 +933,89 @@ describe('RewardsService', () => {
         });
       });
     });
+  });
+});
+
+describe('the bounty a scout was promised', () => {
+  /** The role after the company cut the bounty and changed its currency. */
+  const editedRole = {
+    id: 'mandate-1',
+    orgId: 'org-1',
+    title: 'Engineer',
+    referralRewardAmount: 5000,
+    referralRewardType: 'FIXED',
+    currency: 'USD',
+    compensationMin: 1000000,
+    compensationMax: 2000000,
+  };
+  const agreed = { agreedRewardAmount: 50000, agreedRewardType: 'FIXED', agreedCurrency: 'INR' };
+  const legacy = { agreedRewardAmount: null, agreedRewardType: null, agreedCurrency: null };
+
+  it('is copied from the role, with zero for a role that has no bounty', () => {
+    expect(agreedRewardTerms(editedRole)).toEqual({
+      agreedRewardAmount: 5000,
+      agreedRewardType: 'FIXED',
+      agreedCurrency: 'USD',
+    });
+    // Never null: that would mean "use the role's current terms"
+    expect(agreedRewardTerms({ referralRewardAmount: null }).agreedRewardAmount).toBe(0);
+  });
+
+  it('is used instead of the role, except for referrals older than the saved terms', () => {
+    expect(withAgreedReward(agreed, editedRole)).toMatchObject({
+      referralRewardAmount: 50000,
+      referralRewardType: 'FIXED',
+      currency: 'INR',
+      compensationMin: 1000000,
+    });
+    expect(withAgreedReward(legacy, editedRole)).toBe(editedRole);
+  });
+
+  it('stays zero when a bounty is added to the role later', () => {
+    const terms = withAgreedReward({ ...agreed, agreedRewardAmount: 0 }, editedRole);
+    expect(calculateReferralReward(terms)).toBe(0);
+  });
+
+  it('keeps an agreed percentage when the role switches to a fixed amount', () => {
+    const terms = withAgreedReward(
+      { agreedRewardAmount: 10, agreedRewardType: 'PERCENTAGE', agreedCurrency: 'INR' },
+      editedRole,
+    );
+    expect(calculateReferralReward(terms, 2000000)).toBe(200000);
+  });
+
+  it.each([
+    ['a new referral keeps its own terms', agreed, { rewardAmount: 50000, currency: 'INR' }],
+    ['an older referral uses the role', legacy, { rewardAmount: 5000, currency: 'USD' }],
+  ])('becomes the payout: %s', async (_name, saved, expected) => {
+    const create = jest.fn(async ({ data }: any) => data);
+    const service = new RewardsService({
+      referral: {
+        findUnique: jest.fn(async () => ({
+          id: 'ref-1',
+          recruiterId: 'rec-1',
+          mandateId: 'mandate-1',
+          candidateProfile: { applications: [] },
+          mandate: editedRole,
+          ...saved,
+        })),
+      },
+      rewardTracking: { findUnique: jest.fn(async () => null), create },
+    } as any);
+
+    await service.triggerRewardEligibility('ref-1');
+
+    expect(create.mock.calls[0][0].data).toMatchObject(expected);
+  });
+});
+
+describe('createPaymentRef', () => {
+  it('never repeats, even for payments made in the same millisecond', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+    const refs = Array.from({ length: 2000 }, createPaymentRef);
+    jest.restoreAllMocks();
+
+    expect(new Set(refs).size).toBe(refs.length);
+    expect(refs[0]).toMatch(/^PAY-[0-9A-F]{20}$/);
   });
 });

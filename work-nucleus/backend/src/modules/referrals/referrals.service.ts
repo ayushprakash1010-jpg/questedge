@@ -10,7 +10,9 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { agreedRewardTerms } from '../rewards/rewards.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
+import { isPlaceholderEmail } from '../../common/account-email';
 import { CreateReferralDto } from './dto/create-referral.dto';
 import { randomBytes, createHash } from 'crypto';
 import {
@@ -67,12 +69,14 @@ export class ReferralsService {
       where: isUuid
         ? { OR: [{ id: recruiterIdOrAuth0Sub }, { auth0Sub: recruiterIdOrAuth0Sub }] }
         : { auth0Sub: recruiterIdOrAuth0Sub },
+      omit: { unverifiedEmail: false },
     });
 
     const demoSub = process.env.DEMO_AUTH0_SUB?.trim();
     if (!recruiter && demoSub && recruiterIdOrAuth0Sub === demoSub) {
       recruiter = await this.prisma.recruiterProfile.findFirst({
         where: { isDemoAccount: true },
+        omit: { unverifiedEmail: false },
       });
     }
 
@@ -138,11 +142,12 @@ export class ReferralsService {
 
     // 3. Resolve candidate profile (Unified Identity by SHA-256)
     const cleanEmail = dto.candidateEmail.toLowerCase().trim();
-    const recruiterEmail = recruiter.email?.toLowerCase().trim();
-    const isPlaceholderRecruiterEmail =
-      !recruiterEmail || recruiterEmail.includes('@placeholder.com');
+    // Also the address they typed but haven't confirmed: it still says who they are
+    const recruiterEmails = [recruiter.email, recruiter.unverifiedEmail]
+      .map((email) => email?.toLowerCase().trim())
+      .filter((email) => email && !isPlaceholderEmail(email));
 
-    if (!isPlaceholderRecruiterEmail && cleanEmail === recruiterEmail) {
+    if (recruiterEmails.includes(cleanEmail)) {
       throw new BadRequestException(
         'You cannot refer yourself for a mandate. Use "Apply for Myself" to apply directly.',
       );
@@ -323,6 +328,7 @@ export class ReferralsService {
             consentToken: token,
             consentRequestedAt: new Date(),
             activatedAt: null,
+            ...agreedRewardTerms(mandate),
           },
         });
 
@@ -348,6 +354,7 @@ export class ReferralsService {
             recruiterNote: dto.recruiterNote,
             consentToken: token, // Note: storing token here too based on schema
             consentRequestedAt: new Date(),
+            ...agreedRewardTerms(mandate),
           },
         });
 
@@ -460,7 +467,7 @@ export class ReferralsService {
             orgId: mandate.orgId,
             type: 'REFERRAL_SUBMITTED',
             title: 'New Candidate Referral',
-            body: `${recruiter.name} referred ${candidate.name} for ${mandate.title}.`,
+            body: `${recruiter.name} referred a candidate for ${mandate.title}. You will see their details once they accept.`,
             entityType: 'REFERRAL',
             entityId: result.id,
             actionUrl: `/mandates/${mandate.id}/referrals`,

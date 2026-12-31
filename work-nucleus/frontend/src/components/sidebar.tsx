@@ -314,6 +314,7 @@ function isNavItemActive(
     itemPath === "/candidate/applications" &&
     (pathname.startsWith("/joining/") ||
       pathname.startsWith("/bgv/consent/") ||
+      pathname.startsWith("/confirm-application/") ||
       pathname.startsWith("/offer/"))
   ) {
     return true;
@@ -372,6 +373,7 @@ function getSubPageLabel(pathname: string, searchString = ""): string | undefine
   if (pathname.startsWith("/offer/")) return "Employment Offer";
   if (pathname.startsWith("/consent/")) return "Referral Consent";
   if (pathname.startsWith("/status-check/")) return "Status Check";
+  if (pathname.startsWith("/confirm-application/")) return "Confirm Application";
   if (pathname === "/admin/settings") return "Organization Settings";
   if (pathname === "/admin/users") return "User Management";
   if (pathname === "/admin/audit-log") return "Audit Log";
@@ -457,7 +459,8 @@ export function resolveNavContext(
     pathname.startsWith("/bgv/consent/") ||
     pathname.startsWith("/offer/") ||
     pathname.startsWith("/consent/") ||
-    pathname.startsWith("/status-check/")
+    pathname.startsWith("/status-check/") ||
+    pathname.startsWith("/confirm-application/")
   ) {
     const label = getSubPageLabel(pathname) || "Candidate Record";
     return {

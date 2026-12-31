@@ -21,6 +21,7 @@ import {
 import { Role, UserType } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { getSupportActorId } from '../../auth/support-role.util';
+import { csvCell } from '../../common/csv.util';
 import { PlatformUsersService } from './platform-users.service';
 import {
   AddSupportAdminDto,
@@ -102,7 +103,7 @@ export class PlatformUsersController {
       ]),
     ];
 
-    const csv = rows.map((r) => r.map((cell: any) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows.map((r) => r.map(csvCell).join(',')).join('\n');
 
     res!.setHeader('Content-Type', 'text/csv');
     res!.setHeader('Content-Disposition', `attachment; filename="users-export-${Date.now()}.csv"`);

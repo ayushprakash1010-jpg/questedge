@@ -43,4 +43,19 @@ describe('HealthController', () => {
     expect(result.db).toBe('down');
     expect(mockRes.status).toHaveBeenCalledWith(HttpStatus.SERVICE_UNAVAILABLE);
   });
+
+  it('answers 503 on /health/ready after 3 seconds when the database does not reply', async () => {
+    jest.useFakeTimers();
+    try {
+      mockPrisma.$queryRaw.mockReturnValueOnce(new Promise(() => undefined));
+      const mockRes = { status: jest.fn() };
+      const pending = controller.ready(mockRes as any);
+      await jest.advanceTimersByTimeAsync(3_000);
+
+      await expect(pending).resolves.toMatchObject({ status: 'degraded', db: 'down' });
+      expect(mockRes.status).toHaveBeenCalledWith(HttpStatus.SERVICE_UNAVAILABLE);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

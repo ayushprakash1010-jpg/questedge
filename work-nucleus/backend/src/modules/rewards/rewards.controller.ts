@@ -63,7 +63,7 @@ export class RewardsController {
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.rewardsService.approveReward(user.orgId, id);
+    return this.rewardsService.approveReward(user.orgId, id, user.id);
   }
 
   @Post(':id/confirm-joining')

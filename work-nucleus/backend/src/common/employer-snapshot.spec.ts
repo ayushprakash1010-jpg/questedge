@@ -172,11 +172,11 @@ async function candidateSees({ application, offer, joining, bgv }: ReturnType<ty
     { ...bgvs, candidateApplication: prismaTable([application]), referral: prismaTable([]) } as any,
     {} as any,
     {} as any,
-  ).getMyApplications('profile-1');
+  ).getMyApplications('profile-1', true);
   const feed = await new NotificationsService(
     { candidateApplication: prismaTable([withOffer]) } as any,
     {} as any,
-  ).findAll({ id: 'profile-1', userType: 'CANDIDATE' } as any, { limit: 100 });
+  ).findAll({ id: 'profile-1', userType: 'CANDIDATE', emailVerified: true } as any, { limit: 100 });
   const feedItem = (type: string) => feed.data.find((item: any) => item.type === type)?.body;
 
   return {

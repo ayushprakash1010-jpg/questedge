@@ -40,6 +40,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { ErrorBanner, ErrorCard } from "@/components/ui/error-state";
+import { VerifyEmailNotice } from "@/components/candidate/verify-email-notice";
 import { KpiCard } from "@/components/shared/kpi-card";
 import { cn } from "@/lib/utils";
 
@@ -243,6 +244,7 @@ export default function CandidateDashboardPage() {
   const [applications, setApplications] = useState<any[]>([]);
   const [referrals, setReferrals] = useState<any[]>([]);
   const [bgvRequests, setBgvRequests] = useState<any[]>([]);
+  const [needsVerifiedEmail, setNeedsVerifiedEmail] = useState(false);
   const [consentsLoaded, setConsentsLoaded] = useState(false);
   const [savedLoaded, setSavedLoaded] = useState(false);
   const [appsLoaded, setAppsLoaded] = useState(false);
@@ -305,6 +307,7 @@ export default function CandidateDashboardPage() {
         setBgvRequests(
           Array.isArray(appsData.value.bgvRequests) ? appsData.value.bgvRequests : [],
         );
+        setNeedsVerifiedEmail(appsData.value.emailVerificationRequired === true);
         setAppsLoaded(true);
       } else {
         failed.push("applications");
@@ -666,6 +669,8 @@ export default function CandidateDashboardPage() {
           isRetrying={refreshing}
         />
       )}
+
+      {needsVerifiedEmail && <VerifyEmailNotice />}
 
       {/* Referral requests waiting on the candidate — consent-first, amber */}
       {consents.length > 0 && (

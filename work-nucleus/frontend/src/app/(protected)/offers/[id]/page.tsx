@@ -11,7 +11,6 @@ import {
   Download,
   ShieldCheck,
   ChevronLeft,
-  Copy,
   Loader2,
   Pencil,
 } from "lucide-react";
@@ -35,7 +34,6 @@ import { cn } from "@/lib/utils";
 interface OfferDetail {
   id: string;
   status: string;
-  candidateToken: string | null;
   expiresAt: string | null;
   approvalChain: Array<{
     role: string;
@@ -303,8 +301,6 @@ export default function OfferDetailPage() {
     return <BrandLoader fullscreen={false} message="Loading offer details..." />;
   }
 
-  const candidateUrl = offer.candidateToken ? `/offer/${offer.candidateToken}` : null;
-
   return (
     // Break out of the protected layout's p-4/p-6 so the two panes stretch to
     // the viewport edges on desktop while scrolling cleanly on mobile.
@@ -315,7 +311,6 @@ export default function OfferDetailPage() {
         busy={busy}
         activeAction={activeAction}
         isEditingBody={isEditingBody}
-        candidateUrl={candidateUrl}
         onSubmit={() => action("/submit")}
         onSend={() => action("/send")}
         onAi={draftBody}
@@ -372,7 +367,6 @@ function FormColumn({
   busy,
   activeAction,
   isEditingBody,
-  candidateUrl,
   onSubmit,
   onSend,
   onAi,
@@ -387,7 +381,6 @@ function FormColumn({
   busy: boolean;
   activeAction: ActiveOfferAction;
   isEditingBody: boolean;
-  candidateUrl: string | null;
   onSubmit: () => void;
   onSend: () => void;
   onAi: () => void;
@@ -687,31 +680,22 @@ function FormColumn({
               Revoke Offer
             </Button>
           )}
-        {candidateUrl && (
+        {(offer.status === "SENT" || offer.status === "VIEWED") && (
           <div className="space-y-1.5">
-            {(offer.status === "SENT" || offer.status === "VIEWED") && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const full = `${window.location.origin}${candidateUrl}`;
-                  navigator.clipboard.writeText(full);
-                  toast.success("Candidate offer link copied");
-                }}
-                className="w-full justify-center"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                Copy Candidate Link
-              </Button>
-            )}
-            <Link
-              href={`${candidateUrl}?preview=1`}
-              target="_blank"
-              className="block text-center text-[11px] text-emerald-700 hover:underline"
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onSend}
+              disabled={busy}
+              className="w-full justify-center"
             >
-              Preview candidate view (read-only) ↗
-            </Link>
+              <Send className="h-3.5 w-3.5" />
+              {activeAction === "send" ? "Sending..." : "Resend to candidate"}
+            </Button>
+            <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
+              Emails {offer.application.candidate.name} the private link. Only they can open and sign it.
+            </p>
           </div>
         )}
       </div>

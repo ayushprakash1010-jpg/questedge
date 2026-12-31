@@ -18,6 +18,7 @@ import { RewardsService } from '../rewards/rewards.service';
 import { SearchService } from '../search/search.service';
 import { PlatformMarketplaceService } from '../support/platform-marketplace.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { createEnginePrisma } from '../../../test/mocks/prisma-engine';
 import { ReferralsService } from './referrals.service';
 
 const TOKEN = 'live-consent-token';
@@ -26,7 +27,7 @@ const HOUR = 60 * 60 * 1000;
 
 type Row = Record<string, any>;
 
-/** One pending referral with every relation filled in, keyed by Prisma model name. */
+/** One referral with every relation filled in, keyed by Prisma model name. */
 function buildRows(referralStatus: string): Record<string, Row> {
   const hourAgo = new Date(Date.now() - HOUR);
   const nextWeek = new Date(Date.now() + 7 * 24 * HOUR);
@@ -64,7 +65,7 @@ function buildRows(referralStatus: string): Record<string, Row> {
     id: 'consent-1',
     referralId: 'ref-1',
     candidateProfileId: 'cand-1',
-    status: 'PENDING',
+    status: referralStatus === 'PENDING_CONSENT' ? 'PENDING' : 'ACCEPTED',
     consentToken: TOKEN,
     requestedAt: hourAgo,
     expiresAt: nextWeek,
@@ -129,6 +130,7 @@ function buildRows(referralStatus: string): Record<string, Row> {
   };
   const models = {
     Organization,
+    HiringPlan: { id: 'plan-1', orgId: 'org-1' },
     RecruiterProfile,
     Mandate,
     CandidateProfile,
@@ -147,52 +149,8 @@ function buildRows(referralStatus: string): Record<string, Row> {
   return models;
 }
 
-/** Encodes dates the way the engine sends them. */
-const encode = (value: any) =>
-  value instanceof Date ? { $type: 'DateTime', value: value.toISOString() } : value;
-
-/** Returns the parts of a row that a generated query selects. */
-function pick(row: any, selection: Record<string, any>): any {
-  if (Array.isArray(row)) return row.map((item) => pick(item, selection));
-  if (row === null || row === undefined) return null;
-  const out: Row = {};
-  if (selection.$scalars) {
-    for (const [key, value] of Object.entries(row)) out[key] = encode(value);
-  }
-  for (const [key, wanted] of Object.entries(selection)) {
-    if (key.startsWith('$')) continue;
-    if (wanted === false) delete out[key];
-    else if (wanted === true) out[key] = encode(row[key] ?? null);
-    else if (key.startsWith('_')) {
-      // _count comes back as numbers, _sum as decimals
-      const one = key === '_count' ? 1 : { $type: 'Decimal', value: '1' };
-      out[key] = Object.fromEntries(Object.keys(wanted.selection).map((k) => [k, one]));
-    } else out[key] = pick(row[key], wanted.selection);
-  }
-  return out;
-}
-
-function createPrisma(referralStatus = 'PENDING_CONSENT'): PrismaService {
-  const rows = buildRows(referralStatus);
-  const prisma = new PrismaService();
-  const engine = (prisma as any)._engine;
-
-  const answer = ({ modelName, action, query }: any) => {
-    const row = rows[modelName];
-    let result: any;
-    if (action === 'groupBy') result = [];
-    else if (action === 'aggregate') result = pick({}, query.selection);
-    else if (action === 'findMany') result = row ? [pick(row, query.selection)] : [];
-    else if (action.endsWith('Many')) result = { count: 1 };
-    else result = row ? pick(row, query.selection) : null;
-    return { data: { [action]: result } };
-  };
-  engine.start = async () => undefined;
-  engine.request = async (query: any) => answer(query);
-  engine.requestBatch = async (queries: any[]) => queries.map(answer);
-  engine.transaction = async () => ({ id: 'tx-1', payload: {} });
-  return prisma;
-}
+const createPrisma = (referralStatus = 'PENDING_CONSENT') =>
+  createEnginePrisma(buildRows(referralStatus));
 
 describe('consentToken exposure', () => {
   const originalUrl = process.env.DATABASE_URL;
@@ -277,11 +235,13 @@ describe('consentToken exposure', () => {
     {
       who: 'company',
       name: 'mandate referrals',
+      status: 'ACTIVATED',
       load: (p) => mandates(p).getMandateReferrals('org-1', 'mandate-1'),
     },
     {
       who: 'company',
       name: 'dashboard',
+      status: 'ACTIVATED',
       load: (p) => new AnalyticsService(p, { get: () => undefined } as any).getOverview('org-1'),
     },
     {
@@ -299,21 +259,25 @@ describe('consentToken exposure', () => {
     {
       who: 'company',
       name: 'candidates',
+      status: 'ACTIVATED',
       load: (p) => new CandidatesService(p).findAll('org-1', {} as any),
     },
     {
       who: 'company',
       name: 'rewards',
+      status: 'ACTIVATED',
       load: (p) => new RewardsService(p).getCompanyRewards('org-1'),
     },
     {
       who: 'company',
       name: 'bypass flags',
-      load: (p) => hireDetection(p).getBypassFlags({ orgId: 'org-1' }),
+      status: 'ACTIVATED',
+      load: (p) => hireDetection(p).getBypassFlags({ orgId: 'org-1', forCompany: true }),
     },
     {
       who: 'company',
       name: 'notifications',
+      status: 'ACTIVATED',
       load: (p) => new NotificationsService(p, email as any).findAll(company),
     },
     {
@@ -364,7 +328,7 @@ describe('consentToken exposure', () => {
     const service = portal(createPrisma());
     jest.spyOn(service as any, 'consolidateCandidateProfiles').mockResolvedValue(['cand-1']);
 
-    const [consent] = await service.getPendingConsents('cand-1');
+    const [consent] = await service.getPendingConsents('cand-1', true);
 
     expect(consent.consentToken).toBe(TOKEN);
   });

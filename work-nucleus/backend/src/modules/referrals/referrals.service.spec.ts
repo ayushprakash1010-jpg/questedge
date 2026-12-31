@@ -445,4 +445,63 @@ describe('ReferralsService', () => {
       }),
     ).rejects.toThrow(/already locked/i);
   });
+
+  describe('the bounty on the role', () => {
+    const terms = { agreedRewardAmount: 50000, agreedRewardType: 'FIXED', agreedCurrency: 'INR' };
+    const refer = async (previous: object | null) => {
+      prisma.recruiterProfile.findFirst.mockResolvedValue({
+        id: 'rec-1',
+        auth0Sub: 'auth0|rec-1',
+        email: 'scout@example.com',
+        name: 'Scout One',
+      });
+      prisma.mandate.findUnique.mockResolvedValue({
+        id: 'mandate-1',
+        orgId: 'org-1',
+        title: 'Backend Engineer',
+        acceptsReferrals: true,
+        status: 'ACTIVE',
+        ownershipPeriodDays: 90,
+        applicationDeadline: null,
+        referralRewardAmount: 50000,
+        referralRewardType: 'FIXED',
+        currency: 'INR',
+        organization: { name: 'Acme' },
+      });
+      prisma.candidateProfile.findFirst.mockResolvedValue({
+        id: 'cand-1',
+        email: 'jane@example.com',
+        name: 'Jane Doe',
+      });
+      prisma.claimScope.findUnique.mockResolvedValue(null);
+      prisma.referral.findFirst.mockResolvedValue(previous);
+      prisma.referral.create.mockResolvedValue({ id: 'ref-1' });
+      prisma.referral.update.mockResolvedValue({ id: 'ref-old' });
+      prisma.user.findMany.mockResolvedValue([{ id: 'user-1' }]);
+      await service.createReferral('auth0|rec-1', {
+        mandateId: 'mandate-1',
+        candidateEmail: 'jane@example.com',
+        candidateName: 'Jane Doe',
+      });
+    };
+
+    it('is saved on a new referral', async () => {
+      await refer(null);
+      expect(prisma.referral.create.mock.calls[0][0].data).toMatchObject(terms);
+    });
+
+    it('is saved again when a declined candidate is referred again', async () => {
+      await refer({ id: 'ref-old', status: ReferralStatus.CANDIDATE_DECLINED });
+      expect(prisma.referral.update.mock.calls[0][0].data).toMatchObject(terms);
+    });
+
+    it('comes with a company alert that does not name the candidate', async () => {
+      await refer(null);
+      const alerts = (service as any).notificationsService ?? (service as any).notifications;
+      const sent = alerts.create.mock.calls.map(([alert]: any) => alert);
+      const toCompany = sent.filter(({ type }: any) => type === 'REFERRAL_SUBMITTED');
+      expect(toCompany).toHaveLength(1);
+      expect(JSON.stringify(toCompany)).not.toMatch(/jane/i);
+    });
+  });
 });

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CONSENTED_REFERRAL_WHERE } from '../../common/candidate-consent';
 import { RankResumesDto, ScoringWeightsDto } from './dto/rank-resumes.dto';
 import {
   RankedCandidate,
@@ -27,6 +28,7 @@ import {
   configuredLlmProviders,
   generateWithFailover,
 } from '../../common/ai/llm-transport.util';
+import { csvCell } from '../../common/csv.util';
 import { isStrictFiniteNumber } from '../ai-matching/ai-matching.helpers';
 import {
   buildGroqRankingRequest,
@@ -900,11 +902,11 @@ export class ResumeRankingService implements OnModuleInit {
           : '';
       return [
         r.rank,
-        this.escapeCsv(r.candidateName),
+        csvCell(r.candidateName),
         r.totalScore,
         r.verdict,
         r.knockoutStatus || (r.isDisqualified ? 'FAIL' : 'PASS'),
-        this.escapeCsv(statusNotes),
+        csvCell(statusNotes),
         breakdown.skillsMatch?.score ?? '',
         breakdown.experienceRelevance?.score ?? '',
         breakdown.projectRelevance?.score ?? '',
@@ -913,10 +915,10 @@ export class ResumeRankingService implements OnModuleInit {
         breakdown.roleSeniorityFit?.score ?? '',
         breakdown.culturalSoftSignals?.score ?? '',
         breakdown.logisticsAvailability?.score ?? '',
-        this.escapeCsv((r.strengths || []).join('; ')),
-        this.escapeCsv((r.gaps || []).join('; ')),
-        this.escapeCsv((r.standoutFactors || []).join('; ')),
-        this.escapeCsv(r.recommendation || ''),
+        csvCell((r.strengths || []).join('; ')),
+        csvCell((r.gaps || []).join('; ')),
+        csvCell((r.standoutFactors || []).join('; ')),
+        csvCell(r.recommendation || ''),
       ].join(',');
     });
 
@@ -1228,9 +1230,10 @@ export class ResumeRankingService implements OnModuleInit {
               },
               {
                 referrals: {
-                  some: mandateId
-                    ? { mandate: { id: mandateId, orgId } }
-                    : { mandate: { orgId } },
+                  some: {
+                    mandate: mandateId ? { id: mandateId, orgId } : { orgId },
+                    AND: [CONSENTED_REFERRAL_WHERE],
+                  },
                 },
               },
             ],
@@ -1258,6 +1261,7 @@ export class ResumeRankingService implements OnModuleInit {
           where: {
             id: { in: candidateIds },
             mandate: mandateId ? { id: mandateId, orgId } : { orgId },
+            AND: [CONSENTED_REFERRAL_WHERE],
           },
           include: {
             candidateProfile: {
@@ -2336,15 +2340,6 @@ If the document appears to be a scanned image with no selectable text, extract w
       recommendation: item.recommendation,
       rank: item.isDisqualified ? idx + 1 : qualifiedRank++,
     }));
-  }
-
-  // ── CSV Helper ────────────────────────────────────────────────────
-
-  private escapeCsv(value: string): string {
-    if (!value) return '""';
-    const raw = String(value);
-    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-    return `"${safe.replace(/"/g, '""')}"`;
   }
 
   // ── Gemini Ranking Call ────────────────────────────────────────────

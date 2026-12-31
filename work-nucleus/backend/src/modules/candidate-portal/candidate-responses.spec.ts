@@ -1,4 +1,4 @@
-import { prismaTable } from '../../../test/mocks/prisma-rows';
+import { prismaClient, prismaTable } from '../../../test/mocks/prisma-rows';
 import { CandidatePortalService } from './candidate-portal.service';
 
 /** Every value a candidate must never receive contains "QZ". */
@@ -93,7 +93,7 @@ const consentRow = {
 };
 
 const service = new CandidatePortalService(
-  {
+  prismaClient({
     candidateProfile: prismaTable([
       {
         id: 'profile-1',
@@ -109,18 +109,16 @@ const service = new CandidatePortalService(
     referral: prismaTable([referralRow]),
     candidateConsent: prismaTable([consentRow]),
     mandate: prismaTable([mandate, { ...mandate, id: 'job-2' }]),
-    candidate: prismaTable([]),
     hiringPlan: prismaTable([{ id: 'QZ-plan', orgId: 'org-1', notes: '[MANDATE_PIPELINE:job-2]' }]),
     pipelineStage: prismaTable([{ id: 'QZ-stage', mandateId: 'job-2' }]),
-    candidateStageHistory: prismaTable([]),
-  } as any,
+  }),
   {} as any,
   {} as any,
 );
 
 describe('what the candidate portal returns', () => {
   it('lists applications and referrals without HR notes, scores or risk flags', async () => {
-    const result = await service.getMyApplications('profile-1');
+    const result = await service.getMyApplications('profile-1', true);
 
     expect(result.applications).toEqual([
       {
@@ -149,7 +147,7 @@ describe('what the candidate portal returns', () => {
   });
 
   it('lists pending consents with what the candidate needs to answer them', async () => {
-    const consents = await service.getPendingConsents('profile-1');
+    const consents = await service.getPendingConsents('profile-1', true);
 
     expect(consents).toEqual([
       {
@@ -192,7 +190,7 @@ describe('what the candidate portal returns', () => {
   });
 
   it('exports personal data with the job title candidates see, and no HR fields', async () => {
-    const result = await service.exportCandidateData('profile-1');
+    const result = await service.exportCandidateData('profile-1', true);
 
     expect(result.applications).toEqual([
       {
@@ -204,7 +202,7 @@ describe('what the candidate portal returns', () => {
           title: 'Area Manager',
           designation: 'Area Manager',
           department: 'Sales',
-          organization: { id: 'org-1', name: 'Confidential Lender' },
+          organization: { id: '', name: 'Confidential Lender' },
         },
       },
     ]);

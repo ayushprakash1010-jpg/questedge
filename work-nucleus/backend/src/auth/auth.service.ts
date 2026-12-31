@@ -21,6 +21,7 @@ import {
   trimNullableOrgField,
 } from '../common/organization-profile';
 import { healDemoHeadlineRecord } from '../common/candidate-profile.util';
+import { hashEmail, isPlaceholderEmail } from '../common/account-email';
 
 @Injectable()
 export class AuthService {
@@ -329,7 +330,9 @@ export class AuthService {
         where: { id: unlinkedOriginalUser.id },
         data: {
           auth0Sub,
-          ...(normalizedCallerEmail && !normalizedCallerEmail.includes('@placeholder.com')
+          ...(isEmailVerified === true &&
+          normalizedCallerEmail &&
+          !isPlaceholderEmail(normalizedCallerEmail)
             ? { email: normalizedCallerEmail }
             : {}),
         },
@@ -337,12 +340,13 @@ export class AuthService {
       });
     }
 
-    // 2. Placeholder email auto-upgrade
+    // 2. Placeholder email auto-upgrade, only to an address Auth0 has confirmed
     if (
       user &&
+      isEmailVerified === true &&
       normalizedCallerEmail &&
-      !normalizedCallerEmail.includes('@placeholder.com') &&
-      user.email?.includes('@placeholder.com')
+      !isPlaceholderEmail(normalizedCallerEmail) &&
+      isPlaceholderEmail(user.email)
     ) {
       user = await this.prisma.user.update({
         where: { id: user.id },
@@ -549,8 +553,9 @@ export class AuthService {
     }
 
     if (
+      isEmailVerified === true &&
       normalizedCallerEmail &&
-      !normalizedCallerEmail.includes('@placeholder.com') &&
+      !isPlaceholderEmail(normalizedCallerEmail) &&
       recruiter.email?.toLowerCase() !== normalizedCallerEmail
     ) {
       // Auto-heal: update placeholder or outdated email to the verified Auth0 email
@@ -588,7 +593,11 @@ export class AuthService {
     };
   }
 
-  async getCandidateMe(auth0Sub: string, callerEmail?: string) {
+  async getCandidateMe(
+    auth0Sub: string,
+    callerEmail?: string,
+    isEmailVerified = false,
+  ) {
     const candidate = await this.prisma.candidateProfile.findUnique({
       where: { auth0Sub },
     });
@@ -603,15 +612,19 @@ export class AuthService {
 
     const normalizedCallerEmail = callerEmail?.trim().toLowerCase();
     if (
+      isEmailVerified === true &&
       normalizedCallerEmail &&
-      !normalizedCallerEmail.includes('@placeholder.com') &&
+      !isPlaceholderEmail(normalizedCallerEmail) &&
       candidate.email?.toLowerCase() !== normalizedCallerEmail
     ) {
       // Auto-heal: update placeholder or outdated email to the verified Auth0 email
       await this.prisma.candidateProfile
         .update({
           where: { id: candidate.id },
-          data: { email: normalizedCallerEmail },
+          data: {
+            email: normalizedCallerEmail,
+            emailHash: hashEmail(normalizedCallerEmail),
+          },
         })
         .then(() => {
           candidate.email = normalizedCallerEmail;
@@ -656,7 +669,11 @@ export class AuthService {
     }
 
     const updateData: Record<string, string> = {};
-    if (dto.email) updateData.email = dto.email.trim().toLowerCase();
+    // Accounts are found by email, so only an address Auth0 has confirmed may replace one. Sign-in
+    // picks up the rest once they are confirmed.
+    if (dto.email && dto.emailVerified === true) {
+      updateData.email = dto.email.trim().toLowerCase();
+    }
     if (dto.name) updateData.name = dto.name;
     if (dto.avatarUrl) updateData.avatarUrl = dto.avatarUrl;
 
@@ -680,7 +697,9 @@ export class AuthService {
       this.prisma.candidateProfile.updateMany({
         where: { auth0Sub: dto.auth0Sub },
         data: {
-          ...(updateData.email ? { email: updateData.email } : {}),
+          ...(updateData.email
+            ? { email: updateData.email, emailHash: hashEmail(updateData.email) }
+            : {}),
           ...(updateData.name ? { name: updateData.name } : {}),
         },
       }),

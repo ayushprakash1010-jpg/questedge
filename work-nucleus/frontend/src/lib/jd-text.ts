@@ -159,7 +159,10 @@ export async function extractJobDescriptionText(
   } else if (extension === "pdf") {
     const pdfjsLib = await import("pdfjs-dist");
     pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
-    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const pdf = await pdfjsLib.getDocument({
+      data: await file.arrayBuffer(),
+      isEvalSupported: false,
+    }).promise;
     if (pdf.numPages > MAX_PDF_PAGES) {
       throw new Error(`Please use a PDF with ${MAX_PDF_PAGES} pages or fewer.`);
     }

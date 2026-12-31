@@ -85,6 +85,24 @@ export class BgvController {
     return this.service.findOneForOrg(orgId, id);
   }
 
+  @Post(':id/send-link')
+  @ApiOperation({ summary: 'Email the candidate their private background check consent link' })
+  async sendLink(
+    @CurrentUser('orgId') orgId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const result = await this.service.sendLink(orgId, id);
+    await this.audit?.logSafe({
+      orgId,
+      userId,
+      action: 'BGV_CONSENT_LINK_SENT',
+      entityType: 'BGV_PROFILE',
+      entityId: id,
+    });
+    return result;
+  }
+
   @Post(':id/cancel')
   @ApiOperation({ summary: 'Cancel a BGV profile with a reason' })
   async cancel(

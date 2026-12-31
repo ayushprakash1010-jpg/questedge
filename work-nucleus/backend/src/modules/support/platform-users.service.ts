@@ -120,6 +120,7 @@ export class PlatformUsersService {
         recWhere.OR = [
           { name: { contains: search, mode: 'insensitive' } },
           { email: { contains: search, mode: 'insensitive' } },
+          { unverifiedEmail: { contains: search, mode: 'insensitive' } },
         ];
       }
       if (isActive !== undefined) recWhere.isActive = isActive;
@@ -127,6 +128,7 @@ export class PlatformUsersService {
       const [recruiters, total] = await this.prisma.$transaction([
         this.prisma.recruiterProfile.findMany({
           where: recWhere,
+          omit: { unverifiedEmail: false },
           skip,
           take: limit,
           orderBy: { createdAt: 'desc' },
@@ -141,6 +143,7 @@ export class PlatformUsersService {
           id: r.id,
           name: r.name,
           email: r.email,
+          unverifiedEmail: r.unverifiedEmail ?? null,
           role: r.isVerified ? 'VERIFIED_RECRUITER' : 'RECRUITER',
           supportRole: supportMap.get(r.email.toLowerCase())?.supportRole ?? null,
           userType: 'RECRUITER',
@@ -161,6 +164,7 @@ export class PlatformUsersService {
         candWhere.OR = [
           { name: { contains: search, mode: 'insensitive' } },
           { email: { contains: search, mode: 'insensitive' } },
+          { unverifiedEmail: { contains: search, mode: 'insensitive' } },
         ];
       }
       if (isActive !== undefined) candWhere.isActive = isActive;
@@ -168,6 +172,7 @@ export class PlatformUsersService {
       const [candidates, total] = await this.prisma.$transaction([
         this.prisma.candidateProfile.findMany({
           where: candWhere,
+          omit: { unverifiedEmail: false },
           skip,
           take: limit,
           orderBy: { createdAt: 'desc' },
@@ -182,6 +187,7 @@ export class PlatformUsersService {
           id: c.id,
           name: c.name,
           email: c.email,
+          unverifiedEmail: c.unverifiedEmail ?? null,
           role: 'CANDIDATE',
           supportRole: supportMap.get(c.email.toLowerCase())?.supportRole ?? null,
           userType: 'CANDIDATE',
@@ -203,6 +209,7 @@ export class PlatformUsersService {
         OR: [
           { name: { contains: search, mode: 'insensitive' } },
           { email: { contains: search, mode: 'insensitive' } },
+          { unverifiedEmail: { contains: search, mode: 'insensitive' } },
         ],
       });
     }
@@ -231,6 +238,7 @@ export class PlatformUsersService {
             id: true,
             name: true,
             email: true,
+            unverifiedEmail: true,
             role: true,
             supportRole: true,
             isPlatformOnly: true,
@@ -263,10 +271,12 @@ export class PlatformUsersService {
       recWhere.OR = [
         { name: { contains: search, mode: 'insensitive' } },
         { email: { contains: search, mode: 'insensitive' } },
+        { unverifiedEmail: { contains: search, mode: 'insensitive' } },
       ];
       candWhere.OR = [
         { name: { contains: search, mode: 'insensitive' } },
         { email: { contains: search, mode: 'insensitive' } },
+        { unverifiedEmail: { contains: search, mode: 'insensitive' } },
       ];
     }
     if (isActive !== undefined) {
@@ -284,6 +294,7 @@ export class PlatformUsersService {
             id: true,
             name: true,
             email: true,
+            unverifiedEmail: true,
             role: true,
             supportRole: true,
             isPlatformOnly: true,
@@ -297,11 +308,13 @@ export class PlatformUsersService {
         }),
         this.prisma.recruiterProfile.findMany({
           where: recWhere,
+          omit: { unverifiedEmail: false },
           orderBy: { createdAt: 'desc' },
           take: limit + skip,
         }),
         this.prisma.candidateProfile.findMany({
           where: candWhere,
+          omit: { unverifiedEmail: false },
           orderBy: { createdAt: 'desc' },
           take: limit + skip,
         }),
@@ -346,6 +359,7 @@ export class PlatformUsersService {
         id: u.id,
         name: u.name,
         email: u.email,
+        unverifiedEmail: u.unverifiedEmail ?? null,
         role: u.role,
         supportRole: getEffectiveSupportRole(u),
         isPlatformOnly: u.isPlatformOnly,
@@ -360,6 +374,7 @@ export class PlatformUsersService {
         id: r.id,
         name: r.name,
         email: r.email,
+        unverifiedEmail: r.unverifiedEmail ?? null,
         role: r.isVerified ? 'VERIFIED_RECRUITER' : 'RECRUITER',
         supportRole: shadowSupportMap.get(r.email.toLowerCase())?.supportRole ?? null,
         userType: 'RECRUITER',
@@ -373,6 +388,7 @@ export class PlatformUsersService {
         id: c.id,
         name: c.name,
         email: c.email,
+        unverifiedEmail: c.unverifiedEmail ?? null,
         role: 'CANDIDATE',
         supportRole: shadowSupportMap.get(c.email.toLowerCase())?.supportRole ?? null,
         userType: 'CANDIDATE',

@@ -42,6 +42,19 @@ export const CANDIDATE_MANDATE_SELECT = {
   ...MANDATE_PUBLIC_EMPLOYER_SELECT,
 } satisfies Prisma.MandateSelect;
 
+/**
+ * Which roles may be listed to people who were not invited: not invite-only ones, and not the
+ * sample roles of demo accounts. Only a demo account still sees those.
+ */
+export function listedMandateWhere(viewerIsDemo = false) {
+  return {
+    participationType: { not: 'INVITE_ONLY' },
+    ...(viewerIsDemo
+      ? {}
+      : { organization: { users: { none: { isDemoAccount: true } } } }),
+  } satisfies Prisma.MandateWhereInput;
+}
+
 export type CandidateMandate = Prisma.MandateGetPayload<{
   select: typeof CANDIDATE_MANDATE_SELECT;
 }>;

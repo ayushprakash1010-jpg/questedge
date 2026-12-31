@@ -27,6 +27,7 @@ import {
   type JoiningReward,
 } from "@/components/rewards/reward-joining";
 import { useProfile } from "@/hooks/use-profile";
+import { escapeCsvCell } from "@/lib/pipeline-export";
 
 export default function CompanyFinancialsPage() {
   const [rewards, setRewards] = useState<any[]>([]);
@@ -42,7 +43,6 @@ export default function CompanyFinancialsPage() {
 
   const exportLedgerCsv = () => {
     const header = ["Date", "Candidate", "Mandate", "Talent Scout", "AmountINR", "Status"];
-    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = rewards.map((r) => {
       const raw = r.paidAt || r.approvedAt || r.eligibleAt || r.createdAt;
       const dateStr = raw && !isNaN(new Date(raw).getTime()) ? new Date(raw).toISOString().slice(0, 10) : "";
@@ -53,7 +53,7 @@ export default function CompanyFinancialsPage() {
         r.recruiter?.name ?? "",
         Number(r.rewardAmount || 0),
         r.status ?? "",
-      ].map(esc).join(",");
+      ].map(escapeCsvCell).join(",");
     });
     const blob = new Blob([[header.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);

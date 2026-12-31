@@ -204,6 +204,18 @@ export function inferWorkModel(source: string): WorkModel | "" {
   return "";
 }
 
+/**
+ * The location a new job starts with: the company's own. Blank for Recruiting & Staffing
+ * agencies, whose open roles are typically at client sites.
+ */
+export function defaultJobLocation(
+  organization?: { location?: string | null; industry?: string | null } | null,
+): string {
+  const isStaffingAgency =
+    organization?.industry?.trim().toLowerCase() === "recruiting & staffing";
+  return isStaffingAgency ? "" : organization?.location?.trim() || "";
+}
+
 /** Whether an "annual" INR salary is so low that it was probably entered per month or in lakhs. */
 export function isUnusuallyLowAnnualPay(
   currency: string,
@@ -228,21 +240,20 @@ function getSymbolForCurrency(currency?: string | null): string {
   }
 }
 
+/** At most 2 decimals, and none that are not needed: 8.4, 8.25, 12. */
+function trimDecimals(value: number): string {
+  return String(Number(value.toFixed(2)));
+}
+
 function formatCompactMoney(amount: number, currency?: string | null): string {
   const symbol = getSymbolForCurrency(currency);
   const code = (currency || "INR").toUpperCase();
 
   if (code === "INR" && amount >= 100000) {
-    const lakhs = amount / 100000;
-    const formatted = Number.isInteger(lakhs) ? String(lakhs) : lakhs.toFixed(1);
-    return `${symbol}${formatted}L`;
+    return `${symbol}${trimDecimals(amount / 100000)}L`;
   }
   if (code !== "INR" && amount >= 1000) {
-    const thousands = amount / 1000;
-    const formatted = Number.isInteger(thousands)
-      ? String(thousands)
-      : thousands.toFixed(1);
-    return `${symbol}${formatted}k`;
+    return `${symbol}${trimDecimals(amount / 1000)}k`;
   }
   return `${symbol}${amount.toLocaleString("en-IN")}`;
 }
@@ -255,7 +266,9 @@ export function formatCompensationRange(
   const minVal = min != null ? Number(min) : 0;
   const maxVal = max != null ? Number(max) : 0;
   if (minVal > 0 && maxVal > 0) {
-    return `${formatCompactMoney(minVal, currency)}–${formatCompactMoney(maxVal, currency)}`;
+    const from = formatCompactMoney(minVal, currency);
+    const to = formatCompactMoney(maxVal, currency);
+    return from === to ? from : `${from}–${to}`;
   }
   if (minVal > 0) return `From ${formatCompactMoney(minVal, currency)}`;
   if (maxVal > 0) return `Up to ${formatCompactMoney(maxVal, currency)}`;
@@ -431,6 +444,30 @@ export function isMandateCompanyHidden(mandate: MandateCompanyDisplayInput): boo
     return mandate.hideClientIdentity !== false;
   }
   return Boolean(mandate.hideClientIdentity);
+}
+
+/**
+ * What AI drafting may be told about the employer. The draft becomes public text, so when the
+ * role shows another name (or none), the real employer's name and description stay out of it.
+ */
+export function getAiDraftEmployer(
+  role: {
+    hideClientIdentity: boolean;
+    displayCompanyName: string;
+    displayCompanyDescription: string;
+  },
+  employer?: { name?: string | null; description?: string | null } | null,
+): { name: string; overview: string; isMasked: boolean } {
+  const shownName = role.displayCompanyName.trim();
+  const shownOverview = role.displayCompanyDescription.trim();
+  const realName = employer?.name?.trim() || "";
+  const isMasked =
+    role.hideClientIdentity ||
+    (shownName !== "" && shownName.toLowerCase() !== realName.toLowerCase());
+  if (isMasked) {
+    return { name: shownName || "Confidential Client", overview: shownOverview, isMasked };
+  }
+  return { name: realName, overview: shownOverview || employer?.description?.trim() || "", isMasked };
 }
 
 /**

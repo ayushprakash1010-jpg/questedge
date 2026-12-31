@@ -27,10 +27,15 @@ import { ErrorBanner } from "@/components/ui/error-state";
 import { getApplicationStatusMeta, getReferralStatusMeta } from "@/lib/referral-status";
 import { ReferralProgressBar } from "@/components/marketplace/referral-progress-bar";
 import { CandidateOfferActions } from "@/components/candidate/candidate-offer-actions";
+import { VerifyEmailNotice } from "@/components/candidate/verify-email-notice";
 
 export default function CandidateApplicationsPage() {
   const router = useRouter();
-  const [data, setData] = useState<{ applications: any[]; referrals: any[] }>({
+  const [data, setData] = useState<{
+    applications: any[];
+    referrals: any[];
+    emailVerificationRequired?: boolean;
+  }>({
     applications: [],
     referrals: [],
   });
@@ -134,6 +139,8 @@ export default function CandidateApplicationsPage() {
             onRetry={fetchApplications}
           />
         )}
+
+        {data.emailVerificationRequired && <VerifyEmailNotice />}
 
         {loading ? (
           <div className="space-y-4">

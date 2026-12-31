@@ -213,4 +213,25 @@ describe('the public joining page', () => {
       await service.submitDocument('tok', { itemKey: 'pan', fileUrl: 'joining/tok/new.pdf' }),
     ).toEqual({ id: 'join-1', status: 'DOCUMENTS_PENDING' });
   });
+
+  it('records where a document was submitted from, without showing it on the page', async () => {
+    const update = jest.fn(async (_args: any) => ({ id: 'join-1', status: 'DOCUMENTS_PENDING' }));
+    const table = { ...prismaTable([record]), update };
+    await new JoiningService({ candidateJoining: table } as any, {} as any).submitDocument(
+      'tok',
+      { itemKey: 'pan', fileUrl: 'joining/tok/new.pdf' },
+      { ipAddress: '203.0.113.7', userAgent: 'Firefox' },
+    );
+    const { submissions } = update.mock.calls[0][0].data;
+    expect(submissions.pan).toMatchObject({
+      submittedIp: '203.0.113.7',
+      submittedUserAgent: 'Firefox',
+    });
+
+    const saved = new JoiningService(
+      { candidateJoining: prismaTable([{ ...record, submissions }]) } as any,
+      {} as any,
+    );
+    expect(JSON.stringify(await saved.findByToken('tok'))).not.toContain('203.0.113.7');
+  });
 });
