@@ -13,6 +13,7 @@ import { Slider } from "@/components/ui/slider";
 import { ArrowLeft, ArrowRight, Check, X, Search, Loader2, Plus } from "lucide-react";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
+import { useProfile } from "@/hooks/use-profile";
 import { cn } from "@/lib/utils";
 
 interface Skill {
@@ -132,28 +133,15 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
   const [userSearch, setUserSearch] = useState("");
   const [userResults, setUserResults] = useState<User[]>([]);
   const [selectedManager, setSelectedManager] = useState<User | null>(null);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const { profile } = useProfile();
+  // For the "Assign to me" option.
+  const currentUser: User | null =
+    profile?.isProvisioned && profile.id
+      ? { id: profile.id, name: profile.name || "Me", email: profile.email }
+      : null;
 
   // Benefits tag input
   const [benefitInput, setBenefitInput] = useState("");
-
-  // Fetch current user profile for "Assign to me" option
-  useEffect(() => {
-    async function fetchProfile() {
-      try {
-        const res = await fetch("/api/profile");
-        if (res.ok) {
-          const data = await res.json();
-          if (data.isProvisioned && data.id) {
-            setCurrentUser({ id: data.id, name: data.name || "Me", email: data.email });
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-    fetchProfile();
-  }, []);
 
   const updateField = <K extends keyof HiringPlanFormData>(
     key: K,

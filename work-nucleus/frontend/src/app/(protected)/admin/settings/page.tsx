@@ -17,6 +17,7 @@ import {
   type OrganizationProfileFormValues,
 } from "@/components/shared/organization-profile-form";
 import { readResponseError } from "@/lib/api";
+import { useProfile } from "@/hooks/use-profile";
 
 interface Settings {
   scoringWeights?: Record<string, number>;
@@ -29,6 +30,7 @@ interface Settings {
 }
 
 export default function OrgSettingsPage() {
+  const { refreshProfile } = useProfile();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [orgForm, setOrgForm] = useState<OrganizationProfileFormValues>(
     orgToFormValues(null),
@@ -77,6 +79,7 @@ export default function OrgSettingsPage() {
     try {
       const updated = await saveOrganizationProfile(orgForm);
       setOrgForm(orgToFormValues(updated));
+      void refreshProfile();
       toast.success("Organization profile saved");
     } catch (err) {
       toast.error(

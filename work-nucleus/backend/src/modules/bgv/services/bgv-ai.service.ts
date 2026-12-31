@@ -32,23 +32,11 @@ const VALID_RECOMMENDATIONS = [
 @Injectable()
 export class BgvAiService {
   private readonly logger = new Logger(BgvAiService.name);
-  private readonly aiServiceUrl: string;
-  private readonly internalApiKey: string;
 
   constructor(
     private readonly config: ConfigService,
     @Optional() private readonly aiCost?: AiCostService,
-  ) {
-    this.aiServiceUrl = this.config.get<string>(
-      'AI_SERVICE_URL',
-      'http://localhost:8000',
-    );
-    const isProd = this.config.get<string>('NODE_ENV') === 'production';
-    this.internalApiKey = this.config.get<string>(
-      'INTERNAL_API_KEY',
-      isProd ? '' : 'dev-internal-key',
-    );
-  }
+  ) {}
 
   async summarise(payload: {
     orgId?: string;

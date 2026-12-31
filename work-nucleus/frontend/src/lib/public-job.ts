@@ -9,6 +9,8 @@ import {
   joinDistinct,
 } from "@/lib/mandate-utils";
 import { formatMandateRewardLabel, type Mandate } from "@/lib/marketplace-api";
+import { sendRequest } from "@/lib/request";
+import { loadWithCopy, type CopyLimits } from "@/lib/stored-copy";
 
 export interface UnifiedPublicJob {
   kind: "mandate" | "hiringPlan";
@@ -149,56 +151,52 @@ export function normalizeLegacyPublishingToPublicJob(
 
 const SAFE_SLUG_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 
-function createTimeoutSignal(ms: number): AbortSignal | undefined {
-  if (typeof AbortSignal !== "undefined" && "timeout" in AbortSignal) {
-    return AbortSignal.timeout(ms);
-  }
-  return undefined;
+/** Two tries of this length fit inside the time our host gives a page. */
+const LOOKUP_TIMEOUT_MS = 8_000;
+
+const JOB_COPY: CopyLimits = {
+  freshMs: 60_000,
+  // Short, because the role may have closed since, or its employer may have been hidden.
+  usableMs: 60 * 60_000,
+  waitMs: 4_000,
+};
+
+function lookUp<T>(path: string, visitorHeaders: Record<string, string>): Promise<T | null> {
+  return sendRequest(
+    `${getApiUrl()}${path}`,
+    { headers: visitorHeaders, cache: "no-store" },
+    async (res) => {
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`Public job lookup failed (HTTP ${res.status})`);
+      return res.json();
+    },
+    { timeoutMs: LOOKUP_TIMEOUT_MS, maxTries: 2, shouldRetry: (res) => res.status >= 500 },
+  );
 }
 
+async function loadPublicJob(
+  slug: string,
+  visitorHeaders: Record<string, string>,
+): Promise<UnifiedPublicJob | null> {
+  const encoded = encodeURIComponent(slug);
+  const mandate = await lookUp<Mandate>(`/api/v1/mandates/public/${encoded}`, visitorHeaders);
+  if (mandate) return normalizeMandateToPublicJob(mandate);
+  const legacy = await lookUp(`/api/v1/public/jobs/${encoded}`, visitorHeaders);
+  return legacy ? normalizeLegacyPublishingToPublicJob(legacy) : null;
+}
+
+/** The job behind a public link, or null when there is none. */
 export const fetchUnifiedPublicJob = cache(
   async (slug: string): Promise<UnifiedPublicJob | null> => {
     if (!SAFE_SLUG_PATTERN.test(slug)) {
       return null;
     }
 
-    const base = getApiUrl();
-    const encoded = encodeURIComponent(slug);
-
-    const visitor = getVisitorHeaders(headers());
-
-    const mandateRes = await fetch(`${base}/api/v1/mandates/public/${encoded}`, {
-      headers: visitor,
-      cache: "no-store",
-      signal: createTimeoutSignal(5000),
-    });
-    if (mandateRes.ok) {
-      const mandate = (await mandateRes.json()) as Mandate;
-      return normalizeMandateToPublicJob(mandate);
-    }
-
-    if (mandateRes.status !== 404) {
-      throw new Error(
-        `Public job lookup temporarily unavailable (HTTP ${mandateRes.status})`,
-      );
-    }
-
-    const legacyRes = await fetch(`${base}/api/v1/public/jobs/${encoded}`, {
-      headers: visitor,
-      cache: "no-store",
-      signal: createTimeoutSignal(5000),
-    });
-    if (legacyRes.ok) {
-      const legacyData = await legacyRes.json();
-      return normalizeLegacyPublishingToPublicJob(legacyData);
-    }
-
-    if (legacyRes.status === 404) {
-      return null;
-    }
-
-    throw new Error(
-      `Legacy public job lookup temporarily unavailable (HTTP ${legacyRes.status})`,
+    const visitorHeaders = getVisitorHeaders(headers());
+    return loadWithCopy(
+      ["public-job", slug],
+      () => loadPublicJob(slug, visitorHeaders),
+      JOB_COPY,
     );
   },
 );

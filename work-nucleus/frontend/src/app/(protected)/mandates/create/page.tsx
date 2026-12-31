@@ -35,7 +35,23 @@ import {
   readEmployerHints,
   type EmployerHints,
 } from "@/lib/employer-suggestion";
+import {
+  AiVersionBanner,
+  FieldIssues,
+  OfferReview,
+  fieldElementId,
+} from "@/components/marketplace/mandate-authoring-notices";
 import { extractJobDescriptionText, MAX_JD_TEXT_LENGTH } from "@/lib/jd-text";
+import {
+  describeAiFields,
+  findAiOffers,
+  keepUserEdits,
+  offersToReview,
+  openIssues,
+  placeOfIssue,
+  readOfferLines,
+  type PublicContentIssue,
+} from "@/lib/mandate-authoring";
 import {
   appendInternalNotes,
   canManageCompanyMandates,
@@ -209,6 +225,22 @@ const EMPTY_JOB_FIELDS = {
   teamDescription: "",
 } satisfies Partial<MandateFormState>;
 
+/** Not needed to publish, but a job is harder to find and match without them. */
+const RECOMMENDED_FIELDS = [
+  {
+    field: "requiredExperience",
+    done: "Required experience set",
+    missing: "Add the required experience",
+    reason: "Required Experience is blank, so AI matching cannot compare it with candidates.",
+  },
+  {
+    field: "department",
+    done: "Department set",
+    missing: "Add a department",
+    reason: "Department is blank, so people who filter jobs by department will not see this one.",
+  },
+] as const;
+
 interface UploadedJd {
   /** The JD's own wording, without the agency's internal block. */
   text: string;
@@ -336,20 +368,26 @@ function FormField({
   label,
   required,
   hint,
+  field,
+  issues,
   children,
 }: {
   label: string;
   required?: boolean;
   hint?: string;
+  /** Lets a problem listed elsewhere on the page lead to this field. */
+  field?: keyof MandateFormState;
+  issues?: string[];
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5" id={field && fieldElementId(field)}>
       <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
         {label}
         {required && <span className="text-red-400 ml-0.5">*</span>}
       </label>
       {children}
+      <FieldIssues messages={issues} />
       {hint && <p className="text-xs text-slate-400 dark:text-slate-500">{hint}</p>}
     </div>
   );
@@ -428,6 +466,8 @@ function SkillTagInput({
   onRequestAiSuggestions,
   aiSuggestLoading = false,
   aiSuggestDisabled = false,
+  field,
+  issues,
 }: {
   label: string;
   required?: boolean;
@@ -445,9 +485,11 @@ function SkillTagInput({
   onRequestAiSuggestions?: () => void;
   aiSuggestLoading?: boolean;
   aiSuggestDisabled?: boolean;
+  field?: keyof MandateFormState;
+  issues?: string[];
 }) {
   return (
-    <FormField label={label} required={required} hint={hint}>
+    <FormField label={label} required={required} hint={hint} field={field} issues={issues}>
       <SkillComboboxInput
         values={skills}
         onChange={onChange}
@@ -517,8 +559,8 @@ function ContentIssueList({
 }: {
   tone: "error" | "warning";
   title: string;
-  issues: PublicContentReport["blockers"];
-  onEdit: () => void;
+  issues: PublicContentIssue[];
+  onEdit: (issue?: PublicContentIssue) => void;
 }) {
   return (
     <div
@@ -532,14 +574,25 @@ function ContentIssueList({
     >
       <div className="flex items-center justify-between gap-3">
         <p className="font-semibold">{title}</p>
-        <button type="button" onClick={onEdit} className="shrink-0 font-semibold underline">
+        <button type="button" onClick={() => onEdit()} className="shrink-0 font-semibold underline">
           Edit Details
         </button>
       </div>
       <p className="mt-0.5">Candidates and talent scouts can read this text.</p>
       <ul className="mt-2 list-disc space-y-1 pl-4">
         {issues.map((issue) => (
-          <li key={issue.message}>{issue.message}</li>
+          <li key={issue.message}>
+            {issue.message}{" "}
+            {placeOfIssue(issue) && (
+              <button
+                type="button"
+                onClick={() => onEdit(issue)}
+                className="font-semibold underline"
+              >
+                Go to field
+              </button>
+            )}
+          </li>
         ))}
       </ul>
     </div>
@@ -599,6 +652,7 @@ function CreateMandateContent() {
     step: number;
     savedId?: string | null;
     updatedAt?: number;
+    aiOffers: string[];
   } | null>(null);
   const [hasGeneratedOnce, setHasGeneratedOnce] = useState(false);
 
@@ -611,7 +665,22 @@ function CreateMandateContent() {
   const [isReadingJobDescription, setIsReadingJobDescription] = useState(false);
 
   const [form, setForm] = useState<MandateFormState>(DEFAULT_FORM);
-  const [contentReport, setContentReport] = useState<PublicContentReport | null>(null);
+  // The form as it is now, for AI answers that arrive after more typing.
+  const formRef = useRef(form);
+  formRef.current = form;
+  // Goes up when the form starts over with another job, so AI's answer for the old one is dropped.
+  const jobVersionRef = useRef(0);
+  // AI's values for the fields the user edited while it was working.
+  const [aiVersion, setAiVersion] = useState<Partial<MandateFormState>>({});
+  // Benefits AI wrote for this job, and the exact list the user said is correct.
+  const [aiOffers, setAiOffers] = useState<string[]>([]);
+  const [confirmedOffers, setConfirmedOffers] = useState("");
+  // The server's last check of the public text, and the form it checked.
+  const [contentCheck, setContentCheck] = useState<{
+    report: PublicContentReport;
+    form: MandateFormState;
+  } | null>(null);
+  const [fieldToShow, setFieldToShow] = useState<string | null>(null);
   // Who the uploaded JD says is hiring. Kept out of `form`, so it is never autosaved or saved
   // with the mandate; only linking the client does that.
   const [jdEmployer, setJdEmployer] = useState<{
@@ -743,7 +812,11 @@ function CreateMandateContent() {
           }
 
           const mapped = mapMandateToForm(mandate as ExtendedMandate, isDuplicateMode);
+          jobVersionRef.current += 1;
           setForm(mapped.form);
+          setAiVersion({});
+          // A saved draft does not say who wrote its benefits, so they are checked before it goes live.
+          setAiOffers(mandate.publishedAt ? [] : readOfferLines(mapped.form.description));
           addEmployerRecords([mandate.clientCompany, mandate.partnerAgency]);
           setExpiredDeadlineCleared(mapped.expiredDeadlineCleared);
           setShowQualifications(
@@ -868,6 +941,9 @@ function CreateMandateContent() {
               : 1,
           savedId: typeof parsed.savedId === "string" ? parsed.savedId : null,
           updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : undefined,
+          aiOffers: Array.isArray(parsed.aiOffers)
+            ? parsed.aiOffers.filter((line: unknown) => typeof line === "string")
+            : readOfferLines(String(parsed.form.description ?? "")),
         });
       }
     } catch (e) {
@@ -959,7 +1035,7 @@ function CreateMandateContent() {
           setPendingSavedDraft(null);
           localStorage.setItem(
             autosaveKey,
-            JSON.stringify({ form, step, savedId, updatedAt: Date.now() })
+            JSON.stringify({ form, step, savedId, aiOffers, updatedAt: Date.now() })
           );
         } else if (!pendingSavedDraft) {
           localStorage.removeItem(autosaveKey);
@@ -969,7 +1045,17 @@ function CreateMandateContent() {
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [form, step, savedId, sourceMandateId, loadingMandate, pendingSavedDraft, autosaveKey, userId]);
+  }, [
+    form,
+    step,
+    savedId,
+    aiOffers,
+    sourceMandateId,
+    loadingMandate,
+    pendingSavedDraft,
+    autosaveKey,
+    userId,
+  ]);
 
   const clearAutosavedDraft = () => {
     try {
@@ -983,8 +1069,11 @@ function CreateMandateContent() {
 
   const handleRestoreSavedDraft = () => {
     if (!pendingSavedDraft) return;
+    jobVersionRef.current += 1;
     clearJdEmployer();
     clearAiSuggestions();
+    setAiVersion({});
+    setAiOffers(pendingSavedDraft.aiOffers);
     setForm(withoutSkillOverlap(pendingSavedDraft.form));
     setShowEmployerSection(hasEmployerDetails(pendingSavedDraft.form));
     setStep(pendingSavedDraft.step);
@@ -1002,6 +1091,7 @@ function CreateMandateContent() {
   };
 
   const handleResetDraft = () => {
+    jobVersionRef.current += 1;
     clearAutosavedDraft();
     setForm({ ...DEFAULT_FORM, location: hqLocation });
     autoFilledLocationRef.current = hqLocation || null;
@@ -1011,6 +1101,8 @@ function CreateMandateContent() {
     setHasGeneratedOnce(false);
     setPreviousDescription(null);
     clearAiSuggestions();
+    setAiVersion({});
+    setAiOffers([]);
     setStatedPay("");
     importedNotesRef.current = "";
     clearJdEmployer();
@@ -1035,7 +1127,26 @@ function CreateMandateContent() {
   const [isJdPreviewExpanded, setIsJdPreviewExpanded] = useState(false);
   const isAiBusy = isGenerating || isReadingJobDescription || isDraftingJd;
 
-  const applyGeneratedMandate = (data: any, upload?: UploadedJd) => {
+  /** False when the form has moved on to another job since `jobVersion` was read. */
+  const isStillSameJob = (jobVersion: number): boolean => {
+    if (jobVersion === jobVersionRef.current) return true;
+    toast.info("You switched to another draft, so AI's answer for the last one was not used.");
+    return false;
+  };
+
+  const handleUseAiVersion = () => {
+    if (aiVersion.description !== undefined) setPreviousDescription(form.description);
+    setForm((prev) => withoutSkillOverlap({ ...prev, ...aiVersion }));
+    setAiVersion({});
+  };
+
+  /** `before` is the form as AI was asked. Anything the user changed since then is kept. */
+  const applyGeneratedMandate = (
+    data: any,
+    before: MandateFormState,
+    prompt: string,
+    upload?: UploadedJd,
+  ) => {
     const getText = (value: unknown, maxLength = 500) =>
       typeof value === "string" && value.trim() ? value.trim().slice(0, maxLength) : "";
     const getSkills = (value: unknown) =>
@@ -1086,64 +1197,83 @@ function CreateMandateContent() {
     const compensationMin = getAmount(data?.compensationMin);
     const compensationMax = getAmount(data?.compensationMax);
     const hasPay = Boolean(compensationMin || compensationMax);
-    const lastImportedNotes = importedNotesRef.current;
     const employerHints = readEmployerHints(data);
     const isConfidentialJd = Boolean(upload) && employerHints.isConfidential;
+    const generatedDescription = getText(data?.description, MAX_JD_TEXT_LENGTH);
+
+    const now = formRef.current;
+    const current = upload?.replacesJob ? { ...now, ...EMPTY_JOB_FIELDS } : now;
+    const ownNotes = upload?.replacesJob
+      ? withoutImportedNotes(now.internalNotes, importedNotesRef.current)
+      : now.internalNotes;
+    const generated: MandateFormState = {
+      ...current,
+      title: getText(data?.title, 200) || current.title,
+      department: getText(data?.department, 100) || current.department,
+      description: upload?.text || generatedDescription || current.description,
+      requiredExperience:
+        normalizeExperience(data?.requiredExperience) || current.requiredExperience,
+      educationRequirement: getText(data?.educationRequirement, 500) || current.educationRequirement,
+      mandatorySkills: getSkills(data?.mandatorySkills).length
+        ? getSkills(data?.mandatorySkills)
+        : current.mandatorySkills,
+      preferredSkills: getSkills(data?.preferredSkills).length
+        ? getSkills(data?.preferredSkills)
+        : current.preferredSkills,
+      workModel: normalizedWorkModel || current.workModel,
+      employmentType: normalizedEmploymentType || current.employmentType,
+      location: getText(data?.location, 200) || current.location,
+      numberOfOpenings:
+        Number.isSafeInteger(openings) && openings > 0 && openings <= 2_147_483_647
+          ? openings
+          : current.numberOfOpenings,
+      compensationMin: hasPay ? compensationMin : current.compensationMin,
+      compensationMax: hasPay ? compensationMax : current.compensationMax,
+      currency: normalizedCurrency || current.currency,
+      noticePeriodPref: getText(data?.noticePeriodPref, 120) || current.noticePeriodPref,
+      teamDescription: getText(data?.teamDescription, 5_000) || current.teamDescription,
+      internalNotes: appendInternalNotes(ownNotes, upload?.internalText || "").notes,
+      // A JD can turn this on, never off.
+      hideClientIdentity: current.hideClientIdentity || isConfidentialJd,
+    };
+    const result = keepUserEdits(before, now, generated);
+    const isKept = (field: keyof MandateFormState) => result.form[field] !== generated[field];
 
     if (getText(data?.location, 200) || upload?.replacesJob) autoFilledLocationRef.current = null;
     clearAiSuggestions();
     if (upload) {
       importedNotesRef.current = upload.internalText;
       setPreviousDescription(null);
+      if (!isKept("description")) setAiOffers([]);
       if (upload.internalText || isConfidentialJd) setShowEmployerSection(true);
       setJdEmployer({ hints: employerHints, decision: "pending" });
-      setHiddenByJd(isConfidentialJd && (hiddenByJd || !form.hideClientIdentity));
-    } else if (getText(data?.description)) {
+      setHiddenByJd(isConfidentialJd && (hiddenByJd || !now.hideClientIdentity));
+    } else if (generatedDescription) {
       // The text that named the employer has been replaced.
-      setJdEmployer(null);
+      if (!isKept("description")) setJdEmployer(null);
+      if (!data?.usedFallback) addAiOffers(generatedDescription, prompt);
     }
-    setStatedPay(getText(data?.compensationText, 100));
-    setForm((form) => {
-      const current = upload?.replacesJob ? { ...form, ...EMPTY_JOB_FIELDS } : form;
-      const ownNotes = upload?.replacesJob
-        ? withoutImportedNotes(current.internalNotes, lastImportedNotes)
-        : current.internalNotes;
-      return withoutSkillOverlap({
-        ...current,
-        title: getText(data?.title, 200) || current.title,
-        department: getText(data?.department, 100) || current.department,
-        description:
-          upload?.text || getText(data?.description, MAX_JD_TEXT_LENGTH) || current.description,
-        requiredExperience:
-          normalizeExperience(data?.requiredExperience) || current.requiredExperience,
-        educationRequirement: getText(data?.educationRequirement, 500) || current.educationRequirement,
-        mandatorySkills: getSkills(data?.mandatorySkills).length
-          ? getSkills(data?.mandatorySkills)
-          : current.mandatorySkills,
-        preferredSkills: getSkills(data?.preferredSkills).length
-          ? getSkills(data?.preferredSkills)
-          : current.preferredSkills,
-        workModel: normalizedWorkModel || current.workModel,
-        employmentType: normalizedEmploymentType || current.employmentType,
-        location: getText(data?.location, 200) || current.location,
-        numberOfOpenings:
-          Number.isSafeInteger(openings) && openings > 0 && openings <= 2_147_483_647
-            ? openings
-            : current.numberOfOpenings,
-        compensationMin: hasPay ? compensationMin : current.compensationMin,
-        compensationMax: hasPay ? compensationMax : current.compensationMax,
-        currency: normalizedCurrency || current.currency,
-        noticePeriodPref: getText(data?.noticePeriodPref, 120) || current.noticePeriodPref,
-        teamDescription: getText(data?.teamDescription, 5_000) || current.teamDescription,
-        internalNotes: appendInternalNotes(ownNotes, upload?.internalText || "").notes,
-        // A JD can turn this on, never off.
-        hideClientIdentity: current.hideClientIdentity || isConfidentialJd,
-      });
-    });
+    setStatedPay(
+      isKept("compensationMin") || isKept("compensationMax")
+        ? ""
+        : getText(data?.compensationText, 100),
+    );
+    setAiVersion(result.aiVersion);
+    setForm(withoutSkillOverlap(result.form));
   };
 
-  const generateMandateFromPrompt = async (prompt: string, upload?: UploadedJd) => {
+  // Added to the earlier ones: a line AI wrote before may still be in the text it works on now.
+  const addAiOffers = (aiText: string, source: string) =>
+    setAiOffers((earlier) => Array.from(new Set([...earlier, ...findAiOffers(aiText, source)])));
+
+  /** Returns false when the answer was not used because the form moved on to another job. */
+  const generateMandateFromPrompt = async (
+    prompt: string,
+    upload?: UploadedJd,
+  ): Promise<boolean> => {
     setIsGenerating(true);
+    const before = form;
+    const jobVersion = jobVersionRef.current;
     try {
       const res = await fetch("/api/mandates/generate", {
         method: "POST",
@@ -1164,10 +1294,11 @@ function CreateMandateContent() {
         throw new Error(errStr);
       }
       const data = await res.json();
-      applyGeneratedMandate(data, upload);
+      if (!isStillSameJob(jobVersion)) return false;
+      applyGeneratedMandate(data, before, prompt, upload);
       if (data?.usedFallback) {
         toast.info("AI is unavailable right now, so only basic details were filled in. Please complete the rest.");
-        return;
+        return true;
       }
       setHasGeneratedOnce(true);
       toast.success(
@@ -1177,8 +1308,9 @@ function CreateMandateContent() {
       );
     } catch (err: any) {
       if (upload) {
+        if (!isStillSameJob(jobVersion)) return false;
         // The file itself was read, so keep its text even though the fields weren't filled in.
-        applyGeneratedMandate({}, upload);
+        applyGeneratedMandate({}, before, prompt, upload);
         toast.error("The job description was added, but its details couldn't be read. Please fill in the other fields.");
       } else {
         toast.error(err.message || "Failed to generate mandate");
@@ -1186,6 +1318,7 @@ function CreateMandateContent() {
     } finally {
       setIsGenerating(false);
     }
+    return true;
   };
 
   const handleGenerate = async () => {
@@ -1230,6 +1363,7 @@ function CreateMandateContent() {
 
     setIsDraftingJd(true);
     const suggestionsVersion = aiSuggestionsVersionRef.current;
+    const jobVersion = jobVersionRef.current;
     const snapshot = form.description;
     try {
       const promptParts = [
@@ -1278,6 +1412,7 @@ function CreateMandateContent() {
         throw new Error(errStr);
       }
       const data = await res.json();
+      if (!isStillSameJob(jobVersion)) return;
       const cleanedJd = formatReadableJdText(String(data?.description || ""));
       if (Array.isArray(data?.suggestedSkills) && data.suggestedSkills.length > 0) {
         const cleanSuggested = data.suggestedSkills
@@ -1297,6 +1432,7 @@ function CreateMandateContent() {
         return;
       }
       setPreviousDescription(snapshot);
+      addAiOffers(cleanedJd, snapshot);
       update("description", cleanedJd);
       toast.success(
         hasExistingNotes
@@ -1376,9 +1512,11 @@ function CreateMandateContent() {
     if (!file) return;
 
     setIsReadingJobDescription(true);
+    const jobVersion = jobVersionRef.current;
 
     try {
       const { text: rawText, truncated } = await extractJobDescriptionText(file);
+      if (!isStillSameJob(jobVersion)) return;
       const { cleaned: text, removedSection, removedLabel, removedText } =
         stripInternalRecruiterSection(rawText);
       const replacesJob = Boolean(
@@ -1402,7 +1540,12 @@ function CreateMandateContent() {
       clearJdEmployer();
       setIsReadingJobDescription(false);
       setJobDescriptionFileName(file.name);
-      await generateMandateFromPrompt(prompt, { text, internalText: removedText, replacesJob });
+      const isApplied = await generateMandateFromPrompt(prompt, {
+        text,
+        internalText: removedText,
+        replacesJob,
+      });
+      if (!isApplied) return;
       if (removedSection) {
         toast.info(
           `Moved the internal "${removedLabel}" section out of the public job description and into Internal Notes.${
@@ -1524,26 +1667,68 @@ function CreateMandateContent() {
       }),
     });
 
-  /** Stops a hidden job from going live while it names the employer found in its JD. */
-  const isStoppedByJdEmployer = async (token: string, outcome: string): Promise<boolean> => {
-    if (!employerToHide) return false;
-    const report = await checkPublicText(token);
+  /** Opens the step and section that hold the field, then scrolls to it. */
+  const showIssue = (issue?: PublicContentIssue) => {
+    const place = issue && placeOfIssue(issue);
+    setStep(1);
+    if (place?.section === "qualifications") setShowQualifications(true);
+    if (place?.section === "hiringTeam") setShowHiringTeam(true);
+    if (place?.section === "employer") setShowEmployerSection(true);
+    if (place) setFieldToShow(place.field);
+  };
+
+  useEffect(() => {
+    if (!fieldToShow) return;
+    const element = document.getElementById(fieldElementId(fieldToShow));
+    element?.scrollIntoView({ block: "center", behavior: "smooth" });
+    element
+      ?.querySelector<HTMLElement>("input, textarea, select")
+      ?.focus({ preventScroll: true });
+    setFieldToShow(null);
+  }, [fieldToShow]);
+
+  /** Stops a job from going live with private details in its public text, and shows where they are. */
+  const isStoppedByContent = async (token: string, outcome: string): Promise<boolean> => {
+    let report: PublicContentReport;
+    try {
+      report = await checkPublicText(token);
+    } catch (err) {
+      // The server repeats this check, but only we know the employer the JD names.
+      if (employerToHide) throw err;
+      return false;
+    }
+    setContentCheck({ report, form });
     if (report.blockers.length === 0) return false;
+    if (step !== STEPS.length && placeOfIssue(report.blockers[0])) {
+      showIssue(report.blockers[0]);
+    } else {
+      setStep(STEPS.length);
+      setFieldToShow("issues");
+    }
+    toast.error(`${outcome} Fix the problems marked in red first.`);
+    return true;
+  };
+
+  const offersInText = offersToReview(form.description, aiOffers);
+  const offersKey = offersInText.join("\n");
+  const needsOfferReview = offersKey !== confirmedOffers && offersInText.length > 0;
+
+  const isStoppedByOffers = (outcome: string): boolean => {
+    if (!needsOfferReview) return false;
     setStep(STEPS.length);
-    setContentReport(report);
-    toast.error(`${outcome} ${report.blockers[0].message}`);
+    setFieldToShow("offers");
+    toast.error(`${outcome} Check the listed benefits and tick the box first.`);
     return true;
   };
 
   // Public text is only editable on earlier steps, so check it each time Review opens.
   useEffect(() => {
-    setContentReport(null);
     if (step !== STEPS.length) return;
     let cancelled = false;
     const check = async () => {
       try {
         const report = await checkPublicText(await getToken());
-        if (!cancelled) setContentReport(report);
+        if (!cancelled) setContentCheck({ report, form });
       } catch {
         // Advisory only: the server runs the same check when publishing.
       }
@@ -1554,6 +1739,17 @@ function CreateMandateContent() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, employerToHide, form.clientCompanyId, form.hideClientIdentity]);
+
+  const contentBlockers = contentCheck
+    ? openIssues(contentCheck.report.blockers, contentCheck.form, form)
+    : [];
+  const contentWarnings = contentCheck
+    ? openIssues(contentCheck.report.warnings, contentCheck.form, form)
+    : [];
+  const issuesOf = (field: keyof MandateFormState) =>
+    contentBlockers
+      .filter((issue) => placeOfIssue(issue)?.field === field)
+      .map((issue) => issue.message);
 
   const persistPendingRanking = (mandateId: string, jobTitle: string) => {
     if (!importedRankingData?.evaluatedCandidates?.length) return;
@@ -1594,12 +1790,13 @@ function CreateMandateContent() {
         return;
       }
     }
+    const isLive = editingStatus === "ACTIVE" || editingStatus === "PAUSED";
+    if (isLive && isStoppedByOffers("Changes not saved.")) return;
     submitLockRef.current = true;
     setSaving(true);
     try {
       const token = await getToken();
-      const isLive = editingStatus === "ACTIVE" || editingStatus === "PAUSED";
-      if (isLive && (await isStoppedByJdEmployer(token, "Changes not saved."))) return;
+      if (isLive && (await isStoppedByContent(token, "Changes not saved."))) return;
       const payload = buildMandatePayload();
       const mandate = await persistDraftInDb(token, payload);
       persistPendingRanking(mandate.id, mandate.title);
@@ -1632,11 +1829,12 @@ function CreateMandateContent() {
         return;
       }
     }
+    if (isStoppedByOffers("Not published.")) return;
     submitLockRef.current = true;
     setSaving(true);
     try {
       const token = await getToken();
-      if (await isStoppedByJdEmployer(token, "Not published.")) return;
+      if (await isStoppedByContent(token, "Not published.")) return;
       const payload = buildMandatePayload();
       const mandate = await persistDraftInDb(token, payload);
       const id = mandate.id;
@@ -1752,7 +1950,7 @@ function CreateMandateContent() {
     </>
   );
   const reviewWarnings = [
-    ...(contentReport?.warnings ?? []),
+    ...contentWarnings,
     ...(jdNamesHiddenEmployer && jdEmployer?.decision === "ignored"
       ? [
           {
@@ -1835,8 +2033,16 @@ function CreateMandateContent() {
       done: hasCompAndBounty,
       targetStep: 2,
     },
+    ...RECOMMENDED_FIELDS.map(({ field, done, missing }) => ({
+      label: form[field].trim() ? done : missing,
+      done: Boolean(form[field].trim()),
+      targetStep: 1,
+    })),
   ];
-  const readinessScore = readinessChecks.filter((c) => c.done).length * 25;
+  const readinessScore = Math.round(
+    (readinessChecks.filter((c) => c.done).length / readinessChecks.length) * 100,
+  );
+  const blankRecommended = RECOMMENDED_FIELDS.filter(({ field }) => !form[field].trim());
 
   const pageTitle = isEditMode
     ? "Edit Mandate"
@@ -2190,6 +2396,14 @@ function CreateMandateContent() {
                 )}
               </div>
 
+              {Object.keys(aiVersion).length > 0 && !isAiBusy && (
+                <AiVersionBanner
+                  fields={describeAiFields(aiVersion)}
+                  onUse={handleUseAiVersion}
+                  onDismiss={() => setAiVersion({})}
+                />
+              )}
+
               {/* AI Ready shortcut */}
               {hasGeneratedOnce && hasRequiredEssentials && (
                 <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2213,7 +2427,7 @@ function CreateMandateContent() {
 
               {/* Core Job Essentials */}
               <div className="space-y-5">
-                <FormField label="Job Title" required>
+                <FormField label="Job Title" required field="title" issues={issuesOf("title")}>
                   <Input
                     value={form.title}
                     onChange={(e) => {
@@ -2229,6 +2443,8 @@ function CreateMandateContent() {
                   <FormField
                     label="Department"
                     hint="Pick a standard department or type a custom one"
+                    field="department"
+                    issues={issuesOf("department")}
                   >
                     <DepartmentCombobox
                       value={form.department}
@@ -2271,7 +2487,7 @@ function CreateMandateContent() {
                     </select>
                   </FormField>
 
-                  <FormField label="Location">
+                  <FormField label="Location" field="location" issues={issuesOf("location")}>
                     <Input
                       value={form.location}
                       onChange={(e) => {
@@ -2296,7 +2512,12 @@ function CreateMandateContent() {
                   </FormField>
                 </div>
 
-                <FormField label="Required Experience" hint="Type a range (e.g. 1–3 yrs) or pick a preset below">
+                <FormField
+                  label="Required Experience"
+                  hint="Type a range (e.g. 1–3 yrs) or pick a preset below"
+                  field="requiredExperience"
+                  issues={issuesOf("requiredExperience")}
+                >
                   <div className="space-y-2">
                     <Input
                       value={form.requiredExperience}
@@ -2332,6 +2553,8 @@ function CreateMandateContent() {
                 <SkillTagInput
                   label="Mandatory Skills"
                   required
+                  field="mandatorySkills"
+                  issues={issuesOf("mandatorySkills")}
                   skills={form.mandatorySkills}
                   onChange={(s) => update("mandatorySkills", s)}
                   otherList={{ label: "Preferred Skills", skills: form.preferredSkills }}
@@ -2351,7 +2574,7 @@ function CreateMandateContent() {
                   }
                 />
 
-                <div className="space-y-1.5">
+                <div className="space-y-1.5" id={fieldElementId("description")}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label
                       htmlFor="mandate-job-description"
@@ -2398,6 +2621,7 @@ function CreateMandateContent() {
                     placeholder="Describe responsibilities and expectations — or fill Title & Skills above and click Draft JD with AI..."
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600 resize-y disabled:opacity-70"
                   />
+                  <FieldIssues messages={issuesOf("description")} />
                   <p className="text-xs text-slate-400 dark:text-slate-500">
                     Write your own description, paste rough bullets and click Polish with AI, or draft one on the spot from your role fields.
                   </p>
@@ -2414,7 +2638,11 @@ function CreateMandateContent() {
                   open={showQualifications}
                   onToggle={() => setShowQualifications((v) => !v)}
                 >
-                  <FormField label="Notice Period Preference">
+                  <FormField
+                    label="Notice Period Preference"
+                    field="noticePeriodPref"
+                    issues={issuesOf("noticePeriodPref")}
+                  >
                     <Input
                       value={form.noticePeriodPref}
                       onChange={(e) => update("noticePeriodPref", e.target.value)}
@@ -2424,6 +2652,8 @@ function CreateMandateContent() {
                   <FormField
                     label="Education / Minimum Qualification"
                     hint="Add an explicit degree, education level, or equivalent-experience requirement."
+                    field="educationRequirement"
+                    issues={issuesOf("educationRequirement")}
                   >
                     <Input
                       value={form.educationRequirement}
@@ -2497,7 +2727,12 @@ function CreateMandateContent() {
                       </span>
                     </label>
                   )}
-                  <FormField label="Team Description" hint="Briefly describe the team size, goals, or culture.">
+                  <FormField
+                    label="Team Description"
+                    hint="Briefly describe the team size, goals, or culture."
+                    field="teamDescription"
+                    issues={issuesOf("teamDescription")}
+                  >
                     <textarea
                       value={form.teamDescription}
                       onChange={(e) => update("teamDescription", e.target.value)}
@@ -2531,6 +2766,7 @@ function CreateMandateContent() {
                     status={employerStatus}
                     onReload={reloadEmployers}
                     onRecordSaved={saveEmployerRecord}
+                    issuesOf={issuesOf}
                   />
                 </AccordionSection>
               </div>
@@ -2794,21 +3030,57 @@ function CreateMandateContent() {
           {step === 3 && (
             <div className="space-y-5">
               {jdEmployerNotices}
-              {contentReport && contentReport.blockers.length > 0 && (
-                <ContentIssueList
-                  tone="error"
-                  title="Remove these internal details before publishing"
-                  issues={contentReport.blockers}
-                  onEdit={() => setStep(1)}
-                />
+              {contentBlockers.length > 0 && (
+                <div id={fieldElementId("issues")}>
+                  <ContentIssueList
+                    tone="error"
+                    title="Remove these internal details before publishing"
+                    issues={contentBlockers}
+                    onEdit={showIssue}
+                  />
+                </div>
               )}
               {reviewWarnings.length > 0 && (
                 <ContentIssueList
                   tone="warning"
                   title="Check these before publishing"
                   issues={reviewWarnings}
-                  onEdit={() => setStep(1)}
+                  onEdit={showIssue}
                 />
+              )}
+              {offersInText.length > 0 && (
+                <div id={fieldElementId("offers")}>
+                  <OfferReview
+                    offers={offersInText}
+                    isConfirmed={!needsOfferReview}
+                    onConfirm={(isConfirmed) => setConfirmedOffers(isConfirmed ? offersKey : "")}
+                  />
+                </div>
+              )}
+              {blankRecommended.length > 0 && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-3 text-xs text-amber-900 dark:text-amber-200"
+                >
+                  <p className="font-semibold">Worth adding, though you can publish without them</p>
+                  <ul className="mt-2 list-disc space-y-1 pl-4">
+                    {blankRecommended.map(({ field, reason, missing }) => (
+                      <li key={field}>
+                        {reason}{" "}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStep(1);
+                            setFieldToShow(field);
+                          }}
+                          className="font-semibold underline"
+                        >
+                          {missing}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
 
               {/* Gentle 1-click Referral Reward nudge if unset */}

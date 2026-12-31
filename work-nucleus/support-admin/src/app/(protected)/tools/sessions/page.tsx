@@ -44,7 +44,7 @@ export default function SessionHistoryPage() {
         </Link>
         <div>
           <h1 className="text-2xl font-bold">Session History</h1>
-          <p className="text-muted-foreground">Audit trail of all shadow and impersonation sessions</p>
+          <p className="text-muted-foreground">Past support sessions: who opened them, for which company, and why</p>
         </div>
       </div>
 

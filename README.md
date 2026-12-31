@@ -28,7 +28,6 @@ work-nucleus-ai/
 │   ├── backend/                # NestJS 10 REST API (PostgreSQL + Prisma, Auth0, pg-boss)
 │   ├── frontend/               # Next.js 14 Web Application (App Router, TailwindCSS, Lucide)
 │   ├── support-admin/          # Platform Support Portal (Next.js 14, system administration)
-│   ├── ai-service/             # Python FastAPI service for advanced AI screening & JD tasks
 │   └── DEPLOYMENT.md           # Production deployment & environment variable runbook
 ```
 

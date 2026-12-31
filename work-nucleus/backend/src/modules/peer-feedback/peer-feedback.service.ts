@@ -26,23 +26,12 @@ const MIN_RESPONSES_TO_REVEAL_THEMES = 3;
 @Injectable()
 export class PeerFeedbackService {
   private readonly logger = new Logger(PeerFeedbackService.name);
-  private readonly aiServiceUrl: string;
-  private readonly internalApiKey: string;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     @Optional() private readonly aiCost?: AiCostService,
-  ) {
-    this.aiServiceUrl = this.config.get<string>(
-      'AI_SERVICE_URL',
-      'http://localhost:8000',
-    );
-    this.internalApiKey = this.config.get<string>(
-      'INTERNAL_API_KEY',
-      'dev-internal-key',
-    );
-  }
+  ) {}
 
   async nominate(orgId: string, userId: string, dto: NominatePeersDto, userRole?: Role) {
     await this.assertCycleInOrg(orgId, dto.cycleId);

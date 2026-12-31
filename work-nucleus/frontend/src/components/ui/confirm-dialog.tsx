@@ -32,6 +32,9 @@ export interface ConfirmDialogProps {
   loading?: boolean;
   input?: ConfirmDialogField;
   secondInput?: ConfirmDialogField;
+  /** Anything else to show above the buttons, such as a box to tick. */
+  children?: React.ReactNode;
+  confirmDisabled?: boolean;
 }
 
 function validateField(field: ConfirmDialogField | undefined, value: string): string | null {
@@ -71,6 +74,8 @@ export function ConfirmDialog({
   loading = false,
   input,
   secondInput,
+  children,
+  confirmDisabled = false,
 }: ConfirmDialogProps) {
   const [val1, setVal1] = React.useState(input?.defaultValue ?? "");
   const [val2, setVal2] = React.useState(secondInput?.defaultValue ?? "");
@@ -232,6 +237,7 @@ export function ConfirmDialog({
 
           {input && renderField(input, val1, setVal1, "confirm-dialog-input-1")}
           {secondInput && renderField(secondInput, val2, setVal2, "confirm-dialog-input-2")}
+          {children}
 
           {validationError && (
             <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
@@ -247,7 +253,7 @@ export function ConfirmDialog({
               type="submit"
               size="sm"
               variant={variant === "danger" ? "destructive" : "default"}
-              disabled={loading}
+              disabled={loading || confirmDisabled}
               data-autofocus="true"
             >
               {loading ? "Processing..." : confirmLabel}

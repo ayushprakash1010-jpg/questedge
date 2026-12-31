@@ -21,6 +21,9 @@ import {
   formatRequiredExperience,
   joinDistinct,
 } from "@/lib/mandate-utils";
+import { OfferReview } from "@/components/marketplace/mandate-authoring-notices";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { readOfferLines } from "@/lib/mandate-authoring";
 import { useProfile } from "@/hooks/use-profile";
 import {
   Loader2,
@@ -58,6 +61,8 @@ export default function MandateDetailPage() {
   const [showPauseModal, setShowPauseModal] = useState(false);
   const [showCloseModal, setShowCloseModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isReviewingOffers, setIsReviewingOffers] = useState(false);
+  const [hasConfirmedOffers, setHasConfirmedOffers] = useState(false);
   const [actionMsg, setActionMsg] = useState<{ text: string; type: "ok" | "err" } | null>(null);
   const [hasPendingRankings, setHasPendingRankings] = useState(false);
 
@@ -163,6 +168,7 @@ export default function MandateDetailPage() {
       setActionMsg({ text: err?.message || "Failed to publish mandate.", type: "err" });
     } finally {
       setIsPublishing(false);
+      setIsReviewingOffers(false);
     }
   };
 
@@ -200,6 +206,8 @@ export default function MandateDetailPage() {
   const canMutate = mandate.status === "ACTIVE" || mandate.status === "PAUSED";
   const canPause = mandate.status === "ACTIVE";
   const canPublish = mandate.status === "DRAFT" || mandate.status === "PAUSED";
+  // A draft does not say who wrote its benefits, so they are checked before it first goes live.
+  const offersToCheck = mandate.publishedAt ? [] : readOfferLines(mandate.description ?? "");
   const canEdit = mandate.status !== "CLOSED" && mandate.status !== "FILLED";
   const canDeleteDraft =
     mandate.status === "DRAFT" && canManageCompanyMandates(profile);
@@ -297,7 +305,11 @@ export default function MandateDetailPage() {
               {canPublish && (
                 <Button
                   size="sm"
-                  onClick={handlePublish}
+                  onClick={() => {
+                    if (offersToCheck.length === 0) return void handlePublish();
+                    setHasConfirmedOffers(false);
+                    setIsReviewingOffers(true);
+                  }}
                   disabled={isPublishing || actionLoading}
                   className="gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
                 >
@@ -570,6 +582,22 @@ export default function MandateDetailPage() {
             </div>
           </div>
         )}
+
+        <ConfirmDialog
+          open={isReviewingOffers}
+          onClose={() => setIsReviewingOffers(false)}
+          onConfirm={handlePublish}
+          title="Publish to Marketplace?"
+          confirmLabel="Publish"
+          confirmDisabled={!hasConfirmedOffers}
+          loading={isPublishing}
+        >
+          <OfferReview
+            offers={offersToCheck}
+            isConfirmed={hasConfirmedOffers}
+            onConfirm={setHasConfirmedOffers}
+          />
+        </ConfirmDialog>
 
         {/* Delete Draft Confirmation Modal */}
         {showDeleteModal && (

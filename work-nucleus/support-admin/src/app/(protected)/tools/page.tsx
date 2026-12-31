@@ -1,23 +1,15 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Eye, History, Database, Settings } from "lucide-react";
+import { History, Database } from "lucide-react";
 import Link from "next/link";
 import { useProfile } from "@/hooks/use-profile";
 import { isSupportAdminProfile } from "@/lib/support-role";
 
 const tools = [
   {
-    title: "Shadow Mode",
-    description: "Audited support session recording for investigating customer accounts.",
-    icon: Eye,
-    href: "/tools/shadow",
-    color: "text-blue-600",
-    adminOnly: false,
-  },
-  {
     title: "Session History",
-    description: "View all shadow and impersonation sessions with full audit trail.",
+    description: "Past support sessions: who opened them, for which company, and why.",
     icon: History,
     href: "/tools/sessions",
     color: "text-purple-600",
@@ -25,7 +17,7 @@ const tools = [
   },
   {
     title: "Bulk Operations",
-    description: "Data exports, feature flag management, and bulk ticket operations.",
+    description: "Data exports, closing old tickets, and deactivating inactive users.",
     icon: Database,
     href: "/tools/bulk",
     color: "text-green-600",

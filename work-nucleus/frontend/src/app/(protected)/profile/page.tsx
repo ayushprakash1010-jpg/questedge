@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useUser } from "@auth0/nextjs-auth0/client";
 import { useProfile } from "@/hooks/use-profile";
 import { useOptionalWorkspaceShell } from "@/components/workspace-shell-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -49,8 +48,7 @@ import {
 
 export default function UnifiedProfilePage() {
   const router = useRouter();
-  const { user } = useUser();
-  const { profile, isLoading, refreshProfile } = useProfile();
+  const { user, profile, isLoading, refreshProfile } = useProfile();
   const shell = useOptionalWorkspaceShell();
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);

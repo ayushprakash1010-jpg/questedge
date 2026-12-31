@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   canOpenPrivateLinks,
@@ -7,14 +8,18 @@ import {
 } from '../../common/account-email';
 import { hasCandidateConsent } from '../../common/candidate-consent';
 import { EmailService } from '../email/email.service';
+import {
+  READ_ALL_SENTINEL,
+  candidateUnreadCountSql,
+  companyUnreadCountSql,
+  recruiterUnreadCountSql,
+} from './unread-count.sql';
 import { BoundedTtlMap } from '../../common/cache/bounded-ttl-map';
 import {
   MANDATE_PUBLIC_EMPLOYER_SELECT,
   publicApplicationEmployerName,
   resolvePublicEmployer,
 } from '../../common/organization-profile';
-
-const READ_ALL_SENTINEL = '__ALL_BEFORE__';
 
 export interface NotificationItem {
   id: string;
@@ -870,6 +875,7 @@ export class NotificationsService {
                   ownedByRecruiterId: recruiterId,
                   ownershipExpiresAt: { gt: new Date() },
                 },
+                orderBy: { ownershipExpiresAt: 'asc' },
                 include: {
                   referral: {
                     include: {
@@ -1315,9 +1321,8 @@ export class NotificationsService {
     return items;
   }
 
-  private async buildCompanyNotifications(user: any): Promise<NotificationItem[]> {
-    const items: NotificationItem[] = [];
-    const orgId = user?.orgId;
+  /** Which hiring activity a company user is told about. */
+  private companyAccess(user: any): { isAdminOrHr: boolean; isOpsOrManager: boolean } {
     const role = (user?.role || '').toString().toUpperCase();
     const isAdminOrHr =
       !role ||
@@ -1325,7 +1330,13 @@ export class NotificationsService {
       role === 'HR' ||
       user?.userType === 'COMPANY_ADMIN' ||
       Boolean(user?.isDemoAccount);
-    const isOpsOrManager = isAdminOrHr || role === 'HIRING_MANAGER';
+    return { isAdminOrHr, isOpsOrManager: isAdminOrHr || role === 'HIRING_MANAGER' };
+  }
+
+  private async buildCompanyNotifications(user: any): Promise<NotificationItem[]> {
+    const items: NotificationItem[] = [];
+    const orgId = user?.orgId;
+    const { isAdminOrHr, isOpsOrManager } = this.companyAccess(user);
 
     const dbWhere: any = { userId: user?.id };
     if (orgId) dbWhere.orgId = orgId;
@@ -2093,9 +2104,43 @@ export class NotificationsService {
     }
   }
 
-  async getUnreadCount(user: any) {
-    const res = await this.findAll(user, { unreadOnly: true, limit: 1 });
-    return { unreadCount: res.meta.total };
+  async getUnreadCount(user: any): Promise<{ unreadCount: number }> {
+    try {
+      return { unreadCount: await this.countUnread(user) };
+    } catch (err: any) {
+      this.logger.warn(`Unread count query failed, counting the list instead: ${err?.message}`);
+      const res = await this.findAll(user, { unreadOnly: true, limit: 1 });
+      return { unreadCount: res.meta.total };
+    }
+  }
+
+  private async countUnread(user: any): Promise<number> {
+    const userType =
+      user?.userType || (user?.orgId ? 'COMPANY_USER' : 'RECRUITER');
+    const principalKey = this.resolveVirtualPrincipalKey(user, userType);
+    const inMemoryPrefix = `${principalKey}::`;
+    const readState = {
+      principalKey,
+      readBefore: this.readAllBeforeByPrincipal.get(principalKey) || null,
+      readItemIds: Array.from(this.readItemIds)
+        .filter((key) => key.startsWith(inMemoryPrefix))
+        .map((key) => key.slice(inMemoryPrefix.length)),
+    };
+
+    let query: Prisma.Sql;
+    if (userType === 'COMPANY_USER' || userType === 'COMPANY_ADMIN') {
+      query = companyUnreadCountSql(user, this.companyAccess(user), readState);
+    } else if (userType === 'RECRUITER') {
+      const identity = await this.resolveCandidateIdentity(user, false);
+      query = recruiterUnreadCountSql(user.id, identity, readState);
+    } else if (userType === 'CANDIDATE') {
+      const identity = await this.resolveCandidateIdentity(user, true);
+      query = candidateUnreadCountSql(identity, readState);
+    } else {
+      return 0;
+    }
+    const [row] = await this.prisma.$queryRaw<{ unreadCount: number }[]>(query);
+    return row.unreadCount;
   }
 
   async markAsRead(user: any, ids: string[]) {

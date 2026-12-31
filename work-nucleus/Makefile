@@ -1,4 +1,4 @@
-.PHONY: dev build down prisma-migrate prisma-studio test-backend test-ai lint
+.PHONY: dev build down prisma-migrate prisma-studio test-backend lint
 
 # Start all services in dev mode
 dev:
@@ -24,19 +24,15 @@ prisma-studio:
 test-backend:
 	cd backend && npm test
 
-# Run AI service tests
-test-ai:
-	cd ai-service && python -m pytest
-
 # Lint all services
 lint:
 	cd backend && npm run lint
 	cd frontend && npm run lint
 	cd support-admin && npm run lint
 
-# Start only infrastructure (postgres + redis)
+# Start only the database
 infra:
-	cd infra && docker compose up postgres redis -d
+	cd infra && docker compose up postgres -d
 
 # Generate Prisma client
 prisma-generate:
