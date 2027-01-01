@@ -12,7 +12,7 @@ import { EmailService } from '../comms/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { agreedRewardTerms } from '../rewards/rewards.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
-import { isPlaceholderEmail } from '../../common/account-email';
+import { isPlaceholderEmail, sameEmail } from '../../common/account-email';
 import { CreateReferralDto } from './dto/create-referral.dto';
 import { randomBytes, createHash } from 'crypto';
 import {
@@ -164,7 +164,7 @@ export class ReferralsService {
       where: {
         OR: [
           { emailHash },
-          { email: { equals: cleanEmail, mode: 'insensitive' } },
+          { email: sameEmail(cleanEmail) },
           ...(isDemoEmail ? [{ isDemoAccount: true }] : []),
         ],
       },

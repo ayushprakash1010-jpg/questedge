@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { sameEmail } from '../../common/account-email';
 import { hasCandidateConsent } from '../../common/candidate-consent';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
@@ -459,7 +460,7 @@ export class AiMatchingService {
       candidateData = await this.prisma.candidateProfile.findFirst({
         where: {
           OR: [
-            { email: { equals: cleanEmail, mode: 'insensitive' } },
+            { email: sameEmail(cleanEmail) },
             { emailHash },
           ],
         },

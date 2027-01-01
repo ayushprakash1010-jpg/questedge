@@ -15,6 +15,7 @@ import {
   contactEmail,
   hashEmail,
   isPlaceholderEmail,
+  sameEmail,
 } from '../../common/account-email';
 import { CONSENTED_REFERRAL_WHERE } from '../../common/candidate-consent';
 import {
@@ -215,7 +216,7 @@ export class CandidatePortalService {
 
     if (!existingByHash) {
       existingByHash = await this.prisma.candidateProfile.findFirst({
-        where: { email: { equals: cleanEmail, mode: 'insensitive' } },
+        where: { email: sameEmail(cleanEmail) },
       });
     }
 
@@ -378,7 +379,7 @@ export class CandidatePortalService {
           where: {
             OR: [
               { emailHash },
-              { email: { equals: cleanEmail, mode: 'insensitive' } },
+              { email: sameEmail(cleanEmail) },
               ...(auth0Sub ? [{ auth0Sub }] : []),
             ],
           },
@@ -438,7 +439,7 @@ export class CandidatePortalService {
           // The account already existed, so only the link we emailed may add these to it
           guestConfirmTokenHash: null,
           candidate: {
-            email: { equals: cleanEmail, mode: 'insensitive' },
+            email: sameEmail(cleanEmail),
           },
         },
         select: {
@@ -511,7 +512,7 @@ export class CandidatePortalService {
         where: {
           OR: [
             { emailHash },
-            { email: { equals: cleanEmail, mode: 'insensitive' } },
+            { email: sameEmail(cleanEmail) },
           ],
         },
         include: {
@@ -604,7 +605,7 @@ export class CandidatePortalService {
       const holder = await this.prisma.candidateProfile.findFirst({
         where: {
           id: { not: profile.id },
-          OR: [{ emailHash }, { email: { equals: cleanEmail, mode: 'insensitive' } }],
+          OR: [{ emailHash }, { email: sameEmail(cleanEmail) }],
         },
       });
       // Another login already owns this address, so leave both accounts as they are
@@ -649,7 +650,7 @@ export class CandidatePortalService {
           ...(emailVerified || isDemo
             ? [
                 { emailHash: canonical.emailHash },
-                { email: { equals: canonical.email, mode: 'insensitive' as const } },
+                { email: sameEmail(canonical.email) },
               ]
             : []),
           ...(isDemo ? [{ isDemoAccount: true }] : []),
@@ -882,7 +883,7 @@ export class CandidatePortalService {
     }
     if (emailVerified && profile.email && !profile.email.endsWith('@deleted.questedge.local')) {
       duplicateFilters.push({
-        email: { equals: profile.email, mode: 'insensitive' },
+        email: sameEmail(profile.email),
       });
     }
     if (
@@ -919,7 +920,7 @@ export class CandidatePortalService {
       applications: { some: isTheirs, every: isTheirs },
     };
     return emailVerified && email && !email.endsWith('@deleted.questedge.local')
-      ? { OR: [{ email: { equals: email, mode: 'insensitive' } }, fromApplications] }
+      ? { OR: [{ email: sameEmail(email) }, fromApplications] }
       : fromApplications;
   }
 
@@ -1325,7 +1326,7 @@ export class CandidatePortalService {
     const contact = contactEmail(profile);
     if (!contact) return {};
     const taken = await this.prisma.candidate.findFirst({
-      where: { orgId, email: { equals: contact, mode: 'insensitive' } },
+      where: { orgId, email: sameEmail(contact) },
       select: { id: true },
     });
     if (!taken) return { email: contact };

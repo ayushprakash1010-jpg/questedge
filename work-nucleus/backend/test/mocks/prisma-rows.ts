@@ -39,6 +39,18 @@ export function project(row: any, args: { select?: Row; include?: Row } = {}): a
   return picked;
 }
 
+const lower = (value: unknown) => String(value ?? '').toLowerCase();
+
+/** Like Postgres ILIKE, which Prisma uses for a case-insensitive `equals`: `_` and `%` are wildcards. */
+function matchesILike(value: unknown, pattern: string): boolean {
+  const regex = pattern.replace(/\\?[^]/g, (part) => {
+    if (part === '_') return '[^]';
+    if (part === '%') return '[^]*';
+    return part.slice(-1).replace(/[\\^$.*+?()[\]{}|/-]/, '\\$&');
+  });
+  return new RegExp(`^${regex}$`, 'i').test(String(value));
+}
+
 export function matchesWhere(row: any, where: Row = {}): boolean {
   return Object.entries(where).every(([key, condition]) => {
     if (condition === undefined) return true;
@@ -70,9 +82,15 @@ export function matchesWhere(row: any, where: Row = {}): boolean {
       return condition.array_contains.every((item: unknown) => [value ?? []].flat().includes(item));
     }
     if ('equals' in condition) {
-      return String(value ?? '').toLowerCase() === String(condition.equals).toLowerCase();
+      return condition.mode === 'insensitive'
+        ? value !== null && matchesILike(value, condition.equals)
+        : value === condition.equals;
     }
-    if ('in' in condition) return condition.in.includes(value);
+    if ('in' in condition) {
+      return condition.mode === 'insensitive'
+        ? value !== null && condition.in.some((item: unknown) => lower(item) === lower(value))
+        : condition.in.includes(value);
+    }
     if ('notIn' in condition) return !condition.notIn.includes(value);
     if ('not' in condition) return value !== condition.not;
     if ('gte' in condition) return value !== null && value >= condition.gte;
