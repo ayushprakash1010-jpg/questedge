@@ -206,69 +206,69 @@ export function NotificationBell() {
     const t = (type || "").toUpperCase();
     if (t.includes("REFERRAL") || t.includes("CONSENT")) {
       return (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
           <Target className="h-4 w-4" />
         </div>
       );
     }
     if (t.includes("DECISION")) {
       return (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
           <Sparkles className="h-4 w-4" />
         </div>
       );
     }
     if (t.includes("OFFER")) {
       return (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
           <FileText className="h-4 w-4" />
         </div>
       );
     }
     if (t.includes("ASSESSMENT")) {
       return (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
           <ClipboardCheck className="h-4 w-4" />
         </div>
       );
     }
     if (t.includes("JOINING")) {
       return (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-forest-50 text-forest-900 dark:bg-emerald-950/70 dark:text-emerald-300">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-forest-50 text-forest-900">
           <Check className="h-4 w-4" />
         </div>
       );
     }
     if (t.includes("BGV")) {
       return (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
           <ShieldCheck className="h-4 w-4" />
         </div>
       );
     }
     if (t.includes("PIPELINE") || t.includes("STAGE") || t.includes("MANDATE")) {
       return (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-forest-50 text-forest-900 dark:bg-emerald-950/70 dark:text-emerald-300">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-forest-50 text-forest-900">
           <Briefcase className="h-4 w-4" />
         </div>
       );
     }
     if (t.includes("REWARD")) {
       return (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
           <Gift className="h-4 w-4" />
         </div>
       );
     }
     if (t.includes("CLAIM")) {
       return (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
           <Clock className="h-4 w-4" />
         </div>
       );
     }
     return (
-      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
         <Bell className="h-4 w-4" />
       </div>
     );
@@ -300,7 +300,7 @@ export function NotificationBell() {
             void fetchAllAndCount();
           }
         }}
-        className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
@@ -310,7 +310,7 @@ export function NotificationBell() {
           <span
             aria-live="polite"
             aria-atomic="true"
-            className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold text-white shadow-sm ring-2 ring-white dark:bg-emerald-600 dark:ring-slate-900"
+            className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-700 px-1 text-xs font-bold text-white shadow-sm ring-2 ring-white"
           >
             {unreadCount > 99 ? "99+" : unreadCount}
             <span className="sr-only">unread notifications</span>
@@ -324,14 +324,14 @@ export function NotificationBell() {
           <div
             role="region"
             aria-label="Notification inbox"
-            className="absolute right-0 z-50 mt-2 w-88 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 outline-none dark:border-slate-700 dark:bg-slate-900"
+            className="absolute right-0 z-50 mt-2 w-88 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 outline-none"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/60">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 bg-slate-50/50">
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Notifications</h3>
+                <h3 className="text-sm font-bold text-slate-900">Notifications</h3>
                 {unreadCount > 0 && (
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800">
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 border border-emerald-200">
                     {unreadCount} unread
                   </span>
                 )}
@@ -339,7 +339,7 @@ export function NotificationBell() {
               {unreadCount > 0 && (
                 <button
                   onClick={handleMarkAllRead}
-                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded"
+                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded"
                 >
                   Mark all read
                 </button>
@@ -347,7 +347,7 @@ export function NotificationBell() {
             </div>
 
             {/* Filter Toggle */}
-            <div role="tablist" aria-label="Notification filter" className="flex border-b border-slate-100 px-4 py-1.5 bg-white gap-2 dark:border-slate-800 dark:bg-slate-900">
+            <div role="tablist" aria-label="Notification filter" className="flex border-b border-slate-100 px-4 py-1.5 bg-white gap-2">
               <button
                 role="tab"
                 aria-selected={filter === "ALL"}
@@ -355,8 +355,8 @@ export function NotificationBell() {
                 className={cn(
                   "px-3 py-1 text-xs font-medium rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600",
                   filter === "ALL"
-                    ? "bg-emerald-50 text-emerald-800 font-semibold dark:bg-emerald-950/60 dark:text-emerald-300"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                    ? "bg-emerald-50 text-emerald-800 font-semibold"
+                    : "text-slate-500 hover:text-slate-700"
                 )}
               >
                 All
@@ -368,8 +368,8 @@ export function NotificationBell() {
                 className={cn(
                   "px-3 py-1 text-xs font-medium rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600",
                   filter === "UNREAD"
-                    ? "bg-emerald-50 text-emerald-800 font-semibold dark:bg-emerald-950/60 dark:text-emerald-300"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                    ? "bg-emerald-50 text-emerald-800 font-semibold"
+                    : "text-slate-500 hover:text-slate-700"
                 )}
               >
                 Unread only
@@ -377,26 +377,26 @@ export function NotificationBell() {
             </div>
 
             {/* List */}
-            <div className="max-h-80 overflow-y-auto scrollbar-thin divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="max-h-80 overflow-y-auto scrollbar-thin divide-y divide-slate-100">
               {showSkeleton ? (
                 <div className="p-3 space-y-3" aria-busy="true" aria-label="Loading notifications">
                   {[1, 2, 3].map((row) => (
                     <div key={row} className="flex items-start gap-3 p-1 animate-pulse">
-                      <div className="h-7 w-7 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0" />
+                      <div className="h-7 w-7 rounded-lg bg-slate-100 shrink-0" />
                       <div className="flex-1 space-y-2">
-                        <div className="h-3 w-2/3 rounded bg-slate-100 dark:bg-slate-800" />
-                        <div className="h-2.5 w-full rounded bg-slate-100 dark:bg-slate-800" />
+                        <div className="h-3 w-2/3 rounded bg-slate-100" />
+                        <div className="h-2.5 w-full rounded bg-slate-100" />
                       </div>
                     </div>
                   ))}
                 </div>
               ) : visibleNotifications.length === 0 ? (
                 <div className="py-10 text-center">
-                  <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 mb-2">
+                  <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 mb-2">
                     <Check className="h-5 w-5" />
                   </div>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">You're all caught up!</p>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                  <p className="text-xs font-medium text-slate-500">You're all caught up!</p>
+                  <p className="text-xs text-slate-500 mt-0.5">
                     {filter === "UNREAD" ? "No unread notifications" : "No notifications to display"}
                   </p>
                 </div>
@@ -407,8 +407,8 @@ export function NotificationBell() {
                     type="button"
                     onClick={() => handleClick(n)}
                     className={cn(
-                      "flex w-full items-start gap-3 p-3.5 text-left transition-colors cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/70 focus:outline-none focus-visible:bg-slate-50 dark:focus-visible:bg-slate-800/70",
-                      !n.read ? "bg-mint-50 dark:bg-emerald-950/25" : "bg-white dark:bg-slate-900"
+                      "flex w-full items-start gap-3 p-3.5 text-left transition-colors cursor-pointer hover:bg-slate-50/80 focus:outline-none focus-visible:bg-slate-50",
+                      !n.read ? "bg-mint-50" : "bg-white"
                     )}
                   >
                     {getCategoryIcon(n.type)}
@@ -417,21 +417,21 @@ export function NotificationBell() {
                         <p
                           className={cn(
                             "text-xs leading-snug truncate",
-                            !n.read ? "font-bold text-slate-900 dark:text-slate-100" : "font-medium text-slate-700 dark:text-slate-300"
+                            !n.read ? "font-bold text-slate-900" : "font-medium text-slate-700"
                           )}
                         >
                           {n.title}
                         </p>
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 shrink-0">
+                        <span className="text-xs text-slate-500 shrink-0">
                           {timeAgo(n.createdAt)}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                      <p className="mt-1 text-xs text-slate-500 line-clamp-2 leading-relaxed">
                         {n.body}
                       </p>
                     </div>
                     {!n.read && (
-                      <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                      <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
                     )}
                   </button>
                 ))
@@ -439,11 +439,11 @@ export function NotificationBell() {
             </div>
 
             {/* Footer */}
-            <div className="border-t border-slate-100 p-2.5 bg-slate-50 text-center dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="border-t border-slate-100 p-2.5 bg-slate-50 text-center">
               <Link
                 href="/notifications"
                 onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-900 transition-colors"
               >
                 View full notification center
                 <ArrowRight className="h-3 w-3" />

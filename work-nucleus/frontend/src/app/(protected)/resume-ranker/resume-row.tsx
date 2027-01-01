@@ -53,14 +53,14 @@ export function ResumeRow({
       <div className="flex items-start gap-3">
         <span
           title={r.fileName}
-          className="mt-0.5 flex h-8 w-11 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          className="mt-0.5 flex h-8 w-11 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600"
         >
           {r.fileType || "txt"}
         </span>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <p className="truncate text-sm font-semibold text-slate-900">
               {name}
             </p>
             <div className="-my-1.5 -mr-2 flex shrink-0 items-center">
@@ -86,7 +86,7 @@ export function ResumeRow({
                 onClick={onRemove}
                 aria-label={`Remove ${name}`}
                 title="Remove candidate"
-                className="text-slate-400 hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                className="text-slate-400 hover:bg-red-50 hover:text-red-600"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -94,12 +94,12 @@ export function ResumeRow({
           </div>
 
           {position ? (
-            <p className="truncate text-[13px] text-slate-600 dark:text-slate-300" title={position}>
+            <p className="truncate text-[13px] text-slate-600" title={position}>
               {position}
             </p>
           ) : null}
           {background ? (
-            <p className="mt-1 truncate text-[13px] text-slate-500 dark:text-slate-400" title={background}>
+            <p className="mt-1 truncate text-[13px] text-slate-500" title={background}>
               {background}
             </p>
           ) : null}
@@ -109,13 +109,13 @@ export function ResumeRow({
               {visibleSkills.map((skill, index) => (
                 <span
                   key={`${skill}-${index}`}
-                  className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700"
                 >
                   {skill}
                 </span>
               ))}
               {skills.length > visibleSkills.length ? (
-                <span className="px-1 text-xs text-slate-500 dark:text-slate-400">
+                <span className="px-1 text-xs text-slate-500">
                   +{skills.length - visibleSkills.length} more
                 </span>
               ) : null}
@@ -123,7 +123,7 @@ export function ResumeRow({
           ) : null}
 
           {r.email || r.phone || r.linkedin || r.github ? (
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
               {r.email ? <span className="break-all">{r.email}</span> : null}
               {r.phone ? <span>{r.phone}</span> : null}
               {r.linkedin ? <ProfileLink href={r.linkedin}>LinkedIn</ProfileLink> : null}
@@ -135,11 +135,11 @@ export function ResumeRow({
 
       {expanded ? (
         <div id={textId} className="mt-3">
-          <p className="mb-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mb-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-slate-500">
             <span className="break-all">{r.fileName || "Pasted text"}</span>
             <span className="tabular-nums">{r.text.length.toLocaleString()} characters</span>
           </p>
-          <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
+          <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs leading-relaxed text-slate-700">
             {r.text}
           </pre>
         </div>
@@ -154,7 +154,7 @@ function ProfileLink({ href, children }: { href: string; children: React.ReactNo
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+      className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline"
     >
       {children}
       <ExternalLink className="h-3 w-3" aria-hidden="true" />

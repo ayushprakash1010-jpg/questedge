@@ -1224,7 +1224,7 @@ export class NotificationsService {
     ]);
 
     for (const c of consents || []) {
-      const recName = c.referral?.recruiter?.name || 'A recruiter';
+      const recName = c.referral?.recruiter?.name || 'A talent scout';
       const mTitle = c.referral?.mandate?.title || 'Open Mandate';
       const orgName = resolvePublicEmployer(c.referral?.mandate)?.name || 'Company';
 
@@ -1615,7 +1615,7 @@ export class NotificationsService {
     for (const ref of referrals) {
       coveredReferralIds.add(ref.id);
       const cName = ref.candidateProfile?.name || 'Candidate';
-      const rName = ref.recruiter?.name || 'Recruiter';
+      const rName = ref.recruiter?.name || 'Talent Scout';
       const mTitle = ref.mandate?.title || 'Mandate';
       const actionUrl = `/mandates/${ref.mandateId}/referrals`;
       const legacyRows = legacyReferralDbRowsByRefId.get(ref.id) || [];
@@ -1724,8 +1724,8 @@ export class NotificationsService {
                 : '₹';
         const bountyLabel = hasBounty
           ? m.referralRewardType === 'PERCENTAGE'
-            ? ` and ${Number(m.referralRewardAmount)}% of CTC referral bounty`
-            : ` and ${currSymbol}${Number(m.referralRewardAmount).toLocaleString('en-IN')} referral bounty`
+            ? ` and ${Number(m.referralRewardAmount)}% of CTC referral reward`
+            : ` and ${currSymbol}${Number(m.referralRewardAmount).toLocaleString('en-IN')} referral reward`
           : '';
         items.push({
           id: `comp-mandate-active-${m.id}`,
@@ -1762,12 +1762,12 @@ export class NotificationsService {
     }
 
     for (const p of participations) {
-      const rName = p.recruiter?.name || 'A recruiter';
+      const rName = p.recruiter?.name || 'A talent scout';
       const mTitle = p.mandate?.title || 'Mandate';
       items.push({
         id: `comp-rec-joined-${p.id}`,
         type: 'MANDATE',
-        title: `Recruiter Joined Mandate: ${rName}`,
+        title: `Talent Scout Joined Mandate: ${rName}`,
         body: `${rName} joined ${mTitle} to source candidates.`,
         read: false,
         entityType: 'MANDATE',
@@ -2057,13 +2057,13 @@ export class NotificationsService {
       const rAmount = rew.rewardAmount
         ? Number(rew.rewardAmount).toLocaleString('en-IN')
         : '0';
-      const rName = rew.recruiter?.name || 'Recruiter';
+      const rName = rew.recruiter?.name || 'Talent Scout';
       const cName = rew.referral?.candidateProfile?.name || 'Candidate';
       const mTitle = rew.referral?.mandate?.title || 'Mandate';
 
       const rewardTitle =
         rStatus === 'PENDING_APPROVAL' || rStatus === 'ELIGIBLE'
-          ? `Bounty Approval Needed: ₹${rAmount}`
+          ? `Referral Reward Approval Needed: ₹${rAmount}`
           : rStatus === 'APPROVED'
             ? `Reward Approved: ₹${rAmount}`
             : rStatus === 'PAID'
@@ -2076,9 +2076,9 @@ export class NotificationsService {
         title: rewardTitle,
         body:
           rStatus === 'PAID'
-            ? `Disbursed ₹${rAmount} referral bounty to ${rName} for placing ${cName} (${mTitle}).`
+            ? `Disbursed ₹${rAmount} referral reward to ${rName} for placing ${cName} (${mTitle}).`
             : rStatus === 'DISPUTED'
-              ? `Dispute flagged on ₹${rAmount} bounty for ${cName} (${mTitle}). Review required.`
+              ? `Dispute flagged on ₹${rAmount} referral reward for ${cName} (${mTitle}). Review required.`
               : `₹${rAmount} referral reward for ${rName} (placing ${cName} on ${mTitle}) is ${this.formatStatusLabel(
                   rStatus,
                 ).toLowerCase()}.`,

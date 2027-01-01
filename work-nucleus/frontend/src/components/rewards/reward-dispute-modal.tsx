@@ -145,14 +145,14 @@ export function RewardDisputeModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-600 flex justify-between items-center">
             <div>
-              <span className="text-slate-400 block font-medium">Bounty Amount</span>
+              <span className="text-slate-500 block font-medium">Referral Reward Amount</span>
               <span className="font-bold text-slate-900 text-sm">
                 {formatMoney(reward.rewardAmount, reward.currency)}
               </span>
             </div>
             {reward.candidateName && (
               <div className="text-right">
-                <span className="text-slate-400 block font-medium">Candidate</span>
+                <span className="text-slate-500 block font-medium">Candidate</span>
                 <span className="font-semibold text-slate-800">
                   {reward.candidateName}
                 </span>
@@ -176,7 +176,7 @@ export function RewardDisputeModal({
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               {REASONS.find((r) => r.value === reason)?.description}
             </p>
           </div>
@@ -208,7 +208,7 @@ export function RewardDisputeModal({
               placeholder="https://storage.example.com/resignation-letter.pdf"
               className="w-full text-xs rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
-            <p className="text-[10px] text-slate-400">
+            <p className="text-xs text-slate-500">
               Link to resignation letter, candidate email, or ownership trail.
             </p>
           </div>

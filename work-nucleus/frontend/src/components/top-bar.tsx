@@ -103,7 +103,7 @@ export function TopBar() {
 
   return (
     <header
-      className="flex items-center justify-between gap-3 border-b border-slate-200/70 bg-white px-4 sm:px-6 dark:border-slate-800/80 dark:bg-slate-900"
+      className="flex items-center justify-between gap-3 border-b border-slate-200/70 bg-white px-4 sm:px-6"
       style={{ height: "var(--topbar-height)" }}
     >
       <Suspense fallback={null}>
@@ -118,7 +118,7 @@ export function TopBar() {
             onClick={shell.toggleMobileOpen}
             aria-label="Open navigation menu"
             aria-expanded={shell.isMobileOpen}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -135,7 +135,7 @@ export function TopBar() {
           <PortalIcon className="h-3 w-3" />
           <span>{isPurePlatform ? "Platform Ops" : breadcrumb.portalLabel}</span>
         </Link>
-        <span className="hidden sm:inline md:hidden truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+        <span className="hidden sm:inline md:hidden truncate text-sm font-semibold text-slate-800">
           {breadcrumb.subLabel ?? breadcrumb.pageLabel}
         </span>
 
@@ -157,24 +157,24 @@ export function TopBar() {
 
           {breadcrumb.sectionLabel && (
             <>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300 dark:text-slate-600" />
-              <span className="hidden xl:inline truncate text-slate-500 dark:text-slate-400">
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+              <span className="hidden xl:inline truncate text-slate-500">
                 {breadcrumb.sectionLabel}
               </span>
-              <ChevronRight className="hidden xl:inline h-3.5 w-3.5 shrink-0 text-slate-300 dark:text-slate-600" />
+              <ChevronRight className="hidden xl:inline h-3.5 w-3.5 shrink-0 text-slate-300" />
             </>
           )}
 
           {!breadcrumb.sectionLabel && (
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300 dark:text-slate-600" />
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
           )}
 
           <span
             className={cn(
               "truncate font-medium",
               breadcrumb.subLabel
-                ? "text-slate-500 dark:text-slate-400"
-                : "text-slate-800 dark:text-slate-100 font-semibold"
+                ? "text-slate-500"
+                : "text-slate-800 font-semibold"
             )}
           >
             {breadcrumb.pageLabel}
@@ -182,8 +182,8 @@ export function TopBar() {
 
           {breadcrumb.subLabel && (
             <>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300 dark:text-slate-600" />
-              <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+              <span className="truncate font-semibold text-slate-800">
                 {breadcrumb.subLabel}
               </span>
             </>
@@ -200,14 +200,14 @@ export function TopBar() {
         {/* Demo Account Role Switcher segmented pill buttons */}
         {/* Hidden below md to keep the 390px bar clean — the account menu carries the same demo role switch */}
         {isDemo && (
-          <div className="hidden md:flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <div className="hidden md:flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 shadow-xs">
             <button
               type="button"
               onClick={() => handleRoleSwitch("COMPANY")}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 isCompany
-                  ? "bg-white dark:bg-slate-900 text-emerald-900 dark:text-emerald-300 shadow-xs font-bold"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  ? "bg-white text-emerald-900 shadow-xs font-bold"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
               title="Switch to Company View"
             >
@@ -219,8 +219,8 @@ export function TopBar() {
               onClick={() => handleRoleSwitch("RECRUITER")}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 isRecruiter
-                  ? "bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs font-bold"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  ? "bg-white text-teal-700 shadow-xs font-bold"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
               title="Switch to Talent Scouts View"
             >
@@ -232,8 +232,8 @@ export function TopBar() {
               onClick={() => handleRoleSwitch("CANDIDATE")}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 isCandidate
-                  ? "bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs font-bold"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  ? "bg-white text-emerald-700 shadow-xs font-bold"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
               title="Switch to Candidate View"
             >
@@ -249,10 +249,10 @@ export function TopBar() {
             href={SUPPORT_ADMIN_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-forest-50 hover:bg-forest-100 text-forest-900 border border-forest-200 transition-colors shadow-xs dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-emerald-300 dark:border-slate-700"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-forest-50 hover:bg-forest-100 text-forest-900 border border-forest-200 transition-colors shadow-xs"
             title="Switch to QuestEdge Support Admin Portal"
           >
-            <Shield className="h-3.5 w-3.5 text-forest-900 dark:text-emerald-300" />
+            <Shield className="h-3.5 w-3.5 text-forest-900" />
             <span>{supportButtonLabel}</span>
             <ExternalLink className="h-3 w-3 opacity-60" />
           </a>
@@ -261,12 +261,12 @@ export function TopBar() {
         <NotificationBell />
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800">
+          <DropdownMenuTrigger className="flex items-center gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-slate-50">
             <Avatar size="sm">
               <AvatarImage src={displayPicture} />
               <AvatarFallback className="text-xs">{initials}</AvatarFallback>
             </Avatar>
-            <span className="hidden text-sm font-medium text-slate-700 dark:text-slate-200 md:inline">
+            <span className="hidden text-sm font-medium text-slate-700 md:inline">
               {displayName}
             </span>
             <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 md:block" />
@@ -288,24 +288,24 @@ export function TopBar() {
             )}
             {isSuperAdmin && (
               <DropdownMenuItem onClick={() => window.open(SUPPORT_ADMIN_URL, "_blank")}>
-                <Shield className="h-4 w-4 text-forest-900 dark:text-emerald-300" /> Support Admin Portal
+                <Shield className="h-4 w-4 text-forest-900" /> Support Admin Portal
               </DropdownMenuItem>
             )}
 
             {isDemo && (
               <>
                 <DropdownMenuSeparator />
-                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="px-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-500">
                   Switch Demo Role
                 </div>
                 <DropdownMenuItem onClick={() => handleRoleSwitch("COMPANY")}>
-                  <Building2 className="h-4 w-4 text-forest-900 dark:text-emerald-300" /> Switch to Company
+                  <Building2 className="h-4 w-4 text-forest-900" /> Switch to Company
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleRoleSwitch("RECRUITER")}>
-                  <Briefcase className="h-4 w-4 text-teal-700 dark:text-teal-300" /> Switch to Talent Scouts
+                  <Briefcase className="h-4 w-4 text-teal-700" /> Switch to Talent Scouts
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleRoleSwitch("CANDIDATE")}>
-                  <UserCircle className="h-4 w-4 text-emerald-700 dark:text-emerald-400" /> Switch to Candidate
+                  <UserCircle className="h-4 w-4 text-emerald-700" /> Switch to Candidate
                 </DropdownMenuItem>
               </>
             )}

@@ -1376,7 +1376,7 @@ export class CandidatePortalService {
       );
     if (!mandate.acceptsDirectApply)
       throw new BadRequestException(
-        'This mandate only accepts recruiter referrals.',
+        'This mandate only accepts talent scout referrals.',
       );
     if (!candidateProfile)
       throw new NotFoundException('Candidate profile not found.');
@@ -1391,7 +1391,7 @@ export class CandidatePortalService {
       throw new ConflictException(
         isOwnApplicationClaim(existingClaim)
           ? 'You have already applied to this mandate.'
-          : 'You already have an active recruiter referral for this mandate. Respond via Referral Requests instead of applying directly.',
+          : 'You already have an active talent scout referral for this mandate. Respond via Referral Requests instead of applying directly.',
       );
     }
 
@@ -1976,7 +1976,7 @@ export class CandidatePortalService {
         data: { status: 'EXPIRED' },
       });
       throw new GoneException(
-        'This consent request has expired. Ask the recruiter to re-send.',
+        'This consent request has expired. Ask the talent scout to re-send.',
       );
     }
 
@@ -2110,7 +2110,7 @@ export class CandidatePortalService {
       this.emailService
         .sendReferralStatusUpdate({
           toEmail: recruiterEmail,
-          recruiterName: consent.referral.recruiter?.name || 'Recruiter',
+          recruiterName: consent.referral.recruiter?.name || 'Talent Scout',
           candidateName: consent.referral.candidateProfile?.name || 'Candidate',
           mandateTitle: consent.referral.mandate?.title || 'Mandate',
           newStatus: accepted ? 'Candidate Accepted Consent' : 'Candidate Declined Consent',
@@ -2684,7 +2684,7 @@ export class CandidatePortalService {
       this.emailService
         .sendReferralStatusUpdate({
           toEmail: ref.recruiter.email,
-          recruiterName: ref.recruiter.name || 'Recruiter',
+          recruiterName: ref.recruiter.name || 'Talent Scout',
           candidateName: ref.candidateProfile?.name || 'Candidate',
           mandateTitle: ref.mandate?.title || 'Mandate',
           newStatus: 'Candidate Withdrew Consent',

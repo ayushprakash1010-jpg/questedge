@@ -7,31 +7,31 @@ import {
 
 describe('organization-profile employer resolution', () => {
   const baseOrg = {
-    id: 'org-ignova',
-    name: 'Ignova',
+    id: 'org-example',
+    name: 'Example Corp',
     industry: 'Recruiting & Staffing',
     description: 'Parent recruiting account',
-    website: 'https://ignova.example',
+    website: 'https://example-corp.example',
     location: 'Mumbai',
     companySize: '11-50 employees',
   };
 
-  const clientMorag = {
-    id: 'client-morag',
-    name: 'Morag Finserve',
+  const visibleClient = {
+    id: 'client-acme',
+    name: 'Acme Holdings',
     industry: 'FinTech & Financial Services',
     description: 'Boutique wealth advisory firm in Mumbai.',
-    website: 'https://morag.example',
-    location: 'Mumbai - Kalbadevi',
+    website: 'https://acme.example',
+    location: 'Mumbai - Central',
     companySize: '11-50 employees',
   };
 
   const clientSecret = {
-    id: 'client-smfg',
-    name: 'SMFG India Credit Co',
+    id: 'client-globex',
+    name: 'Globex Credit Co',
     industry: 'FinTech & Financial Services',
-    description: 'SMFG internal description mentioning SMFG India Credit Co.',
-    website: 'https://smfg.example',
+    description: 'Globex internal description mentioning Globex Credit Co.',
+    website: 'https://globex.example',
     location: 'Mumbai',
     companySize: '500+ employees',
   };
@@ -52,19 +52,19 @@ describe('organization-profile employer resolution', () => {
       orgId: baseOrg.id,
       title: 'Client Service Executive',
       organization: baseOrg,
-      clientCompany: clientMorag,
-      clientCompanyId: clientMorag.id,
-      partnerAgency: { name: 'FundsIndia' },
+      clientCompany: visibleClient,
+      clientCompanyId: visibleClient.id,
+      partnerAgency: { name: 'Sample Agency' },
       partnerAgencyId: 'agency-fi',
       hideClientIdentity: false,
       showPostedVia: true,
-      internalRefCode: 'FI-005',
-      internalNotes: 'SPOC Aswini Narayanan',
+      internalRefCode: 'REF-005',
+      internalNotes: 'SPOC Sample Contact',
     });
 
     expect(sanitized.organization).toEqual({
-      ...clientMorag,
-      postedVia: 'FundsIndia',
+      ...visibleClient,
+      postedVia: 'Sample Agency',
     });
     for (const forbidden of [
       'clientCompany',
@@ -90,8 +90,8 @@ describe('organization-profile employer resolution', () => {
       organization: baseOrg,
       clientCompany: clientSecret,
       clientCompanyId: clientSecret.id,
-      partnerAgency: { name: 'DENSi Nexus' },
-      partnerAgencyId: 'agency-densi',
+      partnerAgency: { name: 'Initech Partners' },
+      partnerAgencyId: 'agency-initech',
       hideClientIdentity: true,
       displayCompanyName: 'Confidential BFSI Client',
       displayCompanyDescription: 'Leading non-banking lender expanding in Western India.',
@@ -112,12 +112,12 @@ describe('organization-profile employer resolution', () => {
     });
 
     const serialized = JSON.stringify(sanitized);
-    expect(serialized).not.toContain('SMFG');
-    expect(serialized).not.toContain('client-smfg');
-    expect(serialized).not.toContain('smfg.example');
+    expect(serialized).not.toContain('Globex');
+    expect(serialized).not.toContain('client-globex');
+    expect(serialized).not.toContain('globex.example');
     expect(serialized).not.toContain('REQ-104');
     expect(serialized).not.toContain('Internal Remarks');
-    expect(serialized).not.toContain('DENSi Nexus');
+    expect(serialized).not.toContain('Initech Partners');
   });
 
   it('does not leak real description when hideClientIdentity is true and no blind description was provided', () => {
@@ -166,7 +166,7 @@ describe('organization-profile employer resolution', () => {
         orgId: baseOrg.id,
         organization: baseOrg,
         clientCompany: clientSecret,
-        hiringManagerName: 'SMFG Hiring Lead',
+        hiringManagerName: 'Globex Hiring Lead',
         hideClientIdentity,
       });
       expect(sanitized.organization).toMatchObject({
@@ -174,17 +174,17 @@ describe('organization-profile employer resolution', () => {
         name: 'Confidential Client',
         isConfidential: true,
       });
-      expect(JSON.stringify(sanitized)).not.toContain('SMFG');
+      expect(JSON.stringify(sanitized)).not.toContain('Globex');
     },
   );
 
   it('names the public employer of an application, then its plan organization, then the fallback', () => {
     const hiringPlan = { organization: baseOrg };
-    const visible = { hideClientIdentity: false, organization: baseOrg, clientCompany: clientMorag };
+    const visible = { hideClientIdentity: false, organization: baseOrg, clientCompany: visibleClient };
     const hidden = { ...visible, hideClientIdentity: true };
-    expect(publicApplicationEmployerName({ mandate: visible, hiringPlan }, 'us')).toBe('Morag Finserve');
+    expect(publicApplicationEmployerName({ mandate: visible, hiringPlan }, 'us')).toBe('Acme Holdings');
     expect(publicApplicationEmployerName({ mandate: hidden, hiringPlan }, 'us')).toBe('Confidential Client');
-    expect(publicApplicationEmployerName({ mandate: null, hiringPlan }, 'us')).toBe('Ignova');
+    expect(publicApplicationEmployerName({ mandate: null, hiringPlan }, 'us')).toBe('Example Corp');
     expect(publicApplicationEmployerName(null, 'us')).toBe('us');
   });
 
@@ -219,7 +219,7 @@ describe('organization-profile employer resolution', () => {
       },
     });
     expect(row.mandate.organization.name).toBe('Confidential B2B Trade Platform');
-    expect(JSON.stringify(row)).not.toContain('SMFG');
+    expect(JSON.stringify(row)).not.toContain('Globex');
     expect(JSON.stringify(row)).not.toContain('Boolean string secret');
   });
 

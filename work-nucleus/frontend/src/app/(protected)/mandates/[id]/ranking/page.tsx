@@ -238,7 +238,7 @@ export default function RankingPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="w-6 h-6 animate-spin text-emerald-700 dark:text-emerald-400" />
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-700" />
       </div>
     );
   }
@@ -249,17 +249,17 @@ export default function RankingPage() {
       <div className="flex items-center gap-3">
         <Link
           href={`/mandates/${mandateId}`}
-          className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
+          className="text-slate-400 hover:text-slate-600"
         >
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div>
-          <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+          <h1 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
             <Trophy className="w-5 h-5 text-yellow-500" />
             AI Resume Ranking
           </h1>
           {mandate && (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-slate-500">
               {mandate.title}
               {mandate.department ? ` · ${mandate.department}` : ""}
             </p>
@@ -268,13 +268,13 @@ export default function RankingPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1 w-fit">
+      <div className="flex gap-1 bg-slate-100 rounded-lg p-1 w-fit">
         <button
           onClick={() => { setTab("new"); setResults(null); }}
           className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
             tab === "new"
-              ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+              ? "bg-white text-slate-900 shadow-sm"
+              : "text-slate-500 hover:text-slate-700"
           }`}
         >
           New Ranking
@@ -283,8 +283,8 @@ export default function RankingPage() {
           onClick={() => setTab("history")}
           className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
             tab === "history"
-              ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+              ? "bg-white text-slate-900 shadow-sm"
+              : "text-slate-500 hover:text-slate-700"
           }`}
         >
           History ({sessions.length})
@@ -305,16 +305,16 @@ export default function RankingPage() {
         <div className="space-y-4">
           {/* Pool Summary */}
           {(results.session?.poolSummary || results.summary) && (
-            <div className="bg-gradient-to-r from-emerald-50 dark:from-emerald-950/40 to-emerald-50 dark:to-emerald-950/40 rounded-xl border border-emerald-100 dark:border-emerald-900/60 p-4">
-              <h3 className="text-sm font-semibold text-emerald-950 dark:text-emerald-100 flex items-center gap-2 mb-2">
+            <div className="bg-gradient-to-r from-emerald-50 to-emerald-50 rounded-xl border border-emerald-100 p-4">
+              <h3 className="text-sm font-semibold text-emerald-950 flex items-center gap-2 mb-2">
                 <BarChart3 className="w-4 h-4" />
                 Pool Summary
               </h3>
-              <p className="text-sm text-slate-700 dark:text-slate-300">
+              <p className="text-sm text-slate-700">
                 {results.session?.poolSummary || results.summary}
               </p>
               {results.session?.processingTimeMs && (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
+                <p className="text-xs text-slate-500 mt-2">
                   Analyzed in {(results.session.processingTimeMs / 1000).toFixed(1)}s
                 </p>
               )}
@@ -329,15 +329,15 @@ export default function RankingPage() {
                   label: "Pool Strength",
                   value: results.jdCoverage.poolStrength,
                   color: results.jdCoverage.poolStrength === "EXCELLENT"
-                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60"
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                     : results.jdCoverage.poolStrength === "GOOD"
-                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60"
-                    : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60",
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    : "bg-amber-50 text-amber-700 border-amber-200",
                 },
                 {
                   label: "Strong Fits",
                   value: results.jdCoverage.strongFitCount,
-                  color: "bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800",
+                  color: "bg-slate-50 text-slate-700 border-slate-200",
                 },
                 {
                   label: "Skill Coverage",
@@ -346,7 +346,7 @@ export default function RankingPage() {
                       ? Number(results.jdCoverage.avgMustHaveCoverage) / 100
                       : Number(results.jdCoverage.avgMustHaveCoverage || 0)) || 0) * 100,
                   )}%`,
-                  color: "bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800",
+                  color: "bg-slate-50 text-slate-700 border-slate-200",
                 },
               ].map((stat) => (
                 <div
@@ -363,7 +363,7 @@ export default function RankingPage() {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <button
               onClick={() => setResults(null)}
-              className="text-xs text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-200 flex items-center gap-1"
+              className="text-xs text-emerald-700 hover:text-emerald-900 flex items-center gap-1"
             >
               <RefreshCw className="w-3 h-3" /> New Ranking
             </button>
@@ -372,17 +372,17 @@ export default function RankingPage() {
                 <button
                   type="button"
                   onClick={toggleExpandAll}
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                   title={allExpanded ? "Collapse all candidate cards" : "Expand all candidate cards"}
                 >
                   {allExpanded ? (
                     <>
-                      <ChevronsDownUp className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <ChevronsDownUp className="w-3.5 h-3.5 text-slate-500" />
                       <span>Collapse All</span>
                     </>
                   ) : (
                     <>
-                      <ChevronsUpDown className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <ChevronsUpDown className="w-3.5 h-3.5 text-slate-500" />
                       <span>Expand All</span>
                     </>
                   )}
@@ -395,15 +395,15 @@ export default function RankingPage() {
                     onClick={() => setShowReRankPanel((v) => !v)}
                     className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       showReRankPanel
-                        ? "border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-purple-950/30 text-purple-800 dark:text-purple-200"
-                        : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        ? "border-purple-300 bg-purple-50 text-purple-800"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
                     <Sliders className="w-3.5 h-3.5" /> Adjust Weights &amp; Re-Rank
                   </button>
                   <button
                     onClick={() => setShowCompare(true)}
-                    className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                    className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                   >
                     <GitCompare className="w-3.5 h-3.5" /> Compare
                   </button>
@@ -414,7 +414,7 @@ export default function RankingPage() {
                       link.download = `ranking-${results.session.id.substring(0, 8)}.csv`;
                       link.click();
                     }}
-                    className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                    className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" /> Export CSV
                   </button>
@@ -424,13 +424,13 @@ export default function RankingPage() {
           </div>
 
           {showReRankPanel && results.session?.id && (
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-purple-200 dark:border-purple-900/60 p-4 space-y-4 shadow-sm">
+            <div className="bg-white rounded-xl border border-purple-200 p-4 space-y-4 shadow-sm">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
-                  <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <h4 className="text-sm font-semibold text-slate-900">
                     Adjust Scoring Weights &amp; Re-Rank
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {(() => {
                       const prevWeights = results?.session?.customWeights || DEFAULT_WEIGHTS;
                       const needsFreshAi =
@@ -515,10 +515,10 @@ export default function RankingPage() {
       {tab === "history" && !results && (
         <div className="space-y-3">
           {sessions.length === 0 ? (
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-8 text-center">
+            <div className="bg-white rounded-xl border border-slate-200 p-8 text-center">
               <Trophy className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-              <p className="text-sm text-slate-500 dark:text-slate-400">No ranking sessions yet.</p>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+              <p className="text-sm text-slate-500">No ranking sessions yet.</p>
+              <p className="text-xs text-slate-500 mt-1">
                 Create your first ranking from the &quot;New Ranking&quot; tab.
               </p>
             </div>
@@ -527,7 +527,7 @@ export default function RankingPage() {
               <button
                 key={s.id}
                 onClick={() => viewSession(s.id)}
-                className="w-full bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-left hover:border-emerald-300 hover:shadow-sm transition-all"
+                className="w-full bg-white rounded-xl border border-slate-200 p-4 text-left hover:border-emerald-300 hover:shadow-sm transition-all"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -541,17 +541,17 @@ export default function RankingPage() {
                       }`}
                     />
                     <div>
-                      <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                      <span className="text-sm font-medium text-slate-900">
                         {s.candidateCount} candidates ranked
                       </span>
                       {s.topCandidate && (
-                        <span className="text-xs text-slate-500 dark:text-slate-400 ml-2">
+                        <span className="text-xs text-slate-500 ml-2">
                           Top: {s.topCandidate} ({s.topScore ? Math.round(Number(s.topScore)) : '—'}/100)
                         </span>
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500">
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
                     <Clock className="w-3 h-3" />
                     {new Date(s.createdAt).toLocaleDateString("en-IN", {
                       day: "numeric",
@@ -562,7 +562,7 @@ export default function RankingPage() {
                   </div>
                 </div>
                 {s.poolSummary && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 line-clamp-2">
+                  <p className="text-xs text-slate-500 mt-2 line-clamp-2">
                     {s.poolSummary}
                   </p>
                 )}

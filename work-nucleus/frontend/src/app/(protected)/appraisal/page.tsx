@@ -384,7 +384,7 @@ export default function AppraisalHomePage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-sm">Cycle Phases</CardTitle>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-xs text-slate-500">
               {cycle ? cycle.name : "No cycle"}
             </span>
           </CardHeader>
@@ -392,7 +392,7 @@ export default function AppraisalHomePage() {
             {cycle ? (
               <CyclePhasesTimeline activeIdx={activeIdx} />
             ) : (
-              <p className="py-4 text-sm text-slate-400">
+              <p className="py-4 text-sm text-slate-500">
                 No active cycle to track.
               </p>
             )}
@@ -407,13 +407,13 @@ export default function AppraisalHomePage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-sm">Rating Distribution</CardTitle>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-xs text-slate-500">
               {ratingDist.total} rating{ratingDist.total === 1 ? "" : "s"}
             </span>
           </CardHeader>
           <CardContent>
             {ratingDist.total === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">
+              <p className="py-8 text-center text-sm text-slate-500">
                 Ratings will appear here once your assessments are completed.
               </p>
             ) : (
@@ -429,8 +429,8 @@ export default function AppraisalHomePage() {
           <LinkCard
             href={`/appraisal/cycles/${cycle.id}/assessment`}
             icon={ListChecks}
-            iconBg="bg-indigo-50 dark:bg-indigo-950/60"
-            iconColor="text-indigo-600 dark:text-indigo-400"
+            iconBg="bg-indigo-50"
+            iconColor="text-indigo-600"
             title="Open Self-Assessment"
             subtitle={`Review or submit assessment for ${cycle.name}`}
             badge={stats.selfAssessmentsPending > 0 ? "Action needed" : undefined}
@@ -440,8 +440,8 @@ export default function AppraisalHomePage() {
           <LinkCard
             href="/appraisal/cycles/new"
             icon={Plus}
-            iconBg="bg-indigo-50 dark:bg-indigo-950/60"
-            iconColor="text-indigo-600 dark:text-indigo-400"
+            iconBg="bg-indigo-50"
+            iconColor="text-indigo-600"
             title="Start New Cycle"
             subtitle="Set timeline and launch goal setting"
           />
@@ -449,8 +449,8 @@ export default function AppraisalHomePage() {
           <LinkCard
             href="#my-goals"
             icon={ListChecks}
-            iconBg="bg-indigo-50 dark:bg-indigo-950/60"
-            iconColor="text-indigo-600 dark:text-indigo-400"
+            iconBg="bg-indigo-50"
+            iconColor="text-indigo-600"
             title="Awaiting Cycle Launch"
             subtitle="HR or Admin will open the next appraisal cycle soon"
           />
@@ -458,8 +458,8 @@ export default function AppraisalHomePage() {
         <LinkCard
           href={profile?.role === "ADMIN" || profile?.role === "HR" ? "/admin/appraisal/cycles" : "#my-goals"}
           icon={Users}
-          iconBg="bg-emerald-50 dark:bg-emerald-950/60"
-          iconColor="text-emerald-600 dark:text-emerald-400"
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
           title={profile?.role === "ADMIN" || profile?.role === "HR" ? "Cycle Governance" : "Manage My Goals"}
           subtitle={
             profile?.role === "ADMIN" || profile?.role === "HR"
@@ -476,8 +476,8 @@ export default function AppraisalHomePage() {
               : "/compensation/team"
           }
           icon={Sparkles}
-          iconBg="bg-purple-50 dark:bg-purple-950/60"
-          iconColor="text-purple-600 dark:text-purple-400"
+          iconBg="bg-purple-50"
+          iconColor="text-purple-600"
           title="Compensation & Revisions"
           subtitle="Connect appraisal ratings to hike & bonus planning"
         />
@@ -522,18 +522,18 @@ export default function AppraisalHomePage() {
                   <div className="flex items-center gap-2">
                     <p className="truncate text-sm font-medium text-slate-900">{g.title}</p>
                     {g.type && (
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">
                         {g.type}
                       </span>
                     )}
                   </div>
-                  <p className="truncate text-[11px] text-slate-400">
+                  <p className="truncate text-xs text-slate-500">
                     {g.cycle.name} · weight {g.weight}%{g.metrics ? ` · ${g.metrics}` : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="flex items-center gap-1" title="Self rating (1–5)">
-                    <span className="text-[10px] text-slate-400 mr-1">Self:</span>
+                    <span className="text-xs text-slate-500 mr-1">Self:</span>
                     {[1, 2, 3, 4, 5].map((r) => (
                       <button
                         key={r}
@@ -541,7 +541,7 @@ export default function AppraisalHomePage() {
                         disabled={actingGoalId === g.id}
                         onClick={() => updateGoalRating(g.id, "selfRating", r)}
                         className={cn(
-                          "h-6 w-6 rounded border text-[11px] font-semibold transition-colors",
+                          "h-6 w-6 rounded border text-xs font-semibold transition-colors",
                           g.selfRating === r
                             ? "border-indigo-600 bg-indigo-600 text-white"
                             : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
@@ -553,7 +553,7 @@ export default function AppraisalHomePage() {
                   </div>
                   <span
                     className={cn(
-                      "rounded-full border px-2 py-0.5 text-[11px] font-bold",
+                      "rounded-full border px-2 py-0.5 text-xs font-bold",
                       statusPill[g.status] ??
                         "bg-slate-100 text-slate-700 border-slate-200"
                     )}
@@ -586,13 +586,13 @@ export default function AppraisalHomePage() {
                   <p className="truncate text-sm font-medium text-slate-900">
                     {tg.title}
                   </p>
-                  <p className="truncate text-[11px] text-slate-500">
+                  <p className="truncate text-xs text-slate-500">
                     {tg.employee.name} · weight {tg.weight}% · self rating {tg.selfRating ?? "—"}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="flex items-center gap-1" title="Manager rating (1–5)">
-                    <span className="text-[10px] text-slate-400 mr-1">Mgr:</span>
+                    <span className="text-xs text-slate-500 mr-1">Mgr:</span>
                     {[1, 2, 3, 4, 5].map((r) => (
                       <button
                         key={r}
@@ -600,7 +600,7 @@ export default function AppraisalHomePage() {
                         disabled={actingGoalId === tg.id}
                         onClick={() => updateGoalRating(tg.id, "managerRating", r)}
                         className={cn(
-                          "h-6 w-6 rounded border text-[11px] font-semibold transition-colors",
+                          "h-6 w-6 rounded border text-xs font-semibold transition-colors",
                           tg.managerRating === r
                             ? "border-emerald-600 bg-emerald-600 text-white"
                             : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300"
@@ -621,7 +621,7 @@ export default function AppraisalHomePage() {
                       Agree
                     </Button>
                   ) : (
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
                       AGREED
                     </span>
                   )}
@@ -675,7 +675,7 @@ export default function AppraisalHomePage() {
                       <DataTableCell>
                         <span
                           className={cn(
-                            "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold",
+                            "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-bold",
                             statusPill[a.status] ??
                               "bg-slate-100 text-slate-700 border-slate-200"
                           )}
@@ -687,7 +687,7 @@ export default function AppraisalHomePage() {
                         {palette ? (
                           <span
                             className={cn(
-                              "rounded-md px-1.5 py-0.5 text-[11px] font-bold",
+                              "rounded-md px-1.5 py-0.5 text-xs font-bold",
                               palette.text
                                 .replace("text-", "bg-")
                                 .replace("-700", "-50"),
@@ -771,13 +771,13 @@ function Kpi({
         amber: "text-amber-600",
         purple: "text-purple-600",
       }[subTone]
-    : "text-slate-400";
+    : "text-slate-500";
 
   return (
     <Card className="overflow-hidden">
       <div className={cn("h-[3px] bg-gradient-to-r", gradient)} />
       <CardContent className="px-4 py-3.5">
-        <p className="text-[11px] font-medium text-slate-500">{label}</p>
+        <p className="text-xs font-medium text-slate-500">{label}</p>
         <p className="mt-1.5 text-[26px] font-bold leading-none text-slate-900">
           {value}
         </p>
@@ -789,7 +789,7 @@ function Kpi({
             />
           </div>
         )}
-        <p className={cn("mt-1.5 text-[11px]", subClass)}>{sub}</p>
+        <p className={cn("mt-1.5 text-xs", subClass)}>{sub}</p>
       </CardContent>
     </Card>
   );
@@ -824,26 +824,26 @@ function CyclePhasesTimeline({ activeIdx }: { activeIdx: number }) {
             >
               <span
                 className={cn(
-                  "flex h-7 w-7 items-center justify-center rounded-full border-2 text-[10px] font-bold",
+                  "flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-bold",
                   isDone &&
                     "border-emerald-500 bg-emerald-500 text-white",
                   isActive &&
                     "border-indigo-600 bg-white text-indigo-600 ring-[3px] ring-indigo-100",
                   !isDone &&
                     !isActive &&
-                    "border-slate-200 bg-white text-slate-400"
+                    "border-slate-200 bg-white text-slate-500"
                 )}
               >
                 {isDone ? "✓" : idx + 1}
               </span>
               <span
                 className={cn(
-                  "max-w-[80px] text-[11px] leading-tight",
+                  "max-w-[80px] text-xs leading-tight",
                   isActive
                     ? "font-bold text-indigo-600"
                     : isDone
                       ? "font-medium text-slate-600"
-                      : "text-slate-400"
+                      : "text-slate-500"
                 )}
               >
                 {p.label}
@@ -863,7 +863,7 @@ function AiNudge({ children }: { children: React.ReactNode }) {
         <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-purple-600 to-indigo-600">
           <Sparkles className="h-2.5 w-2.5 text-white" />
         </span>
-        <span className="text-[11px] font-bold text-slate-800">AI Nudge</span>
+        <span className="text-xs font-bold text-slate-800">AI Nudge</span>
       </div>
       <p className="text-xs leading-relaxed text-slate-600">{children}</p>
     </div>
@@ -900,10 +900,10 @@ function RatingDistribution({
             <p className={cn("mt-1.5 text-lg font-bold", palette.text)}>
               {count}
             </p>
-            <p className="text-[11px] font-semibold text-slate-600">
+            <p className="text-xs font-semibold text-slate-600">
               {palette.label}
             </p>
-            <p className="text-[10px] text-slate-400">{pct}%</p>
+            <p className="text-xs text-slate-500">{pct}%</p>
           </div>
         );
       })}
@@ -933,7 +933,7 @@ function LinkCard({
   return (
     <Link
       href={href}
-      className="flex items-start gap-3 rounded-xl border border-slate-200/70 bg-white px-4 py-3.5 text-left shadow-sm transition-all hover:-translate-y-px hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+      className="flex items-start gap-3 rounded-xl border border-slate-200/70 bg-white px-4 py-3.5 text-left shadow-sm transition-all hover:-translate-y-px hover:shadow-md"
     >
       <span
         className={cn(
@@ -944,12 +944,12 @@ function LinkCard({
         <Icon className={cn("h-4 w-4", iconColor)} />
       </span>
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</p>
-        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+        <p className="text-sm font-semibold text-slate-900">{title}</p>
+        <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
         {badge && (
           <span
             className={cn(
-              "mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold",
+              "mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-bold",
               badgeClass
             )}
           >

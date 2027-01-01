@@ -4,7 +4,6 @@ import { Auth0Provider } from "@auth0/nextjs-auth0/client";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { ProfileProvider } from "@/components/providers/profile-provider";
 import { Toaster } from "@/components/ui/toaster";
-import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
 const inter = localFont({
@@ -55,14 +54,14 @@ export const metadata: Metadata = {
     template: "%s | QuestEdge",
   },
   description:
-    "QuestEdge connects high-growth companies with independent talent scouts. Publish mandates with performance bounties, screen talent with QuestEdge AI, and secure candidate consent. Zero retainers.",
+    "QuestEdge connects high-growth companies with independent talent scouts. Publish mandates with referral rewards, screen talent with QuestEdge AI, and secure candidate consent. Zero retainers.",
   keywords: [
     "referral hiring",
     "recruitment marketplace",
     "AI candidate screening",
-    "talent bounty",
+    "referral reward",
     "talent scouts",
-    "independent recruiters",
+    "independent talent scouts",
     "headhunter marketplace",
     "DPDP compliance hiring",
     "AI recruiting platform",
@@ -76,7 +75,7 @@ export const metadata: Metadata = {
     url: "https://questedge.in",
     title: "QuestEdge — AI-Powered Referral Hiring Marketplace",
     description:
-      "Zero retainers. Trusted referrals. Pay bounties only on verified candidate tenure completion.",
+      "Zero retainers. Trusted referrals. Pay referral rewards only on verified candidate tenure completion.",
     siteName: "QuestEdge",
     images: [
       {
@@ -91,7 +90,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "QuestEdge — AI-Powered Referral Hiring Marketplace",
     description:
-      "Zero retainers. Trusted referrals. Pay bounties only on verified candidate tenure completion.",
+      "Zero retainers. Trusted referrals. Pay referral rewards only on verified candidate tenure completion.",
     images: ["/opengraph-image"],
     creator: "@questedge",
   },
@@ -125,20 +124,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}>
       <body>
         <Auth0Provider>
           <PostHogProvider>
-            <ThemeProvider
-              attribute="class"
-              defaultTheme="light"
-              forcedTheme="light"
-              enableSystem={false}
-              disableTransitionOnChange
-            >
-              <ProfileProvider>{children}</ProfileProvider>
-              <Toaster />
-            </ThemeProvider>
+            <ProfileProvider>{children}</ProfileProvider>
+            <Toaster />
           </PostHogProvider>
         </Auth0Provider>
       </body>

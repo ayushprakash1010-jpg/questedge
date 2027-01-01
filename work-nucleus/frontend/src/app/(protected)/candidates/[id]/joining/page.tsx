@@ -136,17 +136,17 @@ export default function HRCandidateJoiningPage() {
   }
 
   if (loading) {
-    return <div className="p-6 text-slate-500 dark:text-slate-400">Loading joining record...</div>;
+    return <div className="p-6 text-slate-500">Loading joining record...</div>;
   }
 
   if (error) {
     return (
       <div className="p-6 max-w-2xl space-y-3">
-        <Link href="/candidates" className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400 hover:underline">
+        <Link href="/candidates" className="inline-flex items-center gap-1.5 text-sm text-emerald-700 hover:underline">
           <ArrowLeft className="h-4 w-4" />
           Back to Candidates
         </Link>
-        <p className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-700 dark:text-rose-400">{error}</p>
+        <p className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>
       </div>
     );
   }
@@ -154,11 +154,11 @@ export default function HRCandidateJoiningPage() {
   if (!data) {
     return (
       <div className="p-6 max-w-2xl space-y-3">
-        <Link href="/candidates" className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400 hover:underline">
+        <Link href="/candidates" className="inline-flex items-center gap-1.5 text-sm text-emerald-700 hover:underline">
           <ArrowLeft className="h-4 w-4" />
           Back to Candidates
         </Link>
-        <p className="text-slate-500 dark:text-slate-400">
+        <p className="text-slate-500">
           No joining record yet — it will be created automatically when the offer is signed.
         </p>
       </div>
@@ -173,7 +173,7 @@ export default function HRCandidateJoiningPage() {
             ? `/mandates/${data.offer.application.mandateId}`
             : "/candidates"
         }
-        className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 mb-3"
+        className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-emerald-700 mb-3"
       >
         <ArrowLeft className="h-4 w-4" />
         {data.offer.application.mandateId ? "Back to Mandate Pipeline" : "Back to Candidates"}
@@ -183,7 +183,7 @@ export default function HRCandidateJoiningPage() {
           <h1 className="text-2xl font-semibold">
             Joining: {data.offer.application.candidate.name}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-500">
             {data.offer.application.mandate?.title || data.offer.application.hiringPlan.designation} · Join date {new Date(data.joinDate).toLocaleDateString()}
           </p>
           <Badge className="mt-2">{data.status}</Badge>
@@ -208,12 +208,12 @@ export default function HRCandidateJoiningPage() {
                   <div>
                     <p className="font-medium">{item.label}</p>
                     {sub?.status === "SUBMITTED" ? (
-                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                      <p className="text-xs text-slate-600">
                         Submitted ·{" "}
                         {sub.fileUrl && !sub.fileUrl.startsWith("pending-upload://") ? (
                           <button
                             type="button"
-                            className="cursor-pointer text-emerald-700 dark:text-emerald-400 underline hover:text-emerald-900 dark:hover:text-emerald-200 transition-colors"
+                            className="cursor-pointer text-emerald-700 underline hover:text-emerald-900 transition-colors"
                             onClick={() => openSubmittedDoc(item.key, sub.fileUrl!)}
                           >
                             view file
@@ -224,10 +224,10 @@ export default function HRCandidateJoiningPage() {
                         {sub.reviewStatus && ` · ${sub.reviewStatus}`}
                       </p>
                     ) : (
-                      <p className="text-xs text-slate-400 dark:text-slate-500">Not submitted</p>
+                      <p className="text-xs text-slate-500">Not submitted</p>
                     )}
                     {sub?.reviewerNotes && (
-                      <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">Reviewer note: {sub.reviewerNotes}</p>
+                      <p className="text-xs text-amber-700 mt-1">Reviewer note: {sub.reviewerNotes}</p>
                     )}
                   </div>
                   {sub?.status === "SUBMITTED" && sub.reviewStatus !== "APPROVED" && (

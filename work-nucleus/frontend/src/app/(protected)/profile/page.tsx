@@ -106,7 +106,7 @@ export default function UnifiedProfilePage() {
         avatarFallback: "bg-teal-700",
         roleBadge: "bg-teal-500/20 text-teal-300 border-teal-400/30",
         iconAccent: "text-teal-400",
-        cardIcon: "text-teal-700 dark:text-teal-400",
+        cardIcon: "text-teal-700",
         secondaryHref: "/recruiter/profile",
         secondaryLabel: "Edit Profile & Resume",
         dashboardHref: "/recruiter/dashboard",
@@ -119,7 +119,7 @@ export default function UnifiedProfilePage() {
           avatarFallback: "bg-emerald-600",
           roleBadge: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30",
           iconAccent: "text-emerald-400",
-          cardIcon: "text-emerald-600 dark:text-emerald-400",
+          cardIcon: "text-emerald-600",
           secondaryHref: "/candidate/profile",
           secondaryLabel: "Edit Profile & Resume",
           dashboardHref: "/candidate/dashboard",
@@ -131,7 +131,7 @@ export default function UnifiedProfilePage() {
           avatarFallback: "bg-emerald-700",
           roleBadge: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30",
           iconAccent: "text-emerald-400",
-          cardIcon: "text-emerald-700 dark:text-emerald-400",
+          cardIcon: "text-emerald-700",
           secondaryHref: null,
           secondaryLabel: null,
           dashboardHref: "/dashboard",
@@ -157,7 +157,7 @@ export default function UnifiedProfilePage() {
       />
 
       {/* User Hero Banner */}
-      <Card className={`border-slate-200/80 dark:border-slate-800 bg-gradient-to-r ${theme.heroBg} text-white overflow-hidden shadow-sm`}>
+      <Card className={`border-slate-200/80 bg-gradient-to-r ${theme.heroBg} text-white overflow-hidden shadow-sm`}>
         <CardContent className="p-6 sm:p-8">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="flex items-center gap-5">
@@ -171,7 +171,7 @@ export default function UnifiedProfilePage() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-2xl font-bold tracking-tight text-white">{displayName}</h2>
                   <Badge className={`${theme.roleBadge} text-xs font-semibold`}>
-                    {role.replace(/_/g, " ")}
+                    {role === "RECRUITER" ? "TALENT SCOUT" : role.replace(/_/g, " ")}
                   </Badge>
                   {isSuperAdmin && (
                     <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-400/30 text-xs font-semibold">
@@ -206,17 +206,17 @@ export default function UnifiedProfilePage() {
                   {displayEmail}
                 </p>
                 {isCompany && org && (
-                  <p className="text-slate-400 dark:text-slate-500 text-xs flex items-center gap-1.5 pt-0.5">
-                    <Building2 className="h-3 w-3 text-slate-400 dark:text-slate-500" />
+                  <p className="text-slate-500 text-xs flex items-center gap-1.5 pt-0.5">
+                    <Building2 className="h-3 w-3 text-slate-400" />
                     {org.name} {org.industry ? `• ${org.industry}` : ""}
                   </p>
                 )}
                 {(isRecruiter || isCandidate) && profile?.headline && (
-                  <p className="text-slate-400 dark:text-slate-500 text-xs flex items-center gap-1.5 pt-0.5">
+                  <p className="text-slate-500 text-xs flex items-center gap-1.5 pt-0.5">
                     {isRecruiter ? (
-                      <Compass className="h-3 w-3 text-slate-400 dark:text-slate-500" />
+                      <Compass className="h-3 w-3 text-slate-400" />
                     ) : (
-                      <Sparkles className="h-3 w-3 text-slate-400 dark:text-slate-500" />
+                      <Sparkles className="h-3 w-3 text-slate-400" />
                     )}
                     {profile.headline}
                   </p>
@@ -265,7 +265,7 @@ export default function UnifiedProfilePage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Personal Details */}
-        <Card className="border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <Card className="border-slate-200/80 shadow-sm">
           <CardHeader>
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <User className={`h-4 w-4 ${theme.cardIcon}`} />
@@ -276,43 +276,43 @@ export default function UnifiedProfilePage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
-            <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400">Full Name</span>
-              <span className="font-medium text-slate-900 dark:text-slate-100">{displayName}</span>
+            <div className="flex justify-between py-2 border-b border-slate-100">
+              <span className="text-slate-500">Full Name</span>
+              <span className="font-medium text-slate-900">{displayName}</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400">Email Address</span>
-              <span className="font-medium text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+            <div className="flex justify-between py-2 border-b border-slate-100">
+              <span className="text-slate-500">Email Address</span>
+              <span className="font-medium text-slate-900 flex items-center gap-1.5">
                 {displayEmail}
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               </span>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400">Account Type</span>
+            <div className="flex justify-between py-2 border-b border-slate-100">
+              <span className="text-slate-500">Account Type</span>
               <Badge variant="outline" className="font-mono text-xs">
                 {activeRole}
               </Badge>
             </div>
-            <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400">Workspace Role</span>
-              <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-800 text-xs font-semibold">
+            <div className="flex justify-between py-2 border-b border-slate-100">
+              <span className="text-slate-500">Workspace Role</span>
+              <Badge className="bg-slate-100 text-slate-800 border-slate-200 text-xs font-semibold">
                 {role}
               </Badge>
             </div>
             {supportPortalRole && (
-              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Admin Portal Access</span>
-                <Badge className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-xs font-semibold">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Admin Portal Access</span>
+                <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-xs font-semibold">
                   {supportPortalRole}
                 </Badge>
               </div>
             )}
             {profile?.id && (
               <div className="flex justify-between py-2">
-                <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                <span className="text-slate-500 flex items-center gap-1">
                   <Fingerprint className="h-3.5 w-3.5" /> User ID
                 </span>
-                <span className="font-mono text-xs text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={profile.id}>
+                <span className="font-mono text-xs text-slate-600 max-w-[200px] truncate" title={profile.id}>
                   {profile.id}
                 </span>
               </div>
@@ -322,10 +322,10 @@ export default function UnifiedProfilePage() {
 
         {/* Role-aware Workspace / Organization Card */}
         {isRecruiter ? (
-          <Card className="border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <Card className="border-slate-200/80 shadow-sm">
             <CardHeader>
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <Compass className="h-4 w-4 text-teal-700 dark:text-teal-300" />
+                <Compass className="h-4 w-4 text-teal-700" />
                 Talent Scouts Workspace
               </CardTitle>
               <CardDescription className="text-xs">
@@ -333,35 +333,35 @@ export default function UnifiedProfilePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
-              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Headline / Title</span>
-                <span className="font-medium text-slate-900 dark:text-slate-100 text-right">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Headline / Title</span>
+                <span className="font-medium text-slate-900 text-right">
                   {profile?.headline || "Not set"}
                 </span>
               </div>
-              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Verification Status</span>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Verification Status</span>
                 <Badge
                   className={
                     profile?.isVerified
-                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 text-xs"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 text-xs"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200 text-xs"
+                      : "bg-slate-100 text-slate-700 border-slate-200 text-xs"
                   }
                 >
                   {profile?.isVerified ? "Verified Partner" : "Unverified Tier"}
                 </Badge>
               </div>
-              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Experience</span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Experience</span>
+                <span className="font-medium text-slate-900">
                   {profile?.experienceYears !== undefined && profile?.experienceYears !== null
                     ? `${profile.experienceYears} yrs`
                     : "Not specified"}
                 </span>
               </div>
-              <div className="flex justify-between items-center py-2 border-b border-slate-100 dark:border-slate-800 gap-2">
-                <span className="text-slate-500 dark:text-slate-400 shrink-0">Specializations</span>
-                <span className="font-medium text-slate-900 dark:text-slate-100 text-right truncate">
+              <div className="flex justify-between items-center py-2 border-b border-slate-100 gap-2">
+                <span className="text-slate-500 shrink-0">Specializations</span>
+                <span className="font-medium text-slate-900 text-right truncate">
                   {specializations.length > 0 ? specializations.slice(0, 3).join(", ") : "None added"}
                 </span>
               </div>
@@ -386,10 +386,10 @@ export default function UnifiedProfilePage() {
             </CardContent>
           </Card>
         ) : isCandidate ? (
-          <Card className="border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <Card className="border-slate-200/80 shadow-sm">
             <CardHeader>
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <UserCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <UserCircle className="h-4 w-4 text-emerald-600" />
                 Candidate Workspace
               </CardTitle>
               <CardDescription className="text-xs">
@@ -397,29 +397,29 @@ export default function UnifiedProfilePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
-              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Headline / Role</span>
-                <span className="font-medium text-slate-900 dark:text-slate-100 text-right max-w-[230px] truncate" title={profile?.headline || profile?.currentDesignation || ""}>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Headline / Role</span>
+                <span className="font-medium text-slate-900 text-right max-w-[230px] truncate" title={profile?.headline || profile?.currentDesignation || ""}>
                   {profile?.headline || profile?.currentDesignation || "Not set"}
                 </span>
               </div>
-              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Preferred Work Model</span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Preferred Work Model</span>
+                <span className="font-medium text-slate-900">
                   {profile?.workModel || "Flexible"}
                 </span>
               </div>
-              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Experience</span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Experience</span>
+                <span className="font-medium text-slate-900">
                   {profile?.experienceYears !== undefined && profile?.experienceYears !== null
                     ? `${profile.experienceYears} yrs`
                     : "Not specified"}
                 </span>
               </div>
-              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Indexed Skills</span>
-                <Badge className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 text-xs">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Indexed Skills</span>
+                <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
                   {candidateSkillCount} skill{candidateSkillCount === 1 ? "" : "s"}
                 </Badge>
               </div>
@@ -444,10 +444,10 @@ export default function UnifiedProfilePage() {
             </CardContent>
           </Card>
         ) : isPurePlatform ? (
-          <Card className="border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <Card className="border-slate-200/80 shadow-sm">
             <CardHeader>
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <Shield className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                <Shield className="h-4 w-4 text-emerald-700" />
                 Platform Operations Workspace
               </CardTitle>
               <CardDescription className="text-xs mt-1">
@@ -455,17 +455,17 @@ export default function UnifiedProfilePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
-              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Organization</span>
-                <span className="font-medium text-slate-900 dark:text-slate-100">{org?.name || "QuestEdge Platform"}</span>
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Organization</span>
+                <span className="font-medium text-slate-900">{org?.name || "QuestEdge Platform"}</span>
               </div>
-              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Privilege Level</span>
-                <Badge className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 text-xs font-semibold">
+              <div className="flex justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Privilege Level</span>
+                <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-xs font-semibold">
                   {supportPortalRole || role}
                 </Badge>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-500 leading-relaxed">
                 This account is configured for QuestEdge Platform administration rather than a company hiring tenant. Use the Support Admin Portal to manage users, audit logs, rewards, and system health.
               </p>
               <Button
@@ -480,7 +480,7 @@ export default function UnifiedProfilePage() {
             </CardContent>
           </Card>
         ) : (
-          <Card className="border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <Card className="border-slate-200/80 shadow-sm">
             <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -555,60 +555,60 @@ export default function UnifiedProfilePage() {
                   </form>
                 ) : (
                 <>
-                  <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 dark:text-slate-400">Company Name</span>
-                    <span className="font-medium text-slate-900 dark:text-slate-100">{org.name}</span>
+                  <div className="flex justify-between py-2 border-b border-slate-100">
+                    <span className="text-slate-500">Company Name</span>
+                    <span className="font-medium text-slate-900">{org.name}</span>
                   </div>
-                  <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 dark:text-slate-400">Industry</span>
-                    <span className="font-medium text-slate-900 dark:text-slate-100">{org.industry || "General"}</span>
+                  <div className="flex justify-between py-2 border-b border-slate-100">
+                    <span className="text-slate-500">Industry</span>
+                    <span className="font-medium text-slate-900">{org.industry || "General"}</span>
                   </div>
-                  <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800 gap-4">
-                    <span className="text-slate-500 dark:text-slate-400 shrink-0">Website</span>
+                  <div className="flex justify-between py-2 border-b border-slate-100 gap-4">
+                    <span className="text-slate-500 shrink-0">Website</span>
                     {getSafeExternalUrl(org.website) ? (
                       <a
                         href={getSafeExternalUrl(org.website)!}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 truncate"
+                        className="font-medium text-emerald-700 hover:underline inline-flex items-center gap-1 truncate"
                       >
                         <Globe className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{formatWebsiteDisplay(org.website)}</span>
                         <ExternalLink className="h-3 w-3 shrink-0" />
                       </a>
                     ) : (
-                      <span className="text-slate-400 dark:text-slate-500">Not added</span>
+                      <span className="text-slate-500">Not added</span>
                     )}
                   </div>
-                  <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 dark:text-slate-400">Headquarters</span>
-                    <span className="font-medium text-slate-900 dark:text-slate-100">
-                      {org.location || <span className="text-slate-400 dark:text-slate-500 font-normal">Not specified</span>}
+                  <div className="flex justify-between py-2 border-b border-slate-100">
+                    <span className="text-slate-500">Headquarters</span>
+                    <span className="font-medium text-slate-900">
+                      {org.location || <span className="text-slate-500 font-normal">Not specified</span>}
                     </span>
                   </div>
-                  <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 dark:text-slate-400">Company Size</span>
-                    <span className="font-medium text-slate-900 dark:text-slate-100">
-                      {org.companySize || <span className="text-slate-400 dark:text-slate-500 font-normal">Not specified</span>}
+                  <div className="flex justify-between py-2 border-b border-slate-100">
+                    <span className="text-slate-500">Company Size</span>
+                    <span className="font-medium text-slate-900">
+                      {org.companySize || <span className="text-slate-500 font-normal">Not specified</span>}
                     </span>
                   </div>
-                  <div className="py-2 border-b border-slate-100 dark:border-slate-800 space-y-1.5">
-                    <span className="text-slate-500 dark:text-slate-400 block">About Organization</span>
+                  <div className="py-2 border-b border-slate-100 space-y-1.5">
+                    <span className="text-slate-500 block">About Organization</span>
                     {org.description ? (
-                      <p className="text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                      <p className="text-slate-700 leading-relaxed whitespace-pre-line">
                         {org.description}
                       </p>
                     ) : (
-                      <p className="text-xs text-slate-400 dark:text-slate-500">
+                      <p className="text-xs text-slate-500">
                         {isAdmin
                           ? "Add a short organization overview & website so candidates and talent scouts can learn about your company."
                           : "No organization description added yet."}
                       </p>
                     )}
                   </div>
-                  <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-500 dark:text-slate-400">Tenant ID</span>
-                    <span className="font-mono text-xs text-slate-600 dark:text-slate-400 max-w-[200px] truncate" title={org.id}>
+                  <div className="flex justify-between py-2 border-b border-slate-100">
+                    <span className="text-slate-500">Tenant ID</span>
+                    <span className="font-mono text-xs text-slate-600 max-w-[200px] truncate" title={org.id}>
                       {org.id}
                     </span>
                   </div>
@@ -632,14 +632,14 @@ export default function UnifiedProfilePage() {
                       </Button>
                     </div>
                   ) : (
-                    <p className="pt-2 text-xs text-slate-400 dark:text-slate-500">
+                    <p className="pt-2 text-xs text-slate-500">
                       Contact your workspace admin to change team or org settings.
                     </p>
                   )}
                 </>
                 )
               ) : (
-                <div className="py-8 text-center text-slate-500 dark:text-slate-400 text-sm">
+                <div className="py-8 text-center text-slate-500 text-sm">
                   <p>No organization assigned yet.</p>
                   <Button
                     size="sm"
@@ -656,7 +656,7 @@ export default function UnifiedProfilePage() {
       </div>
 
       {/* Security & Access Management */}
-      <Card className="border-slate-200/80 dark:border-slate-800 shadow-sm">
+      <Card className="border-slate-200/80 shadow-sm">
         <CardHeader>
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <Shield className={`h-4 w-4 ${theme.cardIcon}`} />
@@ -668,13 +668,13 @@ export default function UnifiedProfilePage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {!isDemo && !(isCompany && isAdmin && org) && !isSuperAdmin && (
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/60">
             <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
                 <RefreshCw className={`h-4 w-4 ${theme.cardIcon}`} />
                 Change Account Persona / Role
               </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl">
+              <p className="text-xs text-slate-500 max-w-xl">
                 Reset your account role provisioning to switch between Employer, Talent Scouts, and Candidate onboarding flows.
               </p>
             </div>
@@ -690,13 +690,13 @@ export default function UnifiedProfilePage() {
           )}
 
           {!isDemo && isCompany && isAdmin && org && (
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/60">
             <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
                 <RefreshCw className={`h-4 w-4 ${theme.cardIcon}`} />
                 Organization Administrator Lock
               </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl">
+              <p className="text-xs text-slate-500 max-w-xl">
                 Organization Admin accounts stay bound to {org.name} so active mandates, offers, and team members cannot be locked out.
               </p>
             </div>
@@ -711,17 +711,17 @@ export default function UnifiedProfilePage() {
           </div>
           )}
 
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/60">
             <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
                 <Key className={`h-4 w-4 ${theme.cardIcon}`} />
                 Authentication Provider
               </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl">
+              <p className="text-xs text-slate-500 max-w-xl">
                 Your session is secured using Auth0 SSO. Password resets and multi-factor authentication are managed through your identity provider.
               </p>
             </div>
-            <Badge className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 text-xs shrink-0">
+            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs shrink-0">
               Active SSO Session
             </Badge>
           </div>

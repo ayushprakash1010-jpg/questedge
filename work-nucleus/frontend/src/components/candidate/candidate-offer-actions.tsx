@@ -54,7 +54,7 @@ export function CandidateOfferActions({
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
             isBgvPendingConsent
               ? "bg-teal-700 hover:bg-teal-800 text-white"
-              : "border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50"
+              : "border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
           }`}
         >
           <ShieldCheck className="h-3.5 w-3.5" />
@@ -68,7 +68,7 @@ export function CandidateOfferActions({
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
             isJoiningPending
               ? "bg-forest-900 hover:bg-emerald-900 text-white"
-              : "border border-forest-200 dark:border-emerald-800 bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+              : "border border-forest-200 bg-forest-50 text-forest-900 hover:bg-emerald-100"
           }`}
         >
           <ClipboardCheck className="h-3.5 w-3.5" />
@@ -82,7 +82,7 @@ export function CandidateOfferActions({
           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
             isOfferPending
               ? "bg-emerald-700 hover:bg-emerald-800 text-white"
-              : "border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+              : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
           }`}
         >
           <FileText className="h-3.5 w-3.5" />

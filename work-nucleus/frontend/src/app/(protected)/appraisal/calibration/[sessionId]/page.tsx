@@ -181,7 +181,7 @@ export default function CalibrationBoardPage() {
                 <p className="text-lg font-bold text-slate-900">
                   {board.actualPct[r] ?? 0}%
                 </p>
-                <p className="text-slate-400">target {board.target[r] ?? 0}%</p>
+                <p className="text-slate-500">target {board.target[r] ?? 0}%</p>
               </div>
             ))}
           </div>
@@ -234,7 +234,7 @@ export default function CalibrationBoardPage() {
                 </button>
               ))}
               {grouped[r].length === 0 && (
-                <p className="text-xs text-slate-400">No employees here.</p>
+                <p className="text-xs text-slate-500">No employees here.</p>
               )}
             </CardContent>
           </Card>

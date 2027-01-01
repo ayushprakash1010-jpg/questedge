@@ -146,10 +146,10 @@ export default function RecruitersPage() {
                       <td className="px-4 py-3">
                         {r.isVerified
                           ? <span className="inline-flex items-center gap-1 text-green-600 text-xs font-medium"><BadgeCheck className="h-3.5 w-3.5" /> Verified</span>
-                          : <span className="inline-flex items-center gap-1 text-slate-400 text-xs"><BadgeX className="h-3.5 w-3.5" /> Unverified</span>}
+                          : <span className="inline-flex items-center gap-1 text-slate-500 text-xs"><BadgeX className="h-3.5 w-3.5" /> Unverified</span>}
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`text-xs font-medium ${r.isActive ? "text-green-600" : "text-slate-400"}`}>
+                        <span className={`text-xs font-medium ${r.isActive ? "text-green-600" : "text-slate-500"}`}>
                           {r.isActive ? "Active" : "Inactive"}
                         </span>
                       </td>

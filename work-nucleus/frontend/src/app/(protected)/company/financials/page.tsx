@@ -111,7 +111,7 @@ export default function CompanyFinancialsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-emerald-600 dark:text-emerald-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
       </div>
     );
   }
@@ -124,7 +124,7 @@ export default function CompanyFinancialsPage() {
     <div className="max-w-6xl mx-auto space-y-6 pb-8">
       <PageHeader
         title="Billing & Escrow"
-        subtitle="Manage committed referral bounties and release approved payouts to talent scouts."
+        subtitle="Manage committed referral rewards and release approved payouts to talent scouts."
         actions={
           <div className="flex items-center gap-2">
             <Link href="/mandates/rewards">
@@ -148,7 +148,7 @@ export default function CompanyFinancialsPage() {
 
       <div className="space-y-6">
         {loadError && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-800 dark:text-rose-200 flex items-center justify-between gap-4">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center justify-between gap-4">
             <span>{loadError}</span>
             <button
               type="button"
@@ -156,7 +156,7 @@ export default function CompanyFinancialsPage() {
                 setLoading(true);
                 fetchData();
               }}
-              className="rounded-lg border border-rose-300 bg-white dark:bg-slate-900 dark:border-rose-800 dark:text-rose-300 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              className="rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
             >
               Retry
             </button>
@@ -164,48 +164,48 @@ export default function CompanyFinancialsPage() {
         )}
         {/* Balances */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex items-start gap-4">
-            <div className="bg-emerald-50 dark:bg-emerald-950/50 p-4 rounded-full">
-              <ShieldCheck className="h-8 w-8 text-emerald-700 dark:text-emerald-400" />
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex items-start gap-4">
+            <div className="bg-emerald-50 p-4 rounded-full">
+              <ShieldCheck className="h-8 w-8 text-emerald-700" />
             </div>
             <div>
-              <p className="text-slate-500 dark:text-slate-400 font-medium mb-1">Committed Payouts Queue</p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100">{formatTotals(totalInEscrow)}</h2>
-              <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">
+              <p className="text-slate-500 font-medium mb-1">Committed Payouts Queue</p>
+              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">{formatTotals(totalInEscrow)}</h2>
+              <p className="text-sm text-slate-500 mt-1">
                 {totalApprovedPending.length > 0
                   ? `${formatTotals(totalApprovedPending)} approved & awaiting transfer`
-                  : "Eligible & pending approval bounties"}
+                  : "Eligible & pending approval referral rewards"}
               </p>
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex items-start gap-4">
-            <div className="bg-emerald-50 dark:bg-emerald-950/60 p-4 rounded-full">
-              <FileCheck className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex items-start gap-4">
+            <div className="bg-emerald-50 p-4 rounded-full">
+              <FileCheck className="h-8 w-8 text-emerald-600" />
             </div>
             <div>
-              <p className="text-slate-500 dark:text-slate-400 font-medium mb-1">Total Payouts Released</p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-100">{formatTotals(totalPaid)}</h2>
-              <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Settled to talent scout accounts</p>
+              <p className="text-slate-500 font-medium mb-1">Total Payouts Released</p>
+              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">{formatTotals(totalPaid)}</h2>
+              <p className="text-sm text-slate-500 mt-1">Settled to talent scout accounts</p>
             </div>
           </div>
         </div>
 
         {/* Ledger */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex items-center gap-2">
-            <History className="h-5 w-5 text-slate-500 dark:text-slate-400" />
-            <h3 className="font-bold text-slate-800 dark:text-slate-100">Escrow Ledger</h3>
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="px-6 py-5 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
+            <History className="h-5 w-5 text-slate-500" />
+            <h3 className="font-bold text-slate-800">Escrow Ledger</h3>
           </div>
           
           {rewards.length === 0 ? (
-            <div className="p-12 text-center text-slate-500 dark:text-slate-400">
+            <div className="p-12 text-center text-slate-500">
               No escrow transactions yet. Hire a candidate to see funds move!
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="text-xs text-slate-500 dark:text-slate-400 uppercase bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
+                <thead className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
                   <tr>
                     <th className="px-6 py-4 font-semibold">Date</th>
                     <th className="px-6 py-4 font-semibold">Hire Details</th>
@@ -215,10 +215,10 @@ export default function CompanyFinancialsPage() {
                     <th className="px-6 py-4 font-semibold">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100">
                   {rewards.map((reward) => (
-                    <tr key={reward.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="px-6 py-4 text-slate-500 dark:text-slate-400">
+                    <tr key={reward.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="px-6 py-4 text-slate-500">
                         {(() => {
                           const raw = reward.paidAt || reward.approvedAt || reward.eligibleAt || reward.createdAt;
                           return raw && !isNaN(new Date(raw).getTime())
@@ -227,13 +227,13 @@ export default function CompanyFinancialsPage() {
                         })()}
                       </td>
                       <td className="px-6 py-4">
-                        <p className="font-medium text-slate-900 dark:text-slate-100">{reward.referral?.candidateProfile?.name}</p>
-                        <p className="text-slate-500 dark:text-slate-400 text-xs">For {reward.referral?.mandate?.title}</p>
+                        <p className="font-medium text-slate-900">{reward.referral?.candidateProfile?.name}</p>
+                        <p className="text-slate-500 text-xs">For {reward.referral?.mandate?.title}</p>
                       </td>
-                      <td className="px-6 py-4 text-slate-700 dark:text-slate-200">
+                      <td className="px-6 py-4 text-slate-700">
                         {reward.recruiter?.name}
                       </td>
-                      <td className="px-6 py-4 font-bold text-slate-900 dark:text-slate-100">
+                      <td className="px-6 py-4 font-bold text-slate-900">
                         {formatMoney(reward.rewardAmount, reward.currency)}
                       </td>
                       <td className="px-6 py-4">
@@ -247,19 +247,19 @@ export default function CompanyFinancialsPage() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <button
                             onClick={() => setAuditRewardId(reward.id)}
-                            className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-emerald-300 transition-colors flex items-center gap-1"
+                            className="text-xs font-medium text-slate-600 hover:text-emerald-700 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-emerald-300 transition-colors flex items-center gap-1"
                             title="View cryptographic SHA-256 audit trail"
                           >
-                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                             Audit
                           </button>
 
                           {reward.status === "DISPUTED" ? (
                             <span
-                              className="text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 flex items-center gap-1"
+                              className="text-xs font-semibold bg-amber-50 text-amber-800 px-2.5 py-1.5 rounded-lg border border-amber-200 flex items-center gap-1"
                               title="Disputes are mediated independently by QuestEdge Support"
                             >
-                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
                               Under Support Mediation
                             </span>
                           ) : reward.status !== "CANCELLED" && (
@@ -274,7 +274,7 @@ export default function CompanyFinancialsPage() {
                                   recruiterName: reward.recruiter?.name,
                                 })
                               }
-                              className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-amber-300 transition-colors flex items-center gap-1"
+                              className="text-xs font-medium text-slate-500 hover:text-amber-600 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-amber-300 transition-colors flex items-center gap-1"
                               title="Raise formal dispute (e.g. early exit / duplicate)"
                             >
                               <Scale className="w-3.5 h-3.5" />
@@ -286,13 +286,13 @@ export default function CompanyFinancialsPage() {
                             <button
                               onClick={() => handleApprove(reward.id)}
                               disabled={processingId === reward.id}
-                              className="text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors flex items-center gap-1 disabled:opacity-50"
+                              className="text-xs font-semibold bg-emerald-50 text-emerald-800 px-3 py-1.5 rounded-lg border border-emerald-200 hover:bg-emerald-100 transition-colors flex items-center gap-1 disabled:opacity-50"
                             >
                               {processingId === reward.id && <Loader2 className="h-3 w-3 animate-spin" />}
                               Release Funds
                             </button>
                           ) : reward.status !== "DISPUTED" ? (
-                            <span className="text-xs font-medium text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg">
+                            <span className="text-xs font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg">
                               {reward.status}
                             </span>
                           ) : null}

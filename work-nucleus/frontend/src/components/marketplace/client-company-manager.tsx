@@ -20,10 +20,10 @@ import type { EmployerRecord } from "@/hooks/use-client-companies";
 import { COMPANY_SIZE_OPTIONS, getOrganizationIndustryOptions } from "@/lib/organization-utils";
 
 export const EMPLOYER_SELECT_CLASS =
-  "flex h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600";
+  "flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600";
 
 const TEXTAREA_CLASS =
-  "w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y";
+  "w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y";
 
 const EDITABLE_FIELDS = [
   "name",
@@ -49,7 +49,7 @@ async function fetchToken(): Promise<string> {
 function LabelledField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
-      <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+      <span className="block text-xs font-medium text-slate-600">
         {label}
       </span>
       {children}
@@ -165,16 +165,16 @@ export function ClientCompanyForm({
   };
 
   return (
-    <div className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/30 p-4 space-y-3">
+    <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
           <Building2 className="h-3.5 w-3.5" />
           {record ? "Edit" : "New"} {kindLabel}
         </span>
         <button
           type="button"
           onClick={onCancel}
-          className="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+          className="text-slate-500 hover:text-slate-800"
           aria-label={record ? "Cancel editing company" : "Cancel creating company"}
         >
           <X className="h-4 w-4" />
@@ -182,7 +182,7 @@ export function ClientCompanyForm({
       </div>
 
       {record && (
-        <p className="text-[11px] text-slate-600 dark:text-slate-400">
+        <p className="text-xs text-slate-600">
           {isAgency
             ? "Candidates and scouts only see the name, on jobs with the “Posted via” badge."
             : "Live jobs that don’t hide this client are updated as soon as you save."}
@@ -193,7 +193,7 @@ export function ClientCompanyForm({
         <LabelledField label="Name">
           <Input
             {...bind("name")}
-            placeholder={isAgency ? "e.g. DENSi Nexus / FundsIndia / Vismay" : "e.g. Morag Finserve"}
+            placeholder={isAgency ? "e.g. Example Staffing Partners" : "e.g. Acme Holdings"}
           />
         </LabelledField>
         <LabelledField label="Internal code (hidden)">
@@ -262,7 +262,7 @@ export function ClientCompanyForm({
       {similar.length > 0 && (
         <div
           role="alert"
-          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
         >
           <p className="font-semibold">
             {similar.length === 1
@@ -430,30 +430,30 @@ export function ClientCompanyList({
   return (
     <ul
       aria-label="Clients and agencies"
-      className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800"
+      className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100"
     >
       {records.map((record) => (
         <li key={record.id} className="px-3 py-2">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+              <p className="truncate text-sm font-medium text-slate-800">
                 {record.name}
                 {record.isActive === false && (
-                  <span className="ml-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                  <span className="ml-2 text-xs font-medium text-amber-700">
                     Inactive
                   </span>
                 )}
               </p>
-              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="truncate text-xs text-slate-500">
                 {describe(record)}
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-3 text-[11px] font-semibold">
+            <div className="flex shrink-0 items-center gap-3 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => onEdit(record)}
                 aria-label={`Edit ${record.name}`}
-                className="text-emerald-700 dark:text-emerald-400 hover:underline"
+                className="text-emerald-700 hover:underline"
               >
                 Edit
               </button>
@@ -470,7 +470,7 @@ export function ClientCompanyList({
                   disabled={busyId !== null}
                   aria-expanded={merging?.id === record.id}
                   aria-label={`Merge ${record.name} into another company`}
-                  className="text-slate-600 dark:text-slate-400 hover:underline disabled:opacity-50"
+                  className="text-slate-600 hover:underline disabled:opacity-50"
                 >
                   Merge
                 </button>
@@ -480,7 +480,7 @@ export function ClientCompanyList({
                 onClick={() => toggleActive(record)}
                 disabled={busyId !== null}
                 aria-label={`${record.isActive === false ? "Reactivate" : "Deactivate"} ${record.name}`}
-                className="text-slate-600 dark:text-slate-400 hover:underline disabled:opacity-50"
+                className="text-slate-600 hover:underline disabled:opacity-50"
               >
                 {record.isActive === false ? "Reactivate" : "Deactivate"}
               </button>
@@ -489,7 +489,7 @@ export function ClientCompanyList({
           {merging?.id === record.id && (
             <div
               ref={showWhole}
-              className="mt-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900/60 dark:bg-amber-950/30"
+              className="mt-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3"
             >
               <LabelledField label={`Merge ${record.name} into`}>
                 <select
@@ -505,7 +505,7 @@ export function ClientCompanyList({
                   ))}
                 </select>
               </LabelledField>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-slate-600">
                 Every job using {record.name} moves to the company you choose, and published jobs
                 show its name straight away. Notes are kept, and {record.name} becomes inactive. You
                 can&apos;t undo this.

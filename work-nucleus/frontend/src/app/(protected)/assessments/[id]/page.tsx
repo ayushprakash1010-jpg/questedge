@@ -195,8 +195,8 @@ export default function AssessmentDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="p-16 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
-        <Loader2 className="h-8 w-8 animate-spin text-emerald-700 dark:text-emerald-400 mb-3" />
+      <div className="p-16 flex flex-col items-center justify-center text-slate-500">
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-700 mb-3" />
         <p className="text-sm font-medium">Loading assessment details...</p>
       </div>
     );
@@ -204,9 +204,9 @@ export default function AssessmentDetailPage() {
 
   if (!assessment) {
     return (
-      <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-        <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg">Assessment Not Found</h3>
-        <Link href="/assessments" className="mt-4 inline-block text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+      <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
+        <h3 className="font-bold text-slate-900 text-lg">Assessment Not Found</h3>
+        <Link href="/assessments" className="mt-4 inline-block text-xs font-semibold text-emerald-700">
           ← Back to Assessments
         </Link>
       </div>
@@ -219,7 +219,7 @@ export default function AssessmentDetailPage() {
       <div className="flex items-center justify-between">
         <Link
           href="/assessments"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Assessments
@@ -228,9 +228,9 @@ export default function AssessmentDetailPage() {
         <div className="flex items-center gap-2">
           <Link
             href={`/assessments/${id}/analytics`}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors"
           >
-            <BarChart3 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+            <BarChart3 className="h-3.5 w-3.5 text-slate-500" />
             Candidate Scorecards ({assessment._count?.attempts || 0})
           </Link>
 
@@ -246,17 +246,17 @@ export default function AssessmentDetailPage() {
       </div>
 
       {/* Header Info Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5 mb-2">
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold ${
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold ${
                   assessment.type === "CODING"
-                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                     : assessment.type === "QUIZ"
-                    ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
-                    : "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+                    ? "bg-amber-50 text-amber-700 border border-amber-200"
+                    : "bg-teal-50 text-teal-800 border border-teal-200"
                 }`}
               >
                 {assessment.type === "CODING" && <Code2 className="h-3 w-3" />}
@@ -264,29 +264,29 @@ export default function AssessmentDetailPage() {
                 {assessment.type === "VIDEO_INTERVIEW" && <Video className="h-3 w-3" />}
                 {assessment.type}
               </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+              <span className="text-xs text-slate-500 font-medium">
                 Mandate: {assessment.mandate?.title || "General / Pool"}
               </span>
             </div>
 
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{assessment.title}</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">{assessment.description}</p>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{assessment.title}</h1>
+            <p className="text-sm text-slate-500 mt-1 max-w-2xl">{assessment.description}</p>
           </div>
 
-          <div className="flex items-center gap-6 bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-100 dark:border-slate-800 text-center shrink-0">
+          <div className="flex items-center gap-6 bg-slate-50 p-4 rounded-xl border border-slate-100 text-center shrink-0">
             <div>
-              <div className="text-xs text-slate-400 dark:text-slate-500 font-semibold">Duration</div>
-              <div className="text-base font-bold text-slate-800 dark:text-slate-200">{assessment.durationMinutes}m</div>
+              <div className="text-xs text-slate-500 font-semibold">Duration</div>
+              <div className="text-base font-bold text-slate-800">{assessment.durationMinutes}m</div>
             </div>
-            <div className="w-px h-8 bg-slate-200 dark:bg-slate-700" />
+            <div className="w-px h-8 bg-slate-200" />
             <div>
-              <div className="text-xs text-slate-400 dark:text-slate-500 font-semibold">Pass Cutoff</div>
-              <div className="text-base font-bold text-emerald-600 dark:text-emerald-400">{assessment.passingPercentage}%</div>
+              <div className="text-xs text-slate-500 font-semibold">Pass Cutoff</div>
+              <div className="text-base font-bold text-emerald-600">{assessment.passingPercentage}%</div>
             </div>
-            <div className="w-px h-8 bg-slate-200 dark:bg-slate-700" />
+            <div className="w-px h-8 bg-slate-200" />
             <div>
-              <div className="text-xs text-slate-400 dark:text-slate-500 font-semibold">Total Score</div>
-              <div className="text-base font-bold text-slate-800 dark:text-slate-200">{assessment.totalPoints} pts</div>
+              <div className="text-xs text-slate-500 font-semibold">Total Score</div>
+              <div className="text-base font-bold text-slate-800">{assessment.totalPoints} pts</div>
             </div>
           </div>
         </div>
@@ -297,8 +297,8 @@ export default function AssessmentDetailPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Quiz Questions</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="text-lg font-bold text-slate-900">Quiz Questions</h2>
+              <p className="text-xs text-slate-500">
                 {assessment.questions?.length || 0} questions configured for this assessment
               </p>
             </div>
@@ -321,10 +321,10 @@ export default function AssessmentDetailPage() {
           </div>
 
           {assessment.questions?.length === 0 ? (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center">
+            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
               <FileQuestion className="h-8 w-8 text-amber-500 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">No questions added yet</p>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-5">
+              <p className="text-sm font-semibold text-slate-700">No questions added yet</p>
+              <p className="text-xs text-slate-500 mt-1 mb-5">
                 Draft questions instantly with AI or create multiple choice questions manually.
               </p>
               <div className="flex items-center justify-center gap-3">
@@ -337,7 +337,7 @@ export default function AssessmentDetailPage() {
                 </button>
                 <button
                   onClick={() => setShowQuestionModal(true)}
-                  className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition-colors"
+                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors"
                 >
                   Add Manually
                 </button>
@@ -348,23 +348,23 @@ export default function AssessmentDetailPage() {
               {assessment.questions?.map((q, idx) => (
                 <div
                   key={q.id}
-                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3"
+                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Q{idx + 1}.</span>
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                        <span className="text-xs font-bold text-emerald-700">Q{idx + 1}.</span>
+                        <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600">
                           {q.type}
                         </span>
-                        <span className="text-xs text-slate-400 dark:text-slate-500">({q.points} pts)</span>
+                        <span className="text-xs text-slate-500">({q.points} pts)</span>
                       </div>
-                      <h4 className="font-semibold text-slate-800 dark:text-slate-200 text-sm">{q.text}</h4>
+                      <h4 className="font-semibold text-slate-800 text-sm">{q.text}</h4>
                     </div>
 
                     <button
                       onClick={() => handleDeleteQuestion(q.id)}
-                      className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                       title="Delete question"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -377,16 +377,16 @@ export default function AssessmentDetailPage() {
                         key={opt.id || oIdx}
                         className={`p-2.5 rounded-lg border text-xs flex items-center gap-2 ${
                           opt.isCorrect
-                            ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-semibold"
-                            : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400"
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-800 font-semibold"
+                            : "bg-slate-50 border-slate-200 text-slate-600"
                         }`}
                       >
-                        <span className="h-5 w-5 rounded-full bg-white dark:bg-slate-900 border flex items-center justify-center font-bold text-[10px] shrink-0">
+                        <span className="h-5 w-5 rounded-full bg-white border flex items-center justify-center font-bold text-xs shrink-0">
                           {String.fromCharCode(65 + oIdx)}
                         </span>
                         <span className="truncate">{opt.text}</span>
                         {opt.isCorrect && (
-                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold ml-auto shrink-0">
+                          <span className="text-xs text-emerald-600 font-bold ml-auto shrink-0">
                             ✓ Correct
                           </span>
                         )}
@@ -404,11 +404,11 @@ export default function AssessmentDetailPage() {
       {assessment.type === "CODING" && (
         <div className="space-y-4">
           {!codingEnabled && (
-            <div className="flex items-start gap-3 p-4 rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 text-xs">
+            <div className="flex items-start gap-3 p-4 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 text-xs">
               <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold">Coding IDE Paused Until Post-Launch</p>
-                <p className="text-amber-800 dark:text-amber-300 mt-0.5">
+                <p className="text-amber-800 mt-0.5">
                   Code execution compiler credentials (JUDGE0_API_KEY) are not configured for launch yet. Candidate invites and challenge additions are temporarily disabled.
                 </p>
               </div>
@@ -417,8 +417,8 @@ export default function AssessmentDetailPage() {
 
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Coding Challenges</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="text-lg font-bold text-slate-900">Coding Challenges</h2>
+              <p className="text-xs text-slate-500">
                 {assessment.codingChallenges?.length || 0} coding challenges configured
               </p>
             </div>
@@ -433,10 +433,10 @@ export default function AssessmentDetailPage() {
           </div>
 
           {assessment.codingChallenges?.length === 0 ? (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center">
-              <Code2 className="h-8 w-8 text-emerald-600 dark:text-emerald-400 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">No coding problems added yet</p>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+              <Code2 className="h-8 w-8 text-emerald-600 mx-auto mb-2" />
+              <p className="text-sm font-semibold text-slate-700">No coding problems added yet</p>
+              <p className="text-xs text-slate-500 mt-1 mb-4">
                 Add algorithmic challenges with sample and hidden grading test cases.
               </p>
               <button
@@ -452,33 +452,33 @@ export default function AssessmentDetailPage() {
               {assessment.codingChallenges?.map((c, idx) => (
                 <div
                   key={c.id}
-                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3"
+                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Challenge {idx + 1}.</span>
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-900/60">
+                        <span className="text-xs font-bold text-emerald-700">Challenge {idx + 1}.</span>
+                        <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-100">
                           {c.difficulty}
                         </span>
-                        <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                        <span className="text-xs text-slate-500 font-medium">
                           ({c.maxScore} pts max)
                         </span>
                       </div>
-                      <h4 className="font-bold text-slate-900 dark:text-slate-100 text-base">{c.title}</h4>
-                      <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">{c.description}</p>
+                      <h4 className="font-bold text-slate-900 text-base">{c.title}</h4>
+                      <p className="text-xs text-slate-600 line-clamp-2">{c.description}</p>
                     </div>
 
                     <button
                       onClick={() => handleDeleteChallenge(c.id)}
-                      className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                       title="Delete challenge"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="pt-2 border-t border-slate-100 flex items-center gap-4 text-xs text-slate-500">
                     <span>Sample Tests: {c.sampleTestCases?.length || 0}</span>
                     <span>Hidden Grading Tests: {c.hiddenTestCases?.length || 0}</span>
                     <span>Supported: {c.supportedLanguages?.join(", ")}</span>
@@ -492,16 +492,16 @@ export default function AssessmentDetailPage() {
 
       {/* VIDEO INTERVIEW SECTION */}
       {assessment.type === "VIDEO_INTERVIEW" && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-3 shadow-sm">
-          <Video className="h-9 w-9 text-teal-600 dark:text-teal-400 mx-auto" />
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Live WebRTC Video Interview Module</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-sm">
+          <Video className="h-9 w-9 text-teal-600 mx-auto" />
+          <h2 className="text-base font-bold text-slate-900">Live WebRTC Video Interview Module</h2>
+          <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
             Video interview templates do not require static questions or coding problems. Schedule a 1-on-1 encrypted video room from the Assessments hub or invite a candidate below.
           </p>
           <div className="pt-2 flex items-center justify-center gap-2">
             <Link
               href="/assessments"
-              className="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
             >
               Go to Video Room Scheduler
             </Link>
@@ -522,11 +522,11 @@ export default function AssessmentDetailPage() {
           onClose={() => setShowQuestionModal(false)}
           className="bg-slate-900/60"
         >
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
-            <h3 id="add-question-title" className="font-bold text-slate-900 dark:text-slate-100 text-lg mb-4">Add Question</h3>
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <h3 id="add-question-title" className="font-bold text-slate-900 text-lg mb-4">Add Question</h3>
             <form onSubmit={handleAddQuestion} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Question Text *
                 </label>
                 <textarea
@@ -535,19 +535,19 @@ export default function AssessmentDetailPage() {
                   value={questionText}
                   onChange={(e) => setQuestionText(e.target.value)}
                   placeholder="e.g. What is the time complexity of searching in a balanced Binary Search Tree?"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Question Type
                   </label>
                   <select
                     value={questionType}
                     onChange={(e) => handleQuestionTypeChange(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
                   >
                     <option value="MCQ">Single Choice (MCQ)</option>
                     <option value="MULTI_SELECT">Multiple Select</option>
@@ -555,7 +555,7 @@ export default function AssessmentDetailPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Points
                   </label>
                   <input
@@ -564,14 +564,14 @@ export default function AssessmentDetailPage() {
                     max={100}
                     value={points}
                     onChange={(e) => setPoints(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 rounded-xl"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
                   />
                 </div>
               </div>
 
               {/* Options */}
               <div className="space-y-2 pt-2">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="block text-xs font-semibold text-slate-700">
                   Options (Select radio/checkbox to mark correct answer)
                 </label>
                 {options.map((opt, idx) => (
@@ -593,7 +593,7 @@ export default function AssessmentDetailPage() {
                           );
                         }
                       }}
-                      className="h-4 w-4 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-600"
+                      className="h-4 w-4 text-emerald-700 focus:ring-emerald-600"
                     />
                     <input
                       type="text"
@@ -608,14 +608,14 @@ export default function AssessmentDetailPage() {
                       }
                       placeholder={`Option ${String.fromCharCode(65 + idx)} text`}
                       readOnly={questionType === "TRUE_FALSE"}
-                      className="flex-1 px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                      className="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600"
                     />
                   </div>
                 ))}
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Explanation (Optional)
                 </label>
                 <textarea
@@ -623,7 +623,7 @@ export default function AssessmentDetailPage() {
                   value={explanation}
                   onChange={(e) => setExplanation(e.target.value)}
                   placeholder="Rationale shown in post-submission review..."
-                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
 
@@ -631,7 +631,7 @@ export default function AssessmentDetailPage() {
                 <button
                   type="button"
                   onClick={() => setShowQuestionModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   Cancel
                 </button>
@@ -654,11 +654,11 @@ export default function AssessmentDetailPage() {
           onClose={() => setShowChallengeModal(false)}
           className="bg-slate-900/60"
         >
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
-            <h3 id="add-challenge-title" className="font-bold text-slate-900 dark:text-slate-100 text-lg mb-4">Add Coding Challenge</h3>
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <h3 id="add-challenge-title" className="font-bold text-slate-900 text-lg mb-4">Add Coding Challenge</h3>
             <form onSubmit={handleAddChallenge} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Challenge Title *
                 </label>
                 <input
@@ -667,19 +667,19 @@ export default function AssessmentDetailPage() {
                   value={challengeTitle}
                   onChange={(e) => setChallengeTitle(e.target.value)}
                   placeholder="e.g. Invert a Binary Tree or Maximum Subarray Sum"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Difficulty
                   </label>
                   <select
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
                   >
                     <option value="EASY">Easy</option>
                     <option value="MEDIUM">Medium</option>
@@ -687,7 +687,7 @@ export default function AssessmentDetailPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Max Score (Points)
                   </label>
                   <input
@@ -696,13 +696,13 @@ export default function AssessmentDetailPage() {
                     max={500}
                     value={maxScore}
                     onChange={(e) => setMaxScore(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 rounded-xl"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Problem Description *
                 </label>
                 <textarea
@@ -711,12 +711,12 @@ export default function AssessmentDetailPage() {
                   value={challengeDesc}
                   onChange={(e) => setChallengeDesc(e.target.value)}
                   placeholder="Clearly explain the input format, output format, and algorithmic problem statement..."
-                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Constraints
                 </label>
                 <textarea
@@ -724,58 +724,58 @@ export default function AssessmentDetailPage() {
                   value={constraints}
                   onChange={(e) => setConstraints(e.target.value)}
                   placeholder="1 <= N <= 10^5, -10^9 <= A[i] <= 10^9"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-800 rounded-xl font-mono"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl font-mono"
                 />
               </div>
 
               {/* Sample Test Case */}
-              <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl">
+              <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Sample Test Input
                   </label>
                   <textarea
                     rows={2}
                     value={sampleInput}
                     onChange={(e) => setSampleInput(e.target.value)}
-                    className="w-full px-2 py-1 text-xs border border-slate-200 dark:border-slate-800 rounded font-mono"
+                    className="w-full px-2 py-1 text-xs border border-slate-200 rounded font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Sample Test Expected Output
                   </label>
                   <textarea
                     rows={2}
                     value={sampleOutput}
                     onChange={(e) => setSampleOutput(e.target.value)}
-                    className="w-full px-2 py-1 text-xs border border-slate-200 dark:border-slate-800 rounded font-mono"
+                    className="w-full px-2 py-1 text-xs border border-slate-200 rounded font-mono"
                   />
                 </div>
               </div>
 
               {/* Hidden Grading Test Case */}
-              <div className="grid grid-cols-2 gap-3 p-3 bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/60 rounded-xl">
+              <div className="grid grid-cols-2 gap-3 p-3 bg-emerald-50/50 border border-emerald-100 rounded-xl">
                 <div>
-                  <label className="block text-[11px] font-bold text-emerald-950 dark:text-emerald-100 mb-1">
+                  <label className="block text-xs font-bold text-emerald-950 mb-1">
                     Hidden Grading Test Input
                   </label>
                   <textarea
                     rows={2}
                     value={hiddenInput}
                     onChange={(e) => setHiddenInput(e.target.value)}
-                    className="w-full px-2 py-1 text-xs border border-slate-200 dark:border-slate-800 rounded font-mono"
+                    className="w-full px-2 py-1 text-xs border border-slate-200 rounded font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-emerald-950 dark:text-emerald-100 mb-1">
+                  <label className="block text-xs font-bold text-emerald-950 mb-1">
                     Hidden Expected Output
                   </label>
                   <textarea
                     rows={2}
                     value={hiddenOutput}
                     onChange={(e) => setHiddenOutput(e.target.value)}
-                    className="w-full px-2 py-1 text-xs border border-slate-200 dark:border-slate-800 rounded font-mono"
+                    className="w-full px-2 py-1 text-xs border border-slate-200 rounded font-mono"
                   />
                 </div>
               </div>
@@ -784,7 +784,7 @@ export default function AssessmentDetailPage() {
                 <button
                   type="button"
                   onClick={() => setShowChallengeModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   Cancel
                 </button>

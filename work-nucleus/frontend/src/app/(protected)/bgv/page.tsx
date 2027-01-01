@@ -89,17 +89,17 @@ const FILTER_OPTIONS = [
 // Status pill mapping — mirrors the colors in the mockup.
 const statusPillClass: Record<string, string> = {
   CONSENT_PENDING:
-    "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+    "bg-amber-50 text-amber-800 border-amber-200",
   NEEDS_REVIEW:
-    "bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 border-red-200 dark:border-red-800",
+    "bg-red-50 text-red-800 border-red-200",
   IN_PROGRESS:
-    "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800",
+    "bg-teal-50 text-teal-800 border-teal-200",
   COMPLETED:
-    "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+    "bg-emerald-50 text-emerald-800 border-emerald-200",
   CANCELLED:
-    "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800",
+    "bg-slate-100 text-slate-700 border-slate-200",
   NOT_STARTED:
-    "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800",
+    "bg-slate-100 text-slate-700 border-slate-200",
 };
 
 // Strip dots
@@ -135,11 +135,11 @@ const CHECK_TYPES: Array<{
     label: "PAN Identity Verification",
     vendor: "NSDL / Tax ID",
     Icon: Lock,
-    iconBg: "bg-forest-50 dark:bg-emerald-950/40",
-    iconColor: "text-forest-900 dark:text-emerald-300",
-    chip: "bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300",
+    iconBg: "bg-forest-50",
+    iconColor: "text-forest-900",
+    chip: "bg-forest-50 text-forest-900",
     tag: "Mandatory",
-    tagClass: "bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300",
+    tagClass: "bg-forest-50 text-forest-900",
   },
   {
     key: "AADHAAR",
@@ -147,11 +147,11 @@ const CHECK_TYPES: Array<{
     label: "Aadhaar Verification",
     vendor: "UIDAI / DigiLocker",
     Icon: ShieldCheck,
-    iconBg: "bg-teal-50 dark:bg-teal-950/40",
-    iconColor: "text-teal-700 dark:text-teal-300",
-    chip: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300",
+    iconBg: "bg-teal-50",
+    iconColor: "text-teal-700",
+    chip: "bg-teal-50 text-teal-800",
     tag: "Mandatory",
-    tagClass: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300",
+    tagClass: "bg-teal-50 text-teal-800",
   },
   {
     key: "EMPLOYMENT_HISTORY",
@@ -159,11 +159,11 @@ const CHECK_TYPES: Array<{
     label: "Employment History",
     vendor: "Last 2 employers",
     Icon: Briefcase,
-    iconBg: "bg-emerald-50 dark:bg-emerald-950/40",
-    iconColor: "text-emerald-600 dark:text-emerald-400",
-    chip: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400",
+    iconBg: "bg-emerald-50",
+    iconColor: "text-emerald-600",
+    chip: "bg-emerald-50 text-emerald-700",
     tag: "Mandatory",
-    tagClass: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400",
+    tagClass: "bg-emerald-50 text-emerald-700",
   },
   {
     key: "EDUCATION",
@@ -171,11 +171,11 @@ const CHECK_TYPES: Array<{
     label: "Education Check",
     vendor: "Highest degree",
     Icon: GraduationCap,
-    iconBg: "bg-amber-50 dark:bg-amber-950/40",
-    iconColor: "text-amber-700 dark:text-amber-400",
-    chip: "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300",
+    iconBg: "bg-amber-50",
+    iconColor: "text-amber-700",
+    chip: "bg-amber-50 text-amber-800",
     tag: "Mandatory",
-    tagClass: "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300",
+    tagClass: "bg-amber-50 text-amber-800",
   },
   {
     key: "ADDRESS_CURRENT",
@@ -183,11 +183,11 @@ const CHECK_TYPES: Array<{
     label: "Current Address Verification",
     vendor: "Physical / Digital",
     Icon: MapPin,
-    iconBg: "bg-amber-50 dark:bg-amber-950/40",
-    iconColor: "text-amber-600 dark:text-amber-400",
-    chip: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400",
+    iconBg: "bg-amber-50",
+    iconColor: "text-amber-600",
+    chip: "bg-amber-50 text-amber-700",
     tag: "Recommended",
-    tagClass: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400",
+    tagClass: "bg-amber-50 text-amber-700",
   },
   {
     key: "CRIMINAL_COURT",
@@ -195,11 +195,11 @@ const CHECK_TYPES: Array<{
     label: "Criminal & Court Record",
     vendor: "eCourts / National DB",
     Icon: ShieldAlert,
-    iconBg: "bg-red-50 dark:bg-red-950/40",
-    iconColor: "text-red-600 dark:text-red-400",
-    chip: "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400",
+    iconBg: "bg-red-50",
+    iconColor: "text-red-600",
+    chip: "bg-red-50 text-red-700",
     tag: "Role-specific",
-    tagClass: "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400",
+    tagClass: "bg-red-50 text-red-700",
   },
   {
     key: "REFERENCE",
@@ -207,11 +207,11 @@ const CHECK_TYPES: Array<{
     label: "Reference Check",
     vendor: "2 professional refs",
     Icon: Users,
-    iconBg: "bg-teal-50 dark:bg-teal-950/40",
-    iconColor: "text-teal-700 dark:text-teal-300",
-    chip: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300",
+    iconBg: "bg-teal-50",
+    iconColor: "text-teal-700",
+    chip: "bg-teal-50 text-teal-800",
     tag: "Optional",
-    tagClass: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300",
+    tagClass: "bg-teal-50 text-teal-800",
   },
 ];
 
@@ -244,7 +244,7 @@ const checkChipByType: Record<string, { short: string; class: string }> = {
   ...Object.fromEntries(
     EXTRA_CHECK_TYPES.map((c) => [
       c.key,
-      { short: c.short, class: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300" },
+      { short: c.short, class: "bg-slate-100 text-slate-700" },
     ])
   ),
 };
@@ -454,7 +454,7 @@ export default function BgvListPage() {
           />
 
           {loadError && (
-            <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-800 dark:text-rose-300">
+            <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
               <span>{loadError}</span>
               <Button variant="outline" size="sm" onClick={loadProfiles}>
                 Retry
@@ -471,22 +471,22 @@ export default function BgvListPage() {
                   setStatusFilter(statusFilter === s.key ? "" : s.key)
                 }
                 className={cn(
-                  "flex items-center gap-2.5 rounded-xl border bg-white dark:bg-slate-900 px-3.5 py-2 text-left shadow-[var(--shadow-xs)] transition-colors",
+                  "flex items-center gap-2.5 rounded-xl border bg-white px-3.5 py-2 text-left shadow-[var(--shadow-xs)] transition-colors",
                   statusFilter === s.key
-                    ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/30"
-                    : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                    ? "border-emerald-300 bg-emerald-50/40"
+                    : "border-slate-200 hover:border-slate-300"
                 )}
               >
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", s.dot)} />
                 <span>
                   {loading ? (
-                    <span className="mt-0.5 mb-1 block h-5 w-6 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                    <span className="mt-0.5 mb-1 block h-5 w-6 animate-pulse rounded bg-slate-200" />
                   ) : (
-                    <span className="block text-base font-bold text-slate-900 dark:text-slate-100">
+                    <span className="block text-base font-bold text-slate-900">
                       {counts[s.key] ?? 0}
                     </span>
                   )}
-                  <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="block text-xs text-slate-500">
                     {s.label}
                   </span>
                 </span>
@@ -535,8 +535,8 @@ export default function BgvListPage() {
                       className={cn(
                         "rounded-lg border p-3 text-left transition-colors disabled:cursor-default",
                         isSelected
-                          ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/30 ring-1 ring-emerald-200"
-                          : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 opacity-70 hover:border-emerald-200"
+                          ? "border-emerald-300 bg-emerald-50/40 ring-1 ring-emerald-200"
+                          : "border-slate-200 bg-white opacity-70 hover:border-emerald-200"
                       )}
                     >
                       <div
@@ -547,15 +547,15 @@ export default function BgvListPage() {
                       >
                         <Icon className={cn("h-4 w-4", ct.iconColor)} />
                       </div>
-                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      <p className="text-xs font-semibold text-slate-800">
                         {ct.label}
                       </p>
-                      <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
+                      <p className="mt-0.5 text-xs text-slate-500">
                         {ct.vendor}
                       </p>
                       <span
                         className={cn(
-                          "mt-1.5 inline-block rounded-[3px] px-1.5 py-0.5 text-[9px] font-bold",
+                          "mt-1.5 inline-block rounded-[3px] px-1.5 py-0.5 text-xs font-bold",
                           ct.tagClass
                         )}
                       >
@@ -565,8 +565,8 @@ export default function BgvListPage() {
                   );
                 })}
               </div>
-              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
-                <span className="text-xs text-slate-500 dark:text-slate-400">Active Vendor:</span>
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                <span className="text-xs text-slate-500">Active Vendor:</span>
                 <Select className="w-44 text-xs" value={orgBgvProvider} disabled>
                   <option value="authbridge">AuthBridge</option>
                   <option value="ongrid" disabled>
@@ -578,11 +578,11 @@ export default function BgvListPage() {
                 </Select>
                 <Link
                   href="/admin/settings"
-                  className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+                  className="text-xs font-medium text-emerald-700 hover:underline"
                 >
                   Change in Org Settings
                 </Link>
-                <span className="text-xs text-slate-400 dark:text-slate-500">
+                <span className="text-xs text-slate-500">
                   · Avg TAT: 5–7 business days
                 </span>
               </div>
@@ -653,7 +653,7 @@ export default function BgvListPage() {
                         >
                           <DataTableCell>
                             <div className="flex items-center gap-2.5">
-                              <Avatar size="sm" className="h-7 w-7 text-[10px]">
+                              <Avatar size="sm" className="h-7 w-7 text-xs">
                                 <AvatarFallback>
                                   {getInitials(r.candidate.name)}
                                 </AvatarFallback>
@@ -662,17 +662,17 @@ export default function BgvListPage() {
                                 {/* For the keyboard: the click is handled by the row */}
                                 <button
                                   type="button"
-                                  className="block max-w-full truncate rounded text-left text-sm font-semibold text-slate-900 dark:text-slate-100"
+                                  className="block max-w-full truncate rounded text-left text-sm font-semibold text-slate-900"
                                 >
                                   {r.candidate.name}
                                 </button>
-                                <p className="truncate text-[11px] text-slate-400 dark:text-slate-500">
+                                <p className="truncate text-xs text-slate-500">
                                   {r.candidate.email}
                                 </p>
                               </div>
                             </div>
                           </DataTableCell>
-                          <DataTableCell className="text-slate-500 dark:text-slate-400">
+                          <DataTableCell className="text-slate-500">
                             {r.vendor}
                           </DataTableCell>
                           <DataTableCell>
@@ -682,13 +682,13 @@ export default function BgvListPage() {
                                   checkChipByType[c.type] ??
                                   ({
                                     short: c.type.slice(0, 4),
-                                    class: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400",
+                                    class: "bg-slate-100 text-slate-600",
                                   } as const);
                                 return (
                                   <span
                                     key={c.id}
                                     className={cn(
-                                      "rounded px-1.5 py-0.5 text-[9px] font-bold",
+                                      "rounded px-1.5 py-0.5 text-xs font-bold",
                                       meta.class
                                     )}
                                   >
@@ -701,10 +701,10 @@ export default function BgvListPage() {
                           <DataTableCell>
                             <span
                               className={cn(
-                                "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                                "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-bold",
                                 r.consentedAt
-                                  ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400"
-                                  : "border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400"
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                  : "border-amber-200 bg-amber-50 text-amber-700"
                               )}
                             >
                               {r.consentedAt ? "Received" : "Awaiting"}
@@ -713,9 +713,9 @@ export default function BgvListPage() {
                           <DataTableCell>
                             <span
                               className={cn(
-                                "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                                "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-bold",
                                 statusPillClass[r.status] ??
-                                  "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800"
+                                  "bg-slate-100 text-slate-700 border-slate-200"
                               )}
                             >
                               {isDiscrep && (
@@ -728,19 +728,19 @@ export default function BgvListPage() {
                             {r.riskScore ? (
                               <span
                                 className={cn(
-                                  "rounded-md px-1.5 py-0.5 text-[10px] font-bold",
+                                  "rounded-md px-1.5 py-0.5 text-xs font-bold",
                                   r.riskScore === "GREEN" &&
-                                    "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400",
+                                    "bg-emerald-50 text-emerald-700",
                                   r.riskScore === "AMBER" &&
-                                    "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400",
+                                    "bg-amber-50 text-amber-700",
                                   r.riskScore === "RED" &&
-                                    "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400"
+                                    "bg-red-50 text-red-700"
                                 )}
                               >
                                 {r.riskScore}
                               </span>
                             ) : (
-                              <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                              <span className="text-xs text-slate-400">—</span>
                             )}
                           </DataTableCell>
                           <DataTableCell
@@ -788,19 +788,19 @@ export default function BgvListPage() {
           onClose={() => setInitiateOpen(false)}
           className="z-[70]"
         >
-          <div className="w-full max-w-lg rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
+          <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
+                <ShieldCheck className="h-5 w-5 text-emerald-700" />
                 <div>
-                  <h2 id="initiate-bgv-title" className="text-lg font-semibold text-slate-900 dark:text-slate-100">Initiate BGV</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Creates a DPDP-consented verification request</p>
+                  <h2 id="initiate-bgv-title" className="text-lg font-semibold text-slate-900">Initiate BGV</h2>
+                  <p className="text-xs text-slate-500">Creates a DPDP-consented verification request</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setInitiateOpen(false)}
-                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
+                className="text-slate-400 hover:text-slate-600"
                 aria-label="Close Initiate BGV modal"
               >
                 <X className="h-5 w-5" />
@@ -809,24 +809,24 @@ export default function BgvListPage() {
 
             <form onSubmit={handleInitiateSubmit} className="space-y-4 px-6 py-5">
               {loadingCandidates ? (
-                <div className="flex items-center justify-center py-8 gap-2 text-sm text-slate-500 dark:text-slate-400">
-                  <Loader2 className="h-4 w-4 animate-spin text-emerald-700 dark:text-emerald-400" />
+                <div className="flex items-center justify-center py-8 gap-2 text-sm text-slate-500">
+                  <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
                   Loading candidates...
                 </div>
               ) : (
                 <>
                   {initiateError && (
-                    <div className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-400">
+                    <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
                       {initiateError}
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Candidate *
                     </label>
                     {candidates.length === 0 ? (
-                      <p className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                         No candidates found in your organization yet.
                       </p>
                     ) : (
@@ -852,7 +852,7 @@ export default function BgvListPage() {
                   {selectedCandidateObj &&
                     selectedCandidateObj.applications.some((a) => a.offer) && (
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Link to Offer (optional)
                         </label>
                         <Select
@@ -872,10 +872,10 @@ export default function BgvListPage() {
                     )}
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       Verification Checks ({initiateChecks.length} selected) *
                     </label>
-                    <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-800 p-2.5">
+                    <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto rounded-lg border border-slate-200 p-2.5">
                       {ALL_SELECTABLE_CHECKS.map((chk) => {
                         const checked = initiateChecks.includes(chk.key);
                         return (
@@ -884,8 +884,8 @@ export default function BgvListPage() {
                             className={cn(
                               "flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs cursor-pointer",
                               checked
-                                ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100"
-                                : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300"
+                                ? "border-emerald-300 bg-emerald-50/60 text-emerald-950"
+                                : "border-slate-200 bg-white text-slate-700"
                             )}
                           >
                             <input
@@ -902,7 +902,7 @@ export default function BgvListPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Retention Days
                     </label>
                     <Input
@@ -917,7 +917,7 @@ export default function BgvListPage() {
                 </>
               )}
 
-              <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
                 <Button type="button" variant="outline" onClick={() => setInitiateOpen(false)}>
                   Cancel
                 </Button>
@@ -967,39 +967,39 @@ function BgvDetailRail({
   const awaitingConsent = row.status === "CONSENT_PENDING";
 
   return (
-    <aside className="flex w-full max-w-md shrink-0 flex-col overflow-y-auto border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 lg:w-[320px]">
+    <aside className="flex w-full max-w-md shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white lg:w-[320px]">
       {/* Header */}
-      <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+      <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Selected Candidate
           </p>
-          <p className="mt-1 truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <p className="mt-1 truncate text-sm font-semibold text-slate-900">
             {row.candidate.name}
           </p>
-          <p className="truncate text-[11px] text-slate-400 dark:text-slate-500">
+          <p className="truncate text-xs text-slate-500">
             {row.candidate.email}
           </p>
         </div>
         <button
           onClick={onClose}
           aria-label="Close"
-          className="rounded-md p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300"
+          className="rounded-md p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-600"
         >
           <span aria-hidden>×</span>
         </button>
       </div>
 
       {/* Consent Form Preview */}
-      <div className="border-b border-slate-200 dark:border-slate-800 px-5 py-4">
-        <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+      <div className="border-b border-slate-200 px-5 py-4">
+        <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
           Consent Form Preview
         </p>
-        <div className="rounded-xl border border-emerald-100 dark:border-emerald-900/60 bg-gradient-to-br from-slate-50 to-emerald-50/40 p-4">
-          <p className="mb-2 text-[13px] font-bold text-slate-900 dark:text-slate-100">
+        <div className="rounded-xl border border-emerald-100 bg-gradient-to-br from-slate-50 to-emerald-50/40 p-4">
+          <p className="mb-2 text-[13px] font-bold text-slate-900">
             Background Verification Consent
           </p>
-          <p className="mb-3 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+          <p className="mb-3 text-xs leading-relaxed text-slate-600">
             By submitting this form, I,{" "}
             <strong>{row.candidate.name}</strong>, authorise QuestEdge and
             its authorised BGV partner to conduct background checks as part of
@@ -1011,7 +1011,7 @@ function BgvDetailRail({
               return (
                 <label
                   key={ct.key}
-                  className="flex items-start gap-2 text-[11px] leading-snug text-slate-700 dark:text-slate-300"
+                  className="flex items-start gap-2 text-xs leading-snug text-slate-700"
                 >
                   <input
                     type="checkbox"
@@ -1047,8 +1047,8 @@ function BgvDetailRail({
           )}
         </div>
         {showEmailPreview && awaitingConsent && (
-          <div className="mt-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-[11px] text-slate-700 dark:text-slate-300 space-y-1.5">
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
+          <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-1.5">
+            <p className="font-semibold text-slate-900">
               Subject: Action Required: Background Verification Consent
             </p>
             <p>
@@ -1056,7 +1056,7 @@ function BgvDetailRail({
               checks using the secure link below. You will verify your consent with a one-time email
               code.
             </p>
-            <p className="text-slate-500 dark:text-slate-400">
+            <p className="text-slate-500">
               The link is private to the candidate, so only they receive it.
             </p>
           </div>
@@ -1064,12 +1064,12 @@ function BgvDetailRail({
       </div>
 
       {/* Check Timeline */}
-      <div className="border-b border-slate-200 dark:border-slate-800 px-5 py-4">
-        <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+      <div className="border-b border-slate-200 px-5 py-4">
+        <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
           Check Timeline
         </p>
         {row.checks.length === 0 ? (
-          <p className="text-xs text-slate-400 dark:text-slate-500">No checks scheduled yet.</p>
+          <p className="text-xs text-slate-500">No checks scheduled yet.</p>
         ) : (
           <ol className="space-y-3">
             {row.checks.map((c, idx) => {
@@ -1081,19 +1081,19 @@ function BgvDetailRail({
                   {idx < row.checks.length - 1 && (
                     <span
                       aria-hidden
-                      className="absolute left-[10px] top-6 h-full w-px bg-slate-200 dark:bg-slate-700"
+                      className="absolute left-[10px] top-6 h-full w-px bg-slate-200"
                     />
                   )}
                   <span
                     className={cn(
-                      "z-10 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 text-[9px] font-bold",
+                      "z-10 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold",
                       isDone &&
                         "border-emerald-500 bg-emerald-500 text-white",
                       isInProgress &&
-                        "border-emerald-700 bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400",
+                        "border-emerald-700 bg-white text-emerald-700",
                       !isDone &&
                         !isInProgress &&
-                        "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-500"
+                        "border-slate-200 bg-white text-slate-500"
                     )}
                   >
                     {isDone ? "✓" : idx + 1}
@@ -1103,22 +1103,22 @@ function BgvDetailRail({
                       className={cn(
                         "text-xs font-medium",
                         isInProgress
-                          ? "font-semibold text-emerald-800 dark:text-emerald-300"
+                          ? "font-semibold text-emerald-800"
                           : isDone
-                            ? "text-slate-700 dark:text-slate-300"
-                            : "text-slate-400 dark:text-slate-500"
+                            ? "text-slate-700"
+                            : "text-slate-500"
                       )}
                     >
                       {meta?.label ?? c.type}
                     </p>
                     <p
                       className={cn(
-                        "mt-0.5 text-[11px]",
+                        "mt-0.5 text-xs",
                         c.finding === "DISCREPANCY"
-                          ? "text-red-600 dark:text-red-400 font-medium"
+                          ? "text-red-600 font-medium"
                           : isInProgress
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-slate-400 dark:text-slate-500"
+                            ? "text-emerald-600"
+                            : "text-slate-500"
                       )}
                     >
                       {c.finding === "DISCREPANCY"
@@ -1140,10 +1140,10 @@ function BgvDetailRail({
       {/* Discrepancy alert */}
       {discrepancyChecks.length > 0 && (
         <div className="px-5 py-4">
-          <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-4 py-3.5">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3.5">
             <div className="mb-2 flex items-center gap-2">
-              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-red-100 dark:bg-red-900/40">
-                <AlertTriangle className="h-3 w-3 text-red-600 dark:text-red-400" />
+              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-red-100">
+                <AlertTriangle className="h-3 w-3 text-red-600" />
               </span>
               <span className="text-xs font-bold text-red-900">
                 Discrepancy — {row.candidate.name.split(" ")[0]}
@@ -1167,7 +1167,7 @@ function BgvDetailRail({
                 <Button
                   variant="destructive"
                   size="sm"
-                  className="w-full justify-center text-[11px]"
+                  className="w-full justify-center text-xs"
                 >
                   Review &amp; Resolve Discrepancy
                 </Button>

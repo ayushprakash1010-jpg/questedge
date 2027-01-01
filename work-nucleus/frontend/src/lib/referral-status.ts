@@ -4,21 +4,21 @@ export interface ReferralStatusMeta {
 }
 
 // Status badge families — Paper `05b · Components & data`. No indigo / sky /
-// purple (purple is reserved for AI). Each family carries its own dark-mode step.
+// purple (purple is reserved for AI).
 const WAITING =
-  "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900/60";
+  "bg-amber-50 text-amber-800 border-amber-200";
 const QUEUED =
-  "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+  "bg-slate-100 text-slate-700 border-slate-200";
 const ADVANCING =
-  "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-900/60";
+  "bg-teal-50 text-teal-800 border-teal-200";
 const POSITIVE =
-  "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900/60";
+  "bg-emerald-50 text-emerald-700 border-emerald-200";
 const HIRED =
-  "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-200 dark:border-emerald-800";
+  "bg-emerald-100 text-emerald-800 border-emerald-300";
 const CLOSED =
-  "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-700";
+  "bg-slate-50 text-slate-600 border-slate-200";
 const DECLINED =
-  "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/60";
+  "bg-rose-50 text-rose-700 border-rose-200";
 
 export const REFERRAL_STATUS_META: Record<string, ReferralStatusMeta> = {
   PENDING_CONSENT: { label: "Awaiting consent", color: WAITING },

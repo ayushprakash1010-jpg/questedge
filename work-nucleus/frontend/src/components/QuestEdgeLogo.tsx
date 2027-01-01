@@ -8,8 +8,6 @@ interface QuestEdgeLogoProps {
   variant?: "full" | "icon";
   /** When set, pre-mounts both icon and wordmark for instant collapse/expand transitions. */
   collapsed?: boolean;
-  /** "dark" renders white wordmark; "auto" syncs with CSS `.dark` theme class. */
-  theme?: "light" | "dark" | "auto";
   size?: "sm" | "md" | "lg" | "xl";
   className?: string;
   href?: string;
@@ -34,7 +32,6 @@ const sizeConfig = {
 export function QuestEdgeLogo({
   variant = "full",
   collapsed,
-  theme = "light",
   size = "md",
   className,
   href,
@@ -48,59 +45,24 @@ export function QuestEdgeLogo({
   const isFull = variant === "full";
   const { height, width } = sizeConfig[variant][size];
 
-  const src = isFull
-    ? theme === "dark"
-      ? "/logo-white.png"
-      : "/logo.png"
-    : "/icon-512.png";
-
-  const renderWordmarkImages = (
+  const renderWordmark = (
     dims: { width: number; height: number },
     altText: string,
     eagerLoad: boolean,
     preload: boolean,
-  ) => {
-    if (theme === "auto") {
-      return (
-        <>
-          <Image
-            src="/logo.png"
-            alt={altText}
-            width={dims.width}
-            height={dims.height}
-            priority={preload}
-            loading={preload ? undefined : eagerLoad ? "eager" : undefined}
-            unoptimized
-            className="object-contain dark:hidden"
-            style={{ width: dims.width, height: dims.height }}
-          />
-          <Image
-            src="/logo-white.png"
-            alt={altText}
-            width={dims.width}
-            height={dims.height}
-            unoptimized
-            className="hidden object-contain dark:block"
-            style={{ width: dims.width, height: dims.height }}
-          />
-        </>
-      );
-    }
-
-    return (
-      <Image
-        src={theme === "dark" ? "/logo-white.png" : "/logo.png"}
-        alt={altText}
-        width={dims.width}
-        height={dims.height}
-        priority={preload}
-        loading={preload ? undefined : eagerLoad ? "eager" : undefined}
-        unoptimized
-        className="object-contain"
-        style={{ width: dims.width, height: dims.height }}
-      />
-    );
-  };
+  ) => (
+    <Image
+      src="/logo.png"
+      alt={altText}
+      width={dims.width}
+      height={dims.height}
+      priority={preload}
+      loading={preload ? undefined : eagerLoad ? "eager" : undefined}
+      unoptimized
+      className="object-contain"
+      style={{ width: dims.width, height: dims.height }}
+    />
+  );
 
   const content = isCollapsible ? (
     <div
@@ -136,7 +98,7 @@ export function QuestEdgeLogo({
         )}
         style={{ width: fullDims.width, height: fullDims.height }}
       >
-        {renderWordmarkImages(
+        {renderWordmark(
           fullDims,
           isCollapsed ? "" : "QuestEdge",
           true,
@@ -147,10 +109,10 @@ export function QuestEdgeLogo({
   ) : (
     <div className={cn("inline-flex items-center shrink-0 select-none", className)}>
       {isFull ? (
-        renderWordmarkImages({ width, height }, "QuestEdge", false, priority)
+        renderWordmark({ width, height }, "QuestEdge", false, priority)
       ) : (
         <Image
-          src={src}
+          src="/icon-512.png"
           alt="QuestEdge"
           width={width}
           height={height}

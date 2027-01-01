@@ -121,16 +121,16 @@ function getCandidateInitials(name: string): string {
 }
 
 const sourceColors: Record<string, string> = {
-  JOB_BOARD: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700",
-  REFERRAL: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60",
-  AGENCY: "bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300 border-forest-200 dark:border-emerald-900/60",
-  DIRECT: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700",
-  LINKEDIN: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-900/60",
-  RECRUITER_DIRECT: "bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-800/60",
+  JOB_BOARD: "bg-slate-100 text-slate-700 border-slate-200",
+  REFERRAL: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  AGENCY: "bg-forest-50 text-forest-900 border-forest-200",
+  DIRECT: "bg-slate-100 text-slate-700 border-slate-200",
+  LINKEDIN: "bg-teal-50 text-teal-800 border-teal-200",
+  RECRUITER_DIRECT: "bg-teal-50 text-teal-800 border-teal-200",
 };
 
 const LINKEDIN_CHANNEL_CLASS =
-  "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/60";
+  "bg-sky-50 text-sky-700 border-sky-200";
 
 function getCandidateOriginMeta(c: Pick<Candidate, "source" | "channelSource" | "channelLabel">): {
   label: string;
@@ -168,10 +168,10 @@ const VALID_STATUS_SET = new Set<string>(VALID_CANDIDATE_STATUSES);
 // 4-tier score scheme specific to this page (AI resume match shown with finer
 // granularity than the kanban 3-tier helper).
 function scoreBadgeClass(score: number): string {
-  if (score >= 80) return "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60";
-  if (score >= 60) return "text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60";
-  if (score >= 40) return "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60";
-  return "text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900/60";
+  if (score >= 80) return "text-emerald-700 bg-emerald-50 border-emerald-200";
+  if (score >= 60) return "text-emerald-800 bg-emerald-50 border-emerald-200";
+  if (score >= 40) return "text-amber-700 bg-amber-50 border-amber-200";
+  return "text-red-700 bg-red-50 border-red-200";
 }
 
 function getBestScore(applications?: Application[]): number | null {
@@ -221,30 +221,30 @@ const KANBAN_COLUMNS: {
     {
       id: "ACTIVE",
       title: "Applied / Active",
-      badgeClass: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-900 dark:text-emerald-200",
-      borderClass: "border-emerald-200 dark:border-emerald-900/60",
-      bgClass: "bg-emerald-50/30 dark:bg-emerald-950/40",
+      badgeClass: "bg-emerald-100 text-emerald-900",
+      borderClass: "border-emerald-200",
+      bgClass: "bg-emerald-50/30",
     },
     {
       id: "ON_HOLD",
       title: "On Hold",
-      badgeClass: "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300",
-      borderClass: "border-amber-200 dark:border-amber-900/60",
-      bgClass: "bg-amber-50/30 dark:bg-amber-950/40",
+      badgeClass: "bg-amber-100 text-amber-800",
+      borderClass: "border-amber-200",
+      bgClass: "bg-amber-50/30",
     },
     {
       id: "SELECTED",
       title: "Selected / Offer",
-      badgeClass: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300",
-      borderClass: "border-emerald-200 dark:border-emerald-900/60",
-      bgClass: "bg-emerald-50/30 dark:bg-emerald-950/40",
+      badgeClass: "bg-emerald-100 text-emerald-800",
+      borderClass: "border-emerald-200",
+      bgClass: "bg-emerald-50/30",
     },
     {
       id: "REJECTED",
       title: "Rejected",
-      badgeClass: "bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300",
-      borderClass: "border-rose-200 dark:border-rose-900/60",
-      bgClass: "bg-rose-50/30 dark:bg-rose-950/40",
+      badgeClass: "bg-rose-100 text-rose-800",
+      borderClass: "border-rose-200",
+      bgClass: "bg-rose-50/30",
     },
   ];
 
@@ -635,15 +635,15 @@ export default function CandidatesPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             {/* View Mode Toggle */}
-            <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-800 p-0.5">
+            <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5">
               <button
                 type="button"
                 onClick={() => setViewMode("table")}
                 className={cn(
                   "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all",
                   viewMode === "table"
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 )}
               >
                 <List className="h-3.5 w-3.5" />
@@ -655,8 +655,8 @@ export default function CandidatesPage() {
                 className={cn(
                   "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all",
                   viewMode === "kanban"
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 )}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -679,7 +679,7 @@ export default function CandidatesPage() {
               size="sm"
               onClick={handleTriggerScoring}
               disabled={triggeringScoring}
-              className="border-purple-200 dark:border-purple-900/60 bg-purple-50/70 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 hover:bg-purple-100/70 dark:hover:bg-purple-900/50"
+              className="border-purple-200 bg-purple-50/70 text-purple-700 hover:bg-purple-100/70"
             >
               <Zap className="h-4 w-4" />
               {triggeringScoring ? "Queuing..." : "Run AI Scoring"}
@@ -692,7 +692,7 @@ export default function CandidatesPage() {
       <Card className="mb-6">
         <CardContent className="py-4 space-y-3">
           {/* Quick Origin & Review Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
@@ -715,7 +715,7 @@ export default function CandidatesPage() {
                       "rounded-full border px-3 py-1 text-xs font-semibold transition-all tabular-nums",
                       active
                         ? "bg-emerald-700 text-white border-emerald-700 shadow-xs"
-                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300 hover:text-emerald-700 dark:hover:text-emerald-300"
+                        : "bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700"
                     )}
                   >
                     {pill.label}
@@ -735,7 +735,7 @@ export default function CandidatesPage() {
                   "rounded-full border px-3 py-1 text-xs font-semibold transition-all tabular-nums",
                   statusFilter === "PENDING_REVIEW"
                     ? "bg-amber-700 text-white border-amber-700 shadow-xs"
-                    : "bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                    : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"
                 )}
               >
                 Needs review{pendingReviewCount > 0 ? ` (${pendingReviewCount})` : ""}
@@ -745,7 +745,7 @@ export default function CandidatesPage() {
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:text-emerald-700 transition-colors"
                 >
                   <X className="h-3 w-3" />
                   Clear
@@ -768,7 +768,7 @@ export default function CandidatesPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+              <Filter className="h-4 w-4 text-slate-400" />
               <Select
                 value={hiringPlanId}
                 onChange={(e) => {
@@ -855,7 +855,7 @@ export default function CandidatesPage() {
           </div>
 
           {topN && hiringPlanId && (
-            <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+            <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
               <Trophy className="h-4 w-4" />
               Showing top {topN} candidates by AI match score for the selected{" "}
               {PORTAL_LAUNCH_FLAGS.company.hiringPlans ? "hiring plan" : "position"}
@@ -866,7 +866,7 @@ export default function CandidatesPage() {
 
       {/* Results */}
       {loadError && (
-        <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-800 dark:text-rose-300">
+        <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           <span>{loadError}</span>
           <Button variant="outline" size="sm" onClick={fetchCandidates}>
             Retry
@@ -909,13 +909,13 @@ export default function CandidatesPage() {
                   "flex flex-col rounded-xl border p-3.5 transition-all min-h-[460px]",
                   col.borderClass,
                   col.bgClass,
-                  isOver && "ring-2 ring-emerald-600 ring-offset-2 border-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/40"
+                  isOver && "ring-2 ring-emerald-600 ring-offset-2 border-emerald-400 bg-emerald-50/50"
                 )}
               >
                 {/* Column Header */}
-                <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-200/60 dark:border-slate-800">
+                <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-200/60">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">{col.title}</span>
+                    <span className="font-semibold text-sm text-slate-900">{col.title}</span>
                     <Badge className={cn("text-xs font-bold px-2 py-0.5", col.badgeClass)}>
                       {colCandidates.length}
                     </Badge>
@@ -925,7 +925,7 @@ export default function CandidatesPage() {
                 {/* Cards Container */}
                 <div className="space-y-3 flex-1">
                   {colCandidates.length === 0 ? (
-                    <div className="flex h-36 flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-200 dark:border-slate-800 text-center p-3 text-xs text-slate-400 dark:text-slate-500">
+                    <div className="flex h-36 flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-200 text-center p-3 text-xs text-slate-500">
                       Drag candidates here
                     </div>
                   ) : (
@@ -955,19 +955,19 @@ export default function CandidatesPage() {
                             )
                           }
                           className={cn(
-                            "group relative rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-xs transition-all hover:shadow-md",
+                            "group relative rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:shadow-md",
                             !c.isCandidateHidden && "cursor-grab active:cursor-grabbing",
-                            isDragging && "opacity-40 scale-95 border-emerald-300 dark:border-emerald-800"
+                            isDragging && "opacity-40 scale-95 border-emerald-300"
                           )}
                         >
                           <div className="flex items-start justify-between gap-2 mb-1.5">
                             <div className="min-w-0">
-                              <h4 className="font-semibold text-sm text-slate-900 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors truncate">
+                              <h4 className="font-semibold text-sm text-slate-900 group-hover:text-emerald-700 transition-colors truncate">
                                 {c.name}
                               </h4>
                               <p
                                 className={cn(
-                                  "text-xs text-slate-500 dark:text-slate-400",
+                                  "text-xs text-slate-500",
                                   !c.isCandidateHidden && "truncate"
                                 )}
                               >
@@ -975,12 +975,12 @@ export default function CandidatesPage() {
                               </p>
                             </div>
                             {!c.isCandidateHidden && (
-                              <GripVertical className="h-4 w-4 text-slate-300 group-hover:text-slate-400 dark:group-hover:text-slate-300 shrink-0" />
+                              <GripVertical className="h-4 w-4 text-slate-300 group-hover:text-slate-400 shrink-0" />
                             )}
                           </div>
 
                           {(c.currentRole || c.currentCompany) && (
-                            <p className="text-xs text-slate-600 dark:text-slate-400 mb-2 truncate">
+                            <p className="text-xs text-slate-600 mb-2 truncate">
                               {[c.currentRole, c.currentCompany].filter(Boolean).join(" @ ")}
                             </p>
                           )}
@@ -988,24 +988,24 @@ export default function CandidatesPage() {
                           {/* Plan / Mandate Title */}
                           {(mainApp?.mandate?.title || mainApp?.hiringPlan?.title) && (
                             <div className="mb-2.5">
-                              <span className="inline-block rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 max-w-full truncate">
+                              <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 max-w-full truncate">
                                 {mainApp.mandate?.title || mainApp.hiringPlan.title}
                               </span>
                             </div>
                           )}
 
                           {/* Footer with Score & Details link */}
-                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
                             {score !== null ? (
                               <Badge
                                 variant="outline"
-                                className={cn("text-[10px] font-semibold gap-1", scoreBadgeClass(score))}
+                                className={cn("text-xs font-semibold gap-1", scoreBadgeClass(score))}
                               >
                                 <Sparkles className="h-2.5 w-2.5" />
                                 {score}% Match
                               </Badge>
                             ) : (
-                              <span className="text-xs text-slate-600 dark:text-slate-400">Unscored</span>
+                              <span className="text-xs text-slate-600">Unscored</span>
                             )}
 
                             {mainApp?.id ? (
@@ -1021,7 +1021,7 @@ export default function CandidatesPage() {
                                         mandateTitle: mainApp.mandate?.title ?? mainApp.hiringPlan?.title,
                                       })
                                     }
-                                    className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                                    className="text-xs font-semibold text-emerald-700 hover:underline"
                                   >
                                     Review
                                   </button>
@@ -1029,7 +1029,7 @@ export default function CandidatesPage() {
                                 {!mainApp.isReferral && mainApp.status === "SELECTED" && (
                                   <Link
                                     href={`/candidates/${mainApp.id}/joining`}
-                                    className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                                    className="text-xs font-semibold text-emerald-700 hover:underline"
                                   >
                                     Joining
                                   </Link>
@@ -1039,7 +1039,7 @@ export default function CandidatesPage() {
                                   return appHref ? (
                                     <Link
                                       href={appHref}
-                                      className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 flex items-center gap-0.5"
+                                      className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-0.5"
                                     >
                                       View
                                       <ArrowRight className="h-3 w-3" />
@@ -1048,7 +1048,7 @@ export default function CandidatesPage() {
                                 })()}
                               </div>
                             ) : (
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                              <span className="text-xs text-slate-500">
                                 {c.experienceYears ? `${c.experienceYears}y exp` : ""}
                               </span>
                             )}
@@ -1071,7 +1071,7 @@ export default function CandidatesPage() {
               <DataTableHead>Experience</DataTableHead>
               <DataTableHead>
                 <span className="flex items-center gap-1">
-                  <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-purple-600" />
                   AI Fit
                 </span>
               </DataTableHead>
@@ -1104,8 +1104,8 @@ export default function CandidatesPage() {
                           className={cn(
                             "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold mt-0.5",
                             c.source === "REFERRAL"
-                              ? "bg-forest-900 text-white dark:bg-emerald-800"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+                              ? "bg-forest-900 text-white"
+                              : "bg-slate-100 text-slate-700 border border-slate-200"
                           )}
                         >
                           {c.isCandidateHidden ? "?" : getCandidateInitials(c.name)}
@@ -1116,26 +1116,26 @@ export default function CandidatesPage() {
                             <button
                               type="button"
                               aria-expanded={isExpanded}
-                              className="rounded text-left font-semibold text-slate-900 dark:text-slate-100"
+                              className="rounded text-left font-semibold text-slate-900"
                             >
                               {c.name}
                             </button>
                             {duplicateNameSet.has(c.name.trim().toLowerCase().replace(/\s+/g, " ")) && (
-                              <span className="inline-flex items-center rounded-full border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                              <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-700">
                                 Duplicate
                               </span>
                             )}
                           </div>
                           <p
                             className={cn(
-                              "text-xs text-slate-500 dark:text-slate-400",
+                              "text-xs text-slate-500",
                               !c.isCandidateHidden && "truncate"
                             )}
                           >
                             {c.email}
                           </p>
                           {(c.currentRole || mainApp?.mandate?.title || mainApp?.hiringPlan?.title) && (
-                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                            <p className="text-xs text-slate-500 truncate">
                               {c.currentRole
                                 ? `${c.currentRole}${c.currentCompany ? ` at ${c.currentCompany}` : ""}`
                                 : mainApp?.mandate?.title || mainApp?.hiringPlan?.title}
@@ -1175,7 +1175,7 @@ export default function CandidatesPage() {
                           {bestScore}%
                         </Badge>
                       ) : (
-                        <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600">
                           Unscored
                         </span>
                       )}
@@ -1185,11 +1185,11 @@ export default function CandidatesPage() {
                         {mainApp && VALID_STATUS_SET.has(mainApp.status) ? (
                           <CandidateStatusBadge status={mainApp.status as CandidateStatus} />
                         ) : mainApp?.status ? (
-                          <Badge variant="outline" className="text-[11px]">
+                          <Badge variant="outline" className="text-xs">
                             {mainApp.status.replace("_", " ")}
                           </Badge>
                         ) : null}
-                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                        <span className="text-xs font-medium text-slate-500 tabular-nums">
                           {c.applications.length > 1
                             ? `+${c.applications.length - 1} more`
                             : c.applications.length === 0
@@ -1207,21 +1207,21 @@ export default function CandidatesPage() {
                             handleViewResume(c.candidateProfileId || c.id, c.name);
                           }}
                           disabled={openingResumeId === (c.candidateProfileId || c.id)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-900/60 transition-colors shadow-2xs"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors shadow-2xs"
                           title="Open candidate resume in new tab"
                         >
                           {openingResumeId === (c.candidateProfileId || c.id) ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700 dark:text-emerald-400" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700" />
                           ) : (
-                            <FileText className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                            <FileText className="h-3.5 w-3.5 text-emerald-700" />
                           )}
                           View
                         </button>
                       ) : (
-                        <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                        <span className="text-xs text-slate-400">—</span>
                       )}
                     </DataTableCell>
-                    <DataTableCell className="text-slate-500 dark:text-slate-400 text-xs tabular-nums whitespace-nowrap">
+                    <DataTableCell className="text-slate-500 text-xs tabular-nums whitespace-nowrap">
                       {mainApp
                         ? formatDate(mainApp.appliedAt)
                         : formatDate(c.createdAt)}
@@ -1241,7 +1241,7 @@ export default function CandidatesPage() {
                               mandateTitle: mainApp.mandate?.title ?? mainApp.hiringPlan?.title,
                             });
                           }}
-                          className="h-7 px-2.5 text-xs gap-1 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                          className="h-7 px-2.5 text-xs gap-1 border-emerald-200 text-emerald-800 hover:bg-emerald-50"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           Review
@@ -1253,17 +1253,17 @@ export default function CandidatesPage() {
                             <Link
                               href={appHref}
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
                             >
                               Open
                               <ArrowRight className="h-3 w-3" />
                             </Link>
                           ) : (
-                            <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                            <span className="text-xs text-slate-400">—</span>
                           );
                         })()
                       ) : (
-                        <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                        <span className="text-xs text-slate-400">—</span>
                       )}
                     </DataTableCell>
                   </DataTableRow>
@@ -1271,15 +1271,15 @@ export default function CandidatesPage() {
                   {/* Expanded: show all applications with scores */}
                   {isExpanded && c.applications.length > 0 && (
                     <tr>
-                      <td colSpan={8} className="bg-slate-50/40 dark:bg-slate-800/50 px-8 py-4">
-                        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      <td colSpan={8} className="bg-slate-50/40 px-8 py-4">
+                        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                           Applications ({c.applications.length})
                         </p>
                         <div className="space-y-2">
                           {c.applications.map((app) => (
                             <div
                               key={app.id}
-                              className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3"
+                              className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3"
                             >
                               <div className="flex items-center gap-3">
                                 {(() => {
@@ -1291,14 +1291,14 @@ export default function CandidatesPage() {
                                   return appHref ? (
                                     <Link
                                       href={appHref}
-                                      className="text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+                                      className="text-sm font-medium text-emerald-700 hover:underline"
                                       onClick={(e) => e.stopPropagation()}
                                     >
                                       {title}
                                       <ExternalLink className="ml-1 inline h-3 w-3" />
                                     </Link>
                                   ) : (
-                                    <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                                    <span className="text-sm font-medium text-slate-800">
                                       {title}
                                     </span>
                                   );
@@ -1315,7 +1315,7 @@ export default function CandidatesPage() {
                                         mandateTitle: app.mandate?.title ?? app.hiringPlan?.title,
                                       });
                                     }}
-                                    className="rounded-md border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+                                    className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
                                   >
                                     Quick Review
                                   </button>
@@ -1323,10 +1323,10 @@ export default function CandidatesPage() {
                                 {!app.isReferral && app.channelLabel && (
                                   <span
                                     className={cn(
-                                      "rounded-md border px-2 py-0.5 text-[11px] font-medium",
+                                      "rounded-md border px-2 py-0.5 text-xs font-medium",
                                       app.channelSource?.startsWith("linkedin")
                                         ? LINKEDIN_CHANNEL_CLASS
-                                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700",
+                                        : "bg-slate-100 text-slate-600 border-slate-200",
                                     )}
                                   >
                                     {app.channelLabel}
@@ -1335,7 +1335,7 @@ export default function CandidatesPage() {
                                 {!app.isReferral && app.status === "SELECTED" && (
                                   <Link
                                     href={app.offer?.id ? `/offers/${app.offer.id}` : `/candidates/${app.id}/joining`}
-                                    className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+                                    className="text-xs font-medium text-emerald-700 hover:underline"
                                     onClick={(e) => e.stopPropagation()}
                                   >
                                     {app.offer?.id ? `Offer (${app.offer.status})` : "Joining"}
@@ -1364,7 +1364,7 @@ export default function CandidatesPage() {
                                     </Badge>
                                     {app.aiMatchSummary && (
                                       <span
-                                        className="max-w-[300px] truncate text-xs text-slate-500 dark:text-slate-400"
+                                        className="max-w-[300px] truncate text-xs text-slate-500"
                                         title={app.aiMatchSummary}
                                       >
                                         {app.aiMatchSummary}
@@ -1372,11 +1372,11 @@ export default function CandidatesPage() {
                                     )}
                                   </div>
                                 ) : (
-                                  <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600">
                                     Unscored
                                   </span>
                                 )}
-                                <span className="text-xs text-slate-400 dark:text-slate-500">
+                                <span className="text-xs text-slate-500">
                                   {new Date(app.appliedAt).toLocaleDateString()}
                                 </span>
                               </div>

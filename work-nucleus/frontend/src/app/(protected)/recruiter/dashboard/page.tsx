@@ -35,7 +35,7 @@ import { BrandLoader } from "@/components/ui/brand-loader";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner, ErrorCard } from "@/components/ui/error-state";
 import { TrustProfileCard } from "@/components/recruiter/trust-profile-card";
-import { rampColor, useChartTheme } from "@/lib/chart-theme";
+import { CHART_THEME as chart, rampColor } from "@/lib/chart-theme";
 import {
   formatCompactMoney,
   formatTotals,
@@ -70,21 +70,21 @@ function FunnelBar({
   const pct = max > 0 ? Math.round((value / max) * 100) : 0;
   return (
     <div className="flex items-center gap-2.5 sm:gap-3.5">
-      <span className="w-24 shrink-0 truncate text-[13px] font-medium text-slate-700 sm:w-28 dark:text-slate-300">
+      <span className="w-24 shrink-0 truncate text-[13px] font-medium text-slate-700 sm:w-28">
         {label}
       </span>
-      <div className="h-3 flex-1 overflow-hidden rounded bg-slate-100 dark:bg-slate-800">
+      <div className="h-3 flex-1 overflow-hidden rounded bg-slate-100">
         <div
           className="h-full rounded transition-all duration-700"
           style={{ width: `${pct}%`, backgroundColor: color }}
         />
       </div>
-      <span className="w-8 shrink-0 text-right font-mono text-[13px] font-semibold tabular-nums text-slate-900 sm:w-9 dark:text-slate-100">
+      <span className="w-8 shrink-0 text-right font-mono text-[13px] font-semibold tabular-nums text-slate-900 sm:w-9">
         {value}
       </span>
       <div className="hidden w-[76px] shrink-0 justify-end sm:flex">
         {conversionRate !== undefined && (
-          <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-800">
             {conversionRate}% pass
           </span>
         )}
@@ -95,7 +95,6 @@ function FunnelBar({
 
 export default function RecruiterDashboardPage() {
   const router = useRouter();
-  const chart = useChartTheme();
   const [dashboard, setDashboard] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -137,12 +136,12 @@ export default function RecruiterDashboardPage() {
   if (needsProfile) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen gap-4">
-        <div className="w-16 h-16 rounded-full bg-teal-50 flex items-center justify-center dark:bg-teal-950/60">
-          <AlertCircle className="h-8 w-8 text-teal-700 dark:text-teal-300" />
+        <div className="w-16 h-16 rounded-full bg-teal-50 flex items-center justify-center">
+          <AlertCircle className="h-8 w-8 text-teal-700" />
         </div>
         <div className="text-center">
-          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">Welcome to QuestEdge!</h2>
-          <p className="text-slate-500 mt-1 text-sm dark:text-slate-400">
+          <h2 className="text-xl font-bold text-slate-900">Welcome to QuestEdge!</h2>
+          <p className="text-slate-500 mt-1 text-sm">
             Set up your talent scout profile to start discovering jobs and earning rewards.
           </p>
         </div>
@@ -214,13 +213,13 @@ export default function RecruiterDashboardPage() {
       <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="space-y-1.5">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-teal-700 dark:text-teal-300">
+            <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-teal-700">
               Talent Scouts portal
             </span>
-            <h1 className="font-display text-2xl font-extrabold text-slate-900 md:text-3xl dark:text-slate-50">
+            <h1 className="font-display text-2xl font-extrabold text-slate-900 md:text-3xl">
               Welcome back, {profile?.name || "Partner"}
             </h1>
-            <p className="max-w-xl text-sm text-slate-600 dark:text-slate-400">
+            <p className="max-w-xl text-sm text-slate-600">
               {profile?.headline ||
                 "Discover high-reward mandates, refer top candidates, and track placements."}
             </p>
@@ -310,11 +309,11 @@ export default function RecruiterDashboardPage() {
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
             <div className="space-y-0.5">
               <CardTitle className="font-display text-base font-bold">Referral conversion</CardTitle>
-              <p className="text-[13px] text-slate-500 dark:text-slate-400">
+              <p className="text-[13px] text-slate-500">
                 {totalReferrals} referral{totalReferrals === 1 ? "" : "s"} · all time
               </p>
             </div>
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100/80 p-1 dark:bg-slate-800/80">
+            <div className="flex items-center gap-1 rounded-lg bg-slate-100/80 p-1">
               <button
                 type="button"
                 onClick={() => setChartTab("funnel")}
@@ -322,8 +321,8 @@ export default function RecruiterDashboardPage() {
                 className={cn(
                   "rounded-md px-3 py-1 text-xs font-medium transition-all",
                   chartTab === "funnel"
-                    ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100"
-                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 )}
               >
                 Funnel
@@ -335,8 +334,8 @@ export default function RecruiterDashboardPage() {
                 className={cn(
                   "rounded-md px-3 py-1 text-xs font-medium transition-all",
                   chartTab === "velocity"
-                    ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100"
-                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 )}
               >
                 Velocity · 6m
@@ -348,8 +347,8 @@ export default function RecruiterDashboardPage() {
             {chartTab === "funnel" ? (
               totalReferrals === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center py-2 text-center">
-                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">No funnel activity yet</p>
-                  <p className="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-sm font-semibold text-slate-800">No funnel activity yet</p>
+                  <p className="mt-1 max-w-xs text-xs text-slate-500">
                     Refer candidates to active mandates to track consent and interview conversion.
                   </p>
                   <Button
@@ -373,7 +372,7 @@ export default function RecruiterDashboardPage() {
                       conversionRate={step.conversionRate}
                     />
                   ))}
-                  <p className="border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  <p className="border-t border-slate-100 pt-3 text-xs text-slate-500">
                     Pass rate = share of the previous stage that moved forward.
                   </p>
                 </div>
@@ -395,14 +394,14 @@ export default function RecruiterDashboardPage() {
                       dataKey="name"
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 11, fill: chart.axisTick }}
+                      tick={{ fontSize: 12, fill: chart.axisTick }}
                       dy={8}
                     />
                     <YAxis
                       allowDecimals={false}
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 11, fill: chart.axisTick }}
+                      tick={{ fontSize: 12, fill: chart.axisTick }}
                     />
                     <CartesianGrid vertical={false} stroke={chart.grid} strokeDasharray="3 3" />
                     <Tooltip
@@ -438,7 +437,7 @@ export default function RecruiterDashboardPage() {
             <CardTitle className="font-display text-base font-bold">Recent referrals</CardTitle>
             <Link
               href="/recruiter/referrals"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
             >
               View all <ArrowRight className="h-3 w-3" />
             </Link>
@@ -446,9 +445,9 @@ export default function RecruiterDashboardPage() {
           {pendingConsents > 0 && (
             <Link
               href="/recruiter/referrals"
-              className="flex items-center gap-2.5 border-y border-amber-200 bg-amber-50 px-5 py-2.5 text-[13px] text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/60"
+              className="flex items-center gap-2.5 border-y border-amber-200 bg-amber-50 px-5 py-2.5 text-[13px] text-amber-900 transition-colors hover:bg-amber-100"
             >
-              <Clock className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+              <Clock className="h-4 w-4 shrink-0 text-amber-700" />
               <span>
                 <span className="font-semibold">
                   {pendingConsents} awaiting candidate consent
@@ -460,8 +459,8 @@ export default function RecruiterDashboardPage() {
           <CardContent className="flex-1 pt-3">
             {recentReferrals.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center py-2 text-center">
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">No referrals yet</p>
-                <p className="mb-3 mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-sm font-semibold text-slate-800">No referrals yet</p>
+                <p className="mb-3 mt-1 max-w-xs text-xs text-slate-500">
                   Browse active mandates and submit your first referral to start earning.
                 </p>
                 <Button size="sm" onClick={() => router.push("/recruiter/discover")}>
@@ -476,23 +475,23 @@ export default function RecruiterDashboardPage() {
                     <Link
                       key={ref.id}
                       href="/recruiter/referrals"
-                      className="flex items-center gap-3 rounded-lg border border-slate-100 p-2.5 transition-colors hover:bg-mint-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
+                      className="flex items-center gap-3 rounded-lg border border-slate-100 p-2.5 transition-colors hover:bg-mint-50"
                     >
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-50 text-xs font-bold uppercase text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-50 text-xs font-bold uppercase text-teal-700">
                         {ref.candidateProfile?.name?.[0] ?? "?"}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+                        <p className="truncate text-[13px] font-semibold text-slate-800">
                           {ref.candidateProfile?.name}
                         </p>
-                        <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                        <p className="truncate text-xs text-slate-500">
                           {ref.mandate?.title}
                           {ref.mandate?.organization?.name ? ` · ${ref.mandate.organization.name}` : ""}
                         </p>
                       </div>
                       <span
                         className={cn(
-                          "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                          "shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium",
                           statusConfig.color
                         )}
                       >
@@ -507,10 +506,10 @@ export default function RecruiterDashboardPage() {
         </Card>
       </div>
 
-      {/* Referral bounty earnings — payout breakdown */}
+      {/* Referral reward earnings — payout breakdown */}
       {rewardBreakdown && (
         <BountyStrip
-          title="Referral bounty earnings"
+          title="Referral reward earnings"
           note="Paid after company-confirmed tenure"
           link={{ label: "Earnings", href: "/recruiter/earnings" }}
           potential={rewardBreakdown.potential}
@@ -526,16 +525,16 @@ export default function RecruiterDashboardPage() {
       <div>
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="font-display text-base font-bold text-slate-900">
               Your active mandates
             </h2>
-            <p className="text-[13px] text-slate-500 dark:text-slate-400">
+            <p className="text-[13px] text-slate-500">
               Mandates you&apos;ve joined — refer candidates to earn
             </p>
           </div>
           <Link
             href="/recruiter/discover"
-            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
           >
             Browse more <ChevronRight className="h-3 w-3" />
           </Link>
@@ -556,15 +555,15 @@ export default function RecruiterDashboardPage() {
             ))}
           </div>
         ) : (
-          <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs sm:flex-row sm:items-center">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
                 <Search className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">No active mandates right now</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Discover open roles with high referral bounties and start submitting candidates.
+                <p className="text-sm font-semibold text-slate-800">No active mandates right now</p>
+                <p className="text-xs text-slate-500">
+                  Discover open roles with high referral rewards and start submitting candidates.
                 </p>
               </div>
             </div>

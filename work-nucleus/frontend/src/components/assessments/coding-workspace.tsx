@@ -222,7 +222,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span
-                className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
+                className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
                   currentChallenge.difficulty === "HARD"
                     ? "bg-rose-500/20 text-rose-400 border border-rose-500/30"
                     : currentChallenge.difficulty === "MEDIUM"
@@ -305,7 +305,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
 
               <button
                 onClick={() => setEditorTheme((prev) => (prev === "vs-dark" ? "light" : "vs-dark"))}
-                className="text-[11px] text-slate-400 hover:text-white px-2 py-1 rounded bg-slate-800 border border-slate-700 transition-colors"
+                className="text-xs text-slate-400 hover:text-white px-2 py-1 rounded bg-slate-800 border border-slate-700 transition-colors"
               >
                 {editorTheme === "vs-dark" ? "Dark" : "Light"}
               </button>
@@ -313,7 +313,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
               <button
                 onClick={handleResetCode}
                 title="Reset to starter template"
-                className="text-[11px] text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition-colors"
+                className="text-xs text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition-colors"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -441,7 +441,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
                           Sample Test Results: {runResults.passed} / {runResults.total} Passed
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded text-xs font-bold ${
                             runResults.passed === runResults.total
                               ? "bg-emerald-500/20 text-emerald-400"
                               : "bg-rose-500/20 text-rose-400"

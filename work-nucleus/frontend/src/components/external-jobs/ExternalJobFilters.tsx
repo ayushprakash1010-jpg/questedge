@@ -73,7 +73,7 @@ const indianCities = [
 ];
 
 const FIELD_STYLE =
-  "border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200";
+  "border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 const BAR_SELECT_STYLE = `px-3.5 py-2.5 text-sm font-medium rounded-xl ${FIELD_STYLE}`;
 const MENU_SELECT_STYLE = `px-3 py-2 text-xs rounded-lg ${FIELD_STYLE}`;
 
@@ -101,13 +101,13 @@ export function ExternalJobFilters({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search by title, company, skill, or city..."
-            className={`w-full pl-10 pr-10 py-2.5 text-sm rounded-xl placeholder:text-slate-400 transition-all dark:placeholder:text-slate-500 ${FIELD_STYLE}`}
+            className={`w-full pl-10 pr-10 py-2.5 text-sm rounded-xl placeholder:text-slate-400 transition-all ${FIELD_STYLE}`}
           />
           {search && (
             <button
               onClick={() => onSearchChange("")}
               aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
             >
               <X className="h-4 w-4" />
             </button>
@@ -142,14 +142,14 @@ export function ExternalJobFilters({
           aria-expanded={showFilters}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-all ${
             showFilters || activeCount > 0
-              ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-800"
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
           }`}
         >
           <SlidersHorizontal className="h-4 w-4" />
           Filters
           {activeCount > 0 && (
-            <span className="bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+            <span className="bg-emerald-600 text-white text-xs px-1.5 py-0.5 rounded-full font-bold">
               {activeCount}
             </span>
           )}
@@ -235,7 +235,7 @@ export function ExternalJobFilters({
           {activeCount > 0 && (
             <button
               onClick={onClearAll}
-              className="px-3 py-2 text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 font-medium"
+              className="px-3 py-2 text-xs text-slate-500 hover:text-slate-700 font-medium"
             >
               Clear all
             </button>

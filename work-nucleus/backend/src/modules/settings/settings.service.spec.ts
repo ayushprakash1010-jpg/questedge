@@ -42,7 +42,7 @@ describe('SettingsService validation', () => {
       organization: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'org-1',
-          name: 'GrowYT Consulting LLP',
+          name: 'Example Consulting LLP',
           industry: 'General',
           description: null,
           website: null,
@@ -52,7 +52,7 @@ describe('SettingsService validation', () => {
         update: jest.fn().mockImplementation(({ data }) =>
           Promise.resolve({
             id: 'org-1',
-            name: 'GrowYT Consulting LLP',
+            name: 'Example Consulting LLP',
             industry: 'General',
             description: null,
             website: null,
@@ -74,16 +74,16 @@ describe('SettingsService validation', () => {
     ).rejects.toThrow(BadRequestException);
 
     const updated = await svc.updateOrganization('org-1', {
-      name: '  GrowYT AI  ',
+      name: '  Example AI  ',
       industry: 'AI & Consulting',
       description: '  Boutique AI engineering & advisory firm.  ',
-      website: 'growyt.in',
+      website: 'example.test',
       location: 'Bengaluru, India',
       companySize: '11-50',
     });
 
-    expect(updated.name).toBe('GrowYT AI');
-    expect(updated.website).toBe('https://growyt.in');
+    expect(updated.name).toBe('Example AI');
+    expect(updated.website).toBe('https://example.test');
     expect(updated.description).toBe('Boutique AI engineering & advisory firm.');
     expect(updated.location).toBe('Bengaluru, India');
     expect(updated.companySize).toBe('11-50');

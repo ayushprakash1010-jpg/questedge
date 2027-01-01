@@ -186,11 +186,11 @@ function ResumeViewerContent() {
               <h1 className="text-sm font-semibold text-white truncate max-w-[200px] sm:max-w-md">
                 {rawName}
               </h1>
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 uppercase tracking-wider">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 uppercase tracking-wider">
                 {formatLabel}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
+            <p className="text-xs text-slate-400 truncate">
               {cleanName}_Resume.{docFormat} • QuestEdge Verified
             </p>
           </div>
@@ -230,7 +230,7 @@ function ResumeViewerContent() {
           <button
             type="button"
             onClick={() => window.close()}
-            className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             title="Close viewer"
           >
             <X className="h-4 w-4" />
@@ -261,7 +261,7 @@ function ResumeViewerContent() {
             <h2 className="text-base font-semibold text-white mb-1">
               Resume Unavailable
             </h2>
-            <p className="text-sm text-slate-400 dark:text-slate-500 max-w-md mb-4">{error}</p>
+            <p className="text-sm text-slate-400 max-w-md mb-4">{error}</p>
             <button
               type="button"
               onClick={loadResumeUrl}

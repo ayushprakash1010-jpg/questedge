@@ -142,8 +142,8 @@ function AreaTrendSvg({
     >
       <defs>
         <linearGradient id="companyPreviewArea" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={CHART_THEME.light.primary} stopOpacity={0.2} />
-          <stop offset="100%" stopColor={CHART_THEME.light.primary} stopOpacity={0} />
+          <stop offset="0%" stopColor={CHART_THEME.primary} stopOpacity={0.2} />
+          <stop offset="100%" stopColor={CHART_THEME.primary} stopOpacity={0} />
         </linearGradient>
       </defs>
       {ticks.map((tick) => {
@@ -155,15 +155,15 @@ function AreaTrendSvg({
               x2={width - pad.right}
               y1={y}
               y2={y}
-              stroke={CHART_THEME.light.grid}
+              stroke={CHART_THEME.grid}
               strokeDasharray="3 3"
             />
             <text
               x={pad.left - 10}
               y={y + 4}
               textAnchor="end"
-              fontSize="11"
-              fill={CHART_THEME.light.axisTick}
+              fontSize="12"
+              fill={CHART_THEME.axisTick}
             >
               {tick}
             </text>
@@ -174,21 +174,21 @@ function AreaTrendSvg({
       <path
         d={linePath}
         fill="none"
-        stroke={CHART_THEME.light.primary}
+        stroke={CHART_THEME.primary}
         strokeWidth="2.5"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
       {points.map((p) => (
         <g key={p.label}>
-          <circle cx={p.x} cy={p.y} r="4" fill={CHART_THEME.light.primary} />
+          <circle cx={p.x} cy={p.y} r="4" fill={CHART_THEME.primary} />
           <text
             x={p.x}
             y={p.y - 10}
             textAnchor="middle"
-            fontSize="11"
+            fontSize="12"
             fontWeight="600"
-            fill={CHART_THEME.light.labelInk}
+            fill={CHART_THEME.labelInk}
           >
             {p.val}
             {unit}
@@ -197,8 +197,8 @@ function AreaTrendSvg({
             x={p.x}
             y={height - 8}
             textAnchor="middle"
-            fontSize="11"
-            fill={CHART_THEME.light.axisTick}
+            fontSize="12"
+            fill={CHART_THEME.axisTick}
           >
             {p.label}
           </text>
@@ -470,10 +470,10 @@ export function CompanyDashboardPreview({
         <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-emerald-700">
+              <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-emerald-700">
                 Studio Kite · Company portal
               </span>
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-500">
+              <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-500">
                 <Clock className="h-3 w-3" aria-hidden="true" />
                 Sample preview
               </span>
@@ -485,11 +485,11 @@ export function CompanyDashboardPreview({
               Welcome back, Aditya
             </h3>
             <p className="text-[12px] text-slate-600">
-              Hiring overview across active mandates, candidate pipeline and referral bounties.
+              Hiring overview across active mandates, candidate pipeline and referral rewards.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-800">
+            <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
               Live · 60s
             </span>
@@ -506,7 +506,7 @@ export function CompanyDashboardPreview({
         {/* Workspace Setup Strip */}
         <div className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-1 sm:flex-row sm:items-center sm:gap-4">
           <div className="flex w-full shrink-0 flex-col gap-1 sm:w-40">
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-900">Workspace setup</span>
               <span className="font-mono font-semibold text-emerald-700">3/4</span>
             </div>
@@ -518,7 +518,7 @@ export function CompanyDashboardPreview({
             {setupSteps.map((step) => (
               <span
                 key={step.label}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] leading-tight ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs leading-tight ${
                   step.done
                     ? "border-transparent bg-slate-50 font-medium text-slate-500 line-through"
                     : "border-emerald-200 bg-emerald-50 font-semibold text-emerald-800"
@@ -552,7 +552,7 @@ export function CompanyDashboardPreview({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="min-h-[28px] text-[11px] font-medium leading-tight text-slate-600 sm:min-h-0">
+                    <p className="min-h-[28px] text-xs font-medium leading-tight text-slate-600 sm:min-h-0">
                       {kpi.title}
                     </p>
                     <p
@@ -576,7 +576,7 @@ export function CompanyDashboardPreview({
                   </span>
                 </div>
                 <p
-                  className={`mt-1 flex items-center gap-1.5 text-[11px] ${
+                  className={`mt-1 flex items-center gap-1.5 text-xs ${
                     kpi.attention
                       ? "font-medium text-amber-800"
                       : kpi.highlightSub
@@ -621,7 +621,7 @@ export function CompanyDashboardPreview({
                 ))}
               </div>
               {analyticsTab === "pipeline" && (
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   Click a stage to filter queue
                 </span>
               )}
@@ -657,7 +657,7 @@ export function CompanyDashboardPreview({
                             className="group flex h-full flex-col items-center justify-end gap-1 focus-visible:outline-none"
                           >
                             <span
-                              className="text-[11px] font-semibold leading-none text-slate-700"
+                              className="text-xs font-semibold leading-none text-slate-700"
                               style={{ fontVariantNumeric: "tabular-nums" }}
                             >
                               {stage.entered}
@@ -672,7 +672,7 @@ export function CompanyDashboardPreview({
                                 style={{
                                   height: `${pct}%`,
                                   backgroundColor: rampColor(
-                                    CHART_THEME.light.funnelRamp,
+                                    CHART_THEME.funnelRamp,
                                     idx,
                                     funnel.length,
                                   ),
@@ -680,7 +680,7 @@ export function CompanyDashboardPreview({
                               />
                             </div>
                             <span
-                              className={`text-[11px] font-medium leading-tight ${
+                              className={`text-xs font-medium leading-tight ${
                                 active ? "text-emerald-700 font-semibold" : "text-slate-500"
                               }`}
                             >
@@ -697,7 +697,7 @@ export function CompanyDashboardPreview({
                     {funnel.map((stage) => (
                       <div key={stage.name} className="flex shrink-0 items-center gap-1.5">
                         <div className="flex flex-col leading-tight">
-                          <span className="text-[10px] font-medium text-slate-500">
+                          <span className="text-xs font-medium text-slate-500">
                             {stage.name}
                           </span>
                           <span
@@ -708,7 +708,7 @@ export function CompanyDashboardPreview({
                           </span>
                         </div>
                         {stage.passRate !== undefined && (
-                          <span className="ml-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          <span className="ml-1 rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-700">
                             {stage.passRate}% →
                           </span>
                         )}
@@ -726,7 +726,7 @@ export function CompanyDashboardPreview({
                     labelKey="month"
                     valueKey="avgDays"
                   />
-                  <p className="mt-1.5 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+                  <p className="mt-1.5 border-t border-slate-100 pt-2 text-xs text-slate-500">
                     Monthly average days from consent or application to offer accepted (sample data).
                   </p>
                 </div>
@@ -736,7 +736,7 @@ export function CompanyDashboardPreview({
                 <div className="space-y-2.5">
                   <div className="overflow-x-auto rounded-lg border border-slate-100">
                     <table className="w-full text-left text-[12px]">
-                      <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500">
+                      <thead className="bg-slate-50 text-xs font-semibold text-slate-500">
                         <tr>
                           <th className="px-2 py-1.5 sm:px-3">Source</th>
                           <th className="px-2 py-1.5 text-right sm:px-3">
@@ -758,7 +758,7 @@ export function CompanyDashboardPreview({
                               {s.selected}
                             </td>
                             <td className="px-2 py-1.5 text-right sm:px-3">
-                              <span className="inline-block rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700">
+                              <span className="inline-block rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-700">
                                 {s.rate}%
                               </span>
                             </td>
@@ -770,7 +770,7 @@ export function CompanyDashboardPreview({
 
                   <div className="overflow-x-auto rounded-lg border border-slate-100">
                     <table className="w-full text-left text-[12px]">
-                      <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500">
+                      <thead className="bg-slate-50 text-xs font-semibold text-slate-500">
                         <tr>
                           <th className="px-2 py-1.5 sm:px-3">Interviewer</th>
                           <th className="px-2 py-1.5 text-right sm:px-3">
@@ -826,7 +826,7 @@ export function CompanyDashboardPreview({
                 >
                   <span>To review</span>
                   {pendingIndices.length > 0 && (
-                    <span className="rounded-full bg-amber-100 px-1.5 py-0 font-mono text-[10px] font-semibold text-amber-800">
+                    <span className="rounded-full bg-amber-100 px-1.5 py-0 font-mono text-xs font-semibold text-amber-800">
                       {pendingIndices.length}
                     </span>
                   )}
@@ -848,7 +848,7 @@ export function CompanyDashboardPreview({
                 <button
                   type="button"
                   onClick={() => onStageFilterChange(0)}
-                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
                 >
                   {stages[stageFilter]}
                   <X className="h-3 w-3" aria-hidden="true" />
@@ -881,7 +881,7 @@ export function CompanyDashboardPreview({
                             }`}
                           >
                             <span
-                              className={`inline-grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-bold ${AVATAR_TINTS[personIdx % 3]}`}
+                              className={`inline-grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${AVATAR_TINTS[personIdx % 3]}`}
                             >
                               {getInitials(p.name)}
                             </span>
@@ -889,12 +889,12 @@ export function CompanyDashboardPreview({
                               <span className="block truncate text-[12px] font-semibold text-slate-900">
                                 {p.name}
                               </span>
-                              <span className="block truncate text-[10.5px] text-slate-500">
+                              <span className="block truncate text-xs text-slate-500">
                                 {roles[p.roleIndex]}
                               </span>
                             </span>
                             <span
-                              className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${getStageBadgeClass(p.stageIndex)}`}
+                              className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${getStageBadgeClass(p.stageIndex)}`}
                             >
                               {stages[p.stageIndex]}
                             </span>
@@ -910,14 +910,14 @@ export function CompanyDashboardPreview({
                       className="mt-auto rounded-lg border border-slate-200/80 bg-[#f8fafc] px-2.5 py-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[10.5px] font-semibold text-emerald-700">
+                        <span className="truncate text-xs font-semibold text-emerald-700">
                           {stages[activePerson.stageIndex]} · {activePerson.source}
                         </span>
                         {activePersonIdx < 3 && (
                           <a
                             href="#screening"
                             onClick={() => onReviewScreening(activePersonIdx)}
-                            className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-emerald-700 hover:underline hover:underline-offset-4"
+                            className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-emerald-700 hover:underline hover:underline-offset-4"
                           >
                             Review
                             <ArrowUp className="h-3 w-3" aria-hidden="true" />
@@ -927,10 +927,10 @@ export function CompanyDashboardPreview({
                       <p className="mt-0.5 text-[12.5px] font-bold leading-tight text-slate-900">
                         {activePerson.name}
                       </p>
-                      <p className="mt-0.5 text-[11.5px] leading-snug text-slate-600">
+                      <p className="mt-0.5 text-xs leading-snug text-slate-600">
                         {getInsight(activePersonIdx)}
                       </p>
-                      <p className="mt-1 text-[11px] leading-snug text-slate-500">
+                      <p className="mt-1 text-xs leading-snug text-slate-500">
                         <strong className="font-semibold text-slate-700">Next:</strong>{" "}
                         {activePerson.next ||
                           (activePerson.stageIndex === 2
@@ -955,10 +955,10 @@ export function CompanyDashboardPreview({
                         )}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[11.5px] font-medium leading-snug text-slate-700">
+                        <p className="text-xs font-medium leading-snug text-slate-700">
                           {act.title}
                         </p>
-                        <p className="mt-0.5 text-[10px] text-slate-500">{act.time}</p>
+                        <p className="mt-0.5 text-xs text-slate-500">{act.time}</p>
                       </div>
                     </div>
                   ))}
@@ -976,14 +976,14 @@ export function CompanyDashboardPreview({
                 className="text-[13px] font-bold text-slate-900"
                 style={{ fontFamily: "var(--font-display)" }}
               >
-                Company referral bounties
+                Company referral rewards
               </h4>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-900">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-900">
                 <Lock className="h-3 w-3" aria-hidden="true" />
-                Released after company-confirmed tenure
+                Released after confirmed tenure
               </span>
             </div>
-            <span className="text-[11px] font-medium text-slate-500">
+            <span className="text-xs font-medium text-slate-500">
               Sample amounts
             </span>
           </div>
@@ -996,7 +996,7 @@ export function CompanyDashboardPreview({
               { label: "Avg reward / hire", val: bountySummary.avg, color: "text-emerald-700" },
             ].map((col) => (
               <div key={col.label} className="lg:px-5 lg:first:pl-0 lg:last:pr-0">
-                <dt className="text-[11px] text-slate-500">{col.label}</dt>
+                <dt className="text-xs text-slate-500">{col.label}</dt>
                 <dd
                   className={`mt-0.5 font-mono text-[14px] font-semibold leading-tight tabular-nums ${col.color}`}
                   title={formatInr(col.val)}
@@ -1024,12 +1024,12 @@ export function CompanyDashboardPreview({
                 <span className="text-[12.5px] font-semibold text-slate-900">
                   AI hiring brief
                 </span>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                   {aiSignals.length} signals
                 </span>
               </div>
               {!insightsOpen && (
-                <p className="min-w-0 flex-1 truncate text-[11.5px] text-slate-500">
+                <p className="min-w-0 flex-1 truncate text-xs text-slate-500">
                   <span className="hidden text-slate-300 sm:inline" aria-hidden="true">· </span>
                   {aiSignals[0].title}: {aiSignals[0].detail}
                 </p>
@@ -1050,7 +1050,7 @@ export function CompanyDashboardPreview({
                   className="rounded-lg border border-slate-100 bg-slate-50/80 p-2.5"
                 >
                   <p className="text-[12px] font-semibold text-slate-800">{sig.title}</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">{sig.detail}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{sig.detail}</p>
                 </div>
               ))}
             </div>

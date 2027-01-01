@@ -69,11 +69,11 @@ const ACCENT_STYLES: Record<
   },
   emerald: {
     ring: "focus-within:ring-2 focus-within:ring-emerald-500/20 focus-within:border-emerald-500",
-    chip: "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-900/60 dark:text-emerald-300",
-    chipRemove: "text-emerald-600 hover:text-red-500 dark:text-emerald-400 dark:hover:text-red-400",
-    highlightRow: "bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100",
-    addBtn: "border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-emerald-950/50 dark:hover:border-emerald-800 dark:hover:text-emerald-300",
-    customBadge: "text-emerald-600 dark:text-emerald-400",
+    chip: "bg-emerald-50 border-emerald-200 text-emerald-700",
+    chipRemove: "text-emerald-600 hover:text-red-500",
+    highlightRow: "bg-emerald-50 text-emerald-900",
+    addBtn: "border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700",
+    customBadge: "text-emerald-600",
   },
   // Legacy key kept for Talent Scout callers; renders Deep Teal.
   sky: {
@@ -113,15 +113,15 @@ const CATEGORY_FILTER_TABS = [
 
 const CATEGORY_BADGE: Record<string, string> = {
   TECHNICAL:
-    "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900/60",
+    "bg-indigo-50 text-indigo-700 border-indigo-200",
   LEADERSHIP:
-    "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/60",
+    "bg-amber-50 text-amber-700 border-amber-200",
   BEHAVIOURAL:
-    "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/60",
+    "bg-emerald-50 text-emerald-700 border-emerald-200",
   COMMUNICATION:
-    "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900/60",
+    "bg-sky-50 text-sky-700 border-sky-200",
   DOMAIN:
-    "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-900/60",
+    "bg-purple-50 text-purple-700 border-purple-200",
 };
 
 // Module-level starter cache so multiple SkillComboboxInputs on the same page
@@ -520,11 +520,11 @@ export function SkillComboboxInput({
         <div className="flex gap-2">
           <div
             className={cn(
-              "relative flex flex-1 items-center rounded-lg border bg-white transition-colors dark:bg-slate-900",
+              "relative flex flex-1 items-center rounded-lg border bg-white transition-colors",
               compact ? "min-h-8" : "h-10 shadow-sm",
               hasWarningBorder
-                ? "border-amber-300 dark:border-amber-700"
-                : "border-slate-200 dark:border-slate-700",
+                ? "border-amber-300"
+                : "border-slate-200",
               theme.ring,
               disabled && "opacity-60 pointer-events-none"
             )}
@@ -562,7 +562,7 @@ export function SkillComboboxInput({
               }}
               onKeyDown={handleKeyDown}
               className={cn(
-                "cmdk-input w-full bg-transparent outline-none focus:outline-none focus-visible:outline-none placeholder:text-slate-400 text-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500",
+                "cmdk-input w-full bg-transparent outline-none focus:outline-none focus-visible:outline-none placeholder:text-slate-400 text-slate-800",
                 compact ? "px-2 py-1.5 text-xs" : "px-2.5 py-2 text-sm"
               )}
             />
@@ -582,7 +582,7 @@ export function SkillComboboxInput({
                     openMenu();
                   }
                 }}
-                className="cmdk-input mr-2 rounded p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors shrink-0"
+                className="cmdk-input mr-2 rounded p-0.5 text-slate-400 hover:text-slate-600 transition-colors shrink-0"
               >
                 <ChevronDown
                   className={cn(
@@ -618,12 +618,12 @@ export function SkillComboboxInput({
           <div
             onMouseDown={(e) => e.preventDefault()} // keeps focus, and so the menu, in the field
             className={cn(
-              "absolute left-0 right-0 z-50 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900",
+              "absolute left-0 right-0 z-50 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl",
               openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
             )}
           >
-          <div className="border-b border-slate-100 bg-slate-50/70 px-2.5 py-2 space-y-1.5 dark:border-slate-800 dark:bg-slate-800/50">
-            <div className="px-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+          <div className="border-b border-slate-100 bg-slate-50/70 px-2.5 py-2 space-y-1.5">
+            <div className="px-0.5 text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center justify-between">
               <span>
                 {trimmedQuery
                   ? `Matching Skills (${suggestions.length})`
@@ -645,10 +645,10 @@ export function SkillComboboxInput({
                     setHighlightIndex(-1);
                   }}
                   className={cn(
-                    "cmdk-input rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors border",
+                    "cmdk-input rounded-md px-2 py-0.5 text-xs font-medium transition-colors border",
                     categoryFilter === tab.key
                       ? theme.chip
-                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"
                   )}
                 >
                   {tab.label}
@@ -660,13 +660,13 @@ export function SkillComboboxInput({
           {otherListMatches.length > 0 && (
             <p
               role="status"
-              className="border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400"
+              className="border-b border-slate-100 px-3 py-2 text-xs text-slate-500"
             >
               Already in {otherList?.label}: {otherListMatches.join(", ")}
             </p>
           )}
           {totalItems === 0 && otherListMatches.length === 0 && (
-            <p className="px-3 py-3 text-xs text-slate-400 text-center">
+            <p className="px-3 py-3 text-xs text-slate-500 text-center">
               No matching skills in this category. Try &ldquo;All&rdquo; or type to add a custom skill.
             </p>
           )}
@@ -683,7 +683,7 @@ export function SkillComboboxInput({
             const isHighlighted = idx === highlightIndex;
             const categoryStyle =
               (option.category && CATEGORY_BADGE[option.category]) ||
-              "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+              "bg-slate-50 text-slate-600 border-slate-200";
             return (
               <div
                 key={`${option.id}-${option.name}`}
@@ -696,20 +696,20 @@ export function SkillComboboxInput({
                   "flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors",
                   isHighlighted
                     ? theme.highlightRow
-                    : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                    : "text-slate-700 hover:bg-slate-50"
                 )}
               >
                 <span className="truncate font-medium">{option.name}</span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {option.isRecommended && (
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                       Suggested
                     </span>
                   )}
                   {option.category && option.category !== "SUGGESTED" && (
                     <span
                       className={cn(
-                        "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                        "rounded-full border px-2 py-0.5 text-xs font-semibold",
                         categoryStyle
                       )}
                     >
@@ -729,10 +729,10 @@ export function SkillComboboxInput({
               onClick={() => addSkillName(trimmedQuery)}
               onMouseMove={() => highlightOnHover(suggestions.length)}
               className={cn(
-                "flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm border-t border-slate-100 dark:border-slate-800 transition-colors",
+                "flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm border-t border-slate-100 transition-colors",
                 highlightIndex === suggestions.length
                   ? theme.highlightRow
-                  : "bg-slate-50/70 text-slate-700 hover:bg-slate-100/80 dark:bg-slate-800/50 dark:text-slate-200 dark:hover:bg-slate-800"
+                  : "bg-slate-50/70 text-slate-700 hover:bg-slate-100/80"
               )}
             >
               <Plus className={cn("h-3.5 w-3.5 shrink-0", theme.customBadge)} />
@@ -773,10 +773,10 @@ export function SkillComboboxInput({
 
       {/* Contextual role & JD skill suggestions */}
       {showSuggestionPanel && (contextualSuggestions.length > 0 || onRequestAiSuggestions) && (
-        <div className="mt-2.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/50">
+        <div className="mt-2.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              <Sparkles className="h-3 w-3 text-emerald-600 shrink-0 dark:text-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+              <Sparkles className="h-3 w-3 text-emerald-600 shrink-0" />
               {contextualSuggestions.length > 0
                 ? "Suggested from Title & JD"
                 : "Enter a Job Title or JD above to get skill suggestions"}
@@ -795,7 +795,7 @@ export function SkillComboboxInput({
                     }
                     onChange(merged);
                   }}
-                  className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline dark:text-emerald-400 dark:hover:text-emerald-300"
+                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
                 >
                   + Add top {Math.min(4, contextualSuggestions.length)}
                 </button>
@@ -805,7 +805,7 @@ export function SkillComboboxInput({
                   type="button"
                   onClick={onRequestAiSuggestions}
                   disabled={aiSuggestLoading || aiSuggestDisabled}
-                  className="inline-flex items-center gap-1 rounded-md border border-purple-200 bg-purple-50/80 px-2 py-0.5 text-[11px] font-semibold text-purple-700 hover:bg-purple-100 transition-colors disabled:opacity-50 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-900/50"
+                  className="inline-flex items-center gap-1 rounded-md border border-purple-200 bg-purple-50/80 px-2 py-0.5 text-xs font-semibold text-purple-700 hover:bg-purple-100 transition-colors disabled:opacity-50"
                 >
                   {aiSuggestLoading ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -824,9 +824,9 @@ export function SkillComboboxInput({
                   key={skill}
                   type="button"
                   onClick={() => addSkillName(skill)}
-                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200/90 bg-white px-2.5 py-0.5 text-xs font-medium text-emerald-800 hover:border-emerald-300 hover:bg-emerald-50 transition-colors dark:border-emerald-900/60 dark:bg-slate-900 dark:text-emerald-300 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/50"
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200/90 bg-white px-2.5 py-0.5 text-xs font-medium text-emerald-800 hover:border-emerald-300 hover:bg-emerald-50 transition-colors"
                 >
-                  <Plus className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                  <Plus className="h-3 w-3 text-emerald-600" />
                   {skill}
                 </button>
               ))}

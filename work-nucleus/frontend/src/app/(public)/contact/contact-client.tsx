@@ -436,7 +436,7 @@ export function ContactClient() {
                     type="button"
                     onClick={handleCopyEmail}
                     aria-label={`Copy ${SUPPORT_EMAIL}`}
-                    className="inline-flex items-center gap-1 rounded border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--qe-text-secondary)] transition-colors hover:border-[var(--qe-border-strong)] hover:text-[var(--qe-text-primary)]"
+                    className="inline-flex items-center gap-1 rounded border border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] px-1.5 py-0.5 text-xs font-medium text-[var(--qe-text-secondary)] transition-colors hover:border-[var(--qe-border-strong)] hover:text-[var(--qe-text-primary)]"
                   >
                     {copied ? (
                       <>

@@ -111,11 +111,11 @@ export default function BgvConsentPage() {
         <Card className="w-full max-w-md">
           <CardContent className="p-8 text-center">
             <AlertCircle className="mx-auto mb-4 h-12 w-12 text-red-500" />
-            <p className="text-lg font-medium text-slate-900 dark:text-slate-100">{error}</p>
+            <p className="text-lg font-medium text-slate-900">{error}</p>
             {shell && (
               <Link
                 href={backHref}
-                className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 {backLabel}
@@ -136,7 +136,7 @@ export default function BgvConsentPage() {
         {shell && (
           <Link
             href={backHref}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-400"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-emerald-700"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             {backLabel}
@@ -145,17 +145,17 @@ export default function BgvConsentPage() {
 
         <Card>
           <CardContent className="p-8 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-950/60">
-              <CheckCircle2 className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50">
+              <CheckCircle2 className="h-8 w-8 text-emerald-600" />
             </div>
             <Badge
               variant="outline"
-              className="mb-3 border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+              className="mb-3 border-emerald-200 bg-emerald-50 text-emerald-800"
             >
               DPDP Act 2023 · Consent Active
             </Badge>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Consent recorded</h1>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            <h1 className="text-xl font-bold text-slate-900">Consent recorded</h1>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
               Thank you, {data.candidate.name}. {data.organization.name}&apos;s background verification will start
               shortly. You will be notified when it completes.
             </p>
@@ -192,15 +192,15 @@ export default function BgvConsentPage() {
             <CardTitle className="text-base">Verification scope</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
+            <ul className="space-y-1.5 text-sm text-slate-700">
               {data.checks.map((c) => (
                 <li key={c.type} className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                   {humanise(c.type)}
                 </li>
               ))}
             </ul>
-            <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-4 text-xs text-slate-500">
               Verification partner: <strong>{data.vendor}</strong> &middot; Data retained for{" "}
               <strong>{data.retentionDays} days</strong> after completion.
             </p>
@@ -216,7 +216,7 @@ export default function BgvConsentPage() {
         {shell && (
           <Link
             href={backHref}
-            className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-400"
+            className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-emerald-700"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             {backLabel}
@@ -225,14 +225,14 @@ export default function BgvConsentPage() {
         <header className="mb-2">
           <Badge
             variant="outline"
-            className="mb-2 border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+            className="mb-2 border-teal-200 bg-teal-50 text-teal-800"
           >
             DPDP Act 2023 compliant
           </Badge>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
-            <ShieldCheck className="h-7 w-7 text-emerald-600 dark:text-emerald-400" /> Background verification consent
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            <ShieldCheck className="h-7 w-7 text-emerald-600" /> Background verification consent
           </h1>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-2 text-sm text-slate-600">
             {data.organization.name} would like your consent to verify the information you provided.
           </p>
         </header>
@@ -243,14 +243,14 @@ export default function BgvConsentPage() {
           <CardTitle>What we will verify</CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
+          <ul className="space-y-1.5 text-sm text-slate-700">
             {data.checks.map((c) => (
               <li key={c.type} className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> {humanise(c.type)}
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" /> {humanise(c.type)}
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-4 text-xs text-slate-500">
             Verification is performed by <strong>{data.vendor}</strong>. Data is retained for{" "}
             <strong>{data.retentionDays} days</strong> after completion. You may withdraw consent at any time and
             request deletion of your data.
@@ -261,7 +261,7 @@ export default function BgvConsentPage() {
       {step === "review" && (
         <Card>
           <CardContent className="space-y-4 p-6">
-            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
               <input
                 type="checkbox"
                 className="mt-1 h-4 w-4 rounded border-slate-300 accent-emerald-700"
@@ -283,7 +283,7 @@ export default function BgvConsentPage() {
       {step === "otp-sent" && (
         <Card>
           <CardContent className="space-y-3 p-6">
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-sm text-slate-600">
               Enter the 6-digit OTP sent to{" "}
               <strong>{otpChannel === "console-dev" ? "the server console" : data.candidate.email}</strong>. Then
               type your full name as a digital signature.

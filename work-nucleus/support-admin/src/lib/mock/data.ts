@@ -334,7 +334,7 @@ export const BYPASS_FLAGS = [
       { type: "MANDATE_FILLED_WITHOUT_HIRE", weight: 45, detail: "Mandate marked as FILLED with 2 candidates in final interview" },
       { type: "CANDIDATE_CHECKIN_EXPIRED", weight: 20, detail: "Candidate status check-in not answered after 2 reminders" },
     ],
-    description: "TechVista filled the mandate while Kavita Reddy was in final rounds. Recruiter flagged suspected bypass.",
+    description: "TechVista filled the mandate while Kavita Reddy was in final rounds. Talent scout flagged suspected bypass.",
     isResolved: false,
     resolution: null,
     notes: null,

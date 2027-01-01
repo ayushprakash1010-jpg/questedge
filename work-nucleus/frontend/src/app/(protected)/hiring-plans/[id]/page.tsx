@@ -417,7 +417,7 @@ export default function HiringPlanDetailPage() {
             </CardHeader>
             <CardContent>
               {plan.skills.length === 0 ? (
-                <p className="text-sm text-slate-400">No skills specified</p>
+                <p className="text-sm text-slate-500">No skills specified</p>
               ) : (
                 <div className="space-y-6">
                   {Object.entries(skillsByCategory).map(([category, skills]) => (
@@ -537,7 +537,7 @@ export default function HiringPlanDetailPage() {
                 <p className="mt-1 text-sm text-slate-500">
                   Select a candidate from the Pipeline tab to view or submit feedback.
                 </p>
-                <p className="mt-2 text-xs text-slate-400">
+                <p className="mt-2 text-xs text-slate-500">
                   Feedback can be submitted per-candidate via the candidate detail sheet.
                 </p>
               </div>
@@ -558,7 +558,7 @@ export default function HiringPlanDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                <p className="text-2xl font-bold text-slate-900">
                   {plan.filledRoles} / {plan.totalRoles}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
@@ -575,7 +575,7 @@ export default function HiringPlanDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+                <p className="text-2xl font-bold text-indigo-600">
                   {Math.max(0, plan.totalRoles - plan.filledRoles)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">Active headcount target</p>
@@ -588,7 +588,7 @@ export default function HiringPlanDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                <p className="text-2xl font-bold text-slate-900">
                   {plan.skills.length}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">Tracked competencies</p>

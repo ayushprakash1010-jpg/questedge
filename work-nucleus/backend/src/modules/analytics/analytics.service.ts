@@ -1447,7 +1447,7 @@ Do not return any markdown formatting outside of the JSON block.`;
         severity: 'info',
         category: 'sourcing',
         recommendation:
-          'Engage team members and recruiters with mandate referral campaigns and incentives.',
+          'Engage team members and talent scouts with mandate referral campaigns and incentives.',
       });
     }
 

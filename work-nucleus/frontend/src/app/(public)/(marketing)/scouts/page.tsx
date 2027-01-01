@@ -25,7 +25,7 @@ const ScoutInteractiveDemos = dynamic(
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Earn Referral Bounties as a Talent Scout",
+  title: "Earn Referral Rewards as a Talent Scout",
   description:
     "Browse open hiring mandates with transparent rewards, verify candidate consent via private invite link, and protect referral ownership with SHA-256 hashing.",
 };

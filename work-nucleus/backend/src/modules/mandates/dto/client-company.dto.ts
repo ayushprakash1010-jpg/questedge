@@ -27,7 +27,7 @@ export class CreateClientCompanyDto {
   @IsUUID()
   parentId?: string | null;
 
-  @ApiProperty({ example: 'Morag Finserve' })
+  @ApiProperty({ example: 'Acme Holdings' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(160)

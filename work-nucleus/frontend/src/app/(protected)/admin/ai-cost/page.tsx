@@ -110,8 +110,8 @@ export default function AiCostPage() {
                   }))}
               >
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="day" tick={{ fill: "#64748b", fontSize: 11 }} />
-                <YAxis tick={{ fill: "#64748b", fontSize: 11 }} />
+                <XAxis dataKey="day" tick={{ fill: "#64748b", fontSize: 12 }} />
+                <YAxis tick={{ fill: "#64748b", fontSize: 12 }} />
                 <Tooltip />
                 <Bar
                   dataKey="rupees"
@@ -132,7 +132,7 @@ export default function AiCostPage() {
         </CardHeader>
         <CardContent className="px-0 pb-0">
           {Object.keys(data.byAgent ?? {}).length === 0 ? (
-            <p className="px-5 pb-5 text-sm text-slate-500 dark:text-slate-400">No AI calls logged yet.</p>
+            <p className="px-5 pb-5 text-sm text-slate-500">No AI calls logged yet.</p>
           ) : (
             <DataTable className="rounded-none border-0 shadow-none">
               <DataTableHeader>
@@ -147,7 +147,7 @@ export default function AiCostPage() {
                   .sort((a, b) => b[1].paise - a[1].paise)
                   .map(([agent, row]) => (
                     <DataTableRow key={agent}>
-                      <DataTableCell className="font-medium text-slate-900 dark:text-slate-100">
+                      <DataTableCell className="font-medium text-slate-900">
                         {agent}
                       </DataTableCell>
                       <DataTableCell>{row.calls}</DataTableCell>
@@ -167,10 +167,10 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Card>
       <CardContent className="p-4">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
           {label}
         </p>
-        <p className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">{value}</p>
+        <p className="mt-1 text-xl font-bold text-slate-900">{value}</p>
       </CardContent>
     </Card>
   );

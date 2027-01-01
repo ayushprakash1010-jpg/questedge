@@ -119,7 +119,7 @@ export function ConfirmDialog({
     autoFocus: boolean
   ) => (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+      <Label htmlFor={id} className="text-xs font-semibold text-slate-700">
         {field.label}
       </Label>
       {field.type === "select" ? (
@@ -128,7 +128,7 @@ export function ConfirmDialog({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           autoFocus={autoFocus}
-          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:focus:border-emerald-500 dark:bg-slate-800 dark:text-slate-100"
+          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
         >
           {(field.options || []).map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -167,24 +167,24 @@ export function ConfirmDialog({
       closeOnBackdrop={!hasInput}
       className="z-[70] bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         <form onSubmit={handleConfirm} className="space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               {variant === "danger" && (
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
                   <AlertTriangle className="h-4.5 w-4.5" />
                 </div>
               )}
               <div>
                 <h2
                   id={titleId}
-                  className="text-base font-semibold text-slate-900 dark:text-slate-100"
+                  className="text-base font-semibold text-slate-900"
                 >
                   {title}
                 </h2>
                 {description && (
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  <p className="mt-1 text-sm text-slate-500">
                     {description}
                   </p>
                 )}
@@ -195,7 +195,7 @@ export function ConfirmDialog({
               onClick={onClose}
               disabled={loading}
               aria-label="Close dialog"
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
             >
               <X className="h-4 w-4" />
             </button>
@@ -206,7 +206,7 @@ export function ConfirmDialog({
           {children}
 
           {validationError && (
-            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
+            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
               {validationError}
             </p>
           )}

@@ -678,7 +678,7 @@ function OnboardingContent() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-x-clip">
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-x-clip">
       {/* Background Decor */}
       <div className="absolute top-0 left-0 w-full h-96 bg-gradient-to-b from-[#0E3F2B]/15 via-emerald-900/5 to-transparent -z-10" />
       <div className="absolute top-[-20%] left-[-10%] w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl -z-10" />
@@ -693,17 +693,17 @@ function OnboardingContent() {
           <div className="flex justify-center mb-4">
             <QuestEdgeLogo size="lg" priority />
           </div>
-          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+          <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
             Welcome to QuestEdge
           </h2>
-          <p className="mt-2 text-slate-600 dark:text-slate-400">
+          <p className="mt-2 text-slate-600">
             {step === "role"
               ? "Let's get your account set up. How will you be using the platform?"
               : "Complete your initial workspace setup in 30 seconds."}
           </p>
         </motion.div>
 
-        <div className="bg-white dark:bg-slate-900 py-10 px-6 shadow-2xl rounded-3xl border border-slate-100 dark:border-slate-800 sm:px-10 overflow-visible relative">
+        <div className="bg-white py-10 px-6 shadow-2xl rounded-3xl border border-slate-100 sm:px-10 overflow-visible relative">
           <AnimatePresence mode="wait">
             {/* ─── STEP 1: ROLE SELECTION ─── */}
             {step === "role" && (
@@ -722,21 +722,21 @@ function OnboardingContent() {
                     onClick={() => setSelectedRole("company")}
                     className={`relative flex cursor-pointer flex-col rounded-2xl border-2 p-5 text-left transition-all ${
                       selectedRole === "company"
-                        ? "border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 shadow-md ring-2 ring-emerald-700/20"
-                        : "border-slate-200 dark:border-slate-800 hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        ? "border-emerald-700 bg-emerald-50 shadow-md ring-2 ring-emerald-700/20"
+                        : "border-slate-200 hover:border-emerald-300 hover:bg-slate-50"
                     }`}
                   >
                     {selectedRole === "company" && (
-                      <div className="absolute top-4 right-4 text-emerald-700 dark:text-emerald-400">
+                      <div className="absolute top-4 right-4 text-emerald-700">
                         <CheckCircle2 className="h-5 w-5" />
                       </div>
                     )}
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-forest-50 dark:bg-emerald-950/40 text-forest-900 dark:text-emerald-300 mb-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-forest-50 text-forest-900 mb-4">
                       <Building2 className="h-6 w-6" />
                     </div>
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100">Company</h3>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Post mandates, set bounty rewards, review screened candidates, and hire top talent.
+                    <h3 className="font-bold text-slate-900">Company</h3>
+                    <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+                      Post mandates, set referral rewards, review screened candidates, and hire top talent.
                     </p>
                   </button>
 
@@ -747,21 +747,21 @@ function OnboardingContent() {
                     onClick={() => setSelectedRole("recruiter")}
                     className={`relative flex cursor-pointer flex-col rounded-2xl border-2 p-5 text-left transition-all ${
                       selectedRole === "recruiter"
-                        ? "border-teal-600 bg-teal-50 dark:bg-teal-950/40 shadow-md ring-2 ring-teal-600/20"
-                        : "border-slate-200 dark:border-slate-800 hover:border-teal-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        ? "border-teal-600 bg-teal-50 shadow-md ring-2 ring-teal-600/20"
+                        : "border-slate-200 hover:border-teal-300 hover:bg-slate-50"
                     }`}
                   >
                     {selectedRole === "recruiter" && (
-                      <div className="absolute top-4 right-4 text-teal-700 dark:text-teal-300">
+                      <div className="absolute top-4 right-4 text-teal-700">
                         <CheckCircle2 className="h-5 w-5" />
                       </div>
                     )}
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 mb-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-100 text-teal-700 mb-4">
                       <Target className="h-6 w-6" />
                     </div>
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100">Talent Scouts</h3>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Refer candidates from your network to open mandates and earn guaranteed payout bounties.
+                    <h3 className="font-bold text-slate-900">Talent Scouts</h3>
+                    <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+                      Refer candidates from your network to open mandates and earn guaranteed referral rewards.
                     </p>
                   </button>
 
@@ -772,20 +772,20 @@ function OnboardingContent() {
                     onClick={() => setSelectedRole("candidate")}
                     className={`relative flex cursor-pointer flex-col rounded-2xl border-2 p-5 text-left transition-all ${
                       selectedRole === "candidate"
-                        ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 shadow-md ring-2 ring-emerald-600/20"
-                        : "border-slate-200 dark:border-slate-800 hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        ? "border-emerald-600 bg-emerald-50 shadow-md ring-2 ring-emerald-600/20"
+                        : "border-slate-200 hover:border-emerald-300 hover:bg-slate-50"
                     }`}
                   >
                     {selectedRole === "candidate" && (
-                      <div className="absolute top-4 right-4 text-emerald-600 dark:text-emerald-400">
+                      <div className="absolute top-4 right-4 text-emerald-600">
                         <CheckCircle2 className="h-5 w-5" />
                       </div>
                     )}
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 mb-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 mb-4">
                       <UserCircle className="h-6 w-6" />
                     </div>
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100">Candidate</h3>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <h3 className="font-bold text-slate-900">Candidate</h3>
+                    <p className="mt-1 text-xs text-slate-500 leading-relaxed">
                       Build your profile, consent to curated referrals, track offers, and discover top roles.
                     </p>
                   </button>
@@ -817,61 +817,61 @@ function OnboardingContent() {
                   <button
                     type="button"
                     onClick={() => setStep("role")}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
                   <div>
-                    <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">Company Workspace Setup</h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Configure your company identity to start posting mandates.</p>
+                    <h3 className="text-xl font-bold text-slate-900">Company Workspace Setup</h3>
+                    <p className="text-sm text-slate-500">Configure your company identity to start posting mandates.</p>
                   </div>
                 </div>
 
                 <form onSubmit={handleProvisionSubmit} className="space-y-5 max-w-lg mx-auto">
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Your Full Name</label>
+                    <label className="block text-sm font-semibold text-slate-700">Your Full Name</label>
                     <div className="mt-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <UserCircle className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                        <UserCircle className="h-4 w-4 text-slate-400" />
                       </div>
                       <input
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                        className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                         placeholder="e.g. Priya Sharma"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Organization Name</label>
+                    <label className="block text-sm font-semibold text-slate-700">Organization Name</label>
                     <div className="mt-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Building2 className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                        <Building2 className="h-4 w-4 text-slate-400" />
                       </div>
                       <input
                         required
                         value={orgName}
                         onChange={(e) => setOrgName(e.target.value)}
-                        className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                        className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                         placeholder="e.g. Acme Technologies"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
-                      Industry <span className="font-normal text-slate-400 dark:text-slate-500">(Optional)</span>
+                    <label className="block text-sm font-semibold text-slate-700">
+                      Industry <span className="font-normal text-slate-500">(Optional)</span>
                     </label>
                     <div className="mt-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Briefcase className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                        <Briefcase className="h-4 w-4 text-slate-400" />
                       </div>
                       <select
                         value={industry}
                         onChange={(e) => setIndustry(e.target.value)}
-                        className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                        className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                       >
                         <option value="">Select industry</option>
                         {ORGANIZATION_INDUSTRY_OPTIONS.map((item) => (
@@ -884,18 +884,18 @@ function OnboardingContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
-                      Company Website <span className="font-normal text-slate-400 dark:text-slate-500">(Optional)</span>
+                    <label className="block text-sm font-semibold text-slate-700">
+                      Company Website <span className="font-normal text-slate-500">(Optional)</span>
                     </label>
                     <div className="mt-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Globe className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                        <Globe className="h-4 w-4 text-slate-400" />
                       </div>
                       <input
                         value={companyWebsite}
                         maxLength={300}
                         onChange={(e) => setCompanyWebsite(e.target.value)}
-                        className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                        className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                         placeholder="e.g. https://acme.com"
                       />
                     </div>
@@ -903,17 +903,17 @@ function OnboardingContent() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
-                        Company Size <span className="font-normal text-slate-400 dark:text-slate-500">(Optional)</span>
+                      <label className="block text-sm font-semibold text-slate-700">
+                        Company Size <span className="font-normal text-slate-500">(Optional)</span>
                       </label>
                       <div className="mt-1 relative">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                          <Users className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                          <Users className="h-4 w-4 text-slate-400" />
                         </div>
                         <select
                           value={companySize}
                           onChange={(e) => setCompanySize(e.target.value)}
-                          className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                          className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                         >
                           <option value="">Select size</option>
                           {COMPANY_SIZE_OPTIONS.map((size) => (
@@ -925,18 +925,18 @@ function OnboardingContent() {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
-                        Headquarters <span className="font-normal text-slate-400 dark:text-slate-500">(Optional)</span>
+                      <label className="block text-sm font-semibold text-slate-700">
+                        Headquarters <span className="font-normal text-slate-500">(Optional)</span>
                       </label>
                       <div className="mt-1 relative">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                          <MapPin className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                          <MapPin className="h-4 w-4 text-slate-400" />
                         </div>
                         <input
                           value={companyLocation}
                           maxLength={160}
                           onChange={(e) => setCompanyLocation(e.target.value)}
-                          className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                          className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                           placeholder="e.g. Bengaluru, India"
                         />
                       </div>
@@ -944,21 +944,21 @@ function OnboardingContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
-                      About Organization <span className="font-normal text-slate-400 dark:text-slate-500">(Optional)</span>
+                    <label className="block text-sm font-semibold text-slate-700">
+                      About Organization <span className="font-normal text-slate-500">(Optional)</span>
                     </label>
                     <textarea
                       rows={3}
                       maxLength={2000}
                       value={companyDescription}
                       onChange={(e) => setCompanyDescription(e.target.value)}
-                      className="mt-1 block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600 resize-none"
+                      className="mt-1 block w-full rounded-xl border border-slate-200 bg-white p-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600 resize-none"
                       placeholder="Briefly describe your company, product, and culture for candidates & talent scouts..."
                     />
                   </div>
 
                   {error && (
-                    <div className="rounded-xl bg-red-50 dark:bg-red-950/40 p-3 border border-red-100 dark:border-red-900/60 text-sm text-red-600 dark:text-red-400">
+                    <div className="rounded-xl bg-red-50 p-3 border border-red-100 text-sm text-red-600">
                       {error}
                     </div>
                   )}
@@ -975,7 +975,7 @@ function OnboardingContent() {
                         "Create Company Workspace"
                       )}
                     </button>
-                    <p className="text-center text-xs text-slate-500 dark:text-slate-400 mt-4">
+                    <p className="text-center text-xs text-slate-500 mt-4">
                       By continuing, you agree to our Terms of Service and Multi-tenant Privacy Policy.
                     </p>
                   </div>
@@ -996,22 +996,22 @@ function OnboardingContent() {
                   <button
                     type="button"
                     onClick={() => setStep("role")}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
                   <div>
-                    <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">Talent Scout Profile Setup</h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Configure your talent scout handle to claim bounties and refer candidates.</p>
+                    <h3 className="text-xl font-bold text-slate-900">Talent Scout Profile Setup</h3>
+                    <p className="text-sm text-slate-500">Configure your talent scout handle to claim referral rewards and refer candidates.</p>
                   </div>
                 </div>
 
                 <form onSubmit={handleProvisionSubmit} className="space-y-5 max-w-lg mx-auto">
                   {/* Optional Resume-First Dropzone for Talent Scouts */}
-                  <div className="rounded-2xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 p-4 space-y-3">
+                  <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
                           {recruiterResumeParsing ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
@@ -1019,10 +1019,10 @@ function OnboardingContent() {
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          <span className="text-sm font-bold text-slate-900">
                             Upload Resume
                           </span>
-                          <span className="rounded-full bg-white/90 dark:bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                          <span className="rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-teal-800 border border-teal-200">
                             Optional · AI Auto-Fill
                           </span>
                         </div>
@@ -1064,17 +1064,17 @@ function OnboardingContent() {
                           if (recruiterResumeParsing) return;
                           void handleRecruiterResumeSelected(e.dataTransfer.files?.[0]);
                         }}
-                        className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-teal-300 dark:border-teal-700 bg-white/90 dark:bg-slate-900/90 px-4 py-3 text-xs hover:border-teal-500 transition-colors"
+                        className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-teal-300 bg-white/90 px-4 py-3 text-xs hover:border-teal-500 transition-colors"
                       >
-                        <span className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200 min-w-0">
+                        <span className="flex items-center gap-2 font-medium text-slate-700 min-w-0">
                           {recruiterResumeFile ? (
                             <>
-                              <FileText className="h-4 w-4 text-teal-700 dark:text-teal-300 shrink-0" />
+                              <FileText className="h-4 w-4 text-teal-700 shrink-0" />
                               <span className="truncate">{recruiterResumeFile.name}</span>
                             </>
                           ) : (
                             <>
-                              <UploadCloud className="h-4 w-4 text-teal-700 dark:text-teal-300 shrink-0" />
+                              <UploadCloud className="h-4 w-4 text-teal-700 shrink-0" />
                               <span className="truncate">Drop PDF or DOCX here</span>
                             </>
                           )}
@@ -1090,23 +1090,23 @@ function OnboardingContent() {
                     </div>
 
                     {recruiterResumeNotice && (
-                      <p className="text-xs font-medium text-teal-800 dark:text-teal-300">
+                      <p className="text-xs font-medium text-teal-800">
                         {recruiterResumeNotice}
                       </p>
                     )}
 
                     {scoutEval && (
-                      <div className="rounded-xl border border-teal-200/80 dark:border-teal-800 bg-white dark:bg-slate-900 p-3.5 space-y-2">
+                      <div className="rounded-xl border border-teal-200/80 bg-white p-3.5 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
-                            <ShieldCheck className="h-4 w-4 text-teal-700 dark:text-teal-300" />
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                            <ShieldCheck className="h-4 w-4 text-teal-700" />
                             AI Scout Resume Assessment
                           </span>
-                          <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800 tabular-nums">
                             {scoutEval.readinessScore}/100 · {scoutEval.domainFocus}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        <p className="text-xs text-slate-600 leading-relaxed">
                           {scoutEval.summary}
                         </p>
                         {scoutEval.strengths?.length > 0 && (
@@ -1114,7 +1114,7 @@ function OnboardingContent() {
                             {scoutEval.strengths.slice(0, 3).map((item) => (
                               <span
                                 key={item}
-                                className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-300"
+                                className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
                               >
                                 {item}
                               </span>
@@ -1126,33 +1126,33 @@ function OnboardingContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Full Name</label>
+                    <label className="block text-sm font-semibold text-slate-700">Full Name</label>
                     <div className="mt-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <UserCircle className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                        <UserCircle className="h-4 w-4 text-slate-400" />
                       </div>
                       <input
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                        className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                         placeholder="e.g. Alex Morgan"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                    <label className="block text-sm font-semibold text-slate-700">
                       Professional Headline
                     </label>
                     <div className="mt-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Sparkles className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                        <Sparkles className="h-4 w-4 text-slate-400" />
                       </div>
                       <input
                         value={recruiterHeadline}
                         onChange={(e) => setRecruiterHeadline(e.target.value)}
-                        className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                        className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                         placeholder="e.g. Tech Talent Partner | 7+ yrs in SaaS & AI"
                       />
                     </div>
@@ -1160,7 +1160,7 @@ function OnboardingContent() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      <label className="block text-sm font-semibold text-slate-700">
                         Experience (Years)
                       </label>
                       <input
@@ -1169,23 +1169,23 @@ function OnboardingContent() {
                         max="50"
                         value={recruiterExp}
                         onChange={(e) => setRecruiterExp(e.target.value)}
-                        className="mt-1 block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 px-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                        className="mt-1 block w-full rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                         placeholder="e.g. 5"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
-                        Phone <span className="font-normal text-slate-400 dark:text-slate-500">(Optional)</span>
+                      <label className="block text-sm font-semibold text-slate-700">
+                        Phone <span className="font-normal text-slate-500">(Optional)</span>
                       </label>
                       <div className="mt-1 relative">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                          <Phone className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                          <Phone className="h-4 w-4 text-slate-400" />
                         </div>
                         <input
                           type="tel"
                           value={recruiterPhone}
                           onChange={(e) => setRecruiterPhone(e.target.value)}
-                          className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                          className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                           placeholder="+1 555-0199"
                         />
                       </div>
@@ -1193,25 +1193,25 @@ function OnboardingContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
-                      LinkedIn Profile <span className="font-normal text-slate-400 dark:text-slate-500">(Optional)</span>
+                    <label className="block text-sm font-semibold text-slate-700">
+                      LinkedIn Profile <span className="font-normal text-slate-500">(Optional)</span>
                     </label>
                     <div className="mt-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Link2 className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                        <Link2 className="h-4 w-4 text-slate-400" />
                       </div>
                       <input
                         type="url"
                         value={recruiterLinkedin}
                         onChange={(e) => setRecruiterLinkedin(e.target.value)}
-                        className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                        className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                         placeholder="https://linkedin.com/in/your-profile"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">
                       Primary Recruiting Niches
                     </label>
                     <div className="flex flex-wrap gap-2">
@@ -1225,7 +1225,7 @@ function OnboardingContent() {
                             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                               active
                                 ? "bg-teal-700 text-white shadow-sm ring-1 ring-teal-700"
-                                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                             }`}
                           >
                             {spec}
@@ -1236,7 +1236,7 @@ function OnboardingContent() {
                   </div>
 
                   {error && (
-                    <div className="rounded-xl bg-red-50 dark:bg-red-950/40 p-3 border border-red-100 dark:border-red-900/60 text-sm text-red-600 dark:text-red-400">
+                    <div className="rounded-xl bg-red-50 p-3 border border-red-100 text-sm text-red-600">
                       {error}
                     </div>
                   )}
@@ -1271,22 +1271,22 @@ function OnboardingContent() {
                   <button
                     type="button"
                     onClick={() => setStep("role")}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
                   <div>
-                    <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">Candidate Quick-Start</h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Set your preferences so top talent scouts can match you to mandates.</p>
+                    <h3 className="text-xl font-bold text-slate-900">Candidate Quick-Start</h3>
+                    <p className="text-sm text-slate-500">Set your preferences so top talent scouts can match you to mandates.</p>
                   </div>
                 </div>
 
                 <form onSubmit={handleProvisionSubmit} className="space-y-5 max-w-lg mx-auto">
                   {/* Optional Resume-First Dropzone for Candidates */}
-                  <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-4 space-y-3">
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
                           {candidateResumeParsing ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
@@ -1294,10 +1294,10 @@ function OnboardingContent() {
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          <span className="text-sm font-bold text-slate-900">
                             Upload Resume
                           </span>
-                          <span className="rounded-full bg-white/90 dark:bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                          <span className="rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-emerald-800 border border-emerald-200">
                             Optional · AI Auto-Fill
                           </span>
                         </div>
@@ -1338,17 +1338,17 @@ function OnboardingContent() {
                           if (candidateResumeParsing) return;
                           void handleCandidateResumeSelected(e.dataTransfer.files?.[0]);
                         }}
-                        className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-emerald-300 dark:border-emerald-700 bg-white/90 dark:bg-slate-900/90 px-4 py-3 text-xs hover:border-emerald-500 transition-colors"
+                        className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-emerald-300 bg-white/90 px-4 py-3 text-xs hover:border-emerald-500 transition-colors"
                       >
-                        <span className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200 min-w-0">
+                        <span className="flex items-center gap-2 font-medium text-slate-700 min-w-0">
                           {candidateResumeFile ? (
                             <>
-                              <FileText className="h-4 w-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+                              <FileText className="h-4 w-4 text-emerald-700 shrink-0" />
                               <span className="truncate">{candidateResumeFile.name}</span>
                             </>
                           ) : (
                             <>
-                              <UploadCloud className="h-4 w-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+                              <UploadCloud className="h-4 w-4 text-emerald-700 shrink-0" />
                               <span className="truncate">Drop PDF or DOCX here</span>
                             </>
                           )}
@@ -1364,37 +1364,37 @@ function OnboardingContent() {
                     </div>
 
                     {candidateResumeNotice && (
-                      <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                      <p className="text-xs font-medium text-emerald-800">
                         {candidateResumeNotice}
                       </p>
                     )}
 
                     {candidateParsedMeta && (
-                      <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800 bg-white dark:bg-slate-900 p-3 space-y-1.5">
-                        <div className="flex flex-wrap gap-1.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                      <div className="rounded-xl border border-emerald-200/80 bg-white p-3 space-y-1.5">
+                        <div className="flex flex-wrap gap-1.5 text-xs font-medium text-emerald-800">
                           {candidateParsedMeta.currentCompany && (
-                            <span className="rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5">
+                            <span className="rounded-md bg-emerald-50 px-2 py-0.5">
                               Company: {candidateParsedMeta.currentCompany}
                             </span>
                           )}
                           {(candidateParsedMeta.projects?.length ?? 0) > 0 && (
-                            <span className="rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5">
+                            <span className="rounded-md bg-emerald-50 px-2 py-0.5">
                               {candidateParsedMeta.projects!.length} project(s) extracted
                             </span>
                           )}
                           {(candidateParsedMeta.education?.length ?? 0) > 0 && (
-                            <span className="rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5">
+                            <span className="rounded-md bg-emerald-50 px-2 py-0.5">
                               {candidateParsedMeta.education!.length} education entry(ies)
                             </span>
                           )}
                           {(candidateParsedMeta.certifications?.length ?? 0) > 0 && (
-                            <span className="rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5">
+                            <span className="rounded-md bg-emerald-50 px-2 py-0.5">
                               {candidateParsedMeta.certifications!.length} certification(s)
                             </span>
                           )}
                         </div>
                         {candidateParsedMeta.resumeSummary && (
-                          <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                          <p className="text-xs text-slate-600 line-clamp-2">
                             {candidateParsedMeta.resumeSummary}
                           </p>
                         )}
@@ -1403,16 +1403,16 @@ function OnboardingContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Full Name</label>
+                    <label className="block text-sm font-semibold text-slate-700">Full Name</label>
                     <div className="mt-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <UserCircle className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                        <UserCircle className="h-4 w-4 text-slate-400" />
                       </div>
                       <input
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         placeholder="e.g. Rohan Gupta"
                       />
                     </div>
@@ -1420,18 +1420,18 @@ function OnboardingContent() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      <label className="block text-sm font-semibold text-slate-700">
                         Current Role / Title
                       </label>
                       <input
                         value={candidateDesignation}
                         onChange={(e) => setCandidateDesignation(e.target.value)}
-                        className="mt-1 block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 px-3 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        className="mt-1 block w-full rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         placeholder="e.g. Lead Frontend Eng"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                      <label className="block text-sm font-semibold text-slate-700">
                         Experience (Years)
                       </label>
                       <input
@@ -1441,31 +1441,31 @@ function OnboardingContent() {
                         max="50"
                         value={candidateExp}
                         onChange={(e) => setCandidateExp(e.target.value)}
-                        className="mt-1 block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 px-3 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        className="mt-1 block w-full rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         placeholder="e.g. 6.5"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
-                      Current City / Location <span className="font-normal text-slate-400 dark:text-slate-500">(Optional)</span>
+                    <label className="block text-sm font-semibold text-slate-700">
+                      Current City / Location <span className="font-normal text-slate-500">(Optional)</span>
                     </label>
                     <div className="mt-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <MapPin className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                        <MapPin className="h-4 w-4 text-slate-400" />
                       </div>
                       <input
                         value={candidateLocation}
                         onChange={(e) => setCandidateLocation(e.target.value)}
-                        className="block w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-10 pr-3 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         placeholder="e.g. Bengaluru, India"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                       Work Preference
                     </label>
                     <div className="grid grid-cols-3 gap-2">
@@ -1480,8 +1480,8 @@ function OnboardingContent() {
                           onClick={() => setCandidateWorkModel(item.id)}
                           className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all ${
                             candidateWorkModel === item.id
-                              ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 shadow-sm"
-                              : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
+                              ? "border-emerald-600 bg-emerald-50 text-emerald-700 shadow-sm"
+                              : "border-slate-200 text-slate-600 hover:bg-slate-50"
                           }`}
                         >
                           {item.label}
@@ -1491,7 +1491,7 @@ function OnboardingContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                       Top Skills
                     </label>
                     <div className="flex flex-wrap gap-1.5 mb-2">
@@ -1505,7 +1505,7 @@ function OnboardingContent() {
                             className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                               active
                                 ? "bg-emerald-600 text-white"
-                                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                             }`}
                           >
                             {sk}
@@ -1538,7 +1538,7 @@ function OnboardingContent() {
                   </div>
 
                   {error && (
-                    <div className="rounded-xl bg-red-50 dark:bg-red-950/40 p-3 border border-red-100 dark:border-red-900/60 text-sm text-red-600 dark:text-red-400">
+                    <div className="rounded-xl bg-red-50 p-3 border border-red-100 text-sm text-red-600">
                       {error}
                     </div>
                   )}
@@ -1568,20 +1568,20 @@ function OnboardingContent() {
                 animate={{ opacity: 1, scale: 1 }}
                 className="py-12 text-center"
               >
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 mb-4 animate-bounce">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 mb-4 animate-bounce">
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
-                <h3 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Workspace Ready!</h3>
-                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                <h3 className="text-2xl font-bold text-slate-900">Workspace Ready!</h3>
+                <p className="mt-2 text-sm text-slate-500">
                   Provisioning your profile and refreshing session claims...
                 </p>
                 {uploadWarning && (
-                  <p className="mx-auto mt-3 max-w-md rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-200">
+                  <p className="mx-auto mt-3 max-w-md rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
                     {uploadWarning}
                   </p>
                 )}
                 <div className="mt-6 flex justify-center">
-                  <div className="h-2 w-32 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div className="h-2 w-32 bg-slate-100 rounded-full overflow-hidden">
                     <div className="h-full bg-gradient-to-r from-emerald-600 via-teal-600 to-forest-900 animate-pulse w-full" />
                   </div>
                 </div>

@@ -96,7 +96,7 @@ export function EmployerSuggestionBanner({
   if (status !== "ready") {
     return (
       <Shell title={`Detected client: ${name}`} detail="Checking your saved clients...">
-        <Loader2 className="h-4 w-4 animate-spin text-sky-700 dark:text-sky-300" />
+        <Loader2 className="h-4 w-4 animate-spin text-sky-700" />
       </Shell>
     );
   }
@@ -181,7 +181,7 @@ export function HiddenClientNotice({ onShowName }: { onShowName: () => void }) {
   return (
     <div
       role="status"
-      className="flex flex-col gap-2 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between"
     >
       <p>
         <EyeOff className="mr-1.5 inline h-3.5 w-3.5" />
@@ -207,7 +207,7 @@ function Shell({
   return (
     <div
       role="status"
-      className="flex flex-col gap-3 rounded-lg border border-sky-200 dark:border-sky-900/60 bg-sky-50/80 dark:bg-sky-950/40 px-4 py-3 text-xs text-sky-950 dark:text-sky-100"
+      className="flex flex-col gap-3 rounded-lg border border-sky-200 bg-sky-50/80 px-4 py-3 text-xs text-sky-950"
     >
       <div>
         <p className="font-semibold">

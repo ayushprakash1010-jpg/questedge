@@ -670,7 +670,7 @@ export class HireDetectionService {
             detectedAt: new Date().toISOString(),
           },
         ] as any,
-        description: `CRITICAL: Candidate confirmed hire for "${referral.mandate?.title || 'the role'}" but company did not report it. Recruiter ${referral.recruiter?.name || 'assigned'} may be owed a reward.`,
+        description: `CRITICAL: Candidate confirmed hire for "${referral.mandate?.title || 'the role'}" but company did not report it. Talent scout ${referral.recruiter?.name || 'assigned'} may be owed a reward.`,
       },
     });
 
@@ -718,7 +718,7 @@ export class HireDetectionService {
           orgId: referral.mandate.orgId,
           type: 'HIRE_CONFIRMATION_REQUIRED',
           title: 'Hire Confirmation Required',
-          body: `A candidate has confirmed being hired for "${referral.mandate.title}". Please confirm this hire in the platform to process the recruiter's reward.`,
+          body: `A candidate has confirmed being hired for "${referral.mandate.title}". Please confirm this hire in the platform to process the talent scout's reward.`,
           entityType: 'REFERRAL',
           entityId: referral.id,
           actionUrl: `/mandates/${referral.mandateId}/referrals`,

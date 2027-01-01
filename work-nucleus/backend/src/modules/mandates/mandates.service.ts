@@ -1753,7 +1753,7 @@ export class MandatesService {
       throw new BadRequestException('Can only join ACTIVE mandates.');
     if (!mandate.acceptsReferrals) {
       throw new BadRequestException(
-        'This mandate is not currently accepting recruiter referrals.',
+        'This mandate is not currently accepting talent scout referrals.',
       );
     }
     if (

@@ -21,7 +21,7 @@ const CompanyInteractiveDemos = dynamic(
 export const metadata: Metadata = {
   title: "Zero-Retainer Referral Hiring for Companies",
   description:
-    "Publish structured mandates, review AI-scored referrals across 100+ parameters with verified candidate consent, and pay bounties only after company-confirmed tenure.",
+    "Publish structured mandates, review AI-scored referrals across 100+ parameters with verified candidate consent, and pay referral rewards only after company-confirmed tenure.",
 };
 
 const COMPANY_STEPS: JourneyStepData[] = [
@@ -96,7 +96,7 @@ export default function CompaniesLandingPage() {
           },
           {
             icon: <Lock className="h-4 w-4" aria-hidden="true" />,
-            label: "Tenure-gated bounty payouts",
+            label: "Tenure-gated referral reward payouts",
           },
         ]}
         ctaLabel="Start hiring"

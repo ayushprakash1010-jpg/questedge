@@ -535,7 +535,7 @@ export default function BypassDetectionPage() {
                             {flag.signals.map((s, idx) => (
                               <span
                                 key={idx}
-                                className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                                className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
                                 title={s.detail}
                               >
                                 <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
@@ -555,7 +555,7 @@ export default function BypassDetectionPage() {
                               Resolved: {flag.resolution}
                             </span>
                             {flag.notes && (
-                              <p className="text-[11px] text-muted-foreground mt-1 max-w-xs truncate">
+                              <p className="text-xs text-muted-foreground mt-1 max-w-xs truncate">
                                 Note: {flag.notes}
                               </p>
                             )}
@@ -727,7 +727,7 @@ export default function BypassDetectionPage() {
                     ⏳ Keep Under Investigation / Legal Review
                   </option>
                 </select>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   {resolutionChoice === "CONFIRMED_HIRE" &&
                     "Confirms the hire in database, updates talent scout payout entitlement, and flags company trust score."}
                   {resolutionChoice === "FALSE_POSITIVE" &&

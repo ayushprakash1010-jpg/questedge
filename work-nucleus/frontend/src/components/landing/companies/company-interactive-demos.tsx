@@ -295,7 +295,7 @@ export function CompanyInteractiveDemos() {
                       }`}
                     >
                       <span
-                        className={`inline-grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full text-[11px] font-bold ${AVATAR_TINTS[idx % 3]}`}
+                        className={`inline-grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full text-xs font-bold ${AVATAR_TINTS[idx % 3]}`}
                       >
                         {getInitials(people[idx].name)}
                       </span>
@@ -327,7 +327,7 @@ export function CompanyInteractiveDemos() {
                     >
                       <span>{req}</span>
                       <span
-                        className={`ml-auto shrink-0 text-[11px] font-semibold sm:text-[12px] ${
+                        className={`ml-auto shrink-0 text-xs font-semibold sm:text-[12px] ${
                           ask ? "text-[#92400e]" : "text-[#047857]"
                         }`}
                       >

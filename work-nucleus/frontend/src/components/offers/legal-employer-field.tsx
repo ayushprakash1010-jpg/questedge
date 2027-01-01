@@ -26,7 +26,7 @@ export function LegalEmployerField({ employer, value, onChange }: LegalEmployerF
 
   return (
     <div>
-      <label htmlFor={id} className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+      <label htmlFor={id} className="block text-xs font-semibold text-slate-700 mb-1">
         Legal employer on this letter (optional)
       </label>
       <Input
@@ -39,12 +39,12 @@ export function LegalEmployerField({ employer, value, onChange }: LegalEmployerF
         aria-describedby={`${id}-hint`}
       />
       <div id={`${id}-hint`}>
-        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-xs text-slate-500">
           If left blank, the letter says{" "}
           {employer ? <strong>{employer.defaultName}</strong> : "the job's public company name"}.
         </p>
         {employer?.isConfidential && (
-          <div className="mt-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+          <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
             <p>
               This role hides the client, and &ldquo;{employer.defaultName}&rdquo; isn&apos;t ideal
               on a legal contract. A name entered here is shown to this candidate on the offer,

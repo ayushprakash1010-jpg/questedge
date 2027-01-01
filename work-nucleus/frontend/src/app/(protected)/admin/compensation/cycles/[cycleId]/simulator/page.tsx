@@ -83,7 +83,7 @@ export default function SimulatorPage() {
             Tune pool, matrix, and ratings — recompute happens server-side
             without persistence.
             {latencyMs !== null && (
-              <span className="ml-2 text-slate-400">
+              <span className="ml-2 text-slate-500">
                 Last recompute: {latencyMs}ms
               </span>
             )}
@@ -201,7 +201,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Card>
       <CardContent className="p-4">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
           {label}
         </p>
         <p className="mt-1 text-xl font-bold text-slate-900">{value}</p>

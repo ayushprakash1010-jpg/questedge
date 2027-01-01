@@ -1210,17 +1210,17 @@ export function NativeWebRtcRoom({
       <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
         <div className="flex items-center gap-2 pointer-events-auto">
           {connectionStatus === "connected" ? (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 backdrop-blur-md border border-slate-700/60 text-[11px] text-emerald-400 font-semibold shadow-lg">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 backdrop-blur-md border border-slate-700/60 text-xs text-emerald-400 font-semibold shadow-lg">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
               HD P2P Encrypted • Live
             </div>
           ) : connectionStatus === "connecting" ? (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 backdrop-blur-md border border-teal-700/60 text-[11px] text-teal-400 font-semibold shadow-lg">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 backdrop-blur-md border border-teal-700/60 text-xs text-teal-400 font-semibold shadow-lg">
               <Loader2 className="h-3 w-3 animate-spin text-teal-400" />
               Establishing Peer Connection...
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 backdrop-blur-md border border-amber-600/60 text-[11px] text-amber-300 font-semibold shadow-lg">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 backdrop-blur-md border border-amber-600/60 text-xs text-amber-300 font-semibold shadow-lg">
               <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping" />
               Waiting for {isAdmin ? "Candidate" : "Interviewer"}...
             </div>
@@ -1237,7 +1237,7 @@ export function NativeWebRtcRoom({
 
       {/* ── Hardware Fallback Notice Banner ────────────────────── */}
       {mediaNotice && connectionStatus !== "error" && (
-        <div className="absolute top-14 left-4 right-4 sm:right-auto z-20 flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-950/90 border border-amber-500/40 text-[11px] text-amber-200 shadow-lg max-w-md">
+        <div className="absolute top-14 left-4 right-4 sm:right-auto z-20 flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-950/90 border border-amber-500/40 text-xs text-amber-200 shadow-lg max-w-md">
           <AlertCircle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
           <span className="flex-1">{mediaNotice}</span>
           <button
@@ -1400,7 +1400,7 @@ export function NativeWebRtcRoom({
           {(isVideoOff || !localStream || mediaFallbackMode !== "full") && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900 text-slate-400 text-xs space-y-1">
               <VideoOff className="h-6 w-6 text-slate-500" />
-              <span className="text-[10px]">
+              <span className="text-xs">
                 {mediaFallbackMode === "audio-only"
                   ? "Audio Only"
                   : mediaFallbackMode === "recvonly"
@@ -1409,7 +1409,7 @@ export function NativeWebRtcRoom({
               </span>
             </div>
           )}
-          <div className="absolute bottom-1.5 left-2 px-2 py-0.5 rounded bg-slate-950/80 backdrop-blur-md text-[10px] text-slate-200 font-semibold truncate max-w-[120px]">
+          <div className="absolute bottom-1.5 left-2 px-2 py-0.5 rounded bg-slate-950/80 backdrop-blur-md text-xs text-slate-200 font-semibold truncate max-w-[120px]">
             {myName} (You)
           </div>
         </div>
@@ -1434,7 +1434,7 @@ export function NativeWebRtcRoom({
             {/* Messages */}
             <div className="flex-1 p-3 overflow-y-auto space-y-2.5 text-xs">
               {chatMessages.length === 0 ? (
-                <div className="text-center text-slate-500 pt-10 text-[11px]">
+                <div className="text-center text-slate-500 pt-10 text-xs">
                   No messages yet. Send a link, code snippet, or note to everyone in the room.
                 </div>
               ) : (
@@ -1443,7 +1443,7 @@ export function NativeWebRtcRoom({
                     key={msg.id}
                     className={`flex flex-col ${msg.isMe ? "items-end" : "items-start"}`}
                   >
-                    <div className="text-[10px] text-slate-400 mb-0.5 px-1">
+                    <div className="text-xs text-slate-400 mb-0.5 px-1">
                       {msg.isMe ? "You" : msg.senderName} • {msg.time}
                     </div>
                     <div
@@ -1541,7 +1541,7 @@ export function NativeWebRtcRoom({
           >
             <MessageSquare className="h-5 w-5" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1 bg-teal-700 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 h-5 min-w-[20px] px-1 bg-teal-700 text-white text-xs font-bold rounded-full flex items-center justify-center">
                 {unreadCount}
               </span>
             )}

@@ -514,7 +514,7 @@ export function JdTab({ planId }: { planId: string }) {
               {jd.status === "APPROVED" && <Check className="h-3 w-3" />}
               {jd.status.replace("_", " ")}
             </Badge>
-            <span className="text-xs text-slate-400">v{jd.version}</span>
+            <span className="text-xs text-slate-500">v{jd.version}</span>
             {jd.generatedByAi && (
               <Badge
                 variant="outline"
@@ -542,7 +542,7 @@ export function JdTab({ planId }: { planId: string }) {
               {showVersions && (
                 <div className="absolute right-0 z-10 mt-1 w-64 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
                   {versions.length === 0 ? (
-                    <p className="px-3 py-2 text-sm text-slate-400">Loading…</p>
+                    <p className="px-3 py-2 text-sm text-slate-500">Loading…</p>
                   ) : (
                     versions.map((v) => (
                       <button
@@ -556,7 +556,7 @@ export function JdTab({ planId }: { planId: string }) {
                         <span>
                           v{v.version} — {v.status.replace("_", " ")}
                         </span>
-                        <span className="text-xs text-slate-400">
+                        <span className="text-xs text-slate-500">
                           {new Date(v.createdAt).toLocaleDateString()}
                         </span>
                       </button>
@@ -926,7 +926,7 @@ export function JdTab({ planId }: { planId: string }) {
             <CardContent className="space-y-3">
               {content.aboutCompany && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     About the Company
                   </p>
                   {editing ? (
@@ -950,7 +950,7 @@ export function JdTab({ planId }: { planId: string }) {
               )}
               {content.workMode && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Work Mode
                   </p>
                   <Badge variant="outline" className="mt-1.5">
@@ -962,7 +962,7 @@ export function JdTab({ planId }: { planId: string }) {
           </Card>
         )}
 
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           Created by {jd.createdBy?.name} on{" "}
           {new Date(jd.createdAt).toLocaleDateString()}
           {jd.generatedByAi && " — Powered by QuestEdge AI"}
@@ -1079,7 +1079,7 @@ function AiAssistantPanel({
   return (
     <div className="space-y-5">
       <div>
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
           Ask AI to improve the JD
         </p>
         <div className="rounded-lg border border-indigo-100 bg-gradient-to-br from-purple-50/60 to-cyan-50/60 p-3">
@@ -1087,7 +1087,7 @@ function AiAssistantPanel({
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-purple-600 to-indigo-600">
               <Sparkles className="h-2.5 w-2.5 text-white" />
             </span>
-            <span className="text-[11px] font-bold text-purple-800">
+            <span className="text-xs font-bold text-purple-800">
               AI Prompt
             </span>
           </div>
@@ -1111,7 +1111,7 @@ function AiAssistantPanel({
       </div>
 
       <div>
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
           Quick Actions
         </p>
         <div className="space-y-1.5">
@@ -1142,7 +1142,7 @@ function AiAssistantPanel({
         </div>
       </div>
 
-      <p className="border-t border-slate-100 pt-3 text-[11px] text-slate-400">
+      <p className="border-t border-slate-100 pt-3 text-xs text-slate-500">
         Inline suggestions and one-click apply are not yet wired up. The actions
         above run a full regenerate with the prompt as extra context.
       </p>
@@ -1180,7 +1180,7 @@ function MetadataPanel({
   return (
     <div className="space-y-4">
       <div>
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
           Job Details
         </p>
         <div className="space-y-2.5">
@@ -1208,7 +1208,7 @@ function MetadataPanel({
         </div>
       </div>
 
-      <p className="rounded-md border border-slate-200 bg-slate-50/60 px-3 py-2 text-[11px] text-slate-500">
+      <p className="rounded-md border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs text-slate-500">
         These fields come from the parent hiring plan. Use the plan&rsquo;s Edit
         page to change them.
       </p>
@@ -1225,7 +1225,7 @@ function MetaField({
 }) {
   return (
     <div>
-      <p className="text-[11px] font-medium text-slate-600">{label}</p>
+      <p className="text-xs font-medium text-slate-600">{label}</p>
       <p className="mt-0.5 text-xs text-slate-700">{value || "—"}</p>
     </div>
   );
@@ -1237,7 +1237,7 @@ function QualityPanel({ content }: { content: JdData["content"] }) {
   return (
     <div className="space-y-4">
       <div>
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
           JD Quality Score
         </p>
         <div className="flex items-center gap-3">
@@ -1262,20 +1262,20 @@ function QualityPanel({ content }: { content: JdData["content"] }) {
       </div>
 
       <div className="rounded-lg border border-slate-200 px-3 py-2.5">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
           Word Count
         </p>
         <p className="mt-1 text-xl font-bold text-slate-900">
           {stats.wordCount}{" "}
-          <span className="text-xs font-normal text-slate-400">words</span>
+          <span className="text-xs font-normal text-slate-500">words</span>
         </p>
-        <p className="mt-1 text-[11px] text-slate-500">
+        <p className="mt-1 text-xs text-slate-500">
           Optimal: 400–600 words · Reading time ~
           {Math.max(1, Math.round(stats.wordCount / 220))} min
         </p>
       </div>
 
-      <p className="text-[11px] text-slate-400">
+      <p className="text-xs text-slate-500">
         Scores are heuristic estimates. Inclusivity flags common biased phrases;
         completeness checks each expected section.
       </p>
@@ -1298,7 +1298,7 @@ function ScoreBar({ label, score }: { label: string; score: number }) {
 
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between text-[11px]">
+      <div className="mb-1 flex items-center justify-between text-xs">
         <span className="text-slate-600">{label}</span>
         <span className={cn("font-semibold", text)}>{score}</span>
       </div>

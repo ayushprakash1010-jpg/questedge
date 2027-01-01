@@ -286,7 +286,7 @@ export function KanbanBoard({
                 >
                   <span
                     className={cn(
-                      "rounded px-1 text-[10px] font-medium",
+                      "rounded px-1 text-xs font-medium",
                       slaCls
                     )}
                   >
@@ -320,12 +320,12 @@ export function KanbanBoard({
                     {isOffer ? (
                       <>
                         <FileText className="h-6 w-6 text-emerald-300" />
-                        <p className="text-[11px] text-emerald-700/70">
+                        <p className="text-xs text-emerald-700/70">
                           No candidates yet
                         </p>
                       </>
                     ) : (
-                      <p className="text-xs text-slate-400">No candidates</p>
+                      <p className="text-xs text-slate-600">No candidates</p>
                     )}
                   </div>
                 )}
@@ -339,7 +339,7 @@ export function KanbanBoard({
                   "m-2 flex items-center justify-center gap-1.5 rounded-lg border border-dashed py-2 text-xs font-medium transition-colors",
                   isOffer
                     ? "border-emerald-200 text-emerald-700/70 hover:border-emerald-300 hover:bg-white hover:text-emerald-700"
-                    : "border-slate-200 text-slate-400 hover:border-indigo-200 hover:bg-white hover:text-indigo-600"
+                    : "border-slate-200 text-slate-600 hover:border-indigo-200 hover:bg-white hover:text-indigo-600"
                 )}
               >
                 <Plus className="h-3 w-3" />
@@ -377,7 +377,7 @@ function Stat({
     <div className="flex items-center gap-2 text-xs">
       <span className={cn("h-2 w-2 rounded-full", dotClass)} />
       <span className="font-bold text-slate-900">{value}</span>
-      <span className="text-slate-400">{label}</span>
+      <span className="text-slate-500">{label}</span>
     </div>
   );
 }
@@ -520,7 +520,7 @@ function AddCandidateDialog({
                 </div>
               ))}
               {searchResults.length === 0 && searchQ && (
-                <p className="py-4 text-center text-sm text-slate-400">No results</p>
+                <p className="py-4 text-center text-sm text-slate-500">No results</p>
               )}
             </div>
           </div>

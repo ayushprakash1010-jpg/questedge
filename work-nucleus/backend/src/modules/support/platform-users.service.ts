@@ -149,7 +149,7 @@ export class PlatformUsersService {
           userType: 'RECRUITER',
           isActive: r.isActive,
           orgId: null,
-          orgName: 'Marketplace Recruiter',
+          orgName: 'Talent Scout Marketplace',
           createdAt: r.createdAt,
           updatedAt: r.updatedAt,
         })),
@@ -380,7 +380,7 @@ export class PlatformUsersService {
         userType: 'RECRUITER',
         isActive: r.isActive,
         orgId: null,
-        orgName: 'Recruiter Marketplace',
+        orgName: 'Talent Scout Marketplace',
         createdAt: r.createdAt,
         updatedAt: r.updatedAt,
       })),
@@ -479,7 +479,7 @@ export class PlatformUsersService {
         orgId: null,
         createdAt: recruiter.createdAt,
         updatedAt: recruiter.updatedAt,
-        organization: { id: '', name: 'Recruiter Marketplace', industry: 'Staffing & Recruiting' },
+        organization: { id: '', name: 'Talent Scout Marketplace', industry: 'Staffing & Recruiting' },
         recentActivity: [],
       };
     }
@@ -661,7 +661,7 @@ export class PlatformUsersService {
         entityId: userId,
         changes: { ...changes, targetEmail: recruiter.email, targetName: recruiter.name },
       });
-      return { success: true, message: `Recruiter ${recruiter.email} ${verb}` };
+      return { success: true, message: `Talent scout ${recruiter.email} ${verb}` };
     }
 
     const candidate = await this.prisma.candidateProfile.findUnique({
@@ -905,7 +905,7 @@ export class PlatformUsersService {
         userType: 'RECRUITER',
         isActive: r.isActive,
         createdAt: r.createdAt,
-        organization: { name: 'Recruiter Marketplace' },
+        organization: { name: 'Talent Scout Marketplace' },
       }));
     }
 

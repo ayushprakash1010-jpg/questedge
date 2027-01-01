@@ -134,7 +134,7 @@ export default function OrgSettingsPage() {
 
       <div className="space-y-6">
         {loadError && (
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm text-rose-800 dark:text-rose-300">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
             <span>{loadError}</span>
             <Button variant="outline" size="sm" onClick={loadSettings}>
               Retry
@@ -146,7 +146,7 @@ export default function OrgSettingsPage() {
             <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-4">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                  <Building2 className="h-4 w-4 text-emerald-700" />
                   Organization Profile
                 </CardTitle>
                 <CardDescription className="text-xs mt-1">
@@ -182,8 +182,8 @@ export default function OrgSettingsPage() {
               <span
                 className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                   isWeightValid
-                    ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800"
-                    : "bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800"
+                    ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                    : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
                 }`}
               >
                 Total: {totalWeight}% {!isWeightValid ? "(must equal 100%)" : ""}
@@ -195,7 +195,7 @@ export default function OrgSettingsPage() {
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {weightEntries.map(([key, value]) => (
                   <div key={key} className="space-y-1.5">
-                    <Label htmlFor={`weight-${key}`} className="capitalize text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <Label htmlFor={`weight-${key}`} className="capitalize text-xs font-semibold text-slate-600">
                       {key}
                     </Label>
                     <div className="relative">
@@ -218,7 +218,7 @@ export default function OrgSettingsPage() {
                       />
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400 dark:text-slate-500"
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-500"
                       >
                         %
                       </span>
@@ -227,7 +227,7 @@ export default function OrgSettingsPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">No scoring weights configured.</p>
+              <p className="text-sm text-slate-500">No scoring weights configured.</p>
             )}
           </CardContent>
         </Card>
@@ -237,12 +237,12 @@ export default function OrgSettingsPage() {
             <CardTitle className="text-base">General</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-slate-200/80 p-3.5 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-slate-200/80 p-3.5">
               <div>
                 <Label htmlFor="max-rounds" className="font-semibold">
                   Max Interview Rounds
                 </Label>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-500">
                   Maximum number of structured evaluation rounds allowed per mandate
                 </p>
               </div>
@@ -262,7 +262,7 @@ export default function OrgSettingsPage() {
               />
             </div>
 
-            <label className="flex items-start gap-3 rounded-xl border border-slate-200/80 p-3.5 cursor-pointer hover:bg-slate-50/70 transition-colors dark:border-slate-800 dark:hover:bg-slate-800/40">
+            <label className="flex items-start gap-3 rounded-xl border border-slate-200/80 p-3.5 cursor-pointer hover:bg-slate-50/70 transition-colors">
               <input
                 type="checkbox"
                 checked={settings?.approvalWorkflowEnabled || false}
@@ -272,19 +272,19 @@ export default function OrgSettingsPage() {
                     approvalWorkflowEnabled: e.target.checked,
                   })
                 }
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-600/20"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600/20"
               />
               <div>
-                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <span className="text-sm font-semibold text-slate-900">
                   Enable Approval Workflow
                 </span>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-500">
                   Require approval for decisions before communication is sent
                 </p>
               </div>
             </label>
 
-            <label className="flex items-start gap-3 rounded-xl border border-slate-200/80 p-3.5 cursor-pointer hover:bg-slate-50/70 transition-colors dark:border-slate-800 dark:hover:bg-slate-800/40">
+            <label className="flex items-start gap-3 rounded-xl border border-slate-200/80 p-3.5 cursor-pointer hover:bg-slate-50/70 transition-colors">
               <input
                 type="checkbox"
                 checked={settings?.autoTriggerBgvOnOfferAccept || false}
@@ -294,24 +294,24 @@ export default function OrgSettingsPage() {
                     autoTriggerBgvOnOfferAccept: e.target.checked,
                   })
                 }
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-600/20"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600/20"
               />
               <div>
-                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <span className="text-sm font-semibold text-slate-900">
                   Auto-trigger Background Verification (BGV)
                 </span>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-500">
                   Automatically start standard BGV checks when an offer is signed and accepted.
                 </p>
               </div>
             </label>
 
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-slate-200/80 p-3.5 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-slate-200/80 p-3.5">
               <div>
                 <Label htmlFor="bgv-provider" className="font-semibold">
                   Default BGV Provider
                 </Label>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-500">
                   Vendor used when initiating new background verification profiles
                 </p>
               </div>

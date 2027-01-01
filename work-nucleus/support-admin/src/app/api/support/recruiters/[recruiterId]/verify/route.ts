@@ -11,7 +11,7 @@ export async function PATCH(
     {
       method: "PATCH",
       allowedRoles: ["SUPPORT_ADMIN"],
-      fallbackError: "Failed to verify recruiter",
+      fallbackError: "Failed to verify talent scout",
     },
   );
 }

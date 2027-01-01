@@ -96,21 +96,21 @@ export default function ConfirmApplicationPage() {
           <Icon
             className={`mx-auto mb-4 h-12 w-12 ${
               view.kind === "invalid" || view.kind === "expired"
-                ? "text-amber-600 dark:text-amber-400"
-                : "text-emerald-600 dark:text-emerald-400"
+                ? "text-amber-600"
+                : "text-emerald-600"
             }`}
           />
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">{title}</h1>
+          <h1 className="text-xl font-bold text-slate-900">{title}</h1>
           {view.kind === "ready" && (
-            <p className="mt-2 text-sm font-semibold text-slate-800 dark:text-slate-200">
+            <p className="mt-2 text-sm font-semibold text-slate-800">
               {view.application.roleTitle} at {view.application.companyName}
             </p>
           )}
-          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
             {view.kind === "ready" ? view.application.message : view.message}
           </p>
           {pending && (
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-2 text-xs text-slate-500">
               Didn&apos;t send it? Close this page, and nothing will be added to your account.
             </p>
           )}
@@ -118,7 +118,7 @@ export default function ConfirmApplicationPage() {
           {error && (
             <p
               role="alert"
-              className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+              className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
             >
               {error}
             </p>

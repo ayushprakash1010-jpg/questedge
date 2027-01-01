@@ -63,22 +63,22 @@ function TokenWorkspaceShellInner({
         : "/dashboard";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F6FBF8] dark:bg-slate-950">
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
+    <div className="flex min-h-screen flex-col bg-[#F6FBF8]">
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           <QuestEdgeLogo href="/" size="md" priority />
 
           <div className="flex items-center gap-3">
             {isPreview ? (
               <>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                   <Eye className="h-3.5 w-3.5" />
                   HR Preview Mode
                 </span>
                 {hasAuthenticatedSession && profile?.isProvisioned && (
                   <Link
                     href={backHref}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     Back to Portal
@@ -87,14 +87,14 @@ function TokenWorkspaceShellInner({
               </>
             ) : (
               <>
-                <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-1 text-xs font-medium text-emerald-800">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
                   Verified Candidate Link
                 </span>
                 {!hasAuthenticatedSession ? (
                   <a
                     href={signInHref}
-                    className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:border-emerald-300 hover:text-emerald-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:border-emerald-300 hover:text-emerald-800"
                   >
                     Sign in to Portal
                   </a>
@@ -114,20 +114,20 @@ function TokenWorkspaceShellInner({
 
       <main className="flex flex-1 flex-col">{children}</main>
 
-      <footer className="border-t border-slate-200/80 bg-white py-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 text-xs text-slate-500 sm:flex-row sm:px-6 dark:text-slate-400">
+      <footer className="border-t border-slate-200/80 bg-white py-5">
+        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
           <span>
             &copy; {new Date().getFullYear()} QuestEdge Technologies &middot;
             Consent-first &amp; DPDP Act 2023 compliant
           </span>
           <div className="flex items-center gap-4">
-            <Link href="/privacy-policy" className="hover:text-slate-800 dark:hover:text-slate-200">
+            <Link href="/privacy-policy" className="hover:text-slate-800">
               Privacy Policy
             </Link>
-            <Link href="/terms-of-service" className="hover:text-slate-800 dark:hover:text-slate-200">
+            <Link href="/terms-of-service" className="hover:text-slate-800">
               Terms
             </Link>
-            <Link href="/gdpr" className="hover:text-slate-800 dark:hover:text-slate-200">
+            <Link href="/gdpr" className="hover:text-slate-800">
               DPDP &amp; GDPR
             </Link>
           </div>

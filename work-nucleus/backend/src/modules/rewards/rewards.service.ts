@@ -407,7 +407,7 @@ export class RewardsService {
     const take = Math.min(Math.max(limit || 50, 1), 100);
     const skip = Math.max(offset || 0, 0);
     const recruiter = await this.findRecruiter(auth0Sub);
-    if (!recruiter) throw new NotFoundException('Recruiter not found');
+    if (!recruiter) throw new NotFoundException('Talent scout not found');
 
     const rewards = await this.prisma.rewardTracking.findMany({
       where: { recruiterId: recruiter.id },
@@ -679,7 +679,7 @@ export class RewardsService {
     }
 
     const recruiter = await this.findRecruiter(auth0Sub);
-    if (!recruiter) throw new NotFoundException('Recruiter not found');
+    if (!recruiter) throw new NotFoundException('Talent scout not found');
 
     const reward = await this.prisma.rewardTracking.findUnique({
       where: { id: rewardId },
@@ -784,7 +784,7 @@ export class RewardsService {
         actor.auth0Sub && reward.recruiter?.auth0Sub === actor.auth0Sub;
       if (!ownsById && !ownsBySub) {
         throw new BadRequestException(
-          'Unauthorized: Reward belongs to a different recruiter.',
+          'Unauthorized: Reward belongs to a different talent scout.',
         );
       }
     } else {
@@ -795,7 +795,7 @@ export class RewardsService {
       }
       if (actor.auth0Sub && reward.recruiter?.auth0Sub !== actor.auth0Sub) {
         throw new BadRequestException(
-          'Unauthorized: Reward belongs to a different recruiter.',
+          'Unauthorized: Reward belongs to a different talent scout.',
         );
       }
     }

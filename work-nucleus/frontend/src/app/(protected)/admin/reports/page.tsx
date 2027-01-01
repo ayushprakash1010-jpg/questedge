@@ -231,7 +231,7 @@ export default function ReportsPage() {
             <Sparkles className="h-3.5 w-3.5" /> Draft with AI
           </Button>
           {aiResult ? (
-            <pre className="overflow-auto rounded-md border border-slate-200/60 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs">
+            <pre className="overflow-auto rounded-md border border-slate-200/60 bg-slate-50 p-3 text-xs">
               {JSON.stringify(aiResult, null, 2)}
             </pre>
           ) : null}
@@ -282,7 +282,7 @@ export default function ReportsPage() {
         </CardHeader>
         <CardContent className="px-0 pb-0">
           {reports.length === 0 ? (
-            <p className="px-5 pb-5 text-center text-sm text-slate-500 dark:text-slate-400">
+            <p className="px-5 pb-5 text-center text-sm text-slate-500">
               No reports yet. Create one above or describe what you want for the
               AI to draft.
             </p>
@@ -301,14 +301,14 @@ export default function ReportsPage() {
                 {reports.map((r) => (
                   <DataTableRow key={r.id}>
                     <DataTableCell>
-                      <p className="font-medium text-slate-900 dark:text-slate-100">{r.name}</p>
+                      <p className="font-medium text-slate-900">{r.name}</p>
                       {r.description && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{r.description}</p>
+                        <p className="text-xs text-slate-500">{r.description}</p>
                       )}
                     </DataTableCell>
                     <DataTableCell>{r.dataSource}</DataTableCell>
                     <DataTableCell>{r.visualization}</DataTableCell>
-                    <DataTableCell className="text-xs text-slate-500 dark:text-slate-400">
+                    <DataTableCell className="text-xs text-slate-500">
                       {r.lastRunAt
                         ? new Date(r.lastRunAt).toLocaleString()
                         : "Never"}
@@ -346,12 +346,12 @@ export default function ReportsPage() {
           onClose={() => setActiveReportResult(null)}
           className="bg-black/50"
         >
-          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 gap-3">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50/50 gap-3">
               <div>
-                <h3 id="report-result-title" className="font-semibold text-slate-900 dark:text-slate-100 text-lg">{activeReportResult.definition.name}</h3>
+                <h3 id="report-result-title" className="font-semibold text-slate-900 text-lg">{activeReportResult.definition.name}</h3>
                 {activeReportResult.definition.description && (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{activeReportResult.definition.description}</p>
+                  <p className="text-sm text-slate-500">{activeReportResult.definition.description}</p>
                 )}
               </div>
               <div className="flex items-center gap-2">
@@ -374,7 +374,7 @@ export default function ReportsPage() {
                   type="button"
                   aria-label="Close"
                   onClick={() => setActiveReportResult(null)}
-                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 p-2 transition-colors"
+                  className="text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 p-2 transition-colors"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -383,11 +383,11 @@ export default function ReportsPage() {
 
             <div className="p-6 flex-1 overflow-auto bg-slate-50/30">
               {activeReportResult.rows.length === 0 ? (
-                <div className="text-center text-slate-500 dark:text-slate-400 py-20 flex flex-col items-center">
-                  <div className="h-12 w-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3">
-                    <Sparkles className="h-5 w-5 text-slate-400 dark:text-slate-500" />
+                <div className="text-center text-slate-500 py-20 flex flex-col items-center">
+                  <div className="h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center mb-3">
+                    <Sparkles className="h-5 w-5 text-slate-400" />
                   </div>
-                  <h4 className="font-semibold text-slate-700 dark:text-slate-300">No data found</h4>
+                  <h4 className="font-semibold text-slate-700">No data found</h4>
                   <p className="text-sm mt-1">The query executed successfully but returned 0 rows.</p>
                 </div>
               ) : resultView === "chart" &&
@@ -411,7 +411,7 @@ export default function ReportsPage() {
 
                   if (viz === "LINE") {
                     return (
-                      <div className="h-[400px] w-full p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                      <div className="h-[400px] w-full p-4 bg-white rounded-xl border border-slate-200">
                         <ResponsiveContainer width="100%" height="100%">
                           <LineChart data={activeReportResult.rows} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
@@ -430,7 +430,7 @@ export default function ReportsPage() {
                       (a, b) => Number(b[metricKey] || 0) - Number(a[metricKey] || 0)
                     );
                     return (
-                      <div className="h-[400px] w-full p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                      <div className="h-[400px] w-full p-4 bg-white rounded-xl border border-slate-200">
                         <ResponsiveContainer width="100%" height="100%">
                           <BarChart layout="vertical" data={sortedRows} margin={{ top: 10, right: 30, left: 60, bottom: 5 }}>
                             <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
@@ -450,14 +450,14 @@ export default function ReportsPage() {
                       1
                     );
                     return (
-                      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 bg-white p-4 rounded-xl border border-slate-200">
                         {activeReportResult.rows.map((r: any, idx: number) => {
                           const val = Number(r[metricKey] || 0);
                           const ratio = val / maxVal;
                           return (
                             <div
                               key={idx}
-                              className="rounded-xl border border-emerald-200 dark:border-emerald-800 p-4 transition-colors"
+                              className="rounded-xl border border-emerald-200 p-4 transition-colors"
                               style={{
                                 backgroundColor: `rgba(4, 120, 87, ${Math.max(0.08, ratio * 0.85)})`,
                                 color: ratio > 0.5 ? "#ffffff" : "#0f172a",
@@ -475,7 +475,7 @@ export default function ReportsPage() {
                   }
 
                   return (
-                    <div className="h-[400px] w-full p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <div className="h-[400px] w-full p-4 bg-white rounded-xl border border-slate-200">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={activeReportResult.rows} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
@@ -497,22 +497,22 @@ export default function ReportsPage() {
                   );
                 })()
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+                <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
                   <table className="w-full text-sm text-left">
-                    <thead className="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400">
+                    <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-600">
                       <tr>
                         {Object.keys(activeReportResult.rows[0]).map((k) => (
                           <th key={k} className="px-6 py-4 font-semibold uppercase tracking-wider text-xs">{k.replace(/_/g, ' ')}</th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-100">
                       {activeReportResult.rows.map((row: any, i: number) => (
                         <tr key={i} className="hover:bg-slate-50/50 transition-colors">
                           {Object.values(row).map((v: any, j: number) => (
-                            <td key={j} className="px-6 py-4 text-slate-700 dark:text-slate-300">
+                            <td key={j} className="px-6 py-4 text-slate-700">
                               {v === null || v === undefined ? (
-                                <span className="text-slate-300 italic">None</span>
+                                <span className="text-slate-500 italic">None</span>
                               ) : (
                                 String(v)
                               )}

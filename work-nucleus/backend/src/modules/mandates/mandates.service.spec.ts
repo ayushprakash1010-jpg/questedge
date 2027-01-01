@@ -242,7 +242,7 @@ describe('MandatesService', () => {
       participationType: 'OPEN',
     });
     await expect(service.joinMandate('rec-1', 'm-no-ref')).rejects.toThrow(
-      /not currently accepting recruiter referrals/i,
+      /not currently accepting talent scout referrals/i,
     );
 
     prisma.mandate.findUnique.mockResolvedValueOnce({
@@ -946,7 +946,7 @@ describe('MandatesService', () => {
       acceptsDirectApply: true,
       applicationDeadline: null,
       ownershipPeriodDays: 90,
-      organization: { id: 'org-1', name: 'Ignova' },
+      organization: { id: 'org-1', name: 'Example Corp' },
     });
     jest.spyOn(service, 'ensureMandatePipelineSetup').mockResolvedValue({
       mandate: { orgId: 'org-1' } as any,
@@ -1002,7 +1002,7 @@ describe('MandatesService', () => {
     expect(emailService.sendApplicationConfirmation).toHaveBeenCalledWith({
       toEmail: 'arjun@example.com',
       candidateName: 'Arjun Dev',
-      companyName: 'Ignova',
+      companyName: 'Example Corp',
       mandateTitle: 'AI Engineer',
     });
     expect((service as any).queue.enqueue).toHaveBeenCalledWith(
@@ -1034,7 +1034,7 @@ describe('MandatesService', () => {
       orgId: 'org-1',
       title: 'AI Engineer',
       status: 'ACTIVE',
-      organization: { id: 'org-1', name: 'Ignova' },
+      organization: { id: 'org-1', name: 'Example Corp' },
     });
 
     await expect(
@@ -1243,10 +1243,10 @@ describe('MandatesService', () => {
     const FI = { id: 'agency-fi', orgId: 'org-1', kind: 'PARTNER_AGENCY', name: 'Agency One', parentId: null, isActive: true };
     const DN = { ...FI, id: 'agency-dn', name: 'Agency Two' };
     const oldAgency = { ...FI, id: 'agency-old', name: 'Old Agency', isActive: false };
-    const morag = { id: 'client-1', orgId: 'org-1', kind: 'CLIENT_COMPANY', name: 'Harbour Finserve', parentId: FI.id, isActive: true };
-    const independent = { ...morag, id: 'client-free', name: 'Independent Co', parentId: null };
-    const inactive = { ...morag, id: 'client-old', name: 'Old Client', isActive: false };
-    const companies = [FI, DN, oldAgency, morag, independent, inactive];
+    const agencyClient = { id: 'client-1', orgId: 'org-1', kind: 'CLIENT_COMPANY', name: 'Harbour Finserve', parentId: FI.id, isActive: true };
+    const independent = { ...agencyClient, id: 'client-free', name: 'Independent Co', parentId: null };
+    const inactive = { ...agencyClient, id: 'client-old', name: 'Old Client', isActive: false };
+    const companies = [FI, DN, oldAgency, agencyClient, independent, inactive];
 
     const stored = (overrides: Record<string, any> = {}) => ({
       id: '12345678-0000-4000-8000-000000000001',
@@ -1301,7 +1301,7 @@ describe('MandatesService', () => {
         });
 
       it('accepts a client under its own agency, or an unassigned client under any', async () => {
-        await create({ clientCompanyId: morag.id, partnerAgencyId: FI.id });
+        await create({ clientCompanyId: agencyClient.id, partnerAgencyId: FI.id });
         await create({ clientCompanyId: independent.id, partnerAgencyId: DN.id });
         await create({ clientCompanyId: independent.id });
         expect(prisma.mandate.create).toHaveBeenCalledTimes(3);
@@ -1309,9 +1309,9 @@ describe('MandatesService', () => {
 
       it("rejects a client that belongs to another agency, or whose agency isn't selected", async () => {
         await expect(
-          create({ clientCompanyId: morag.id, partnerAgencyId: DN.id }),
+          create({ clientCompanyId: agencyClient.id, partnerAgencyId: DN.id }),
         ).rejects.toThrow(/different partner agency/i);
-        await expect(create({ clientCompanyId: morag.id })).rejects.toThrow(
+        await expect(create({ clientCompanyId: agencyClient.id })).rejects.toThrow(
           /different partner agency/i,
         );
         expect(prisma.mandate.create).not.toHaveBeenCalled();
@@ -1319,7 +1319,7 @@ describe('MandatesService', () => {
 
       it('checks a partial edit against the stored selection', async () => {
         useMandate(
-          stored({ clientCompanyId: morag.id, clientCompany: morag, partnerAgencyId: FI.id, partnerAgency: FI }),
+          stored({ clientCompanyId: agencyClient.id, clientCompany: agencyClient, partnerAgencyId: FI.id, partnerAgency: FI }),
         );
         await expect(
           service.update('org-1', stored().id, { partnerAgencyId: DN.id }),
@@ -1506,7 +1506,7 @@ describe('MandatesService', () => {
       });
 
       it("checks unsaved text using only this organization's companies", async () => {
-        const dto = { title: 'Harbour Finserve – Sales', hideClientIdentity: true, clientCompanyId: morag.id };
+        const dto = { title: 'Harbour Finserve – Sales', hideClientIdentity: true, clientCompanyId: agencyClient.id };
         const own = await service.checkPublicContent('org-1', dto);
         expect(own.blockers.map((b) => b.field)).toEqual(['Job title']);
         const other = await service.checkPublicContent('org-2', dto);

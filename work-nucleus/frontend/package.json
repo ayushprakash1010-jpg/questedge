@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start -p 3001",
     "lint": "next lint",
-    "test": "node --test test/jd-text.test.cjs test/mandate-utils.test.cjs test/employer-suggestion.test.cjs test/skill-suggestions.test.cjs test/analytics-privacy.test.cjs test/security-headers.test.cjs test/csv-export.test.cjs test/referral-status.test.cjs test/currency.test.cjs test/visitor-headers.test.cjs test/profile-state.test.cjs test/request.test.cjs test/public-jobs.test.cjs test/auth-callback.test.cjs test/mandate-authoring.test.cjs test/dialogs.test.cjs"
+    "test": "node --test test/jd-text.test.cjs test/mandate-utils.test.cjs test/employer-suggestion.test.cjs test/skill-suggestions.test.cjs test/analytics-privacy.test.cjs test/security-headers.test.cjs test/csv-export.test.cjs test/referral-status.test.cjs test/currency.test.cjs test/visitor-headers.test.cjs test/profile-state.test.cjs test/request.test.cjs test/public-jobs.test.cjs test/auth-callback.test.cjs test/mandate-authoring.test.cjs test/dialogs.test.cjs test/light-and-readable.test.cjs"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "^4.16.0",
@@ -23,7 +23,6 @@
     "lucide-react": "^1.6.0",
     "mammoth": "^1.13.0",
     "next": "^14.2.35",
-    "next-themes": "^0.4.6",
     "pdfjs-dist": "^3.11.174",
     "postcss": "^8.5.8",
     "posthog-js": "^1.454.1",

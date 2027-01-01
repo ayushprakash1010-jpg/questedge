@@ -650,37 +650,37 @@ export function PipelineKanban({
     return (
       <>
         {app.status === "SELECTED" && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
             <CheckCircle2 className="h-3 w-3" /> Selected
           </span>
         )}
         {app.status === "REJECTED" && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
             <XCircle className="h-3 w-3" /> Rejected
           </span>
         )}
         {app.status === "ON_HOLD" && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
             <Pause className="h-3 w-3" /> On Hold
           </span>
         )}
         {showDefaultInProgress && outcome.bucket === "IN_PROGRESS" && (
-          <span className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+          <span className="inline-flex items-center text-xs font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
             In Progress
           </span>
         )}
         {app.offer && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
             Offer: {app.offer.status}
           </span>
         )}
         {feedbackCount > 0 && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-900/60">
+          <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
             <MessageSquare className="h-3 w-3" /> {feedbackCount} feedback
           </span>
         )}
         {app.referral?.status && (
-          <span className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60">
+          <span className="inline-flex items-center text-xs font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
             {app.referral.status.replace(/_/g, " ")}
           </span>
         )}
@@ -691,46 +691,46 @@ export function PipelineKanban({
   if (loading) {
     return (
       <div className="h-64 flex items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-emerald-600 dark:text-emerald-400" />
+        <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-100 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/40 px-3.5 py-2 text-xs text-emerald-950 dark:text-emerald-100">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-100 bg-emerald-50/50 px-3.5 py-2 text-xs text-emerald-950">
         <span className="flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+          <Sparkles className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
           Click any candidate card to open full evaluation: <strong>AI Interview Questions, Feedback, Assessments, Video Rooms, Decision &amp; Offers</strong> — or drag cards between stages.
         </span>
       </div>
 
       {/* Compact triage toolbar: Search, Source Filter, Sort, Kanban/List toggle */}
       {applications.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
           <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
             <div className="relative flex-1 min-w-[200px] max-w-xs">
-              <Search className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, email, talent scout..."
-                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-8 pr-7 text-xs text-slate-700 dark:text-slate-300 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                placeholder="Search name, email, scout..."
+                className="w-full h-8 rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-xs text-slate-700 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
                   aria-label="Clear candidate search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
 
-            <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 text-xs">
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
               {(
                 [
                   { id: "ALL", label: `All (${applications.length})` },
@@ -746,7 +746,7 @@ export function PipelineKanban({
                     "px-2.5 py-1 rounded-md font-medium transition-colors",
                     sourceFilter === opt.id
                       ? "bg-emerald-700 text-white"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100",
+                      : "text-slate-600 hover:text-slate-900",
                   )}
                 >
                   {opt.label}
@@ -756,13 +756,13 @@ export function PipelineKanban({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 h-8 text-xs text-slate-600 dark:text-slate-400">
-              <Filter className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 h-8 text-xs text-slate-600">
+              <Filter className="h-3.5 w-3.5 text-slate-400" />
               <select
                 aria-label="Filter pipeline by outcome"
                 value={outcomeFilter}
                 onChange={(e) => setOutcomeFilter(e.target.value as PipelineOutcomeFilter)}
-                className="bg-transparent font-medium text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
+                className="bg-transparent font-medium text-slate-700 focus:outline-none cursor-pointer"
               >
                 <option value="ALL">All Outcomes ({applications.length})</option>
                 <option value="MADE_IT">Made It / Selected ({outcomeCounts.MADE_IT})</option>
@@ -772,13 +772,13 @@ export function PipelineKanban({
               </select>
             </div>
 
-            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 h-8 text-xs text-slate-600 dark:text-slate-400">
-              <ArrowUpDown className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 h-8 text-xs text-slate-600">
+              <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
               <select
                 aria-label="Sort pipeline candidates"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="bg-transparent font-medium text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
+                className="bg-transparent font-medium text-slate-700 focus:outline-none cursor-pointer"
               >
                 <option value="newest">Newest First</option>
                 <option value="aiMatch">Highest AI Match</option>
@@ -798,24 +798,24 @@ export function PipelineKanban({
                 aria-expanded={exportMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Download pipeline report"
-                className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800 transition-colors disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-emerald-300 transition-colors disabled:opacity-60"
               >
                 {exportingPdf ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700 dark:text-emerald-400" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700" />
                 ) : (
-                  <Download className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                  <Download className="h-3.5 w-3.5 text-emerald-700" />
                 )}
                 <span>{exportingPdf ? "Generating..." : "Download"}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               </button>
 
               {exportMenuOpen && (
                 <div
                   role="menu"
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 mt-1.5 z-40 w-72 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-xl"
+                  className="absolute right-0 mt-1.5 z-40 w-72 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
                 >
-                  <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <p className="px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-500">
                     Excel / Sheets (.csv)
                   </p>
                   {hasExportScopeFilter && (
@@ -823,13 +823,13 @@ export function PipelineKanban({
                       type="button"
                       role="menuitem"
                       onClick={() => handleExportCsv("filtered")}
-                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 transition-colors"
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                         <span className="truncate">Current Filtered View</span>
                       </span>
-                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+                      <span className="text-xs font-semibold text-emerald-700 tabular-nums shrink-0">
                         {activeViewApplications.length}
                       </span>
                     </button>
@@ -838,19 +838,19 @@ export function PipelineKanban({
                     type="button"
                     role="menuitem"
                     onClick={() => handleExportCsv("all")}
-                    className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                    className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 transition-colors"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                       <span className="truncate">Full Pipeline CSV</span>
                     </span>
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                    <span className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
                       {applications.length}
                     </span>
                   </button>
 
-                  <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
-                  <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <div className="my-1.5 border-t border-slate-100" />
+                  <p className="px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-500">
                     Executive Summary (.pdf)
                   </p>
                   {hasExportScopeFilter && (
@@ -858,13 +858,13 @@ export function PipelineKanban({
                       type="button"
                       role="menuitem"
                       onClick={() => handleExportPdf("filtered")}
-                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 transition-colors"
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        <FileText className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                        <FileText className="h-3.5 w-3.5 text-teal-600 shrink-0" />
                         <span className="truncate">Current Filtered PDF</span>
                       </span>
-                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+                      <span className="text-xs font-semibold text-emerald-700 tabular-nums shrink-0">
                         {activeViewApplications.length}
                       </span>
                     </button>
@@ -873,18 +873,18 @@ export function PipelineKanban({
                     type="button"
                     role="menuitem"
                     onClick={() => handleExportPdf("all")}
-                    className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors"
+                    className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 transition-colors"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <FileText className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                      <FileText className="h-3.5 w-3.5 text-teal-600 shrink-0" />
                       <span className="truncate">Full Summary Report PDF</span>
                     </span>
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                    <span className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
                       {applications.length}
                     </span>
                   </button>
 
-                  <p className="mt-1.5 border-t border-slate-100 dark:border-slate-800 px-2.5 pt-1.5 pb-0.5 text-[10px] leading-snug text-slate-400 dark:text-slate-500">
+                  <p className="mt-1.5 border-t border-slate-100 px-2.5 pt-1.5 pb-0.5 text-xs leading-snug text-slate-500">
                     Grouped by Made It, In Progress &amp; Not Selected. Pending referrals stay in Referral Inbox.
                   </p>
                 </div>
@@ -905,7 +905,7 @@ export function PipelineKanban({
               </button>
             )}
 
-            <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 text-xs">
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setViewMode("kanban")}
@@ -913,7 +913,7 @@ export function PipelineKanban({
                   "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors",
                   viewMode === "kanban"
                     ? "bg-emerald-700 text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100",
+                    : "text-slate-600 hover:text-slate-900",
                 )}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -926,7 +926,7 @@ export function PipelineKanban({
                   "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium transition-colors",
                   viewMode === "list"
                     ? "bg-emerald-700 text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100",
+                    : "text-slate-600 hover:text-slate-900",
                 )}
               >
                 <List className="h-3.5 w-3.5" />
@@ -938,7 +938,7 @@ export function PipelineKanban({
       )}
 
       {applications.length === 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-500">
           <span>
             No candidates in the pipeline yet. Direct applications and accepted referrals appear here automatically, or pull in a LinkedIn applicant manually.
           </span>
@@ -981,19 +981,19 @@ export function PipelineKanban({
               <div
                 key={stage.id}
                 className={cn(
-                  "flex-shrink-0 min-w-[236px] flex-1 basis-0 h-[min(640px,calc(100vh-20rem))] min-h-[420px] bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col transition-all",
-                  isDropTarget && "ring-2 ring-emerald-600 border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/40",
+                  "flex-shrink-0 min-w-[236px] flex-1 basis-0 h-[min(640px,calc(100vh-20rem))] min-h-[420px] bg-slate-50 rounded-xl border border-slate-200 flex flex-col transition-all",
+                  isDropTarget && "ring-2 ring-emerald-600 border-emerald-400 bg-emerald-50/40",
                 )}
                 onDragOver={(e) => handleDragOver(e, stage.id)}
                 onDragLeave={() => setDragOverStageId(null)}
                 onDrop={(e) => handleDrop(e, stage.id)}
               >
-                <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-100/60 dark:bg-slate-800 rounded-t-xl shrink-0">
-                  <h3 className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200 text-sm truncate pr-2">
+                <div className="p-3 border-b border-slate-200 flex justify-between items-center bg-slate-100/60 rounded-t-xl shrink-0">
+                  <h3 className="flex items-center gap-2 font-semibold text-slate-800 text-sm truncate pr-2">
                     <span className={`h-2 w-2 rounded-full shrink-0 ${stageDot}`} />
                     <span className="truncate">{stage.name}</span>
                   </h3>
-                  <span className="bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 font-semibold text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-800 shadow-sm shrink-0 tabular-nums">
+                  <span className="bg-white text-slate-600 font-semibold text-xs px-2 py-0.5 rounded-full border border-slate-200 shadow-sm shrink-0 tabular-nums">
                     {hasActiveFilter && stageApps.length !== totalStageCount
                       ? `${stageApps.length}/${totalStageCount}`
                       : stageApps.length}
@@ -1007,8 +1007,8 @@ export function PipelineKanban({
                   className="p-2.5 flex-1 min-h-0 overflow-y-auto space-y-2.5"
                 >
                   {stageApps.length === 0 ? (
-                    <div className="h-[184px] rounded-lg border border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-center text-center p-3">
-                      <p className="text-xs text-slate-400 dark:text-slate-500">
+                    <div className="h-[184px] rounded-lg border border-dashed border-slate-200 flex items-center justify-center text-center p-3">
+                      <p className="text-xs text-slate-500">
                         {hasActiveFilter ? "No matching candidates" : "Drag candidates here"}
                       </p>
                     </div>
@@ -1024,10 +1024,10 @@ export function PipelineKanban({
                             hiringPlanId: app.hiringPlanId,
                           })
                         }
-                        className="group relative h-[184px] flex flex-col bg-white dark:bg-slate-900 rounded-lg p-3 shadow-sm border border-slate-200 dark:border-slate-800 cursor-pointer hover:border-emerald-300 hover:shadow-md transition-all"
+                        className="group relative h-[184px] flex flex-col bg-white rounded-lg p-3 shadow-sm border border-slate-200 cursor-pointer hover:border-emerald-300 hover:shadow-md transition-all"
                       >
                         <div className="flex justify-between items-center gap-2 mb-1 h-6 shrink-0">
-                          <h4 className="min-w-0 font-bold text-slate-900 dark:text-slate-100 text-sm group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
+                          <h4 className="min-w-0 font-bold text-slate-900 text-sm group-hover:text-emerald-700 transition-colors">
                             {/* For the keyboard: the click is handled by the card */}
                             <button
                               type="button"
@@ -1040,24 +1040,24 @@ export function PipelineKanban({
                             type="button"
                             aria-label={`Actions for ${app.candidateProfile.name}`}
                             onClick={(e) => handleToggleMenu(e, app)}
-                            className="rounded-md p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 transition-colors shrink-0"
+                            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors shrink-0"
                           >
                             <MoreVertical className="h-4 w-4" />
                           </button>
                         </div>
 
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mb-2 line-clamp-2 min-h-[2rem] shrink-0">
+                        <p className="text-xs text-slate-500 mb-2 line-clamp-2 min-h-[2rem] shrink-0">
                           {app.candidateProfile.headline || "No headline provided"}
                         </p>
 
                         {/* Metadata & workflow tags */}
                         <div className="h-[44px] flex flex-wrap content-start items-start gap-1.5 overflow-hidden mb-2 shrink-0">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                             <Award className="h-3 w-3" />{" "}
                             {app.candidateProfile.experienceYears || 0} yrs exp
                           </span>
                           {app.aiMatchScore != null && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-900/60">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-100">
                               ★ {app.aiMatchScore}% match
                             </span>
                           )}
@@ -1065,9 +1065,9 @@ export function PipelineKanban({
                         </div>
 
                         {/* Source badge & quick actions */}
-                        <div className="mt-auto pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5 shrink-0">
+                        <div className="mt-auto pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5 shrink-0">
                           {app.referral ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md truncate border border-emerald-100 dark:border-emerald-900/60 flex-1 min-w-0">
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md truncate border border-emerald-100 flex-1 min-w-0">
                               {app.referral.recruiter.name}
                             </span>
                           ) : (
@@ -1075,10 +1075,10 @@ export function PipelineKanban({
                               <span
                                 title={app.channelLabel || "Direct Application"}
                                 className={cn(
-                                  "inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md truncate border",
+                                  "inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md truncate border",
                                   app.channelSource?.startsWith("linkedin")
-                                    ? "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/60"
-                                    : "bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 border-slate-100 dark:border-slate-800",
+                                    ? "bg-sky-50 text-sky-700 border-sky-200"
+                                    : "bg-slate-50 text-slate-500 border-slate-100",
                                 )}
                               >
                                 {app.channelLabel || "Direct App"}
@@ -1091,7 +1091,7 @@ export function PipelineKanban({
                                   onClick={(e) => e.stopPropagation()}
                                   aria-label={`Open ${app.candidateProfile.name}'s LinkedIn profile`}
                                   title="Open LinkedIn Profile"
-                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-sky-200 dark:border-sky-900/60 bg-white dark:bg-slate-900 text-[#0A66C2] hover:bg-sky-50 dark:hover:bg-sky-950/50 transition-colors"
+                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-sky-200 bg-white text-[#0A66C2] hover:bg-sky-50 transition-colors"
                                 >
                                   <LinkedInIcon className="h-3 w-3" />
                                 </a>
@@ -1110,10 +1110,10 @@ export function PipelineKanban({
                                   app.candidateProfile?.name,
                                 );
                               }}
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-900/60 px-2 py-0.5 rounded-md transition-colors shrink-0 shadow-2xs"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md transition-colors shrink-0 shadow-2xs"
                               title="Open Resume in new tab"
                             >
-                              <FileText className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
+                              <FileText className="h-3 w-3 text-emerald-700" />
                               Resume
                             </button>
                           )}
@@ -1137,7 +1137,7 @@ export function PipelineKanban({
                 "px-3 py-1 rounded-full text-xs font-medium border transition-colors",
                 stageFilter === "ALL"
                   ? "bg-emerald-700 text-white border-emerald-700"
-                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800",
+                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50",
               )}
             >
               All Stages ({filteredApplications.length})
@@ -1155,7 +1155,7 @@ export function PipelineKanban({
                     "px-3 py-1 rounded-full text-xs font-medium border transition-colors",
                     stageFilter === s.id
                       ? "bg-emerald-700 text-white border-emerald-700"
-                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800",
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50",
                   )}
                 >
                   {s.name} ({count})
@@ -1168,10 +1168,10 @@ export function PipelineKanban({
             onScroll={() => {
               if (openMenu) setOpenMenu(null);
             }}
-            className="max-h-[min(640px,calc(100vh-22rem))] overflow-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+            className="max-h-[min(640px,calc(100vh-22rem))] overflow-auto rounded-xl border border-slate-200 bg-white"
           >
             <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Candidate</th>
                   <th className="px-3 py-3">Stage</th>
@@ -1182,10 +1182,10 @@ export function PipelineKanban({
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-100">
                 {listViewApplications.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-10 text-center text-slate-400 dark:text-slate-500">
+                    <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
                       No candidates match your current filter.
                     </td>
                   </tr>
@@ -1202,17 +1202,17 @@ export function PipelineKanban({
                             hiringPlanId: app.hiringPlanId,
                           })
                         }
-                        className="hover:bg-emerald-50/30 dark:hover:bg-emerald-950/60 cursor-pointer transition-colors"
+                        className="hover:bg-emerald-50/30 cursor-pointer transition-colors"
                       >
                         <td className="px-4 py-3 max-w-[260px]">
                           {/* For the keyboard: the click is handled by the row */}
                           <button
                             type="button"
-                            className="block max-w-full truncate rounded text-left font-semibold text-slate-900 dark:text-slate-100"
+                            className="block max-w-full truncate rounded text-left font-semibold text-slate-900"
                           >
                             {app.candidateProfile.name}
                           </button>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          <p className="text-xs text-slate-500 truncate">
                             {app.candidateProfile.headline || app.candidateProfile.email}
                           </p>
                         </td>
@@ -1225,7 +1225,7 @@ export function PipelineKanban({
                             disabled={!canMove}
                             value={currentStage?.id || ""}
                             onChange={(e) => moveCandidateToStage(app, e.target.value)}
-                            className="h-7 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2 text-xs font-medium text-slate-700 dark:text-slate-300 focus:border-emerald-400 focus:outline-none disabled:opacity-60 cursor-pointer"
+                            className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:border-emerald-400 focus:outline-none disabled:opacity-60 cursor-pointer"
                           >
                             {stages.map((st) => (
                               <option key={st.id} value={st.id}>
@@ -1236,29 +1236,29 @@ export function PipelineKanban({
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap">
                           {app.aiMatchScore != null ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-900/60">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-100">
                               ★ {app.aiMatchScore}%
                             </span>
                           ) : (
-                            <span className="text-slate-400 dark:text-slate-500">—</span>
+                            <span className="text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap text-slate-600 dark:text-slate-400 font-medium">
+                        <td className="px-3 py-3 whitespace-nowrap text-slate-600 font-medium">
                           {app.candidateProfile.experienceYears || 0} yrs
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap">
                           {app.referral ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-100 dark:border-emerald-900/60">
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
                               {app.referral.recruiter.name}
                             </span>
                           ) : (
                             <div className="inline-flex items-center gap-1.5">
                               <span
                                 className={cn(
-                                  "inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-md border",
+                                  "inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-md border",
                                   app.channelSource?.startsWith("linkedin")
-                                    ? "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/60"
-                                    : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-transparent",
+                                    ? "bg-sky-50 text-sky-700 border-sky-200"
+                                    : "bg-slate-100 text-slate-500 border-transparent",
                                 )}
                               >
                                 {app.channelLabel || "Direct App"}
@@ -1271,7 +1271,7 @@ export function PipelineKanban({
                                   onClick={(e) => e.stopPropagation()}
                                   aria-label={`Open ${app.candidateProfile.name}'s LinkedIn profile`}
                                   title="Open LinkedIn Profile"
-                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-sky-200 dark:border-sky-900/60 bg-white dark:bg-slate-900 text-[#0A66C2] hover:bg-sky-50 dark:hover:bg-sky-950/50 transition-colors"
+                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-sky-200 bg-white text-[#0A66C2] hover:bg-sky-50 transition-colors"
                                 >
                                   <LinkedInIcon className="h-3 w-3" />
                                 </a>
@@ -1300,7 +1300,7 @@ export function PipelineKanban({
                                     app.candidateProfile?.name,
                                   )
                                 }
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-900/60 px-2 py-1 rounded-md transition-colors"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-1 rounded-md transition-colors"
                               >
                                 <FileText className="h-3 w-3" />
                                 Resume
@@ -1310,7 +1310,7 @@ export function PipelineKanban({
                               type="button"
                               aria-label={`Actions for ${app.candidateProfile.name}`}
                               onClick={(e) => handleToggleMenu(e, app)}
-                              className="rounded-md p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+                              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
                             >
                               <MoreVertical className="h-4 w-4" />
                             </button>
@@ -1335,7 +1335,7 @@ export function PipelineKanban({
             // Before the menu goes away, so a dialog opened from it can return focus here
             onClickCapture={() => menuButtonRef.current?.focus()}
             onClick={(e) => e.stopPropagation()}
-            className="fixed z-50 w-56 max-h-[75vh] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 shadow-xl"
+            className="fixed z-50 w-56 max-h-[75vh] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl"
           >
             <button
               type="button"
@@ -1347,7 +1347,7 @@ export function PipelineKanban({
                   hiringPlanId: target.hiringPlanId,
                 });
               }}
-              className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60"
+              className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Open Evaluation &amp; Decision
@@ -1360,9 +1360,9 @@ export function PipelineKanban({
                 setOpenMenu(null);
                 handleOpenAssessmentModal(target);
               }}
-              className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
             >
-              <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600" />
               Send Assessment Invite
             </button>
 
@@ -1373,9 +1373,9 @@ export function PipelineKanban({
                 setOpenMenu(null);
                 setVideoTarget(target);
               }}
-              className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
             >
-              <Video className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+              <Video className="h-3.5 w-3.5 text-teal-600" />
               Schedule Video Interview
             </button>
 
@@ -1392,17 +1392,17 @@ export function PipelineKanban({
                     target.candidateProfile?.name,
                   );
                 }}
-                className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="w-full flex items-center gap-2 px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
               >
-                <FileText className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                <FileText className="h-3.5 w-3.5 text-slate-500" />
                 View Resume
               </button>
             )}
 
             {(!openMenu.app.status || openMenu.app.status === "ACTIVE") && (
               <>
-                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                <p className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <div className="my-1 border-t border-slate-100" />
+                <p className="px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-500">
                   Move Stage
                 </p>
                 {stages.map((targetStage) => (
@@ -1415,7 +1415,7 @@ export function PipelineKanban({
                       setOpenMenu(null);
                       moveCandidateToStage(targetApp, targetStage.id);
                     }}
-                    className="w-full flex items-center justify-between px-3.5 py-1.5 text-left text-xs text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-800 dark:hover:text-emerald-300 disabled:opacity-40"
+                    className="w-full flex items-center justify-between px-3.5 py-1.5 text-left text-xs text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-40"
                   >
                     <span>{targetStage.name}</span>
                     <ArrowRight className="h-3 w-3 opacity-60" />
@@ -1462,13 +1462,13 @@ export function PipelineKanban({
           onClose={() => setAssessmentTarget(null)}
           className="bg-slate-900/50 backdrop-blur-xs"
         >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 id="assessment-picker-title" className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                <h3 id="assessment-picker-title" className="text-sm font-bold text-slate-900">
                   Send Assessment Invite
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   Select an assessment for {assessmentTarget.candidateProfile.name}
                 </p>
               </div>
@@ -1476,19 +1476,19 @@ export function PipelineKanban({
                 aria-label="Close"
                 type="button"
                 onClick={() => setAssessmentTarget(null)}
-                className="rounded-md p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300"
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {loadingAssessments ? (
-              <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              <div className="py-8 text-center text-xs text-slate-500">
                 Loading assessments...
               </div>
             ) : assessments.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-5 text-center space-y-3">
-                <p className="text-xs text-slate-600 dark:text-slate-400">
+              <div className="rounded-xl border border-dashed border-slate-200 p-5 text-center space-y-3">
+                <p className="text-xs text-slate-600">
                   No assessments have been created yet.
                 </p>
                 <Link
@@ -1510,18 +1510,18 @@ export function PipelineKanban({
                       setInviteCandidate(target);
                       setSelectedAssessment(assess);
                     }}
-                    className="w-full flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-left hover:border-emerald-300 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/60 transition-colors"
+                    className="w-full flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-left hover:border-emerald-300 hover:bg-emerald-50/40 transition-colors"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      <p className="text-xs font-semibold text-slate-900 truncate">
                         {assess.title}
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500">
                         {assess.type} · {assess.durationMinutes} min
                         {assess.mandate?.title ? ` · ${assess.mandate.title}` : ""}
                       </p>
                     </div>
-                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0 ml-2">
+                    <span className="text-xs font-semibold text-emerald-700 shrink-0 ml-2">
                       Invite →
                     </span>
                   </button>
@@ -1557,16 +1557,16 @@ export function PipelineKanban({
             closeOnBackdrop={isAddFormEmpty}
             className="bg-slate-950/60 backdrop-blur-xs"
           >
-            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-5 py-4">
+            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
                 <div>
                   <h3
                     id="add-candidate-modal-title"
-                    className="text-sm font-bold text-slate-900 dark:text-slate-100"
+                    className="text-sm font-bold text-slate-900"
                   >
                     Add Candidate to Pipeline
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-xs text-slate-500">
                     Pull a LinkedIn Easy Apply or DM applicant straight into Stage 1 (Sourced){mandateTitle ? ` for ${mandateTitle}` : ""}.
                   </p>
                 </div>
@@ -1575,7 +1575,7 @@ export function PipelineKanban({
                   disabled={addingCandidate}
                   onClick={closeAddModal}
                   aria-label="Close add candidate dialog"
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-200"
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-600"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1584,7 +1584,7 @@ export function PipelineKanban({
               <form onSubmit={handleAddCandidateSubmit} className="space-y-4 p-5 text-xs">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="add-cand-name" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    <label htmlFor="add-cand-name" className="mb-1 block font-semibold text-slate-700">
                       Full Name <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -1595,11 +1595,11 @@ export function PipelineKanban({
                       value={newName}
                       onChange={(e) => setNewName(e.target.value)}
                       placeholder="e.g. Priya Sharma"
-                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                      className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                     />
                   </div>
                   <div>
-                    <label htmlFor="add-cand-email" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    <label htmlFor="add-cand-email" className="mb-1 block font-semibold text-slate-700">
                       Email <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -1610,21 +1610,21 @@ export function PipelineKanban({
                       value={newEmail}
                       onChange={(e) => setNewEmail(e.target.value)}
                       placeholder="priya@example.com"
-                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                      className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                     />
                   </div>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="add-cand-source" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    <label htmlFor="add-cand-source" className="mb-1 block font-semibold text-slate-700">
                       Source Channel
                     </label>
                     <select
                       id="add-cand-source"
                       value={newSource}
                       onChange={(e) => setNewSource(e.target.value)}
-                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                      className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                     >
                       {MANUAL_SOURCE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -1634,8 +1634,8 @@ export function PipelineKanban({
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="add-cand-phone" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
-                      Phone <span className="font-normal text-slate-400">(Optional)</span>
+                    <label htmlFor="add-cand-phone" className="mb-1 block font-semibold text-slate-700">
+                      Phone <span className="font-normal text-slate-500">(Optional)</span>
                     </label>
                     <input
                       id="add-cand-phone"
@@ -1644,14 +1644,14 @@ export function PipelineKanban({
                       value={newPhone}
                       onChange={(e) => setNewPhone(e.target.value)}
                       placeholder="+91 98765 43210"
-                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                      className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="add-cand-linkedin" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
-                    LinkedIn Profile URL <span className="font-normal text-slate-400">(Optional)</span>
+                  <label htmlFor="add-cand-linkedin" className="mb-1 block font-semibold text-slate-700">
+                    LinkedIn Profile URL <span className="font-normal text-slate-500">(Optional)</span>
                   </label>
                   <input
                     id="add-cand-linkedin"
@@ -1661,13 +1661,13 @@ export function PipelineKanban({
                     value={newLinkedin}
                     onChange={(e) => setNewLinkedin(e.target.value)}
                     placeholder="https://www.linkedin.com/in/username"
-                    className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                    className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                   />
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>
-                    <label htmlFor="add-cand-role" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    <label htmlFor="add-cand-role" className="mb-1 block font-semibold text-slate-700">
                       Current Role
                     </label>
                     <input
@@ -1677,11 +1677,11 @@ export function PipelineKanban({
                       value={newRole}
                       onChange={(e) => setNewRole(e.target.value)}
                       placeholder="AI Engineer"
-                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                      className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                     />
                   </div>
                   <div>
-                    <label htmlFor="add-cand-company" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    <label htmlFor="add-cand-company" className="mb-1 block font-semibold text-slate-700">
                       Company
                     </label>
                     <input
@@ -1691,11 +1691,11 @@ export function PipelineKanban({
                       value={newCompany}
                       onChange={(e) => setNewCompany(e.target.value)}
                       placeholder="Acme Labs"
-                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                      className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                     />
                   </div>
                   <div>
-                    <label htmlFor="add-cand-exp" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    <label htmlFor="add-cand-exp" className="mb-1 block font-semibold text-slate-700">
                       Exp (yrs)
                     </label>
                     <input
@@ -1707,18 +1707,18 @@ export function PipelineKanban({
                       value={newExp}
                       onChange={(e) => setNewExp(e.target.value)}
                       placeholder="4"
-                      className="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                      className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="add-cand-resume" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
-                    Resume PDF / DOCX <span className="font-normal text-slate-400">(Optional — triggers automatic AI match scoring)</span>
+                  <label htmlFor="add-cand-resume" className="mb-1 block font-semibold text-slate-700">
+                    Resume PDF / DOCX <span className="font-normal text-slate-500">(Optional — triggers automatic AI match scoring)</span>
                   </label>
-                  <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-2.5 hover:border-emerald-500 transition-colors">
-                    <span className="flex items-center gap-2 min-w-0 truncate text-slate-600 dark:text-slate-300">
-                      <Upload className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                  <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-3 py-2.5 hover:border-emerald-500 transition-colors">
+                    <span className="flex items-center gap-2 min-w-0 truncate text-slate-600">
+                      <Upload className="h-4 w-4 text-emerald-700 shrink-0" />
                       <span className="truncate">
                         {newResume ? newResume.name : "Choose PDF, DOCX, or DOC (max 10 MB)"}
                       </span>
@@ -1730,7 +1730,7 @@ export function PipelineKanban({
                           e.preventDefault();
                           setNewResume(null);
                         }}
-                        className="rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                        className="rounded p-0.5 text-slate-400 hover:text-slate-700"
                         aria-label="Remove selected resume"
                       >
                         <X className="h-3.5 w-3.5" />
@@ -1760,8 +1760,8 @@ export function PipelineKanban({
                 </div>
 
                 <div>
-                  <label htmlFor="add-cand-notes" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
-                    Internal Notes <span className="font-normal text-slate-400">(Optional)</span>
+                  <label htmlFor="add-cand-notes" className="mb-1 block font-semibold text-slate-700">
+                    Internal Notes <span className="font-normal text-slate-500">(Optional)</span>
                   </label>
                   <textarea
                     id="add-cand-notes"
@@ -1770,18 +1770,18 @@ export function PipelineKanban({
                     value={newNotes}
                     onChange={(e) => setNewNotes(e.target.value)}
                     placeholder="e.g. Strong RAG project shared via LinkedIn DM"
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                   />
                 </div>
 
                 {addError && (
-                  <div className="flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-red-700 dark:text-red-300">
+                  <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-700">
                     <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>{addError}</span>
                   </div>
                 )}
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                   <button
                     type="button"
                     disabled={addingCandidate}
@@ -1789,7 +1789,7 @@ export function PipelineKanban({
                       setAddModalOpen(false);
                       resetAddCandidateForm();
                     }}
-                    className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                    className="h-9 rounded-lg border border-slate-200 px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   >
                     Cancel
                   </button>

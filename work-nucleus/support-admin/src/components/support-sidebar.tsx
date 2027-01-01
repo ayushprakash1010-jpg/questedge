@@ -88,7 +88,7 @@ export function SupportSidebar() {
         {navGroups.map((group) => (
           <div key={group.label ?? "root"}>
             {group.label && (
-              <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">
+              <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                 {group.label}
               </p>
             )}

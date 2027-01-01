@@ -511,7 +511,7 @@ export default function ExternalJobsPage() {
                     <td className="px-4 py-3.5 text-xs text-muted-foreground">
                       <div>{job.location || "Remote / Unspecified"}</div>
                       {job.isRemote && (
-                        <span className="inline-block mt-0.5 text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 rounded px-1.5">
+                        <span className="inline-block mt-0.5 text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 rounded px-1.5">
                           Remote
                         </span>
                       )}

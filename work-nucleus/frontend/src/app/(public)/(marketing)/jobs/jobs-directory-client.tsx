@@ -79,7 +79,7 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
           <p className="text-sm text-[var(--qe-text-muted)]">
             {mandate.organization.name}
             {mandate.organization.postedVia && (
-              <span className="ml-1.5 text-xs text-slate-400">
+              <span className="ml-1.5 text-xs text-slate-500">
                 · via {mandate.organization.postedVia}
               </span>
             )}
@@ -122,7 +122,7 @@ function MandateCard({ mandate }: { mandate: Mandate }) {
           </span>
         ))}
         {hasMore && (
-          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-400">
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
             +{mandate.mandatorySkills.length - 3} more
           </span>
         )}
@@ -495,7 +495,7 @@ export function JobsDirectoryClient({
                     {activeFilterCount > 0 && (
                       <button
                         onClick={resetFilters}
-                        className="text-xs text-slate-400 hover:text-slate-600"
+                        className="text-xs text-slate-500 hover:text-slate-600"
                       >
                         Reset
                       </button>
@@ -504,7 +504,7 @@ export function JobsDirectoryClient({
 
                   {/* Domain */}
                   <div className="mb-5">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-2">
                       Domain
                     </span>
                     <div className="grid grid-cols-2 gap-1.5 md:grid-cols-1 md:space-y-0">
@@ -531,7 +531,7 @@ export function JobsDirectoryClient({
                   <div>
                     <label
                       htmlFor="jobs-min-reward"
-                      className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2"
+                      className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-2"
                     >
                       Min Reward (₹)
                     </label>
