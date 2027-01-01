@@ -525,7 +525,7 @@ describe('AiMatchingService', () => {
         workModel: 'Remote',
         location: 'Mumbai',
         updatedAt: new Date('2026-03-01'),
-        organization: { id: 'org-growyt', name: 'GrowYT Consulting LLP' },
+        organization: { id: 'org-example', name: 'Example Consulting LLP' },
       };
 
       const lowResult = await service.evaluateCandidateAgainstMandate(

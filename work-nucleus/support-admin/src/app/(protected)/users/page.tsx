@@ -402,7 +402,7 @@ export default function UsersPage() {
           onChange={(e) => setUserTypeFilter(e.target.value)}
         >
           <option value="">All Types</option>
-          {USER_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+          {USER_TYPES.map((t) => <option key={t} value={t}>{t === "RECRUITER" ? "TALENT_SCOUT" : t}</option>)}
         </select>
         <label htmlFor="user-status-filter" className="sr-only">Status</label>
         <select
@@ -640,7 +640,7 @@ export default function UsersPage() {
                   <option value="SUPPORT_ADMIN">SUPPORT_ADMIN (Full Platform & Operations Access)</option>
                   <option value="SUPPORT_REP">SUPPORT_REP (Support Tickets & Directory View Only)</option>
                 </select>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   {adminRole === "SUPPORT_ADMIN"
                     ? "Full administrative access: can manage users, view AI costs, inspect audit logs, and toggle platform tools."
                     : "Standard support access: can manage customer tickets and view user directory."}
@@ -660,7 +660,7 @@ export default function UsersPage() {
                   placeholder="e.g. Onboarding new platform operations engineer"
                   className="w-full h-9 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Written to the immutable audit log for compliance.
                 </p>
               </div>

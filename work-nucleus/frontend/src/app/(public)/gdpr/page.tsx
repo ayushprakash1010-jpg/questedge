@@ -6,28 +6,28 @@ export const metadata: Metadata = {
 
 export default function GDPRPage() {
   return (
-    <section className="qe-public bg-[var(--qe-bg-canvas)] dark:bg-slate-900">
-      <div className="border-b border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] py-12 sm:py-16 dark:border-slate-800 dark:bg-slate-900/70">
+    <section className="qe-public bg-[var(--qe-bg-canvas)]">
+      <div className="border-b border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] py-12 sm:py-16">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-          <span className="inline-flex items-center rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--qe-brand-ink)]">
+          <span className="inline-flex items-center rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--qe-brand-ink)]">
             Legal
           </span>
           <h1
-            className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-[var(--qe-text-primary)] dark:text-slate-100 sm:text-4xl"
+            className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-[var(--qe-text-primary)] sm:text-4xl"
             style={{ fontFamily: "var(--font-display)" }}
           >
             GDPR Compliance
           </h1>
-          <p className="mt-3 text-sm text-[var(--qe-text-muted)] dark:text-slate-400">
+          <p className="mt-3 text-sm text-[var(--qe-text-muted)]">
             Last updated: March 26, 2026
           </p>
         </div>
       </div>
 
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div className="space-y-8 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+        <div className="space-y-8 text-sm leading-relaxed text-slate-600">
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               1. Our Commitment
             </h2>
             <p className="mt-3">
@@ -39,7 +39,7 @@ export default function GDPRPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               2. Data Controller & Processor
             </h2>
             <p className="mt-3">
@@ -56,7 +56,7 @@ export default function GDPRPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               3. Legal Basis for Processing
             </h2>
             <p className="mt-3">
@@ -84,7 +84,7 @@ export default function GDPRPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               4. Your Rights Under GDPR
             </h2>
             <p className="mt-3">
@@ -92,8 +92,8 @@ export default function GDPRPage() {
             </p>
 
             <div className="mt-4 space-y-4">
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-                <h3 className="font-semibold text-slate-800 dark:text-slate-200">
+              <div className="rounded-lg border border-slate-200 p-4">
+                <h3 className="font-semibold text-slate-800">
                   Right to Access
                 </h3>
                 <p className="mt-1">
@@ -102,8 +102,8 @@ export default function GDPRPage() {
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-                <h3 className="font-semibold text-slate-800 dark:text-slate-200">
+              <div className="rounded-lg border border-slate-200 p-4">
+                <h3 className="font-semibold text-slate-800">
                   Right to Rectification
                 </h3>
                 <p className="mt-1">
@@ -113,8 +113,8 @@ export default function GDPRPage() {
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-                <h3 className="font-semibold text-slate-800 dark:text-slate-200">
+              <div className="rounded-lg border border-slate-200 p-4">
+                <h3 className="font-semibold text-slate-800">
                   Right to Erasure
                 </h3>
                 <p className="mt-1">
@@ -126,8 +126,8 @@ export default function GDPRPage() {
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-                <h3 className="font-semibold text-slate-800 dark:text-slate-200">
+              <div className="rounded-lg border border-slate-200 p-4">
+                <h3 className="font-semibold text-slate-800">
                   Right to Data Portability
                 </h3>
                 <p className="mt-1">
@@ -138,8 +138,8 @@ export default function GDPRPage() {
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-                <h3 className="font-semibold text-slate-800 dark:text-slate-200">
+              <div className="rounded-lg border border-slate-200 p-4">
+                <h3 className="font-semibold text-slate-800">
                   Right to Object
                 </h3>
                 <p className="mt-1">
@@ -149,8 +149,8 @@ export default function GDPRPage() {
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-                <h3 className="font-semibold text-slate-800 dark:text-slate-200">
+              <div className="rounded-lg border border-slate-200 p-4">
+                <h3 className="font-semibold text-slate-800">
                   Right to Restrict Processing
                 </h3>
                 <p className="mt-1">
@@ -162,7 +162,7 @@ export default function GDPRPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               5. AI Processing & Automated Decisions
             </h2>
             <p className="mt-3">
@@ -181,7 +181,7 @@ export default function GDPRPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               6. Data Transfers
             </h2>
             <p className="mt-3">
@@ -194,7 +194,7 @@ export default function GDPRPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               7. Data Protection Officer
             </h2>
             <p className="mt-3">
@@ -202,7 +202,7 @@ export default function GDPRPage() {
               team at{" "}
               <a
                 href="mailto:admin@questedge.in"
-                className="text-emerald-700 dark:text-emerald-400 hover:underline"
+                className="text-emerald-700 hover:underline"
               >
                 admin@questedge.in
               </a>
@@ -211,7 +211,7 @@ export default function GDPRPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               8. Data Processing Agreement
             </h2>
             <p className="mt-3">
@@ -219,7 +219,7 @@ export default function GDPRPage() {
               that details our obligations as a data processor. Contact{" "}
               <a
                 href="mailto:admin@questedge.in"
-                className="text-emerald-700 dark:text-emerald-400 hover:underline"
+                className="text-emerald-700 hover:underline"
               >
                 admin@questedge.in
               </a>{" "}
@@ -228,7 +228,7 @@ export default function GDPRPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               9. Data Breach Notification
             </h2>
             <p className="mt-3">
@@ -240,7 +240,7 @@ export default function GDPRPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               10. Supervisory Authority
             </h2>
             <p className="mt-3">

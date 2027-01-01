@@ -199,7 +199,7 @@ export function PlanDetailPanel({ planId, onClose, onUpdated }: PlanDetailPanelP
             <div className="flex items-start justify-between gap-2">
               <button
                 onClick={onClose}
-                className="-ml-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-600"
+                className="-ml-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-600"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Back to plans
@@ -223,7 +223,7 @@ export function PlanDetailPanel({ planId, onClose, onUpdated }: PlanDetailPanelP
               ) : (
                 <Badge variant="outline">{plan.status}</Badge>
               )}
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-slate-500">
                 Q{plan.quarter} {plan.year} · {plan.department}
               </span>
             </div>
@@ -231,7 +231,7 @@ export function PlanDetailPanel({ planId, onClose, onUpdated }: PlanDetailPanelP
             {/* Role progress */}
             <div className="mt-4">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">Role progress</span>
+                <span className="text-slate-500">Role progress</span>
                 <span className="font-semibold text-slate-900">
                   {plan.filledRoles}/{plan.totalRoles}
                 </span>
@@ -257,7 +257,7 @@ export function PlanDetailPanel({ planId, onClose, onUpdated }: PlanDetailPanelP
                   key={t.value}
                   onClick={() => handleTabChange(t.value)}
                   className={cn(
-                    "flex-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                    "flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
                     tab === t.value
                       ? "bg-white text-slate-900 shadow-[var(--shadow-xs)]"
                       : "text-slate-500 hover:text-slate-700"
@@ -300,12 +300,12 @@ export function PlanDetailPanel({ planId, onClose, onUpdated }: PlanDetailPanelP
               </InfoGrid>
               {plan.benefits && plan.benefits.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-[11px] text-slate-400">Benefits</p>
+                  <p className="text-xs text-slate-500">Benefits</p>
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     {plan.benefits.map((b) => (
                       <span
                         key={b}
-                        className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                        className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600"
                       >
                         {b}
                       </span>
@@ -324,7 +324,7 @@ export function PlanDetailPanel({ planId, onClose, onUpdated }: PlanDetailPanelP
                       <span
                         key={s.id}
                         className={cn(
-                          "inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium",
+                          "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium",
                           skillCategoryClass[cat] ?? "bg-slate-50 text-slate-700 border-slate-200"
                         )}
                       >
@@ -390,7 +390,7 @@ export function PlanDetailPanel({ planId, onClose, onUpdated }: PlanDetailPanelP
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="mb-5 last:mb-0">
-      <p className="mb-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+      <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
         {label}
       </p>
       {children}
@@ -405,7 +405,7 @@ function InfoGrid({ children }: { children: React.ReactNode }) {
 function InfoItem({ label, value }: { label: string; value?: string | null }) {
   return (
     <div>
-      <p className="text-[11px] text-slate-400">{label}</p>
+      <p className="text-xs text-slate-500">{label}</p>
       <p className="text-sm font-medium text-slate-700">{value || "—"}</p>
     </div>
   );

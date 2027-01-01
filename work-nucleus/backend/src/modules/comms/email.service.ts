@@ -222,7 +222,7 @@ export class EmailService {
       fromName: 'QuestEdge',
       toEmail: params.toEmail,
       subject: `Quick update on your application for ${sanitizeLogText(params.mandateTitle)}`,
-      text: `Hi ${cleanCandidate},\n\nWe'd like to know the status of your application for the ${sanitizeLogText(params.mandateTitle)} role at ${sanitizeLogText(params.companyName)}.\n\nHave you received an offer or been hired? Please let us know:\n${checkLink}\n\nThis helps us ensure recruiters are properly rewarded for connecting you with this opportunity.\n\n— QuestEdge Platform`,
+      text: `Hi ${cleanCandidate},\n\nWe'd like to know the status of your application for the ${sanitizeLogText(params.mandateTitle)} role at ${sanitizeLogText(params.companyName)}.\n\nHave you received an offer or been hired? Please let us know:\n${checkLink}\n\nThis helps us ensure talent scouts are properly rewarded for connecting you with this opportunity.\n\n— QuestEdge Platform`,
       html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; line-height: 1.6; color: #1e293b;">
             <div style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
@@ -234,7 +234,7 @@ export class EmailService {
                 <a href="${checkLink}" style="display: inline-block; padding: 12px 24px; background-color: #4f46e5; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 14px;">Update Your Status</a>
               </div>
               <p style="font-size: 13px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 16px;">
-                This helps us ensure recruiters are properly rewarded for connecting you with this opportunity.
+                This helps us ensure talent scouts are properly rewarded for connecting you with this opportunity.
               </p>
             </div>
           </div>

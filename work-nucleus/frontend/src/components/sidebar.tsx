@@ -194,22 +194,22 @@ export const roleConfig = {
     portalTitle: "Company Portal",
     portalSubtitle: "Hiring & Talent Pipeline",
     // Deep Forest #0E3F2B ink / #E8F1EC subtle
-    accent: "text-forest-900 dark:text-emerald-300",
+    accent: "text-forest-900",
     activeBg:
-      "bg-forest-50 text-forest-900 font-semibold dark:bg-emerald-950/60 dark:text-emerald-300",
-    activeBar: "bg-forest-900 dark:bg-emerald-400",
+      "bg-forest-50 text-forest-900 font-semibold",
+    activeBar: "bg-forest-900",
     dot: "bg-emerald-600",
     dotPing: "bg-emerald-400",
     toggleHover:
-      "hover:border-forest-200 hover:text-forest-900 dark:hover:border-emerald-800 dark:hover:text-emerald-300",
-    railHoverBg: "group-hover/edge:bg-emerald-600/40 dark:group-hover/edge:bg-emerald-500/40",
+      "hover:border-forest-200 hover:text-forest-900",
+    railHoverBg: "group-hover/edge:bg-emerald-600/40",
     cardGradient: "from-forest-900 to-forest-900",
     cardStyle:
-      "border-forest-100 bg-mint-50 hover:border-forest-200 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:hover:border-emerald-800",
+      "border-forest-100 bg-mint-50 hover:border-forest-200",
     badgeStyle:
-      "bg-forest-50 text-forest-900 dark:bg-emerald-950/70 dark:text-emerald-300",
+      "bg-forest-50 text-forest-900",
     chipStyle:
-      "bg-forest-900 text-white dark:bg-emerald-900 dark:text-emerald-50",
+      "bg-forest-900 text-white",
     PortalIcon: Building2,
   },
   recruiter: {
@@ -220,22 +220,22 @@ export const roleConfig = {
     portalTitle: "Talent Scouts Portal",
     portalSubtitle: "Sourcing & Direct Apply",
     // Deep Teal #0F766E ink / #F0FDFA subtle
-    accent: "text-teal-700 dark:text-teal-300",
+    accent: "text-teal-700",
     activeBg:
-      "bg-teal-50 text-teal-700 font-semibold dark:bg-teal-950/60 dark:text-teal-300",
-    activeBar: "bg-teal-700 dark:bg-teal-400",
+      "bg-teal-50 text-teal-700 font-semibold",
+    activeBar: "bg-teal-700",
     dot: "bg-teal-600",
     dotPing: "bg-teal-400",
     toggleHover:
-      "hover:border-teal-200 hover:text-teal-700 dark:hover:border-teal-800 dark:hover:text-teal-300",
-    railHoverBg: "group-hover/edge:bg-teal-600/40 dark:group-hover/edge:bg-teal-500/40",
+      "hover:border-teal-200 hover:text-teal-700",
+    railHoverBg: "group-hover/edge:bg-teal-600/40",
     cardGradient: "from-teal-700 to-teal-700",
     cardStyle:
-      "border-teal-100 bg-teal-50 hover:border-teal-200 dark:border-teal-900/60 dark:bg-teal-950/30 dark:hover:border-teal-800",
+      "border-teal-100 bg-teal-50 hover:border-teal-200",
     badgeStyle:
-      "bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300",
+      "bg-teal-50 text-teal-700",
     chipStyle:
-      "bg-teal-700 text-white dark:bg-teal-800 dark:text-teal-50",
+      "bg-teal-700 text-white",
     PortalIcon: Compass,
   },
   candidate: {
@@ -246,22 +246,22 @@ export const roleConfig = {
     portalTitle: "Candidate Portal",
     portalSubtitle: "Applications & Matches",
     // Emerald #047857 ink / #ECFDF5 subtle
-    accent: "text-emerald-700 dark:text-emerald-400",
+    accent: "text-emerald-700",
     activeBg:
-      "bg-emerald-50 text-emerald-700 font-semibold dark:bg-emerald-950/60 dark:text-emerald-300",
-    activeBar: "bg-emerald-700 dark:bg-emerald-400",
+      "bg-emerald-50 text-emerald-700 font-semibold",
+    activeBar: "bg-emerald-700",
     dot: "bg-emerald-500",
     dotPing: "bg-emerald-400",
     toggleHover:
-      "hover:border-emerald-200 hover:text-emerald-700 dark:hover:border-emerald-800 dark:hover:text-emerald-300",
-    railHoverBg: "group-hover/edge:bg-emerald-500/40 dark:group-hover/edge:bg-emerald-500/40",
+      "hover:border-emerald-200 hover:text-emerald-700",
+    railHoverBg: "group-hover/edge:bg-emerald-500/40",
     cardGradient: "from-emerald-700 to-emerald-700",
     cardStyle:
-      "border-emerald-100 bg-emerald-50 hover:border-emerald-200 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:hover:border-emerald-800",
+      "border-emerald-100 bg-emerald-50 hover:border-emerald-200",
     badgeStyle:
-      "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300",
+      "bg-emerald-50 text-emerald-700",
     chipStyle:
-      "bg-emerald-700 text-white dark:bg-emerald-800 dark:text-emerald-50",
+      "bg-emerald-700 text-white",
     PortalIcon: UserCircle,
   },
 } as const;
@@ -932,7 +932,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
     if (href === "/notifications") {
       return {
         count: unreadCount,
-        pillClass: "bg-emerald-700 text-white dark:bg-emerald-600",
+        pillClass: "bg-emerald-700 text-white",
         dotClass: "bg-emerald-600",
       };
     }
@@ -941,7 +941,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       // Time-boxed consent requests: solid amber (white text clears AA on amber-700).
       return {
         count,
-        pillClass: "bg-amber-700 text-white dark:bg-amber-700",
+        pillClass: "bg-amber-700 text-white",
         dotClass: "bg-amber-600",
       };
     }
@@ -949,14 +949,14 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       return {
         count,
         pillClass:
-          "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300",
+          "bg-amber-100 text-amber-800",
         dotClass: "bg-amber-500",
       };
     }
     return {
       count,
       pillClass:
-        "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+        "bg-slate-100 text-slate-700",
       dotClass: "bg-slate-400",
     };
   };
@@ -972,7 +972,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       {/* Logo Header */}
       <div
         className={cn(
-          "flex shrink-0 items-center justify-between overflow-hidden border-b border-slate-200/70 dark:border-slate-800/80 transition-[padding] duration-200",
+          "flex shrink-0 items-center justify-between overflow-hidden border-b border-slate-200/70 transition-[padding] duration-200",
           collapsed ? "pl-[17px] pr-2" : "px-4"
         )}
         style={{ height: "var(--topbar-height)" }}
@@ -980,7 +980,6 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
         <QuestEdgeLogo
           href={homeHref}
           collapsed={collapsed}
-          theme="auto"
           size="md"
           priority
         />
@@ -1015,7 +1014,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
               "mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors",
               autoPeek
                 ? config.badgeStyle
-                : "text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+                : "text-slate-400 hover:bg-slate-100 hover:text-slate-600"
             )}
           >
             {autoPeek ? (
@@ -1031,7 +1030,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
             type="button"
             onClick={closeMobile}
             aria-label="Close navigation menu"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1064,7 +1063,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
               {collapsed && sIdx > 0 && (
                 <div
                   role="separator"
-                  className="mx-auto my-1.5 w-6 border-t border-slate-200/80 dark:border-slate-700/80"
+                  className="mx-auto my-1.5 w-6 border-t border-slate-200/80"
                 />
               )}
 
@@ -1074,9 +1073,9 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                   type="button"
                   onClick={() => toggleSection(title)}
                   aria-expanded={!sectionCollapsed}
-                  className="group/sec flex w-full items-center justify-between rounded-md px-2.5 py-1 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                  className="group/sec flex w-full items-center justify-between rounded-md px-2.5 py-1 text-left transition-colors hover:bg-slate-50"
                 >
-                  <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.02em] text-slate-500 group-hover/sec:text-slate-700 dark:text-slate-400 dark:group-hover/sec:text-slate-200">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.02em] text-slate-500 group-hover/sec:text-slate-700">
                     <span>{title}</span>
                     {sectionCollapsed && hasActiveChild && (
                       <span
@@ -1087,7 +1086,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                   </span>
                   <ChevronDown
                     className={cn(
-                      "h-3 w-3 text-slate-400 opacity-60 transition-transform duration-200 group-hover/sec:opacity-100 dark:text-slate-500",
+                      "h-3 w-3 text-slate-400 opacity-60 transition-transform duration-200 group-hover/sec:opacity-100",
                       sectionCollapsed && "-rotate-90"
                     )}
                   />
@@ -1161,9 +1160,9 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                             isActive
                               ? config.activeBg
                               : cn(
-                                "text-slate-600 dark:text-slate-300",
+                                "text-slate-600",
                                 !collapsed &&
-                                "hover:bg-slate-100/75 hover:text-slate-900 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                                "hover:bg-slate-100/75 hover:text-slate-900"
                               )
                           )}
                         >
@@ -1184,14 +1183,14 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                                 "h-[18px] w-[18px] transition-transform duration-150 group-hover/item:scale-105",
                                 isActive
                                   ? config.accent
-                                  : "text-slate-500 group-hover/item:text-slate-700 dark:text-slate-400 dark:group-hover/item:text-slate-200"
+                                  : "text-slate-500 group-hover/item:text-slate-700"
                               )}
                             />
                             {collapsed && badge.count > 0 && (
                               <span
                                 aria-label={`${badge.count} pending`}
                                 className={cn(
-                                  "absolute -right-0.5 -top-0.5 h-[7px] w-[7px] rounded-full ring-[1.5px] ring-white dark:ring-slate-900",
+                                  "absolute -right-0.5 -top-0.5 h-[7px] w-[7px] rounded-full ring-[1.5px] ring-white",
                                   badge.dotClass
                                 )}
                               />
@@ -1204,7 +1203,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                               {item.ai && badge.count === 0 && (
                                 <span
                                   aria-label="AI feature"
-                                  className="ml-auto inline-flex h-[18px] items-center rounded-full bg-purple-50 px-1.5 font-mono text-[10px] font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
+                                  className="ml-auto inline-flex h-[18px] items-center rounded-full bg-purple-50 px-1.5 font-mono text-xs font-semibold text-purple-700"
                                 >
                                   AI
                                 </span>
@@ -1212,7 +1211,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                               {badge.count > 0 && (
                                 <span
                                   className={cn(
-                                    "ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold shadow-2xs",
+                                    "ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs font-bold shadow-2xs",
                                     badge.pillClass
                                   )}
                                 >
@@ -1235,7 +1234,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
       {/* Role Workspace Card */}
       <div
         className={cn(
-          "shrink-0 overflow-hidden border-t border-slate-200/70 bg-slate-50/50 dark:border-slate-800/80 dark:bg-slate-900/70",
+          "shrink-0 overflow-hidden border-t border-slate-200/70 bg-slate-50/50",
           collapsed ? "p-2 flex justify-center" : "p-2.5"
         )}
       >
@@ -1305,7 +1304,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
                   />
                   <span
                     className={cn(
-                      "relative inline-flex h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-slate-900",
+                      "relative inline-flex h-2.5 w-2.5 rounded-full ring-2 ring-white",
                       config.dot
                     )}
                   />
@@ -1315,11 +1314,11 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
             {!collapsed && (
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="truncate text-xs font-bold uppercase tracking-wide text-slate-900 dark:text-slate-100">
+                  <span className="truncate text-xs font-bold uppercase tracking-wide text-slate-900">
                     {portalTitleDisplay}
                   </span>
                 </div>
-                <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                <p className="truncate text-xs font-medium text-slate-500">
                   {portalSubtitleDisplay}
                 </p>
               </div>
@@ -1383,7 +1382,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
               : SIDEBAR_EXPANDED_WIDTH,
           }}
           className={cn(
-            "relative flex h-full flex-col border-r border-slate-200/70 bg-white dark:border-slate-800/80 dark:bg-slate-900 select-none",
+            "relative flex h-full flex-col border-r border-slate-200/70 bg-white select-none",
             hydrated && "transition-[width,box-shadow] duration-200 ease-out",
             isOverlayPeek && "shadow-md"
           )}
@@ -1436,7 +1435,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
             aria-expanded={!isCollapsed}
             aria-label={edgeToggleLabel}
             className={cn(
-              "absolute -right-3 top-[21px] z-30 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-xs transition-all duration-150 hover:scale-110 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
+              "absolute -right-3 top-[21px] z-30 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-xs transition-all duration-150 hover:scale-110 hover:shadow-sm",
               config.toggleHover
             )}
           >
@@ -1462,7 +1461,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           closeOnBackdrop
           className="items-stretch justify-start bg-slate-900/50 p-0 backdrop-blur-[2px] animate-in fade-in duration-150 lg:hidden"
         >
-          <aside className="flex h-full w-[272px] max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in slide-in-from-left duration-200">
+          <aside className="flex h-full w-[272px] max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-2xl animate-in slide-in-from-left duration-200">
             {renderSidebarBody({ collapsed: false, mobile: true })}
           </aside>
         </Dialog>
@@ -1534,13 +1533,13 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
               backgroundImage:
                 "linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(15,23,42,0.12) 100%)",
             }}
-            className="pointer-events-none fixed z-[60] hidden lg:flex items-center justify-center rounded-full text-white ring-2 ring-white/40 dark:ring-slate-900/50 select-none"
+            className="pointer-events-none fixed z-[60] hidden lg:flex items-center justify-center rounded-full text-white ring-2 ring-white/40 select-none"
           >
             <hoveredNav.icon className="h-[19px] w-[19px] text-white drop-shadow-2xs transition-transform duration-150" />
             {hoveredNav.badge && hoveredNav.badge > 0 && (
               <span
                 className={cn(
-                  "absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold ring-2 ring-white dark:ring-slate-900",
+                  "absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-xs font-bold ring-2 ring-white",
                   hoveredNav.badgeClass ?? "bg-emerald-700 text-white"
                 )}
               >
@@ -1548,7 +1547,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
               </span>
             )}
             {hoveredNav.isPortal && (
-              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-slate-900" />
+              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-white" />
             )}
           </motion.div>
         )}
@@ -1560,7 +1559,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           role="tooltip"
           style={{ top: tooltip.top, left: tooltip.left }}
           className={cn(
-            "pointer-events-none fixed z-[60] hidden lg:flex items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900 px-2.5 py-1.5 text-xs text-white shadow-lg dark:bg-slate-800 animate-in fade-in zoom-in-95 duration-100",
+            "pointer-events-none fixed z-[60] hidden lg:flex items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900 px-2.5 py-1.5 text-xs text-white shadow-lg animate-in fade-in zoom-in-95 duration-100",
             tooltip.placement === "bottom"
               ? "-translate-x-1/2"
               : "-translate-y-1/2"
@@ -1569,7 +1568,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           <span
             aria-hidden="true"
             className={cn(
-              "absolute h-2 w-2 rotate-45 border-slate-700/80 bg-slate-900 dark:bg-slate-800",
+              "absolute h-2 w-2 rotate-45 border-slate-700/80 bg-slate-900",
               tooltip.placement === "bottom"
                 ? "-top-1 left-1/2 -translate-x-1/2 border-t border-l"
                 : "-left-1 top-1/2 -translate-y-1/2 border-b border-l"
@@ -1580,7 +1579,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
               {tooltip.label}
             </span>
             {tooltip.section && (
-              <span className="text-[10px] text-slate-400 leading-tight whitespace-nowrap">
+              <span className="text-xs text-slate-400 leading-tight whitespace-nowrap">
                 {tooltip.section}
               </span>
             )}
@@ -1588,7 +1587,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
           {tooltip.badge && tooltip.badge > 0 && (
             <span
               className={cn(
-                "inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold",
+                "inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-xs font-bold",
                 tooltip.badgeClass ?? "bg-emerald-700 text-white"
               )}
             >
@@ -1596,7 +1595,7 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
             </span>
           )}
           {tooltip.shortcut && (
-            <kbd className="rounded border border-slate-700 bg-slate-800 px-1 py-0.5 font-mono text-[10px] text-slate-300 dark:bg-slate-900">
+            <kbd className="rounded border border-slate-700 bg-slate-800 px-1 py-0.5 font-mono text-xs text-slate-300">
               {tooltip.shortcut}
             </kbd>
           )}

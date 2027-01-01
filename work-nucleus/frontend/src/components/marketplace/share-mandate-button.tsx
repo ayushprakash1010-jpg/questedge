@@ -173,9 +173,9 @@ export function ShareMandateButton({
         ? `Know a great fit for this team? View role details:`
         : `Check out this open role or apply directly:`
       : mandate.acceptsDirectApply === false
-      ? `Refer a trusted candidate${rewardLabel ? ` (Bounty: ${rewardLabel})` : ""}:`
+      ? `Refer a trusted candidate${rewardLabel ? ` (Referral reward: ${rewardLabel})` : ""}:`
       : mandate.acceptsReferrals !== false && rewardLabel
-      ? `Apply directly or refer someone great (Scout bounty: ${rewardLabel}):`
+      ? `Apply directly or refer someone great (Referral reward: ${rewardLabel}):`
       : `View role details & apply directly:`;
 
   const buildAnnouncement = (targetUrl: string) =>
@@ -298,8 +298,8 @@ export function ShareMandateButton({
           className={cn(
             "inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors",
             isInviteOnly
-              ? "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-300 cursor-not-allowed"
-              : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:border-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-800 dark:hover:text-emerald-300",
+              ? "border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed"
+              : "border-slate-200 bg-white text-slate-500 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800",
             className,
           )}
         >
@@ -321,7 +321,7 @@ export function ShareMandateButton({
               ? "Invite-only mandates cannot be shared publicly"
               : "Share job posting"
           }
-          className={cn("gap-1.5 text-slate-600 dark:text-slate-400 hover:text-emerald-800 dark:hover:text-emerald-300", className)}
+          className={cn("gap-1.5 text-slate-600 hover:text-emerald-800", className)}
         >
           <Share2 className="h-3.5 w-3.5" />
           {label}
@@ -364,23 +364,23 @@ export function ShareMandateButton({
               role="dialog"
               aria-modal="true"
               aria-labelledby="share-mandate-dialog-title"
-              className="relative w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+              className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-6 py-4">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-6 py-4">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-700">
                     <Share2 className="h-3.5 w-3.5" />
                     Share Job Posting
                   </div>
                   <h3
                     id="share-mandate-dialog-title"
-                    className="mt-1 truncate text-base font-bold text-slate-900 dark:text-slate-100"
+                    className="mt-1 truncate text-base font-bold text-slate-900"
                   >
                     {mandate.title}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {orgName}
                     {metaLine ? ` · ${metaLine}` : ""}
                   </p>
@@ -389,7 +389,7 @@ export function ShareMandateButton({
                   type="button"
                   onClick={() => setOpen(false)}
                   aria-label="Close share modal"
-                  className="rounded-lg p-1.5 text-slate-400 dark:text-slate-500 hover:bg-slate-200/60 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-600 transition-colors"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -397,15 +397,15 @@ export function ShareMandateButton({
 
               <div className="space-y-5 p-6">
                 {/* Mode switcher */}
-                <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
                   <button
                     type="button"
                     onClick={() => setActiveTab("share")}
                     className={cn(
                       "inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
                       activeTab === "share"
-                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs"
-                        : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300",
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-700",
                     )}
                   >
                     <Share2 className="h-3.5 w-3.5" />
@@ -417,8 +417,8 @@ export function ShareMandateButton({
                     className={cn(
                       "inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all",
                       activeTab === "qr"
-                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs"
-                        : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300",
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-700",
                     )}
                   >
                     <QrCode className="h-3.5 w-3.5" />
@@ -427,8 +427,8 @@ export function ShareMandateButton({
                 </div>
 
                 {isDraft && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     <span>
                       This mandate is currently a <strong>Draft</strong>. Publish it before sharing externally — draft links stay hidden to the public.
                     </span>
@@ -436,8 +436,8 @@ export function ShareMandateButton({
                 )}
 
                 {!isDraft && isInactiveStatus && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     <span>
                       This role is currently{" "}
                       <strong>
@@ -452,7 +452,7 @@ export function ShareMandateButton({
                   <>
                     {/* Link copy box */}
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Public Job Link
                       </label>
                       <div className="flex items-center gap-2">
@@ -461,7 +461,7 @@ export function ShareMandateButton({
                           readOnly
                           value={shareUrl}
                           onFocus={(e) => e.currentTarget.select()}
-                          className="flex-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs font-mono text-slate-700 dark:text-slate-300 focus:border-emerald-300 focus:outline-none"
+                          className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-700 focus:border-emerald-300 focus:outline-none"
                         />
                         <Button
                           type="button"
@@ -491,13 +491,13 @@ export function ShareMandateButton({
 
                     {/* LinkedIn external-apply URL shortcut */}
                     {mandate.acceptsDirectApply !== false && (
-                      <div className="rounded-xl border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/70 dark:bg-sky-950/30 p-3">
+                      <div className="rounded-xl border border-sky-200/80 bg-sky-50/70 p-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-sky-900 dark:text-sky-200">
+                            <p className="text-xs font-semibold text-sky-900">
                               LinkedIn Quick Apply Link (UTM + #apply-form)
                             </p>
-                            <p className="mt-0.5 text-[11px] leading-snug text-sky-800/80 dark:text-sky-300/80">
+                            <p className="mt-0.5 text-xs leading-snug text-sky-800/80">
                               Paste into LinkedIn&apos;s <strong>&ldquo;At an external website&rdquo;</strong> field so visitors land straight on the 3-field Quick Apply form.
                             </p>
                           </div>
@@ -506,7 +506,7 @@ export function ShareMandateButton({
                             size="sm"
                             variant="outline"
                             onClick={handleCopyLinkedinUrl}
-                            className="shrink-0 gap-1.5 border-sky-300 dark:border-sky-800 bg-white dark:bg-slate-900 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/40"
+                            className="shrink-0 gap-1.5 border-sky-300 bg-white text-sky-800 hover:bg-sky-100"
                           >
                             {copiedLinkedinUrl ? (
                               <>
@@ -526,7 +526,7 @@ export function ShareMandateButton({
 
                     {/* Social & Messaging shortcuts */}
                     <div>
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Share Via (UTM-tracked)
                       </p>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -535,7 +535,7 @@ export function ShareMandateButton({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => trackShare("linkedin")}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-800 dark:hover:text-emerald-300 transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
                         >
                           <svg
                             viewBox="0 0 24 24"
@@ -552,9 +552,9 @@ export function ShareMandateButton({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => trackShare("whatsapp")}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
                         >
-                          <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                           WhatsApp
                         </a>
                         <a
@@ -562,7 +562,7 @@ export function ShareMandateButton({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => trackShare("x")}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:border-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-400 hover:bg-slate-100 transition-colors"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           X / Post
@@ -570,9 +570,9 @@ export function ShareMandateButton({
                         <a
                           href={emailHref}
                           onClick={() => trackShare("email")}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-800 dark:hover:text-emerald-300 transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
                         >
-                          <Mail className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                          <Mail className="h-3.5 w-3.5 text-emerald-700" />
                           Email
                         </a>
                       </div>
@@ -594,19 +594,19 @@ export function ShareMandateButton({
                     {/* Ready-to-paste announcement */}
                     <div>
                       <div className="mb-1.5 flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                          <Sparkles className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          <Sparkles className="h-3 w-3 text-emerald-600" />
                           Ready-to-Post Blurb
                         </span>
                         <button
                           type="button"
                           onClick={handleCopyPost}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
                         >
                           {copiedPost ? (
                             <>
-                              <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                              <span className="text-emerald-600 dark:text-emerald-400">Copied post!</span>
+                              <Check className="h-3 w-3 text-emerald-600" />
+                              <span className="text-emerald-600">Copied post!</span>
                             </>
                           ) : (
                             <>
@@ -616,16 +616,16 @@ export function ShareMandateButton({
                           )}
                         </button>
                       </div>
-                      <pre className="whitespace-pre-wrap rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3 font-sans text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                      <pre className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-3 font-sans text-xs leading-relaxed text-slate-600">
                         {postAnnouncement}
                       </pre>
                     </div>
                   </>
                 ) : (
-                  <div className="flex flex-col items-center rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-6 text-center">
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-xs">
+                  <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50/70 p-6 text-center">
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
                       {qrError ? (
-                        <div className="flex h-44 w-44 items-center justify-center text-xs text-red-600 dark:text-red-400">
+                        <div className="flex h-44 w-44 items-center justify-center text-xs text-red-600">
                           Could not generate QR code.
                         </div>
                       ) : qrDataUrl ? (
@@ -635,18 +635,18 @@ export function ShareMandateButton({
                           className="h-44 w-44 rounded-lg"
                         />
                       ) : (
-                        <div className="flex h-44 w-44 items-center justify-center text-xs text-slate-400 dark:text-slate-500">
+                        <div className="flex h-44 w-44 items-center justify-center text-xs text-slate-500">
                           Generating QR...
                         </div>
                       )}
                     </div>
 
-                    <p className="mt-4 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <p className="mt-4 text-sm font-semibold text-slate-900">
                       {mandate.title}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-xs text-slate-500">
                       Scan with any phone camera to open &amp; apply (tagged{" "}
-                      <code className="rounded bg-slate-200/70 dark:bg-slate-700 px-1 py-0.5 text-[11px]">
+                      <code className="rounded bg-slate-200/70 px-1 py-0.5 text-xs">
                         utm_source=qr_code
                       </code>
                       ).

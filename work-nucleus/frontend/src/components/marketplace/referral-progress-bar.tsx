@@ -34,10 +34,10 @@ export function ReferralProgressBar({ status }: { status: string }) {
   return (
     <div className="w-full mt-4">
       <div className="flex items-center justify-between relative">
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 h-1 w-full bg-slate-100 dark:bg-slate-800 rounded-full" />
+        <div className="absolute left-0 top-1/2 -translate-y-1/2 h-1 w-full bg-slate-100 rounded-full" />
         <div
           className={`absolute left-0 top-1/2 -translate-y-1/2 h-1 rounded-full transition-all ${
-            isRejected ? "bg-slate-300 dark:bg-slate-600" : "bg-emerald-600"
+            isRejected ? "bg-slate-300" : "bg-emerald-600"
           }`}
           style={{ width: `${(currentIndex / (steps.length - 1)) * 100}%` }}
         />
@@ -48,7 +48,7 @@ export function ReferralProgressBar({ status }: { status: string }) {
           const isTerminalComplete = isCurrent && !isRejected && idx === steps.length - 1;
 
           let circleColor =
-            "bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600";
+            "bg-slate-200 border-slate-300";
           if (isCompleted) {
             circleColor =
               isRejected && isCurrent
@@ -57,7 +57,7 @@ export function ReferralProgressBar({ status }: { status: string }) {
           }
           if (isCurrent && !isRejected && !isTerminalComplete) {
             circleColor =
-              "bg-white dark:bg-slate-900 border-emerald-600 ring-2 ring-emerald-100 dark:ring-emerald-950/60";
+              "bg-white border-emerald-600 ring-2 ring-emerald-100";
           }
 
           return (
@@ -69,14 +69,14 @@ export function ReferralProgressBar({ status }: { status: string }) {
                 className={`w-4 h-4 rounded-full border-2 ${circleColor} transition-colors`}
               />
               <span
-                className={`text-[11px] font-medium ${
+                className={`text-xs font-medium ${
                   isCurrent
                     ? isRejected
-                      ? "text-rose-700 dark:text-rose-400 font-semibold"
-                      : "text-emerald-700 dark:text-emerald-300 font-bold"
+                      ? "text-rose-700 font-semibold"
+                      : "text-emerald-700 font-bold"
                     : isCompleted
-                    ? "text-slate-700 dark:text-slate-300"
-                    : "text-slate-400 dark:text-slate-500"
+                    ? "text-slate-700"
+                    : "text-slate-500"
                 }`}
               >
                 {isRejected && isCurrent ? "Rejected" : step.label}

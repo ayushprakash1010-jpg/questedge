@@ -88,7 +88,7 @@ const BOOLEAN_SEARCH: RegExp[] = [
   /\([^()\n]{0,150}\sOR\s[^()\n]{0,150}\)\s+AND\s+\([^()\n]{0,150}\sOR\s[^()\n]{0,150}\)/,
 ];
 
-// DENSi's client-code format, e.g. CLT-0005. Often pasted without filling the code field.
+// A common client-code format, e.g. CLT-0005. Often pasted without filling the code field.
 export const CLIENT_CODE = /(?<![\p{L}\p{N}])CLT[-–\s]?\d{3,6}(?!\p{N})/iu;
 
 const WARNING_HEADINGS: Array<{ pattern: RegExp; label: string }> = [
@@ -300,7 +300,7 @@ function findBlockers(field: string, text: string, mandate: GuardedMandate): str
   }
 
   for (const hidden of hiddenCompanies(mandate)) {
-    // Exact or upper case only: "Beyond Wealth" is the client, "beyond wealth" may not be.
+    // Exact or upper case only: "Bright Path" is the client, "bright path" may not be.
     const name = nameVariants(hidden.name).find(
       (variant) =>
         wholeWords(variant).test(text) || wholeWords(variant.toUpperCase()).test(text),

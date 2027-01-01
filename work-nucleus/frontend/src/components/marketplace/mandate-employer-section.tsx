@@ -98,16 +98,16 @@ export function MandateEmployerSection({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Partner Agency (optional — for single-login multi-agency setups like Ignova) */}
+        {/* Partner Agency (optional — for single-login multi-agency setups) */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Partner Agency <span className="font-normal text-slate-400">(optional)</span>
+            <label className="text-xs font-semibold text-slate-700">
+              Partner Agency <span className="font-normal text-slate-500">(optional)</span>
             </label>
             <button
               type="button"
               onClick={() => setPanel({ type: "create", kind: "PARTNER_AGENCY" })}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
             >
               <Plus className="h-3 w-3" /> Add agency
             </button>
@@ -137,13 +137,13 @@ export function MandateEmployerSection({
         {/* Client Company */}
         <div className="space-y-1.5" id={fieldElementId("clientCompanyId")}>
           <div className="flex items-center justify-between gap-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Hiring Client Company <span className="font-normal text-slate-400">(optional)</span>
+            <label className="text-xs font-semibold text-slate-700">
+              Hiring Client Company <span className="font-normal text-slate-500">(optional)</span>
             </label>
             <button
               type="button"
               onClick={() => setPanel({ type: "create", kind: "CLIENT_COMPANY" })}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
             >
               <Plus className="h-3 w-3" /> Add client
             </button>
@@ -173,7 +173,7 @@ export function MandateEmployerSection({
       </div>
 
       {status === "error" && (
-        <p className="text-xs text-amber-800 dark:text-amber-300">
+        <p className="text-xs text-amber-800">
           Couldn&apos;t load your clients and agencies.{" "}
           <button type="button" onClick={onReload} className="font-semibold underline">
             Try again
@@ -181,7 +181,7 @@ export function MandateEmployerSection({
         </p>
       )}
       {inactiveNames.length > 0 && (
-        <p className="text-xs text-amber-800 dark:text-amber-300">
+        <p className="text-xs text-amber-800">
           {inactiveNames.join(" and ")} {inactiveNames.length > 1 ? "are" : "is"} inactive. A
           mandate already using an inactive company can keep it, but a new one can&apos;t.
         </p>
@@ -192,7 +192,7 @@ export function MandateEmployerSection({
           type="button"
           onClick={() => setPanel(panel?.type === "manage" ? null : { type: "manage" })}
           aria-expanded={panel?.type === "manage"}
-          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
         >
           <Pencil className="h-3 w-3" /> Manage clients &amp; agencies
         </button>
@@ -240,7 +240,7 @@ export function MandateEmployerSection({
       )}
 
       {/* Visibility & Confidentiality controls */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 p-3.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3.5">
         <label className="flex items-start gap-2.5 cursor-pointer text-xs">
           <input
             type="checkbox"
@@ -249,11 +249,11 @@ export function MandateEmployerSection({
             className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
           />
           <span>
-            <span className="flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
+            <span className="flex items-center gap-1 font-semibold text-slate-800">
               <EyeOff className="h-3.5 w-3.5 text-amber-600" />
               Hide client identity from candidates &amp; scouts
             </span>
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="block text-xs text-slate-500">
               Masks real client name, website, HQ, and size everywhere outside your company portal.
               Hiring manager and team details are hidden too.
             </span>
@@ -271,10 +271,10 @@ export function MandateEmployerSection({
             className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
           />
           <span>
-            <span className="block font-semibold text-slate-800 dark:text-slate-200">
+            <span className="block font-semibold text-slate-800">
               Show “Posted via …” badge publicly
             </span>
-            <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="block text-xs text-slate-500">
               Displays the partner agency name (or your organization name) as a subtle tag.
             </span>
             <FieldIssues messages={issuesOf("showPostedVia")} />
@@ -285,7 +285,7 @@ export function MandateEmployerSection({
       {/* Public Display Name & Description Override */}
       <div className="grid grid-cols-1 gap-3">
         <div className="space-y-1" id={fieldElementId("displayCompanyName")}>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <label className="text-xs font-semibold text-slate-700">
             {values.hideClientIdentity
               ? "Public Masked Name (shown instead of real client)"
               : "Display Name Override (optional)"}
@@ -304,7 +304,7 @@ export function MandateEmployerSection({
           <FieldIssues messages={issuesOf("displayCompanyName")} />
         </div>
         <div className="space-y-1" id={fieldElementId("displayCompanyDescription")}>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <label className="text-xs font-semibold text-slate-700">
             {values.hideClientIdentity
               ? "Public “About the Organisation” Description (safe blind copy)"
               : "Per-Mandate Company Description Override (optional)"}
@@ -320,32 +320,32 @@ export function MandateEmployerSection({
                   ? "Shown with the display name above. The client's saved description stays private."
                   : "Leave blank to use the selected client company's saved description."
             }
-            className="w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
+            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
           />
           <FieldIssues messages={issuesOf("displayCompanyDescription")} />
         </div>
       </div>
 
       {/* Internal-only fields */}
-      <div className="rounded-lg border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 p-3.5 space-y-3">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+      <div className="rounded-lg border border-amber-200/80 bg-amber-50/40 p-3.5 space-y-3">
+        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-800">
           <Lock className="h-3.5 w-3.5" />
           Internal only — never shown to candidates or talent scouts
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
           <div className="space-y-1 sm:col-span-4">
-            <label className="block text-[11px] font-medium text-amber-900 dark:text-amber-200">
+            <label className="block text-xs font-medium text-amber-900">
               Job / Client Ref Code
             </label>
             <Input
               value={values.internalRefCode}
               onChange={(e) => onChange("internalRefCode", e.target.value)}
               placeholder="e.g. REQ-104"
-              className="bg-white dark:bg-slate-900"
+              className="bg-white"
             />
           </div>
           <div className="space-y-1 sm:col-span-8">
-            <label className="block text-[11px] font-medium text-amber-900 dark:text-amber-200">
+            <label className="block text-xs font-medium text-amber-900">
               Internal Remarks &amp; Sourcing Notes
             </label>
             <textarea
@@ -353,7 +353,7 @@ export function MandateEmployerSection({
               onChange={(e) => onChange("internalNotes", e.target.value)}
               rows={2}
               placeholder="Vendor remarks, Boolean string, screening questions..."
-              className="w-full rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
+              className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"
             />
           </div>
         </div>

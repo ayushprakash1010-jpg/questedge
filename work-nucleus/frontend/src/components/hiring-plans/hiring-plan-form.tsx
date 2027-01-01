@@ -415,7 +415,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                   ? "bg-indigo-600 text-white"
                   : i < step
                   ? "bg-indigo-100 text-indigo-700 cursor-pointer hover:bg-indigo-200"
-                  : "bg-slate-100 text-slate-400"
+                  : "bg-slate-100 text-slate-600"
               )}
             >
               {i < step ? <Check className="h-4 w-4" /> : i + 1}
@@ -423,7 +423,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
             <span
               className={cn(
                 "ml-2 hidden text-xs font-medium sm:inline",
-                i === step ? "text-indigo-600" : "text-slate-400"
+                i === step ? "text-indigo-600" : "text-slate-500"
               )}
             >
               {label}
@@ -584,7 +584,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                             }}
                           >
                             <span className="font-medium">{u.name}</span>
-                            <span className="text-slate-400">{u.email}</span>
+                            <span className="text-slate-500">{u.email}</span>
                           </button>
                         ))}
                       </div>
@@ -833,7 +833,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
               (s) => !form.skills.some((sel) => sel.skillId === s.id)
             ).length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-slate-400 mr-1">Quick add:</span>
+                <span className="text-xs text-slate-500 mr-1">Quick add:</span>
                 {suggestedSkills
                   .filter((s) => !form.skills.some((sel) => sel.skillId === s.id))
                   .slice(0, 10)
@@ -852,7 +852,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
             )}
 
             {form.skills.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-400">
+              <p className="py-6 text-center text-sm text-slate-500">
                 Search, pick a quick suggestion, or type a custom skill to add it
               </p>
             ) : (
@@ -978,7 +978,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                         {s.category}
                       </Badge>
                       <span>{s.name}</span>
-                      <span className="text-slate-400">
+                      <span className="text-slate-500">
                         {s.priority === "MUST_HAVE" ? "Must Have" : "Nice to Have"}
                       </span>
                       <span className="text-indigo-600">Level {s.minProficiency}/5</span>

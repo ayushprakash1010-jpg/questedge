@@ -276,7 +276,7 @@ export default function HiringPlansPage() {
                       >
                         {plan.title}
                       </button>
-                      <div className="text-xs text-slate-400">{plan.industry}</div>
+                      <div className="text-xs text-slate-500">{plan.industry}</div>
                     </DataTableCell>
                     <DataTableCell>{plan.department}</DataTableCell>
                     <DataTableCell>

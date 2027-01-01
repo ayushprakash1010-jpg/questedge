@@ -49,7 +49,7 @@ import { KpiCard } from "@/components/shared/kpi-card";
 import { AUTO_REFRESH_INTERVAL_MS, useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
 import { readResponseError } from "@/lib/api";
-import { rampColor, useChartTheme } from "@/lib/chart-theme";
+import { CHART_THEME as chart, rampColor } from "@/lib/chart-theme";
 import { formatCompactInr, formatInr, type RewardTotals } from "@/lib/currency";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import { escapeCsvCell } from "@/lib/pipeline-export";
@@ -190,8 +190,8 @@ const CustomTooltip = ({
 }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
-      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+    <div className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 shadow-lg">
+      <p className="text-xs font-medium text-slate-500">{label}</p>
       {payload.map((entry, i) => (
         <p key={i} className="text-sm font-semibold tabular-nums" style={{ color: entry.color }}>
           {entry.name}:{" "}
@@ -265,9 +265,9 @@ const SEVERITY_DOT: Record<"info" | "warning" | "critical", string> = {
 };
 
 const SEVERITY_LABEL: Record<"info" | "warning" | "critical", string> = {
-  info: "text-slate-500 dark:text-slate-400",
-  warning: "text-amber-700 dark:text-amber-400",
-  critical: "text-rose-700 dark:text-rose-400",
+  info: "text-slate-500",
+  warning: "text-amber-700",
+  critical: "text-rose-700",
 };
 
 export default function DashboardPage() {
@@ -360,7 +360,6 @@ function CompanyDashboardContent({
   orgName?: string;
 }) {
   const router = useRouter();
-  const chart = useChartTheme();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [funnel, setFunnel] = useState<FunnelStage[]>([]);
   const [progress, setProgress] = useState<HiringProgressItem[]>([]);
@@ -661,21 +660,21 @@ function CompanyDashboardContent({
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald-700 dark:text-emerald-400">
+            <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-emerald-700">
               {orgName ? `${orgName} · Company portal` : "Company portal"}
             </span>
             {lastRefreshed && (
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-500">
                 <Clock className="h-3 w-3" />
                 Updated {lastRefreshed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </span>
             )}
           </div>
-          <h1 className="font-display text-2xl font-extrabold text-slate-900 md:text-3xl dark:text-slate-50">
+          <h1 className="font-display text-2xl font-extrabold text-slate-900 md:text-3xl">
             {profileName ? `Welcome back, ${profileName}` : "Hiring dashboard"}
           </h1>
-          <p className="max-w-xl text-sm text-slate-600 dark:text-slate-400">
-            Hiring overview across active mandates, candidate pipeline and referral bounties.
+          <p className="max-w-xl text-sm text-slate-600">
+            Hiring overview across active mandates, candidate pipeline and referral rewards.
           </p>
         </div>
 
@@ -692,8 +691,8 @@ function CompanyDashboardContent({
             className={cn(
               "inline-flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-colors",
               autoRefresh
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950"
-                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             )}
           >
             <span
@@ -726,13 +725,13 @@ function CompanyDashboardContent({
 
       {/* Workspace setup strip (merges the old setup card + Quick Start checklist) */}
       {funnelLoaded && completedStepsCount < quickSteps.length && (
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:gap-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs sm:flex-row sm:items-center sm:gap-5">
           <div className="flex w-full shrink-0 flex-col gap-1.5 sm:w-48">
             <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+              <span className="text-[13px] font-semibold text-slate-900">
                 Workspace setup
               </span>
-              <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="font-mono text-xs font-semibold text-emerald-700">
                 {completedStepsCount}/{quickSteps.length}
               </span>
             </div>
@@ -742,10 +741,10 @@ function CompanyDashboardContent({
               aria-valuemin={0}
               aria-valuemax={quickSteps.length}
               aria-valuenow={completedStepsCount}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-forest-50 dark:bg-slate-800"
+              className="h-1.5 w-full overflow-hidden rounded-full bg-forest-50"
             >
               <div
-                className="h-full rounded-full bg-emerald-600 transition-all duration-700 dark:bg-emerald-500"
+                className="h-full rounded-full bg-emerald-600 transition-all duration-700"
                 style={{ width: `${setupPct}%` }}
               />
             </div>
@@ -756,7 +755,7 @@ function CompanyDashboardContent({
               {nextStep && (
                 <Link
                   href={nextStep.href}
-                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-700 hover:text-emerald-800"
                 >
                   Next: {nextStep.label}
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -765,7 +764,7 @@ function CompanyDashboardContent({
               <button
                 type="button"
                 onClick={() => toggleOnboardingBar(true)}
-                className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                className="text-xs font-medium text-slate-500 hover:text-slate-800"
               >
                 Show all steps
               </button>
@@ -780,10 +779,10 @@ function CompanyDashboardContent({
                     className={cn(
                       "flex items-center gap-1.5 rounded-lg border px-2 py-1",
                       step.done
-                        ? "border-transparent bg-slate-50 dark:bg-slate-800/60"
+                        ? "border-transparent bg-slate-50"
                         : isNext
-                          ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50"
-                          : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+                          ? "border-emerald-200 bg-emerald-50"
+                          : "border-slate-200 bg-white"
                     )}
                   >
                     <button
@@ -791,15 +790,15 @@ function CompanyDashboardContent({
                       onClick={() => toggleManualCheck(step.key)}
                       title={step.done ? "Mark incomplete" : "Mark completed"}
                       aria-label={step.done ? `Mark ${step.label} incomplete` : `Mark ${step.label} completed`}
-                      className="text-slate-400 hover:text-emerald-600"
+                      className="text-slate-500 hover:text-emerald-600"
                     >
                       {step.done ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                       ) : (
                         <Circle
                           className={cn(
                             "h-3.5 w-3.5",
-                            isNext ? "text-emerald-600 dark:text-emerald-400" : "text-slate-300 dark:text-slate-600"
+                            isNext ? "text-emerald-600" : "text-slate-300"
                           )}
                         />
                       )}
@@ -809,10 +808,10 @@ function CompanyDashboardContent({
                       className={cn(
                         "text-xs transition-colors",
                         step.done
-                          ? "font-medium text-slate-500 line-through dark:text-slate-400"
+                          ? "font-medium text-slate-500 line-through"
                           : isNext
-                            ? "font-semibold text-emerald-800 hover:text-emerald-900 dark:text-emerald-300"
-                            : "font-medium text-slate-700 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-400"
+                            ? "font-semibold text-emerald-800 hover:text-emerald-900"
+                            : "font-medium text-slate-700 hover:text-emerald-700"
                       )}
                     >
                       {isNext ? `Next: ${step.label}` : step.label}
@@ -824,7 +823,7 @@ function CompanyDashboardContent({
                 type="button"
                 onClick={() => toggleOnboardingBar(false)}
                 aria-label="Hide setup steps"
-                className="ml-auto rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="ml-auto rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -879,8 +878,8 @@ function CompanyDashboardContent({
                   className={cn(
                     "font-medium",
                     withinHireTarget
-                      ? "text-emerald-700 dark:text-emerald-400"
-                      : "text-red-600 dark:text-red-400"
+                      ? "text-emerald-700"
+                      : "text-red-600"
                   )}
                 >
                   {withinHireTarget ? "Within" : "Over"} 35d target
@@ -900,7 +899,7 @@ function CompanyDashboardContent({
       <div className="grid gap-5 lg:grid-cols-12 items-stretch">
         <Card className="min-w-0 lg:col-span-8 flex flex-col">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
-            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100/80 p-1 dark:bg-slate-800/80">
+            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100/80 p-1">
               {analyticsTabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -908,8 +907,8 @@ function CompanyDashboardContent({
                   className={cn(
                     "rounded-md px-3 py-1 text-xs font-medium transition-all",
                     currentAnalyticsTab === tab.id
-                      ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100"
-                      : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
                   )}
                 >
                   {tab.label}
@@ -931,7 +930,7 @@ function CompanyDashboardContent({
               {showReports && (
                 <Link
                   href="/admin/reports"
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                 >
                   Reports
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -945,7 +944,7 @@ function CompanyDashboardContent({
               <>
                 {hasFunnelData ? (
                   <div className="space-y-4">
-                    <ResponsiveContainer width="100%" height={235}>
+                    <ResponsiveContainer width="100%" height={235} className="max-sm:mb-7">
                       <BarChart
                         data={funnel}
                         margin={{ top: 14, right: 8, bottom: 0, left: -16 }}
@@ -954,15 +953,15 @@ function CompanyDashboardContent({
                         <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} vertical={false} />
                         <XAxis
                           dataKey="name"
-                          // On phones every second stage name drops a line, so the names don't overlap.
-                          className="max-sm:[&_.recharts-cartesian-axis-tick:nth-child(even)]:translate-y-3"
-                          tick={{ fontSize: 11, fill: chart.axisTick }}
+                          // On phones the stage names sit on three lines, so they don't overlap.
+                          className="max-sm:[&_.recharts-cartesian-axis-tick:nth-child(3n+2)]:translate-y-3 max-sm:[&_.recharts-cartesian-axis-tick:nth-child(3n)]:translate-y-6"
+                          tick={{ fontSize: 12, fill: chart.axisTick }}
                           interval={0}
                           axisLine={false}
                           tickLine={false}
                         />
                         <YAxis
-                          tick={{ fontSize: 11, fill: chart.axisTick }}
+                          tick={{ fontSize: 12, fill: chart.axisTick }}
                           axisLine={false}
                           tickLine={false}
                         />
@@ -977,25 +976,25 @@ function CompanyDashboardContent({
                           <LabelList
                             dataKey="entered"
                             position="top"
-                            style={{ fontSize: 11, fontWeight: 600, fill: chart.labelInk }}
+                            style={{ fontSize: 12, fontWeight: 600, fill: chart.labelInk }}
                           />
                         </Bar>
                       </BarChart>
                     </ResponsiveContainer>
 
-                    <div className="flex items-center justify-between gap-2 overflow-x-auto border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+                    <div className="flex items-center justify-between gap-2 overflow-x-auto border-t border-slate-100 pt-3 text-xs">
                       {funnel.map((stage, i) => (
                         <div key={`${stage.name}-${i}`} className="flex items-center gap-1.5 shrink-0">
                           <div className="flex flex-col">
-                            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                            <span className="text-xs font-medium text-slate-500">
                               {stage.name}
                             </span>
-                            <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                            <span className="font-semibold text-slate-800 tabular-nums">
                               {stage.entered}
                             </span>
                           </div>
                           {i < funnel.length - 1 && (
-                            <span className="ml-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <span className="ml-1 rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-700">
                               {stage.passThroughRate ?? stage.conversionRate ?? 0}% →
                             </span>
                           )}
@@ -1004,17 +1003,17 @@ function CompanyDashboardContent({
                     </div>
 
                     {hasProgressData && (
-                      <div className="space-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="space-y-3 border-t border-slate-100 pt-3">
+                        <p className="text-xs font-semibold text-slate-500">
                           Open Hiring Plans
                         </p>
                         {progress.slice(0, 4).map((p) => (
                           <div key={p.id} className="flex items-center gap-3">
-                            <span className="w-36 truncate text-xs font-medium text-slate-700 dark:text-slate-300">
+                            <span className="w-36 truncate text-xs font-medium text-slate-700">
                               {p.title}
                             </span>
                             <Progress value={p.filledRoles} max={p.totalRoles} className="flex-1 h-1.5" />
-                            <span className="w-12 text-right text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                            <span className="w-12 text-right text-xs font-semibold text-slate-700 tabular-nums">
                               {p.filledRoles}/{p.totalRoles}
                             </span>
                           </div>
@@ -1031,31 +1030,31 @@ function CompanyDashboardContent({
                         <div key={p.id} className="space-y-1.5">
                           <div className="flex items-center justify-between gap-3 text-sm">
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                              <span className="truncate font-medium text-slate-800">
                                 {p.title}
                               </span>
-                              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                              <span className="text-xs text-slate-500">
                                 {p.inPipeline} in pipeline
                               </span>
                             </div>
-                            <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 tabular-nums shrink-0">
+                            <span className="text-xs font-semibold text-slate-900 tabular-nums shrink-0">
                               {p.filledRoles}/{p.totalRoles} filled
                             </span>
                           </div>
                           <div className="flex items-center gap-2.5">
                             <Progress value={p.filledRoles} max={p.totalRoles} className="flex-1 h-2" />
-                            <span className="w-9 text-right text-[11px] font-medium text-slate-500 tabular-nums">
+                            <span className="w-9 text-right text-xs font-medium text-slate-500 tabular-nums">
                               {pct}%
                             </span>
                           </div>
                         </div>
                       );
                     })}
-                    <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                    <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
                       <span>Stage conversion funnel activates automatically once applicants enter evaluation.</span>
                       <Link
                         href="/mandates/create"
-                        className="font-medium text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 shrink-0 ml-3"
+                        className="font-medium text-emerald-700 hover:text-emerald-800 shrink-0 ml-3"
                       >
                         Post mandate →
                       </Link>
@@ -1063,16 +1062,16 @@ function CompanyDashboardContent({
                   </div>
                 ) : !funnelLoaded ? (
                   <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
-                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    <p className="text-sm font-semibold text-slate-800">
                       Couldn&apos;t load the pipeline
                     </p>
                   </div>
                 ) : (
                   <div className="flex flex-1 flex-col items-center justify-center py-2 text-center">
-                    <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    <h3 className="text-sm font-semibold text-slate-800">
                       No active candidate pipeline yet
                     </h3>
-                    <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 max-w-sm text-xs text-slate-500">
                       Publish a mandate or invite referrals to track conversion velocity and stage throughput.
                     </p>
                     <div className="mt-3 flex items-center gap-2">
@@ -1095,7 +1094,7 @@ function CompanyDashboardContent({
                     <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} vertical={false} />
                     <XAxis
                       dataKey="title"
-                      tick={{ fontSize: 11, fill: chart.axisTick }}
+                      tick={{ fontSize: 12, fill: chart.axisTick }}
                       interval={0}
                       axisLine={false}
                       tickLine={false}
@@ -1103,7 +1102,7 @@ function CompanyDashboardContent({
                     <YAxis
                       width={58}
                       tickFormatter={formatCompactInr}
-                      tick={{ fontSize: 11, fill: chart.axisTick }}
+                      tick={{ fontSize: 12, fill: chart.axisTick }}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -1128,11 +1127,11 @@ function CompanyDashboardContent({
                     <CartesianGrid strokeDasharray="3 3" stroke={chart.grid} vertical={false} />
                     <XAxis
                       dataKey="month"
-                      tick={{ fontSize: 11, fill: chart.axisTick }}
+                      tick={{ fontSize: 12, fill: chart.axisTick }}
                       axisLine={false}
                       tickLine={false}
                     />
-                    <YAxis tick={{ fontSize: 11, fill: chart.axisTick }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 12, fill: chart.axisTick }} axisLine={false} tickLine={false} />
                     <Tooltip content={<CustomTooltip />} />
                     <Area
                       type="monotone"
@@ -1152,7 +1151,7 @@ function CompanyDashboardContent({
             {currentAnalyticsTab === "team" && hasTeamData && (
               <div className="space-y-4">
                 {hasSourceData && (
-                  <DataTable className="rounded-lg border border-slate-100 shadow-none dark:border-slate-800">
+                  <DataTable className="rounded-lg border border-slate-100 shadow-none">
                     <DataTableHeader>
                       <tr>
                         <DataTableHead>Source</DataTableHead>
@@ -1165,7 +1164,7 @@ function CompanyDashboardContent({
                     <DataTableBody>
                       {sources.slice(0, 5).map((s) => (
                         <DataTableRow key={s.source}>
-                          <DataTableCell className="font-medium text-slate-900 dark:text-slate-100">
+                          <DataTableCell className="font-medium text-slate-900">
                             {s.source}
                           </DataTableCell>
                           <DataTableCell className="text-right font-mono text-[13px] tabular-nums">{s.candidates}</DataTableCell>
@@ -1173,7 +1172,7 @@ function CompanyDashboardContent({
                           <DataTableCell className="text-right">
                             <Badge
                               variant={s.selectionRate > 20 ? "success" : "outline"}
-                              className="font-mono text-[10px] tabular-nums"
+                              className="font-mono text-xs tabular-nums"
                             >
                               {s.selectionRate}%
                             </Badge>
@@ -1186,7 +1185,7 @@ function CompanyDashboardContent({
                 )}
 
                 {hasInterviewerData && (
-                  <DataTable className="rounded-lg border border-slate-100 shadow-none dark:border-slate-800">
+                  <DataTable className="rounded-lg border border-slate-100 shadow-none">
                     <DataTableHeader>
                       <tr>
                         <DataTableHead>Interviewer</DataTableHead>
@@ -1198,7 +1197,7 @@ function CompanyDashboardContent({
                     <DataTableBody>
                       {interviewers.slice(0, 5).map((i) => (
                         <DataTableRow key={i.name}>
-                          <DataTableCell className="font-medium text-slate-900 dark:text-slate-100">
+                          <DataTableCell className="font-medium text-slate-900">
                             {i.name}
                           </DataTableCell>
                           <DataTableCell className="text-right font-mono text-[13px] tabular-nums">{i.totalInterviews}</DataTableCell>
@@ -1217,19 +1216,19 @@ function CompanyDashboardContent({
         {/* Right Column: Unified Action Center (Reviews + Activity) */}
         <Card className="min-w-0 lg:col-span-4 flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100/80 p-1 dark:bg-slate-800/80">
+            <div className="flex items-center gap-1 rounded-lg bg-slate-100/80 p-1">
               <button
                 onClick={() => setActiveActionTab("queue")}
                 className={cn(
                   "flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-all",
                   activeActionTab === "queue"
-                    ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100"
-                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 )}
               >
                 <span>To review</span>
                 {pendingCount > 0 && (
-                  <span className="rounded-full bg-amber-100 px-1.5 py-0 font-mono text-[10px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                  <span className="rounded-full bg-amber-100 px-1.5 py-0 font-mono text-xs font-semibold text-amber-800">
                     {pendingCount}
                   </span>
                 )}
@@ -1239,8 +1238,8 @@ function CompanyDashboardContent({
                 className={cn(
                   "rounded-md px-3 py-1 text-xs font-medium transition-all",
                   activeActionTab === "activity"
-                    ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100"
-                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 )}
               >
                 Activity
@@ -1252,7 +1251,7 @@ function CompanyDashboardContent({
             {activeActionTab === "queue" ? (
               pendingReviews.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 py-2 text-center">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     No candidates to review right now.
                   </p>
                   <div className="flex items-center gap-2">
@@ -1269,19 +1268,19 @@ function CompanyDashboardContent({
                   {pendingReviews.map((review) => (
                     <div
                       key={review.id}
-                      className="flex items-center justify-between rounded-lg border border-slate-100 p-2.5 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40"
+                      className="flex items-center justify-between rounded-lg border border-slate-100 p-2.5 transition-colors hover:bg-slate-50"
                     >
                       <div className="min-w-0 pr-2">
-                        <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        <p className="truncate text-xs font-semibold text-slate-800">
                           {review.candidateProfile?.name || "Unnamed candidate"}
                         </p>
-                        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="truncate text-xs text-slate-500">
                           for {review.mandate?.title || "an untitled mandate"}
                         </p>
                       </div>
                       <Link
                         href={`/mandates/${review.mandateId}`}
-                        className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                        className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
                       >
                         Review <ExternalLink className="h-3 w-3" />
                       </Link>
@@ -1290,7 +1289,7 @@ function CompanyDashboardContent({
                 </div>
               )
             ) : recentActivity.length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+              <p className="py-6 text-center text-xs text-slate-500">
                 No recent activity recorded yet.
               </p>
             ) : (
@@ -1298,20 +1297,20 @@ function CompanyDashboardContent({
                 {recentActivity.map((act: any) => (
                   <div
                     key={act.id}
-                    className="flex items-start gap-2.5 border-b border-slate-100 pb-2 last:border-0 last:pb-0 dark:border-slate-800"
+                    className="flex items-start gap-2.5 border-b border-slate-100 pb-2 last:border-0 last:pb-0"
                   >
-                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-50 text-slate-500 dark:bg-slate-800">
+                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-50 text-slate-500">
                       {act.type === "referral" ? (
-                        <UserPlus className="h-3 w-3 text-teal-700 dark:text-teal-300" />
+                        <UserPlus className="h-3 w-3 text-teal-700" />
                       ) : (
-                        <ClipboardList className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
+                        <ClipboardList className="h-3 w-3 text-emerald-700" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
+                      <p className="truncate text-xs font-medium text-slate-700">
                         {act.title}
                       </p>
-                      <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                      <p className="mt-0.5 text-xs text-slate-500">
                         {formatRelativeTime(act.timestamp)}
                       </p>
                     </div>
@@ -1323,10 +1322,10 @@ function CompanyDashboardContent({
         </Card>
       </div>
 
-      {/* Company referral bounties — escrow summary (Paper 06) */}
+      {/* Company referral rewards — escrow summary (Paper 06) */}
       {overview.rewardBreakdown && (
         <BountyStrip
-          title="Company referral bounties"
+          title="Company referral rewards"
           note="Released after company-confirmed tenure"
           link={canOpenAdminPages ? { label: "Financials", href: "/company/financials" } : undefined}
           potential={overview.rewardBreakdown.POTENTIAL?.total}
@@ -1340,34 +1339,34 @@ function CompanyDashboardContent({
 
       {/* Minimal Collapsible AI Brief */}
       {showAiHiringBrief && (
-      <Card className="border-purple-100 dark:border-purple-900/40">
+      <Card className="border-purple-100">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
           <button
             onClick={toggleInsightsExpanded}
             className="flex min-w-0 flex-1 items-center gap-3 text-left"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-700">
               <Sparkles className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <span className="text-sm font-semibold text-slate-900">
                   AI hiring brief
                 </span>
                 {insights.length > 0 && (
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                     {insights.length} signal{insights.length === 1 ? "" : "s"}
                   </span>
                 )}
                 {insightsGeneratedAt && (
-                  <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                  <span className="text-xs text-slate-500">
                     Updated {formatRelativeTime(insightsGeneratedAt)}
                     {insightsGeneratedBy ? ` by ${insightsGeneratedBy}` : ""}
                   </span>
                 )}
               </div>
               {!insightsExpanded && topInsight && (
-                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 truncate text-xs text-slate-500">
                   {topInsight.title}: {topInsight.recommendation || topInsight.description}
                 </p>
               )}
@@ -1378,7 +1377,7 @@ function CompanyDashboardContent({
             {!insightsExpanded && topAction && (
               <Link
                 href={topAction.href}
-                className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 mr-1"
+                className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 mr-1"
               >
                 {topAction.label}
                 <ArrowRight className="h-3 w-3" />
@@ -1393,7 +1392,7 @@ function CompanyDashboardContent({
                 className="h-8 gap-1.5 text-xs"
               >
                 {generatingInsights ? (
-                  <Spinner size="xs" className="text-purple-600 dark:text-purple-300" />
+                  <Spinner size="xs" className="text-purple-600" />
                 ) : (
                   <Sparkles className="h-3.5 w-3.5" />
                 )}
@@ -1420,9 +1419,9 @@ function CompanyDashboardContent({
         </div>
 
         {insightsExpanded && (
-          <CardContent className="border-t border-slate-100 pt-4 dark:border-slate-800">
+          <CardContent className="border-t border-slate-100 pt-4">
             {insights.length === 0 ? (
-              <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+              <p className="py-4 text-center text-xs text-slate-500">
                 Click &quot;Generate&quot; to analyze current mandates, pipeline velocity, and hiring bottlenecks.
               </p>
             ) : (
@@ -1433,20 +1432,20 @@ function CompanyDashboardContent({
                   return (
                     <div
                       key={i}
-                      className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 dark:border-slate-800 dark:bg-slate-950/40"
+                      className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/40 p-4"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <span className={cn("h-2 w-2 rounded-full shrink-0", SEVERITY_DOT[sev])} />
-                            <h4 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            <h4 className="truncate text-sm font-semibold text-slate-900">
                               {insight.title}
                             </h4>
                           </div>
                           {insight.category && (
                             <span
                               className={cn(
-                                "text-[10px] font-medium uppercase tracking-wider shrink-0",
+                                "text-xs font-medium uppercase tracking-wider shrink-0",
                                 SEVERITY_LABEL[sev]
                               )}
                             >
@@ -1454,12 +1453,12 @@ function CompanyDashboardContent({
                             </span>
                           )}
                         </div>
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
                           {insight.description}
                         </p>
                         {insight.recommendation && (
-                          <p className="mt-2 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-                            <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          <p className="mt-2 text-xs leading-relaxed text-slate-700">
+                            <span className="font-semibold text-slate-900">
                               Next:{" "}
                             </span>
                             {insight.recommendation}
@@ -1469,7 +1468,7 @@ function CompanyDashboardContent({
                       <div className="mt-3 flex justify-end">
                         <Link
                           href={action.href}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
                         >
                           {action.label}
                           <ArrowRight className="h-3 w-3" />

@@ -111,7 +111,7 @@ describe('AnalyticsService', () => {
     };
 
     const service = new AnalyticsService(mockPrisma, { get: jest.fn() } as any);
-    const funnel = await service.getPipelineFunnel('org-growyt', undefined, {
+    const funnel = await service.getPipelineFunnel('org-example', undefined, {
       fresh: true,
     });
 

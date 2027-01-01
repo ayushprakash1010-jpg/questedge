@@ -9,19 +9,19 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900",
+          "bg-emerald-50 text-emerald-800 border-emerald-200",
         secondary:
-          "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+          "bg-slate-100 text-slate-700 border-slate-200",
         destructive:
-          "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900/60",
+          "bg-red-50 text-red-700 border-red-200",
         outline:
-          "border-slate-200 text-slate-600 bg-transparent dark:border-slate-700 dark:text-slate-300",
+          "border-slate-200 text-slate-600 bg-transparent",
         success:
-          "bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900",
+          "bg-emerald-50 text-emerald-700 border-emerald-100",
         warning:
-          "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900/60",
+          "bg-amber-50 text-amber-700 border-amber-200",
         info:
-          "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900/60",
+          "bg-blue-50 text-blue-700 border-blue-200",
         // Skill categories
         skillTechnical: "bg-blue-50 text-blue-700 border-blue-200",
         skillLeadership: "bg-purple-50 text-purple-700 border-purple-200",

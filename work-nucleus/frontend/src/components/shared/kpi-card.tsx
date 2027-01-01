@@ -31,23 +31,23 @@ const toneStyles: Record<
 > = {
   neutral: {
     card: "",
-    tileBg: "bg-mint-50 ring-1 ring-forest-100 dark:bg-slate-800 dark:ring-slate-700",
-    tileColor: "text-emerald-700 dark:text-emerald-400",
-    sub: "text-slate-500 dark:text-slate-400",
+    tileBg: "bg-mint-50 ring-1 ring-forest-100",
+    tileColor: "text-emerald-700",
+    sub: "text-slate-500",
   },
   attention: {
-    card: "border-amber-200 dark:border-amber-900/60",
-    tileBg: "bg-amber-100 dark:bg-amber-950/60",
-    tileColor: "text-amber-700 dark:text-amber-300",
-    sub: "font-medium text-amber-800 dark:text-amber-300",
-    dot: "bg-amber-600 dark:bg-amber-400",
+    card: "border-amber-200",
+    tileBg: "bg-amber-100",
+    tileColor: "text-amber-700",
+    sub: "font-medium text-amber-800",
+    dot: "bg-amber-600",
   },
   danger: {
-    card: "border-red-200 dark:border-red-900/60",
-    tileBg: "bg-red-50 dark:bg-red-950/50",
-    tileColor: "text-red-600 dark:text-red-300",
-    sub: "font-medium text-red-700 dark:text-red-300",
-    dot: "bg-red-600 dark:bg-red-400",
+    card: "border-red-200",
+    tileBg: "bg-red-50",
+    tileColor: "text-red-600",
+    sub: "font-medium text-red-700",
+    dot: "bg-red-600",
   },
 };
 
@@ -88,8 +88,8 @@ export function KpiCard({
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{title}</p>
-            <p className="mt-2 font-display text-3xl font-bold leading-none tracking-tight text-slate-900 dark:text-slate-50">
+            <p className="text-sm font-medium text-slate-600">{title}</p>
+            <p className="mt-2 font-display text-3xl font-bold leading-none tracking-tight text-slate-900">
               {value}
             </p>
           </div>

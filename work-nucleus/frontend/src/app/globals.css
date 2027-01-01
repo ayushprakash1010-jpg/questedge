@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@custom-variant dark (&:is(.dark *));
 
 /* ════════════════════════════════════════════════════════════════
    TAILWIND v4 THEME
@@ -117,8 +116,10 @@
    Mirror of design-system-v2/tokens.css (single source of truth).
    ════════════════════════════════════════════════════════════════ */
 :root {
+  /* Light mode only: native controls and scrollbars stay light too */
+  color-scheme: light;
+
   /* ── TYPOGRAPHY ─────────────────────────────────────────── */
-  --text-2xs:   0.625rem;   /* 10px */
   --text-xs:    0.75rem;    /* 12px */
   --text-sm:    0.875rem;   /* 14px */
   --text-base:  1rem;       /* 16px */
@@ -355,7 +356,7 @@
   --chart-axis-color:      #94a3b8;
   --chart-grid-color:      #f1f5f9;
   --chart-grid-stroke:     1px;
-  --chart-axis-font-size:  11px;
+  --chart-axis-font-size:  12px;
   --chart-tooltip-bg:      #ffffff;
   --chart-tooltip-border:  #e2e8f0;
   --chart-tooltip-shadow:  0 4px 12px rgba(0, 0, 0, 0.10);
@@ -484,37 +485,6 @@
 .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: var(--color-slate-300); }
 
 /* ════════════════════════════════════════════════════════════════
-   DARK MODE OVERRIDES
-   ════════════════════════════════════════════════════════════════ */
-.dark {
-  --color-background: var(--color-slate-950);
-  --color-foreground: var(--color-slate-50);
-  --color-card: var(--color-slate-900);
-  --color-card-foreground: var(--color-slate-50);
-  --color-popover: var(--color-slate-900);
-  --color-popover-foreground: var(--color-slate-50);
-  
-  --color-border: var(--color-slate-800);
-  --color-input: var(--color-slate-800);
-  
-  --color-surface: var(--color-slate-900);
-  --color-surface-sunken: var(--color-slate-950);
-  
-  --color-muted: var(--color-slate-800);
-  --color-muted-foreground: var(--color-slate-400);
-
-  /* Evergreen primary + focus ring re-stepped for slate surfaces */
-  --color-primary-hover: #059669;
-  --color-primary-active: #047857;
-  --color-primary-subtle: rgba(16, 185, 129, 0.12);
-  --color-primary-subtle-border: rgba(16, 185, 129, 0.28);
-  --color-ring: #34d399;
-
-  /* Dropdown styling for dark mode */
-  --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
-}
-
-/* ════════════════════════════════════════════════════════════════
    ADVANCED MICRO-ANIMATIONS (PREMIUM POLISH)
    ════════════════════════════════════════════════════════════════ */
 
@@ -593,12 +563,6 @@
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.5);
   box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
-}
-
-.dark .glass-morphism {
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
 }
 
 /* ════════════════════════════════════════════════════════════════

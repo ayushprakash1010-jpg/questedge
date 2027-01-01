@@ -135,7 +135,7 @@ function CertificationsInput({
 
   return (
     <div className="space-y-2">
-      <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Certifications</label>
+      <label className="text-sm font-semibold text-slate-700">Certifications</label>
       <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2">
         <input
           value={name}
@@ -144,7 +144,7 @@ function CertificationsInput({
           maxLength={150}
           placeholder="e.g. AWS Certified Developer"
           aria-label="Certification name"
-          className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-900"
+          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
         />
         <input
           value={credentialUrl}
@@ -153,14 +153,14 @@ function CertificationsInput({
           maxLength={2048}
           placeholder="Credential URL (optional)"
           aria-label="Credential URL"
-          className="w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-900"
+          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
         />
         <button
           type="button"
           onClick={add}
           disabled={!name.trim()}
           aria-label="Add certification"
-          className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:border-emerald-300 text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors disabled:opacity-50"
+          className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-600 hover:text-emerald-700 transition-colors disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -168,18 +168,18 @@ function CertificationsInput({
       {values.length > 0 && (
         <div className="space-y-2 pt-1">
           {values.map((item, index) => (
-            <div key={`${item.name}-${index}`} className="flex items-start justify-between gap-3 rounded-lg border border-emerald-100 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/40 px-3 py-2">
+            <div key={`${item.name}-${index}`} className="flex items-start justify-between gap-3 rounded-lg border border-emerald-100 bg-emerald-50/60 px-3 py-2">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300">{item.name}</p>
+                <p className="text-sm font-medium text-emerald-800">{item.name}</p>
                 {item.credentialUrl && (
-                  <p className="break-all text-xs text-emerald-700/80 dark:text-emerald-400/80">{item.credentialUrl}</p>
+                  <p className="break-all text-xs text-emerald-700/80">{item.credentialUrl}</p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => onChange(values.filter((_, i) => i !== index))}
                 aria-label={`Remove ${item.name}`}
-                className="shrink-0 text-emerald-700 dark:text-emerald-400 hover:text-red-500 dark:hover:text-red-400"
+                className="shrink-0 text-emerald-700 hover:text-red-500"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -206,14 +206,14 @@ function ProjectsEditor({
     <section className="space-y-3" aria-labelledby="projects-heading">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 id="projects-heading" className="text-sm font-semibold text-slate-700 dark:text-slate-300">Projects</h3>
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Showcase work that demonstrates your skills.</p>
+          <h3 id="projects-heading" className="text-sm font-semibold text-slate-700">Projects</h3>
+          <p className="text-xs text-slate-500 mt-1">Showcase work that demonstrates your skills.</p>
         </div>
         <button
           type="button"
           onClick={() => onChange([...values, { id: createProjectId(), name: "", description: "", technologies: [], projectUrl: "" }])}
           disabled={values.length >= 10}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-600 dark:text-slate-400 transition-colors hover:border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-700 dark:hover:text-emerald-300 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
           Add Project
@@ -221,20 +221,20 @@ function ProjectsEditor({
       </div>
 
       {values.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-3 text-sm text-slate-400 dark:text-slate-500">
+        <p className="rounded-lg border border-dashed border-slate-200 px-4 py-3 text-sm text-slate-500">
           No projects added yet. Projects are optional.
         </p>
       ) : (
         <div className="space-y-4">
           {values.map((project, index) => (
-            <div key={project.id} className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-4">
+            <div key={project.id} className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Project {index + 1}</h4>
+                <h4 className="text-sm font-semibold text-slate-700">Project {index + 1}</h4>
                 <button
                   type="button"
                   onClick={() => onChange(values.filter((_, i) => i !== index))}
                   aria-label={`Remove project ${index + 1}`}
-                  className="text-slate-400 dark:text-slate-500 transition-colors hover:text-red-500 dark:hover:text-red-400"
+                  className="text-slate-400 transition-colors hover:text-red-500"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -254,11 +254,11 @@ function ProjectsEditor({
                   maxLength={1000}
                   rows={3}
                   placeholder="What did you build and what problem does it solve?"
-                  className="w-full resize-y rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-900 placeholder:text-slate-400"
+                  className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white placeholder:text-slate-400"
                 />
               </Field>
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Technologies Used</label>
+                <label className="text-sm font-semibold text-slate-700">Technologies Used</label>
                 <SkillComboboxInput
                   values={project.technologies}
                   onChange={(technologies) => updateProject(index, { technologies })}
@@ -298,19 +298,19 @@ function TagInput({
   };
   return (
     <div className="space-y-2">
-      <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">{label}</label>
+      <label className="text-sm font-semibold text-slate-700">{label}</label>
       <div className="flex gap-2">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())}
           placeholder={placeholder ?? `Add and press Enter`}
-          className="flex-1 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-900"
+          className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
         />
         <button
           type="button"
           onClick={add}
-          className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:border-emerald-300 text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+          className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-600 hover:text-emerald-700 transition-colors"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -318,10 +318,10 @@ function TagInput({
       {values.length > 0 && (
         <div className="flex flex-wrap gap-2 pt-1">
           {values.map((v) => (
-            <span key={v} className="inline-flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-full text-xs font-medium">
+            <span key={v} className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full text-xs font-medium">
               {v}
               <button type="button" onClick={() => onChange(values.filter((x) => x !== v))}>
-                <X className="h-3 w-3 hover:text-red-500 dark:hover:text-red-400" />
+                <X className="h-3 w-3 hover:text-red-500" />
               </button>
             </span>
           ))}
@@ -334,9 +334,9 @@ function TagInput({
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">{label}</label>
+      <label className="text-sm font-semibold text-slate-700">{label}</label>
       {children}
-      {hint && <p className="text-xs text-slate-400 dark:text-slate-500">{hint}</p>}
+      {hint && <p className="text-xs text-slate-500">{hint}</p>}
     </div>
   );
 }
@@ -354,7 +354,7 @@ function Input({
       onChange={onChange}
       placeholder={placeholder}
       maxLength={maxLength}
-      className={`w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-900 placeholder:text-slate-400 ${className}`}
+      className={`w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white placeholder:text-slate-400 ${className}`}
     />
   );
 }
@@ -367,7 +367,7 @@ function Select({ value, onChange, children, className = "" }: {
     <select
       value={value}
       onChange={onChange}
-      className={`w-full rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ${className}`}
+      className={`w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white text-slate-700 ${className}`}
     >
       {children}
     </select>
@@ -714,19 +714,19 @@ export default function CandidateProfilePage() {
   const completenessPct = completenessChecks.filter((c) => c.done).length * 25;
 
   return (
-    <div className="min-h-screen bg-slate-50/70 dark:bg-slate-900/40">
+    <div className="min-h-screen bg-slate-50/70">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-5">
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-5">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 shadow-xs shrink-0">
               <Sparkles className="h-4 w-4 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              <h1 className="text-xl font-bold text-slate-900">
                 {isNew ? "Build Your Profile" : "Update Your Profile"}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs sm:text-sm text-slate-500">
                 {isNew
                   ? "Complete your profile to get matched with top referral opportunities."
                   : "Keep your profile fresh to increase your chances of getting referred."}
@@ -739,7 +739,7 @@ export default function CandidateProfilePage() {
               <button
                 type="button"
                 onClick={() => router.push("/candidate/dashboard")}
-                className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-400 px-2.5 py-1.5 rounded-lg transition-colors"
+                className="text-xs font-medium text-slate-500 hover:text-emerald-700 px-2.5 py-1.5 rounded-lg transition-colors"
               >
                 Back to dashboard
               </button>
@@ -764,7 +764,7 @@ export default function CandidateProfilePage() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
           <div className="min-w-0">
             {/* Step progress */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 mb-6 shadow-xs flex items-center overflow-x-auto">
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 mb-6 shadow-xs flex items-center overflow-x-auto">
               {STEPS.map((s, i) => {
                 const Icon = s.icon;
                 const isActive = s.id === step;
@@ -778,8 +778,8 @@ export default function CandidateProfilePage() {
                         isActive
                           ? "bg-emerald-700 border-emerald-700 text-white shadow-xs"
                           : isDone
-                          ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
-                          : "bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800 cursor-default"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 cursor-pointer hover:bg-emerald-100"
+                          : "bg-white text-slate-500 border-slate-200 cursor-default"
                       }`}
                     >
                       {isDone ? (
@@ -792,7 +792,7 @@ export default function CandidateProfilePage() {
                     {i < STEPS.length - 1 && (
                       <div
                         className={`flex-1 min-w-[14px] h-0.5 mx-1.5 sm:mx-2.5 transition-colors ${
-                          isDone ? "bg-emerald-500" : "bg-slate-200 dark:bg-slate-700"
+                          isDone ? "bg-emerald-500" : "bg-slate-200"
                         }`}
                       />
                     )}
@@ -802,20 +802,20 @@ export default function CandidateProfilePage() {
             </div>
 
             {/* Step card */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-6 sm:p-8">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8">
 
           {/* Step 1: Personal Info */}
           {step === 1 && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Personal Information</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Let's start with the basics.</p>
+                <h2 className="text-lg font-bold text-slate-900">Personal Information</h2>
+                <p className="text-sm text-slate-500 mt-1">Let's start with the basics.</p>
               </div>
 
               {/* Unified Upload & AI Parser Widget */}
-              <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl p-5 flex flex-col sm:flex-row items-center gap-5 relative overflow-hidden group">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 flex flex-col sm:flex-row items-center gap-5 relative overflow-hidden group">
                 <div className="absolute inset-0 bg-gradient-to-r from-emerald-100/50 to-teal-50/10 opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="h-12 w-12 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="h-12 w-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                   {isParsing || isUploadingResume ? (
                     <Loader2 className="h-6 w-6 animate-spin" />
                   ) : resumeUploadStatus === 'success' ? (
@@ -825,20 +825,20 @@ export default function CandidateProfilePage() {
                   )}
                 </div>
                 <div className="flex-1 text-center sm:text-left z-10">
-                  <h3 className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
+                  <h3 className="text-sm font-bold text-emerald-900">
                     {resumeUploadStatus === 'success' ? 'Resume Uploaded & Parsed!' : 'Resume Upload & Auto-Fill'}
                   </h3>
-                  <div className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">
+                  <div className="text-xs text-emerald-700 mt-0.5">
                     {resumeUrl ? (
                       <div className="flex items-center gap-2 mt-1 justify-center sm:justify-start flex-wrap">
-                        <span className="flex items-center gap-1 text-emerald-800 dark:text-emerald-300 font-medium">
+                        <span className="flex items-center gap-1 text-emerald-800 font-medium">
                           <FileText className="h-3.5 w-3.5" /> Resume saved securely.
                         </span>
                         <button
                           type="button"
                           onClick={handleViewMyResume}
                           disabled={isOpeningResume}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-200/70 dark:bg-emerald-900/50 hover:bg-emerald-200 dark:hover:bg-emerald-900/60 px-2.5 py-1 rounded-md transition-colors shadow-xs"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-200/70 hover:bg-emerald-200 px-2.5 py-1 rounded-md transition-colors shadow-xs"
                         >
                           {isOpeningResume ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -876,9 +876,9 @@ export default function CandidateProfilePage() {
                   />
                   <div className={`px-4 py-2 rounded-lg font-medium text-sm text-center transition-colors ${
                     isParsing || isUploadingResume
-                      ? 'bg-emerald-200 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300'
+                      ? 'bg-emerald-200 text-emerald-800'
                       : resumeUrl
-                      ? 'bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 shadow-sm hover:bg-emerald-50 dark:hover:bg-emerald-950/60'
+                      ? 'bg-white border border-emerald-200 text-emerald-700 shadow-sm hover:bg-emerald-50'
                       : 'bg-emerald-700 text-white group-hover:bg-emerald-800 shadow-sm'
                   }`}>
                     {isParsing || isUploadingResume
@@ -918,8 +918,8 @@ export default function CandidateProfilePage() {
           {step === 2 && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Professional Background</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Tell us about your current role and experience.</p>
+                <h2 className="text-lg font-bold text-slate-900">Professional Background</h2>
+                <p className="text-sm text-slate-500 mt-1">Tell us about your current role and experience.</p>
               </div>
 
 
@@ -996,11 +996,11 @@ export default function CandidateProfilePage() {
           {step === 3 && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Skills & Education</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Add your technical and professional skills.</p>
+                <h2 className="text-lg font-bold text-slate-900">Skills & Education</h2>
+                <p className="text-sm text-slate-500 mt-1">Add your technical and professional skills.</p>
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Your Skills</label>
+                <label className="text-sm font-semibold text-slate-700">Your Skills</label>
                 <SkillComboboxInput
                   values={profile.skills}
                   onChange={(v) => set("skills", v)}
@@ -1009,9 +1009,9 @@ export default function CandidateProfilePage() {
                   ariaLabel="Your Skills"
                 />
               </div>
-              <div className="bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/60 rounded-xl p-4">
-                <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mb-2 flex items-center gap-1.5"><Lightbulb className="h-3.5 w-3.5 shrink-0" />Tip: Be specific with skills</p>
-                <p className="text-xs text-emerald-600 dark:text-emerald-400">Use exact skill names like "React 18", "PostgreSQL", "System Design" to match more job requirements.</p>
+              <div className="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4">
+                <p className="text-xs text-emerald-700 font-medium mb-2 flex items-center gap-1.5"><Lightbulb className="h-3.5 w-3.5 shrink-0" />Tip: Be specific with skills</p>
+                <p className="text-xs text-emerald-600">Use exact skill names like "React 18", "PostgreSQL", "System Design" to match more job requirements.</p>
               </div>
               <TagInput
                 label="Education"
@@ -1046,8 +1046,8 @@ export default function CandidateProfilePage() {
           {step === 4 && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Location & Preferences</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Tell us where you are and where you'd like to work.</p>
+                <h2 className="text-lg font-bold text-slate-900">Location & Preferences</h2>
+                <p className="text-sm text-slate-500 mt-1">Tell us where you are and where you'd like to work.</p>
               </div>
               <Field label="Current Location">
                 <Input value={profile.currentLocation} onChange={(e) => set("currentLocation", e.target.value)} placeholder="Bengaluru, India" />
@@ -1060,46 +1060,46 @@ export default function CandidateProfilePage() {
               />
 
               {/* Summary preview */}
-              <div className="bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-3 mt-4">
-                <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Profile Summary</h3>
+              <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 space-y-3 mt-4">
+                <h3 className="text-sm font-semibold text-slate-800">Profile Summary</h3>
                 <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                  <div className="flex items-center gap-2 text-slate-600">
                     <User className="h-4 w-4 text-emerald-500" />
-                    <span>{profile.name || <span className="text-slate-400 dark:text-slate-500 italic">No name</span>}</span>
+                    <span>{profile.name || <span className="text-slate-500 italic">No name</span>}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                  <div className="flex items-center gap-2 text-slate-600">
                     <Briefcase className="h-4 w-4 text-emerald-500" />
-                    <span>{profile.currentDesignation || <span className="text-slate-400 dark:text-slate-500 italic">No designation</span>}</span>
+                    <span>{profile.currentDesignation || <span className="text-slate-500 italic">No designation</span>}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                  <div className="flex items-center gap-2 text-slate-600">
                     <Clock className="h-4 w-4 text-emerald-500" />
-                    <span>{profile.experienceYears ? `${profile.experienceYears} years exp.` : <span className="text-slate-400 dark:text-slate-500 italic">No exp. set</span>}</span>
+                    <span>{profile.experienceYears ? `${profile.experienceYears} years exp.` : <span className="text-slate-500 italic">No exp. set</span>}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                  <div className="flex items-center gap-2 text-slate-600">
                     <MapPin className="h-4 w-4 text-emerald-500" />
-                    <span>{profile.currentLocation || <span className="text-slate-400 dark:text-slate-500 italic">No location</span>}</span>
+                    <span>{profile.currentLocation || <span className="text-slate-500 italic">No location</span>}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400 col-span-2">
+                  <div className="flex items-center gap-2 text-slate-600 col-span-2">
                     <DollarSign className="h-4 w-4 text-emerald-500" />
                     <span>
                       {profile.expectedCtc
                         ? `Expected: ₹${(parseInt(profile.expectedCtc) / 100000).toFixed(1)}L PA`
-                        : <span className="text-slate-400 dark:text-slate-500 italic">No CTC set</span>}
+                        : <span className="text-slate-500 italic">No CTC set</span>}
                     </span>
                   </div>
                   {profile.education.length > 0 && (
-                    <div className="flex items-start gap-2 text-slate-600 dark:text-slate-400 col-span-2 mt-1">
+                    <div className="flex items-start gap-2 text-slate-600 col-span-2 mt-1">
                       <GraduationCap className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" />
                       <div className="flex flex-col gap-1">
                         {profile.education.slice(0, 2).map((edu, i) => (
                           <span key={i} className="text-xs">{edu}</span>
                         ))}
-                        {profile.education.length > 2 && <span className="text-xs text-slate-400 dark:text-slate-500">+{profile.education.length - 2} more</span>}
+                        {profile.education.length > 2 && <span className="text-xs text-slate-500">+{profile.education.length - 2} more</span>}
                       </div>
                     </div>
                   )}
                   {profile.certifications.length > 0 && (
-                    <div className="flex items-start gap-2 text-slate-600 dark:text-slate-400 col-span-2 mt-1">
+                    <div className="flex items-start gap-2 text-slate-600 col-span-2 mt-1">
                       <CheckCircle2 className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" />
                       <div className="flex flex-col gap-1">
                         {profile.certifications.slice(0, 2).map((certification, i) => (
@@ -1108,13 +1108,13 @@ export default function CandidateProfilePage() {
                           </span>
                         ))}
                         {profile.certifications.length > 2 && (
-                          <span className="text-xs text-slate-400 dark:text-slate-500">+{profile.certifications.length - 2} more</span>
+                          <span className="text-xs text-slate-500">+{profile.certifications.length - 2} more</span>
                         )}
                       </div>
                     </div>
                   )}
                   {profile.projects.length > 0 && (
-                    <div className="flex items-start gap-2 text-slate-600 dark:text-slate-400 col-span-2 mt-1">
+                    <div className="flex items-start gap-2 text-slate-600 col-span-2 mt-1">
                       <FileText className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" />
                       <div className="flex flex-col gap-1">
                         {profile.projects.slice(0, 2).map((project, i) => (
@@ -1124,7 +1124,7 @@ export default function CandidateProfilePage() {
                           </span>
                         ))}
                         {profile.projects.length > 2 && (
-                          <span className="text-xs text-slate-400 dark:text-slate-500">+{profile.projects.length - 2} more</span>
+                          <span className="text-xs text-slate-500">+{profile.projects.length - 2} more</span>
                         )}
                       </div>
                     </div>
@@ -1133,13 +1133,13 @@ export default function CandidateProfilePage() {
                 {profile.skills.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {(showAllSkills ? profile.skills : profile.skills.slice(0, 8)).map((s) => (
-                      <span key={s} className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 text-xs px-2 py-0.5 rounded-full">{s}</span>
+                      <span key={s} className="bg-emerald-100 text-emerald-700 text-xs px-2 py-0.5 rounded-full">{s}</span>
                     ))}
                     {!showAllSkills && profile.skills.length > 8 && (
                       <button 
                         type="button" 
                         onClick={() => setShowAllSkills(true)}
-                        className="text-xs text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors focus:outline-none"
+                        className="text-xs text-slate-500 hover:text-emerald-600 transition-colors focus:outline-none"
                       >
                         +{profile.skills.length - 8} more
                       </button>
@@ -1148,7 +1148,7 @@ export default function CandidateProfilePage() {
                       <button 
                         type="button" 
                         onClick={() => setShowAllSkills(false)}
-                        className="text-xs text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors focus:outline-none"
+                        className="text-xs text-slate-500 hover:text-emerald-600 transition-colors focus:outline-none"
                       >
                         Show less
                       </button>
@@ -1166,7 +1166,7 @@ export default function CandidateProfilePage() {
             type="button"
             onClick={() => setStep((s) => s - 1)}
             disabled={!canGoPrev}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium transition-colors"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium transition-colors"
           >
             <ChevronLeft className="h-4 w-4" />
             Back
@@ -1176,7 +1176,7 @@ export default function CandidateProfilePage() {
             <button
               type="button"
               onClick={() => setStep((s) => s + 1)}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium shadow-md shadow-emerald-200 dark:shadow-none transition-colors"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium shadow-md shadow-emerald-200 transition-colors"
             >
               Next
               <ChevronRight className="h-4 w-4" />
@@ -1186,7 +1186,7 @@ export default function CandidateProfilePage() {
               type="button"
               onClick={handleSave}
               disabled={saving || !profile.name}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium shadow-md shadow-emerald-200 dark:shadow-none disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium shadow-md shadow-emerald-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {saving ? (
                 <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</>
@@ -1204,7 +1204,7 @@ export default function CandidateProfilePage() {
           <div className="text-center mt-4">
             <button
               onClick={() => router.push("/candidate/dashboard")}
-              className="text-sm text-slate-400 dark:text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 flex items-center gap-1 mx-auto"
+              className="text-sm text-slate-600 hover:text-emerald-600 flex items-center gap-1 mx-auto"
             >
               Go to dashboard without saving <ArrowRight className="h-3 w-3" />
             </button>
@@ -1214,17 +1214,17 @@ export default function CandidateProfilePage() {
 
           {/* Right Rail: Profile Completeness & Data-Subject Rights */}
           <aside className="space-y-4 lg:sticky lg:top-20">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3.5">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3.5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-bold text-slate-900">
                   Profile completeness
                 </h3>
-                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                <span className="text-xs font-bold text-emerald-700 tabular-nums">
                   {completenessPct}%
                 </span>
               </div>
 
-              <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-emerald-600 transition-all duration-300"
                   style={{ width: `${completenessPct}%` }}
@@ -1240,15 +1240,15 @@ export default function CandidateProfilePage() {
                       className="flex items-start gap-2 text-left text-xs w-full group"
                     >
                       {check.done ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
                       ) : (
-                        <span className="mt-1 h-3.5 w-3.5 rounded-full border-2 border-amber-500 dark:border-amber-400 shrink-0 ml-0.5" />
+                        <span className="mt-1 h-3.5 w-3.5 rounded-full border-2 border-amber-500 shrink-0 ml-0.5" />
                       )}
                       <span
                         className={
                           check.done
-                            ? "text-slate-600 dark:text-slate-300 leading-snug"
-                            : "text-amber-800 dark:text-amber-300 font-medium leading-snug group-hover:underline"
+                            ? "text-slate-600 leading-snug"
+                            : "text-amber-800 font-medium leading-snug group-hover:underline"
                         }
                       >
                         {check.label}
@@ -1260,32 +1260,32 @@ export default function CandidateProfilePage() {
             </div>
 
             {/* P2-12 / P3: GDPR & DPDP Privacy Management */}
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3.5">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3.5">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
+                <h3 className="text-sm font-bold text-slate-900">
                   Privacy &amp; data-subject rights
                 </h3>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-500 leading-relaxed">
                 Companies cannot browse or download your profile without an explicit consent approval under GDPR and DPDP 2023.
               </p>
               {!isNew && (
-                <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="space-y-2.5 pt-2 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={handleExportData}
                     disabled={isExporting}
-                    className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition-colors"
+                    className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors"
                   >
-                    {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />}
+                    {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 text-slate-500" />}
                     Export my data (JSON)
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmEraseOpen(true)}
                     disabled={isErasing}
-                    className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 text-xs font-semibold transition-colors"
+                    className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold transition-colors"
                   >
                     {isErasing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                     Request permanent erasure

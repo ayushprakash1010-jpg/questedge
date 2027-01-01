@@ -6,28 +6,28 @@ export const metadata: Metadata = {
 
 export default function CookiePolicyPage() {
   return (
-    <section className="qe-public bg-[var(--qe-bg-canvas)] dark:bg-slate-900">
-      <div className="border-b border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] py-12 sm:py-16 dark:border-slate-800 dark:bg-slate-900/70">
+    <section className="qe-public bg-[var(--qe-bg-canvas)]">
+      <div className="border-b border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] py-12 sm:py-16">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-          <span className="inline-flex items-center rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--qe-brand-ink)]">
+          <span className="inline-flex items-center rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--qe-brand-ink)]">
             Legal
           </span>
           <h1
-            className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-[var(--qe-text-primary)] dark:text-slate-100 sm:text-4xl"
+            className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-[var(--qe-text-primary)] sm:text-4xl"
             style={{ fontFamily: "var(--font-display)" }}
           >
             Cookie Policy
           </h1>
-          <p className="mt-3 text-sm text-[var(--qe-text-muted)] dark:text-slate-400">
+          <p className="mt-3 text-sm text-[var(--qe-text-muted)]">
             Last updated: March 26, 2026
           </p>
         </div>
       </div>
 
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div className="space-y-8 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+        <div className="space-y-8 text-sm leading-relaxed text-slate-600">
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               1. What Are Cookies
             </h2>
             <p className="mt-3">
@@ -39,11 +39,11 @@ export default function CookiePolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               2. Types of Cookies We Use
             </h2>
 
-            <h3 className="mt-4 font-semibold text-slate-800 dark:text-slate-200">
+            <h3 className="mt-4 font-semibold text-slate-800">
               Essential Cookies
             </h3>
             <p className="mt-2">
@@ -53,22 +53,22 @@ export default function CookiePolicyPage() {
               cookies.
             </p>
 
-            <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
+            <div className="mt-4 overflow-hidden rounded-lg border border-slate-200">
               <table className="w-full text-left">
-                <thead className="bg-slate-50 dark:bg-slate-950">
+                <thead className="bg-slate-50">
                   <tr>
-                    <th className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">
+                    <th className="px-4 py-3 font-semibold text-slate-800">
                       Cookie
                     </th>
-                    <th className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">
+                    <th className="px-4 py-3 font-semibold text-slate-800">
                       Purpose
                     </th>
-                    <th className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">
+                    <th className="px-4 py-3 font-semibold text-slate-800">
                       Duration
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-slate-100">
                   <tr>
                     <td className="px-4 py-3">auth0.session</td>
                     <td className="px-4 py-3">
@@ -94,7 +94,7 @@ export default function CookiePolicyPage() {
               </table>
             </div>
 
-            <h3 className="mt-6 font-semibold text-slate-800 dark:text-slate-200">
+            <h3 className="mt-6 font-semibold text-slate-800">
               Functional Cookies
             </h3>
             <p className="mt-2">
@@ -103,7 +103,7 @@ export default function CookiePolicyPage() {
               experience but are not strictly necessary.
             </p>
 
-            <h3 className="mt-6 font-semibold text-slate-800 dark:text-slate-200">
+            <h3 className="mt-6 font-semibold text-slate-800">
               Analytics Cookies
             </h3>
             <p className="mt-2">
@@ -115,7 +115,7 @@ export default function CookiePolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               3. Third-Party Cookies
             </h2>
             <p className="mt-3">
@@ -133,7 +133,7 @@ export default function CookiePolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               4. Managing Cookies
             </h2>
             <p className="mt-3">
@@ -154,7 +154,7 @@ export default function CookiePolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               5. Updates to This Policy
             </h2>
             <p className="mt-3">
@@ -165,14 +165,14 @@ export default function CookiePolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               6. Contact Us
             </h2>
             <p className="mt-3">
               If you have questions about our use of cookies, contact us at{" "}
               <a
                 href="mailto:admin@questedge.in"
-                className="text-emerald-700 dark:text-emerald-400 hover:underline"
+                className="text-emerald-700 hover:underline"
               >
                 admin@questedge.in
               </a>

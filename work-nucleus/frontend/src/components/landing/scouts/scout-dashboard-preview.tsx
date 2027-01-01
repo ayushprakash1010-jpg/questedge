@@ -115,8 +115,8 @@ function VelocityAreaSvg() {
     >
       <defs>
         <linearGradient id="scoutPreviewArea" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="5%" stopColor={CHART_THEME.light.primary} stopOpacity={0.2} />
-          <stop offset="95%" stopColor={CHART_THEME.light.primary} stopOpacity={0} />
+          <stop offset="5%" stopColor={CHART_THEME.primary} stopOpacity={0.2} />
+          <stop offset="95%" stopColor={CHART_THEME.primary} stopOpacity={0} />
         </linearGradient>
       </defs>
       {[0, 2, 4].map((tick) => {
@@ -128,15 +128,15 @@ function VelocityAreaSvg() {
               x2={width - pad.right}
               y1={y}
               y2={y}
-              stroke={CHART_THEME.light.grid}
+              stroke={CHART_THEME.grid}
               strokeDasharray="3 3"
             />
             <text
               x={pad.left - 8}
               y={y + 4}
               textAnchor="end"
-              fontSize="11"
-              fill={CHART_THEME.light.axisTick}
+              fontSize="12"
+              fill={CHART_THEME.axisTick}
             >
               {tick}
             </text>
@@ -147,21 +147,21 @@ function VelocityAreaSvg() {
       <path
         d={linePath}
         fill="none"
-        stroke={CHART_THEME.light.primary}
+        stroke={CHART_THEME.primary}
         strokeWidth="2.5"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
       {points.map((p) => (
         <g key={p.label}>
-          <circle cx={p.x} cy={p.y} r="4" fill={CHART_THEME.light.primary} />
+          <circle cx={p.x} cy={p.y} r="4" fill={CHART_THEME.primary} />
           <text
             x={p.x}
             y={p.y - 10}
             textAnchor="middle"
-            fontSize="11"
+            fontSize="12"
             fontWeight="600"
-            fill={CHART_THEME.light.labelInk}
+            fill={CHART_THEME.labelInk}
           >
             {p.val}
           </text>
@@ -169,8 +169,8 @@ function VelocityAreaSvg() {
             x={p.x}
             y={height - 8}
             textAnchor="middle"
-            fontSize="11"
-            fill={CHART_THEME.light.axisTick}
+            fontSize="12"
+            fill={CHART_THEME.axisTick}
           >
             {p.label}
           </text>
@@ -304,7 +304,7 @@ export function ScoutDashboardPreview({
         {/* Workspace Header + Trust Index Card */}
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 space-y-0.5">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-teal-700">
+            <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-teal-700">
               Talent Scouts portal
             </span>
             <div className="grid grid-cols-1 gap-y-0.5 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-x-3">
@@ -344,7 +344,7 @@ export function ScoutDashboardPreview({
             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
               <div className="h-full w-[86%] rounded-full bg-emerald-600" />
             </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-1.5">
                 <span className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 font-semibold leading-none text-amber-900">
                   Trust tier: Gold
@@ -367,9 +367,9 @@ export function ScoutDashboardPreview({
             {trustOpen && (
               <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
                 {TRUST_FACTORS.map((f) => (
-                  <div key={f.label} className="grid grid-cols-[1fr_auto] items-center gap-2 text-[11px]">
+                  <div key={f.label} className="grid grid-cols-[1fr_auto] items-center gap-2 text-xs">
                     <span className="text-slate-600">
-                      {f.label} <span className="text-slate-400">({f.weight})</span>
+                      {f.label} <span className="text-slate-500">({f.weight})</span>
                     </span>
                     <span className="font-mono font-semibold text-slate-800">{f.score}%</span>
                   </div>
@@ -429,7 +429,7 @@ export function ScoutDashboardPreview({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="min-h-[28px] text-[11px] font-medium leading-tight text-slate-600 sm:min-h-0">
+                    <p className="min-h-[28px] text-xs font-medium leading-tight text-slate-600 sm:min-h-0">
                       {kpi.title}
                     </p>
                     <p
@@ -453,7 +453,7 @@ export function ScoutDashboardPreview({
                   </span>
                 </div>
                 <p
-                  className={`mt-1 flex items-center gap-1.5 text-[11px] ${
+                  className={`mt-1 flex items-center gap-1.5 text-xs ${
                     kpi.attention ? "font-medium text-amber-800" : "text-slate-500"
                   }`}
                 >
@@ -479,7 +479,7 @@ export function ScoutDashboardPreview({
                 >
                   Referral conversion
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   {roleFiltered.length} referral{roleFiltered.length === 1 ? "" : "s"} · sample view
                 </p>
               </div>
@@ -531,7 +531,7 @@ export function ScoutDashboardPreview({
                             <span className="font-medium text-slate-700">{step.label}</span>
                             <span className="flex items-center gap-2">
                               {step.conversionRate && (
-                                <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-700">
                                   {step.conversionRate}
                                 </span>
                               )}
@@ -549,7 +549,7 @@ export function ScoutDashboardPreview({
                               style={{
                                 width: `${pct}%`,
                                 backgroundColor: rampColor(
-                                  CHART_THEME.light.funnelRamp,
+                                  CHART_THEME.funnelRamp,
                                   i,
                                   funnelSteps.length,
                                 ),
@@ -560,14 +560,14 @@ export function ScoutDashboardPreview({
                       );
                     })}
                   </div>
-                  <p className="mt-2 border-t border-slate-100 pt-1.5 text-[11px] text-slate-500">
+                  <p className="mt-2 border-t border-slate-100 pt-1.5 text-xs text-slate-500">
                     Pass rate = share of the previous stage that moved forward. Click a row to filter referrals.
                   </p>
                 </>
               ) : (
                 <div className="flex flex-1 flex-col justify-center">
                   <VelocityAreaSvg />
-                  <p className="mt-1.5 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+                  <p className="mt-1.5 border-t border-slate-100 pt-2 text-xs text-slate-500">
                     Monthly referrals sent across your active mandates (sample data).
                   </p>
                 </div>
@@ -588,7 +588,7 @@ export function ScoutDashboardPreview({
                 <button
                   type="button"
                   onClick={() => setFunnelFilter(null)}
-                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
                 >
                   {funnelSteps[funnelFilter]?.label}
                   <X className="h-3 w-3" aria-hidden="true" />
@@ -597,7 +597,7 @@ export function ScoutDashboardPreview({
             </div>
 
             {awaitingConsent > 0 && (
-              <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-3.5 py-1 text-[11px] text-amber-900">
+              <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-3.5 py-1 text-xs text-amber-900">
                 <Clock className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
                 <span>
                   <strong className="font-semibold">
@@ -630,19 +630,19 @@ export function ScoutDashboardPreview({
                             : "border-slate-100 hover:bg-slate-50"
                         }`}
                       >
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-50 text-[10px] font-bold uppercase text-teal-700">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-50 text-xs font-bold uppercase text-teal-700">
                           {getInitials(rec.name)}
                         </span>
                         <span className="min-w-0 flex-1 leading-tight">
                           <span className="block truncate text-[12px] font-semibold text-slate-900">
                             {rec.name}
                           </span>
-                          <span className="block truncate text-[10.5px] text-slate-500">
+                          <span className="block truncate text-xs text-slate-500">
                             {job.title} · {job.company}
                           </span>
                         </span>
                         <span
-                          className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${getScoutStatusBadge(rec.status)}`}
+                          className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${getScoutStatusBadge(rec.status)}`}
                         >
                           {states[rec.status]}
                         </span>
@@ -658,11 +658,11 @@ export function ScoutDashboardPreview({
                   className="mt-auto rounded-lg border border-slate-200/80 bg-[#f8fafc] px-2.5 py-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold text-emerald-700">
+                    <span className="text-xs font-semibold text-emerald-700">
                       {states[activeRecord.status]} · {activeJob.company}
                     </span>
                     <span
-                      className="text-[10.5px] font-semibold text-slate-800"
+                      className="text-xs font-semibold text-slate-800"
                       style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                       {activeRecord.status === 6
@@ -686,20 +686,20 @@ export function ScoutDashboardPreview({
                         onClick={() =>
                           onViewAsCandidate(activeRecord, activeContactIdx as 0 | 1)
                         }
-                        className="shrink-0 text-[11px] font-semibold text-emerald-700 hover:underline hover:underline-offset-4"
+                        className="shrink-0 text-xs font-semibold text-emerald-700 hover:underline hover:underline-offset-4"
                       >
                         View as candidate
                       </a>
                     )}
                   </div>
-                  <ol className={`${styles.timeline} !my-1 !gap-1 text-[10.5px] leading-snug`}>
+                  <ol className={`${styles.timeline} !my-1 !gap-1 text-xs leading-snug`}>
                     {timelineItems.map((label) => (
                       <li key={label} className={styles.timelineItem}>
                         {label}
                       </li>
                     ))}
                   </ol>
-                  <p className="text-[11px] leading-snug text-slate-600">
+                  <p className="text-xs leading-snug text-slate-600">
                     {statusNotes[activeRecord.status]}
                   </p>
                 </div>
@@ -716,14 +716,14 @@ export function ScoutDashboardPreview({
                 className="text-[13px] font-bold text-slate-900"
                 style={{ fontFamily: "var(--font-display)" }}
               >
-                Referral bounty earnings
+                Referral reward earnings
               </h4>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-900">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-900">
                 <Lock className="h-3 w-3" aria-hidden="true" />
                 Paid after company-confirmed tenure
               </span>
             </div>
-            <span className="text-[11px] font-medium text-slate-500">
+            <span className="text-xs font-medium text-slate-500">
               Sample amounts
             </span>
           </div>
@@ -736,7 +736,7 @@ export function ScoutDashboardPreview({
               { label: "Avg / placement", val: bountySummary.avgPerHire, color: "text-emerald-700" },
             ].map((col) => (
               <div key={col.label} className="lg:px-5 lg:first:pl-0 lg:last:pr-0">
-                <dt className="text-[11px] text-slate-500">{col.label}</dt>
+                <dt className="text-xs text-slate-500">{col.label}</dt>
                 <dd
                   className={`mt-0.5 font-mono text-[14px] font-semibold leading-tight tabular-nums ${col.color}`}
                   title={formatInr(col.val)}

@@ -244,7 +244,7 @@ export class PlatformMarketplaceService {
         },
       });
 
-      return { success: true, message: `Recruiter ${recruiter.name} verified` };
+      return { success: true, message: `Talent scout ${recruiter.name} verified` };
     });
   }
 
@@ -285,7 +285,7 @@ export class PlatformMarketplaceService {
 
       return {
         success: true,
-        message: `Recruiter ${recruiter.name} deactivated`,
+        message: `Talent scout ${recruiter.name} deactivated`,
       };
     });
 

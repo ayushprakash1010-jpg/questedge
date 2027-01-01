@@ -34,7 +34,7 @@ const hiddenMandate = {
   displayCompanyName: 'Confidential Lender' as string | null,
   clientCompany: { id: 'c-1', name: 'QZCLIENT Finance', website: 'https://qzclient.example' },
 };
-const visibleMandate = { ...mandateBase, clientCompany: { id: 'c-2', name: 'Morag Finserve' } };
+const visibleMandate = { ...mandateBase, clientCompany: { id: 'c-2', name: 'Acme Holdings' } };
 const directMandate = {
   ...mandateBase,
   partnerAgency: null,
@@ -49,7 +49,7 @@ const renamed = (mandate: any) => ({
 const shownAs = [
   ['a hidden client', hiddenMandate, 'Confidential Lender'],
   ['a hidden client without a public label', { ...hiddenMandate, displayCompanyName: null }, 'Confidential Client'],
-  ['a visible client', visibleMandate, 'Morag Finserve'],
+  ['a visible client', visibleMandate, 'Acme Holdings'],
   ['a direct employer', directMandate, 'Neon Tech'],
 ] as const;
 
@@ -265,7 +265,7 @@ describe.each(shownAs)('hiring for %s', (_label, mandate, name) => {
 
 describe('when the client or job is edited after the offer', () => {
   it.each([
-    ['a visible client is renamed', renamed(visibleMandate), 'Morag Finserve'],
+    ['a visible client is renamed', renamed(visibleMandate), 'Acme Holdings'],
     ['a hidden client is renamed and its label removed', renamed(hiddenMandate), 'Confidential Lender'],
     ['a hidden client is made visible', { ...hiddenMandate, hideClientIdentity: false, displayCompanyName: null }, 'Confidential Lender'],
   ])('keeps the saved name if %s', async (_label, mandate, savedName) => {
@@ -279,7 +279,7 @@ describe('when the client or job is edited after the offer', () => {
   });
 
   it('uses the offer name for older background checks and joining records without their own', async () => {
-    const { offer, bgv, joining } = hireRecords(renamed(visibleMandate), 'Morag Finserve');
+    const { offer, bgv, joining } = hireRecords(renamed(visibleMandate), 'Acme Holdings');
     const withoutName = { employerDisplayName: null };
     const service = new BgvService(
       { bgvProfile: prismaTable([{ ...bgv, ...withoutName, offer }]) } as any,
@@ -292,7 +292,7 @@ describe('when the client or job is edited after the offer', () => {
       {} as any,
     );
 
-    expectOnly('Morag Finserve', {
+    expectOnly('Acme Holdings', {
       consent: await service.findByConsentToken('bgv-token'),
       joining: await joiningService.findByToken('joining-token'),
     });
@@ -301,9 +301,9 @@ describe('when the client or job is edited after the offer', () => {
 
 it('saves the name on an older offer when its letter is generated again, but never replaces one', async () => {
   const older = await renderLetter(hireRecords(visibleMandate, null).offer);
-  expect(older.saved.employerDisplayName).toBe('Morag Finserve');
+  expect(older.saved.employerDisplayName).toBe('Acme Holdings');
 
-  const named = await renderLetter(hireRecords(visibleMandate, 'Morag Finserve').offer);
+  const named = await renderLetter(hireRecords(visibleMandate, 'Acme Holdings').offer);
   expect(named.saved).toHaveProperty('generatedDocUrl');
   expect(named.saved).not.toHaveProperty('employerDisplayName');
 });
@@ -319,7 +319,7 @@ describe('when HR enters the legal employer for a confidential job', () => {
       internalCode: 'DN/4471',
       contactName: 'Ramesh Kumar',
     },
-    partnerAgency: { ...hiddenMandate.partnerAgency, internalCode: 'VISMAY-88' },
+    partnerAgency: { ...hiddenMandate.partnerAgency, internalCode: 'GLOBEX-88' },
   };
 
   it('saves the entered name, and the masked name if it is left blank', async () => {
@@ -384,9 +384,9 @@ describe('when HR enters the legal employer for a confidential job', () => {
   });
 
   it.each([
-    ['CLT-0005 SMFG', 'CLT-0005'],
+    ['CLT-0005 Globex', 'CLT-0005'],
     ['Bright Lending (DN/4471)', 'DN/4471'],
-    ['vismay-88 Bright Lending', 'VISMAY-88'],
+    ['globex-88 Bright Lending', 'GLOBEX-88'],
     ['Bright Lending REF2026-19', 'REF2026-19'],
   ])('rejects "%s", which contains an internal code', async (entered, code) => {
     await expect(createOffer(codedMandate, entered)).rejects.toThrow(
@@ -403,7 +403,7 @@ describe('when HR enters the legal employer for a confidential job', () => {
 
 it.each([
   ['a hidden client', hiddenMandate, { defaultName: 'Confidential Lender', isConfidential: true, hiddenClientName: 'QZCLIENT Finance' }],
-  ['a visible client', visibleMandate, { defaultName: 'Morag Finserve', isConfidential: false, hiddenClientName: null }],
+  ['a visible client', visibleMandate, { defaultName: 'Acme Holdings', isConfidential: false, hiddenClientName: null }],
   ['a direct employer', directMandate, { defaultName: 'Neon Tech', isConfidential: false, hiddenClientName: null }],
 ])('tells HR what a new letter will say for %s', async (_label, mandate, employer) => {
   const service = new OffersService(
@@ -432,7 +432,7 @@ it('tells HR which name is on the letter without changing the account name', asy
 
 describe('the job title on an offer', () => {
   const titlesFor = async (application: any) => {
-    const offer = { ...hireRecords(visibleMandate, 'Morag Finserve').offer, application };
+    const offer = { ...hireRecords(visibleMandate, 'Acme Holdings').offer, application };
     const prisma = { offer: prismaTable([offer]) } as any;
     const service = new OffersService(prisma, {} as any, {} as any);
     const { letter } = await renderLetter(offer);
@@ -447,7 +447,7 @@ describe('the job title on an offer', () => {
   it('is the current one if the job was renamed after its pipeline opened', async () => {
     expect(await titlesFor(applicationTo(visibleMandate))).toEqual({
       'letter heading': 'Area Manager',
-      'letter text': '<p>Join Morag Finserve as Area Manager.</p>',
+      'letter text': '<p>Join Acme Holdings as Area Manager.</p>',
       'HR page': { title: 'Area Manager', designation: 'Area Manager', department: 'Sales' },
       'candidate page': { designation: 'Area Manager', department: 'Sales' },
     });
@@ -458,7 +458,7 @@ describe('the job title on an offer', () => {
 
     expect(await titlesFor({ ...applicationTo(visibleMandate), mandate: null, hiringPlan: plan })).toEqual({
       'letter heading': 'Staff Engineer',
-      'letter text': '<p>Join Morag Finserve as Staff Engineer.</p>',
+      'letter text': '<p>Join Acme Holdings as Staff Engineer.</p>',
       'HR page': plan,
       'candidate page': { designation: 'Staff Engineer', department: 'Engineering' },
     });
@@ -466,7 +466,7 @@ describe('the job title on an offer', () => {
 });
 
 it('gives HR the current job title on the joining record', async () => {
-  const { joining } = hireRecords(visibleMandate, 'Morag Finserve');
+  const { joining } = hireRecords(visibleMandate, 'Acme Holdings');
   const row = { ...joining, offer: { ...joining.offer, applicationId: 'app-1' } };
   const service = new JoiningService({ candidateJoining: prismaTable([row]) } as any, {} as any);
 
@@ -484,8 +484,8 @@ describe('a background check without an offer', () => {
     ((await createBgv(applications)) as any).employerDisplayName;
 
   it('names the employer that selected the candidate, or the only one still open', async () => {
-    expect(await savedName(open(hiddenMandate), open(visibleMandate, 'SELECTED'))).toBe('Morag Finserve');
-    expect(await savedName(open(hiddenMandate, 'REJECTED'), open(visibleMandate))).toBe('Morag Finserve');
+    expect(await savedName(open(hiddenMandate), open(visibleMandate, 'SELECTED'))).toBe('Acme Holdings');
+    expect(await savedName(open(hiddenMandate, 'REJECTED'), open(visibleMandate))).toBe('Acme Holdings');
   });
 
   it('does not guess when several employers are possible', async () => {

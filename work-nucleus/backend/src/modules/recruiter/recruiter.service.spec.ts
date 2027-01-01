@@ -134,7 +134,7 @@ describe('RecruiterService', () => {
       prisma.recruiterProfile.update.mockResolvedValue({
         ...mockProfile,
         bio: '10 years of experience with senior leadership placements',
-        headline: 'Recruiter at Acme Talent',
+        headline: 'Talent Scout at Acme Talent',
         isVerified: false,
       });
 
@@ -157,7 +157,7 @@ describe('RecruiterService', () => {
           where: { id: 'rec-1' },
           data: expect.objectContaining({
             bio: '10 years of experience with senior leadership placements',
-            headline: 'Recruiter at Acme Talent',
+            headline: 'Talent Scout at Acme Talent',
           }),
         }),
       );

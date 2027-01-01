@@ -222,7 +222,7 @@ export default function CompCyclePage() {
           </CardHeader>
           <CardContent className="grid gap-4 text-sm sm:grid-cols-2">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Hike: planned vs final
               </p>
               <p className="mt-1 text-slate-700">
@@ -231,7 +231,7 @@ export default function CompCyclePage() {
               </p>
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Bonus: planned vs final
               </p>
               <p className="mt-1 text-slate-700">
@@ -240,7 +240,7 @@ export default function CompCyclePage() {
               </p>
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Matrix conformance
               </p>
               <p className="mt-1 text-slate-700">
@@ -249,7 +249,7 @@ export default function CompCyclePage() {
               </p>
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Annualised wage-bill increase
               </p>
               <p className="mt-1 text-slate-700">

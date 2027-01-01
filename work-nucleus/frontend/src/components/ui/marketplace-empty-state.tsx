@@ -41,18 +41,18 @@ const PRESET_CONFIGS: Record<EmptyStatePreset, PresetConfig> = {
     defaultTitle: "No Job Mandates Yet",
     defaultDescription:
       "Create and publish your first job mandate to start receiving candidate referrals from verified talent scouts.",
-    bgGlow: "bg-forest-100 dark:bg-emerald-950/60",
-    iconBg: "bg-forest-50 border-forest-100 dark:bg-emerald-950/50 dark:border-emerald-900",
-    iconColor: "text-forest-900 dark:text-emerald-300",
+    bgGlow: "bg-forest-100",
+    iconBg: "bg-forest-50 border-forest-100",
+    iconColor: "text-forest-900",
   },
   referrals: {
     icon: UserPlus,
     defaultTitle: "No Referrals Submitted",
     defaultDescription:
       "Browse active job mandates and refer your top candidates to activate exclusive ownership locks and earn placement rewards.",
-    bgGlow: "bg-teal-100 dark:bg-teal-950/60",
-    iconBg: "bg-teal-50 border-teal-100 dark:bg-teal-950/50 dark:border-teal-900",
-    iconColor: "text-teal-700 dark:text-teal-300",
+    bgGlow: "bg-teal-100",
+    iconBg: "bg-teal-50 border-teal-100",
+    iconColor: "text-teal-700",
   },
   candidates: {
     icon: Users,
@@ -77,9 +77,9 @@ const PRESET_CONFIGS: Record<EmptyStatePreset, PresetConfig> = {
     defaultTitle: "You're All Caught Up",
     defaultDescription:
       "No unread notifications at this time. We'll alert you right here whenever candidate consent, mandate updates, or rewards occur.",
-    bgGlow: "bg-emerald-100 dark:bg-emerald-950/60",
-    iconBg: "bg-emerald-50 border-emerald-100 dark:bg-emerald-950/50 dark:border-emerald-900",
-    iconColor: "text-emerald-700 dark:text-emerald-300",
+    bgGlow: "bg-emerald-100",
+    iconBg: "bg-emerald-50 border-emerald-100",
+    iconColor: "text-emerald-700",
   },
   search: {
     icon: FilterX,
@@ -180,10 +180,10 @@ export function MarketplaceEmptyState({
       </div>
 
       {/* Text block */}
-      <h3 className="text-xl font-bold text-slate-900 mb-2 tracking-tight dark:text-slate-100">
+      <h3 className="text-xl font-bold text-slate-900 mb-2 tracking-tight">
         {finalTitle}
       </h3>
-      <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed dark:text-slate-400">
+      <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed">
         {finalDescription}
       </p>
 
@@ -194,7 +194,7 @@ export function MarketplaceEmptyState({
             (resolvedPrimaryAction.href ? (
               <Link
                 href={resolvedPrimaryAction.href}
-                className="inline-flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs hover:-translate-y-0.5 transition-all dark:hover:bg-emerald-600"
+                className="inline-flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs hover:-translate-y-0.5 transition-all"
               >
                 {resolvedPrimaryAction.icon && <resolvedPrimaryAction.icon className="h-4 w-4" />}
                 {resolvedPrimaryAction.label}
@@ -203,7 +203,7 @@ export function MarketplaceEmptyState({
               <Button
                 type="button"
                 onClick={resolvedPrimaryAction.onClick}
-                className="bg-emerald-700 hover:bg-emerald-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs hover:-translate-y-0.5 transition-all flex items-center gap-2 dark:hover:bg-emerald-600"
+                className="bg-emerald-700 hover:bg-emerald-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-xs hover:-translate-y-0.5 transition-all flex items-center gap-2"
               >
                 {resolvedPrimaryAction.icon && <resolvedPrimaryAction.icon className="h-4 w-4" />}
                 {resolvedPrimaryAction.label}

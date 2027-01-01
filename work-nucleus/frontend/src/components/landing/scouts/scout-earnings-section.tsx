@@ -137,7 +137,7 @@ export function ScoutEarningsSection() {
             <div className="flex items-center justify-between gap-3 rounded-[8px] border-[1.5px] border-[var(--qe-brand-accent)] bg-[var(--qe-bg-canvas)] px-4 py-3.5">
               <div className="flex flex-col gap-0.5">
                 <span className="text-[15px] font-semibold leading-[22px] text-[var(--qe-text-primary)]">
-                  Illustrative bounty per hire
+                  Illustrative referral reward per hire
                 </span>
                 <span className="text-[12px] font-medium leading-4 text-[var(--qe-brand-ink)]">
                   8.33% of CTC · 1 month

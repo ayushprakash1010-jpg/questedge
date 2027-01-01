@@ -50,7 +50,7 @@ export class ReferralsService {
     }
     const recruiter = await this.findRecruiter(recruiterIdOrSub);
     if (!recruiter) {
-      throw new BadRequestException('Recruiter profile not found');
+      throw new BadRequestException('Talent scout profile not found');
     }
     const resumeUrl = await this.fileUploadService.uploadResume(
       file,
@@ -87,13 +87,13 @@ export class ReferralsService {
     // 1. Get recruiter profile
     const recruiter = await this.findRecruiter(recruiterId);
     if (!recruiter) {
-      throw new BadRequestException('Recruiter profile not found');
+      throw new BadRequestException('Talent scout profile not found');
     }
 
     if (dto.resumeUrl) {
       const expectedPrefix = `resumes/${this.sanitizeRecruiterPrefix(recruiter.id)}/`;
       if (!dto.resumeUrl.startsWith(expectedPrefix)) {
-        throw new BadRequestException('Invalid referral resume key for this recruiter');
+        throw new BadRequestException('Invalid referral resume key for this talent scout');
       }
     }
 
@@ -284,7 +284,7 @@ export class ReferralsService {
       !isPriorClaimFromThisInactiveReferral
     ) {
       throw new ConflictException(
-        'This candidate is already locked by another recruiter or direct application for this mandate.',
+        'This candidate is already locked by another talent scout or direct application for this mandate.',
       );
     }
 
@@ -520,7 +520,7 @@ export class ReferralsService {
   async resendConsent(recruiterIdOrSub: string, referralId: string) {
     const recruiter = await this.findRecruiter(recruiterIdOrSub);
     if (!recruiter) {
-      throw new BadRequestException('Recruiter profile not found');
+      throw new BadRequestException('Talent scout profile not found');
     }
 
     const referral = await this.prisma.referral.findFirst({
@@ -615,7 +615,7 @@ export class ReferralsService {
   async withdrawReferral(recruiterIdOrSub: string, referralId: string) {
     const recruiter = await this.findRecruiter(recruiterIdOrSub);
     if (!recruiter) {
-      throw new BadRequestException('Recruiter profile not found');
+      throw new BadRequestException('Talent scout profile not found');
     }
 
     const referral = await this.prisma.referral.findFirst({

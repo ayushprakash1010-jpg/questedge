@@ -24,32 +24,32 @@ export function ResultsOverview({
 }) {
   return (
     <Card className="print:hidden">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-5 p-5 sm:p-6 lg:grid-cols-4 lg:gap-x-0 lg:divide-x lg:divide-slate-200 dark:lg:divide-slate-800">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-5 p-5 sm:p-6 lg:grid-cols-4 lg:gap-x-0 lg:divide-x lg:divide-slate-200">
         {stats.map((stat) => (
           <div key={stat.label} className="min-w-0 lg:px-6 lg:first:pl-0 lg:last:pr-0">
-            <dt className="text-[13px] font-medium text-slate-600 dark:text-slate-300">{stat.label}</dt>
+            <dt className="text-[13px] font-medium text-slate-600">{stat.label}</dt>
             <dd
               className={cn(
                 "mt-1 text-2xl font-bold tracking-tight tabular-nums",
                 stat.tone === "danger"
-                  ? "text-red-700 dark:text-red-400"
-                  : "text-slate-900 dark:text-slate-100"
+                  ? "text-red-700"
+                  : "text-slate-900"
               )}
             >
               {stat.value}
             </dd>
-            <dd className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{stat.hint}</dd>
+            <dd className="mt-0.5 text-xs text-slate-500">{stat.hint}</dd>
           </div>
         ))}
       </dl>
 
       {summary ? (
-        <div className="border-t border-slate-200 px-5 py-4 sm:px-6 dark:border-slate-800">
-          <h2 className="flex items-center gap-2 font-sans text-sm font-semibold text-slate-900 dark:text-slate-100">
-            <Sparkles className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+        <div className="border-t border-slate-200 px-5 py-4 sm:px-6">
+          <h2 className="flex items-center gap-2 font-sans text-sm font-semibold text-slate-900">
+            <Sparkles className="h-4 w-4 text-emerald-700" aria-hidden="true" />
             AI candidate pool assessment
           </h2>
-          <div className="mt-1.5 max-w-5xl text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+          <div className="mt-1.5 max-w-5xl text-sm leading-relaxed text-slate-700">
             {summary}
           </div>
         </div>
@@ -88,7 +88,7 @@ export function FitFilterBar({
               "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
               selected
                 ? "border-emerald-700 bg-emerald-700 text-white"
-                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             )}
           >
             {option.value !== "ALL" ? (
@@ -104,7 +104,7 @@ export function FitFilterBar({
             <span
               className={cn(
                 "tabular-nums",
-                selected ? "text-emerald-100" : "text-slate-500 dark:text-slate-400"
+                selected ? "text-emerald-100" : "text-slate-500"
               )}
             >
               {option.count}

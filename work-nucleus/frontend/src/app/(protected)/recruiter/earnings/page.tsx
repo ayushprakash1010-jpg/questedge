@@ -94,34 +94,34 @@ export default function EarningsDashboard() {
 
   const getRewardStatusBadge = (status: string) => {
     if (status === "APPROVED" || status === "PAID") {
-      return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300";
+      return "border-emerald-200 bg-emerald-50 text-emerald-700";
     }
     if (status === "PENDING_APPROVAL" || status === "ELIGIBLE") {
-      return "border-amber-200 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200";
+      return "border-amber-200 bg-amber-100 text-amber-900";
     }
     if (status === "DISPUTED") {
-      return "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300";
+      return "border-red-200 bg-red-50 text-red-700";
     }
-    return "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
+    return "border-slate-200 bg-slate-100 text-slate-700";
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/70 pb-16 dark:bg-slate-950">
+    <div className="min-h-screen bg-slate-50/70 pb-16">
       {/* Light Editorial Header */}
-      <div className="border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/60">
+      <div className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-6 py-7">
           <div className="space-y-1">
-            <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
-              BOUNTY ESCROW &amp; PAYOUTS
+            <div className="font-mono text-xs font-bold uppercase tracking-wider text-teal-700">
+              REFERRAL REWARD ESCROW &amp; PAYOUTS
             </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
               Earnings &amp; Rewards
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-sm text-slate-600">
               Milestone-backed payouts released after verified candidate retention.
             </p>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700">
             <span
               className={`h-2 w-2 rounded-full ${
                 ALLOW_SIMULATED_PAYOUTS ? "bg-amber-500" : "bg-emerald-600"
@@ -136,15 +136,15 @@ export default function EarningsDashboard() {
 
       <div className="mx-auto max-w-7xl space-y-6 px-6 py-8">
         {/* Payout Settlement Mode Banner */}
-        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" />
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-900">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
           <div>
             <p className="font-semibold">
               {ALLOW_SIMULATED_PAYOUTS
                 ? "Simulated Payout Environment"
                 : "Manual Payout Settlement"}
             </p>
-            <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
+            <p className="mt-0.5 text-xs text-amber-800">
               {ALLOW_SIMULATED_PAYOUTS
                 ? "Automated bank transfers and payouts are currently operating in sandbox simulation mode. Withdrawals generate test payment references for workflow testing."
                 : "Approved rewards are verified and settled directly by QuestEdge Finance while automated bank/UPI rails are being enabled."}
@@ -165,88 +165,88 @@ export default function EarningsDashboard() {
             {/* Metrics Row */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div
-                className={`rounded-2xl border bg-white p-5 shadow-2xs transition-colors dark:bg-slate-900 ${
+                className={`rounded-2xl border bg-white p-5 shadow-2xs transition-colors ${
                   availableToWithdraw.length > 0
-                    ? "border-emerald-300 dark:border-emerald-800"
-                    : "border-slate-200 dark:border-slate-800"
+                    ? "border-emerald-300"
+                    : "border-slate-200"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="text-xs font-semibold text-emerald-700">
                     Available to Withdraw
                   </span>
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                     <DollarSign className="h-4 w-4" />
                   </div>
                 </div>
-                <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-[#0E3F2B] dark:text-emerald-300">
+                <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-[#0E3F2B]">
                   {formatTotals(availableToWithdraw)}
                 </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   Approved &amp; ready for payout
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <span className="text-xs font-semibold text-slate-600">
                     Pending Approvals
                   </span>
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
                     <Clock className="h-4 w-4" />
                   </div>
                 </div>
-                <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-900 dark:text-slate-100">
+                <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-900">
                   {formatTotals(totalPending)}
                 </p>
-                <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-400">
+                <p className="mt-1 text-xs font-medium text-amber-800">
                   In ownership &amp; finance review
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <span className="text-xs font-semibold text-slate-600">
                     Total Withdrawn
                   </span>
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-forest-50 text-forest-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-forest-50 text-forest-900">
                     <CheckCircle2 className="h-4 w-4" />
                   </div>
                 </div>
-                <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-900 dark:text-slate-100">
+                <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-900">
                   {formatTotals(totalWithdrawn)}
                 </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   Settled payouts
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <span className="text-xs font-semibold text-slate-600">
                     Pipeline Potential
                   </span>
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
                     <TrendingUp className="h-4 w-4" />
                   </div>
                 </div>
-                <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-900 dark:text-slate-100">
+                <p className="mt-2 font-mono text-2xl font-extrabold tabular-nums text-slate-900">
                   {formatTotals(totalPipelinePotential)}
                 </p>
-                <p className="mt-1 text-xs font-medium text-teal-700 dark:text-teal-400">
+                <p className="mt-1 text-xs font-medium text-teal-700">
                   Active referrals in review
                 </p>
               </div>
             </div>
 
             {/* Payout Ledger */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950">
-                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-6 py-4">
+                <h2 className="text-base font-bold text-slate-900">
                   Payout &amp; Escrow Ledger
                 </h2>
                 {data?.rewards && data.rewards.length > 0 && (
-                  <span className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="font-mono text-xs font-semibold text-slate-500">
                     {data.rewards.length} record{data.rewards.length === 1 ? "" : "s"}
                   </span>
                 )}
@@ -264,7 +264,7 @@ export default function EarningsDashboard() {
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+                      <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                         <th className="px-6 py-3.5 font-semibold">Candidate</th>
                         <th className="px-6 py-3.5 font-semibold">Role / Company</th>
                         <th className="px-6 py-3.5 font-semibold">Status</th>
@@ -273,20 +273,20 @@ export default function EarningsDashboard() {
                         <th className="px-6 py-3.5 text-right font-semibold">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-100">
                       {data.rewards.map((reward) => (
                         <tr
                           key={reward.id}
-                          className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/50"
+                          className="transition-colors hover:bg-slate-50/60"
                         >
-                          <td className="px-6 py-4 font-semibold text-slate-900 dark:text-slate-100">
+                          <td className="px-6 py-4 font-semibold text-slate-900">
                             {reward.referral?.candidateProfile?.name || "Unknown"}
                           </td>
                           <td className="px-6 py-4">
-                            <p className="font-medium text-slate-900 dark:text-slate-100">
+                            <p className="font-medium text-slate-900">
                               {reward.referral?.mandate?.title}
                             </p>
-                            <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                            <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
                               <Building2 className="h-3 w-3 shrink-0" />
                               {reward.referral?.mandate?.organization?.name}
                             </p>
@@ -298,10 +298,10 @@ export default function EarningsDashboard() {
                               {reward.status.replace(/_/g, " ")}
                             </span>
                           </td>
-                          <td className="px-6 py-4 font-mono font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                          <td className="px-6 py-4 font-mono font-bold tabular-nums text-slate-900">
                             {formatMoney(reward.rewardAmount, reward.currency)}
                           </td>
-                          <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
+                          <td className="px-6 py-4 text-xs text-slate-500">
                             {(() => {
                               const raw =
                                 reward.paidAt ||
@@ -318,15 +318,15 @@ export default function EarningsDashboard() {
                               <button
                                 type="button"
                                 onClick={() => setAuditRewardId(reward.id)}
-                                className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:text-slate-300 dark:hover:text-emerald-300"
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-emerald-300 hover:text-emerald-700"
                                 title="View immutable cryptographic audit trail"
                               >
-                                <ShieldCheck className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                                <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
                                 Audit
                               </button>
 
                               {reward.status === "DISPUTED" ? (
-                                <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                                <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
                                   <AlertCircle className="h-3 w-3" />
                                   Disputed
                                 </span>
@@ -343,7 +343,7 @@ export default function EarningsDashboard() {
                                         mandateTitle: reward.referral?.mandate?.title,
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-amber-300 hover:text-amber-700 dark:border-slate-700 dark:text-slate-300 dark:hover:text-amber-300"
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-amber-300 hover:text-amber-700"
                                     title="Raise formal dispute"
                                   >
                                     <Scale className="h-3.5 w-3.5" />
@@ -358,17 +358,17 @@ export default function EarningsDashboard() {
                                     size="sm"
                                     onClick={() => handleWithdraw(reward.id)}
                                     disabled={withdrawingId === reward.id}
-                                    className="h-7 bg-emerald-700 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-800 dark:hover:bg-emerald-600"
+                                    className="h-7 bg-emerald-700 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-800"
                                   >
                                     {withdrawingId === reward.id ? "Processing..." : "Withdraw (Demo)"}
                                   </Button>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                                     Settlement Pending
                                   </span>
                                 ))}
                               {reward.status === "PAID" && (
-                                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                                   <CheckCircle2 className="h-3 w-3 shrink-0" />
                                   {reward.paymentRef || "Paid"}
                                 </span>

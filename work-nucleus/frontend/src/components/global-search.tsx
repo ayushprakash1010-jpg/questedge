@@ -129,26 +129,26 @@ const PORTAL_ACCENT_STYLES: Record<
   // Deep Forest
   company: {
     triggerHover:
-      "hover:border-forest-200 hover:bg-white focus-visible:ring-emerald-600/30 dark:hover:border-emerald-800/80",
-    iconAccent: "group-hover:text-forest-900 dark:group-hover:text-emerald-300",
-    activeRow: "bg-forest-50 text-forest-900 dark:bg-emerald-950/60 dark:text-emerald-300",
-    activeIcon: "text-forest-900 dark:text-emerald-300",
+      "hover:border-forest-200 hover:bg-white focus-visible:ring-emerald-600/30",
+    iconAccent: "group-hover:text-forest-900",
+    activeRow: "bg-forest-50 text-forest-900",
+    activeIcon: "text-forest-900",
   },
   // Deep Teal
   recruiter: {
     triggerHover:
-      "hover:border-teal-200 hover:bg-white focus-visible:ring-teal-600/30 dark:hover:border-teal-800/80",
-    iconAccent: "group-hover:text-teal-700 dark:group-hover:text-teal-300",
-    activeRow: "bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300",
-    activeIcon: "text-teal-700 dark:text-teal-300",
+      "hover:border-teal-200 hover:bg-white focus-visible:ring-teal-600/30",
+    iconAccent: "group-hover:text-teal-700",
+    activeRow: "bg-teal-50 text-teal-700",
+    activeIcon: "text-teal-700",
   },
   // Emerald
   candidate: {
     triggerHover:
-      "hover:border-emerald-200 hover:bg-white focus-visible:ring-emerald-600/30 dark:hover:border-emerald-800/80",
-    iconAccent: "group-hover:text-emerald-700 dark:group-hover:text-emerald-400",
-    activeRow: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
-    activeIcon: "text-emerald-700 dark:text-emerald-400",
+      "hover:border-emerald-200 hover:bg-white focus-visible:ring-emerald-600/30",
+    iconAccent: "group-hover:text-emerald-700",
+    activeRow: "bg-emerald-50 text-emerald-700",
+    activeIcon: "text-emerald-700",
   },
 };
 
@@ -193,7 +193,7 @@ const QUICK_LINKS: QuickLinkSpec[] = [
     portal: "company",
     group: "Quick Actions",
     label: "Reward Tracking",
-    subtitle: "Review referral bounties and payout approvals",
+    subtitle: "Review referral rewards and payout approvals",
     href: "/mandates/rewards",
     keywords: "rewards bounty payouts commissions",
     icon: Award,
@@ -242,7 +242,7 @@ function ShortcutKeys({ keys, className }: { keys: string[]; className?: string 
       {keys.map((k) => (
         <kbd
           key={k}
-          className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-md border border-slate-200/90 bg-white px-1.5 font-sans text-[10px] font-semibold tracking-tight text-slate-500 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-md border border-slate-200/90 bg-white px-1.5 font-sans text-xs font-semibold tracking-tight text-slate-500 shadow-2xs"
         >
           {k}
         </kbd>
@@ -689,7 +689,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
         onClick={() => setOpen(true)}
         aria-label="Open global search"
         className={cn(
-          "group flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-slate-50/90 text-slate-500 shadow-2xs transition-all focus-visible:outline-none focus-visible:ring-2 sm:w-full sm:max-w-[440px] sm:justify-between sm:px-3.5 dark:border-slate-700/90 dark:bg-slate-800/75 dark:text-slate-400",
+          "group flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-slate-50/90 text-slate-500 shadow-2xs transition-all focus-visible:outline-none focus-visible:ring-2 sm:w-full sm:max-w-[440px] sm:justify-between sm:px-3.5",
           accent.triggerHover,
         )}
       >
@@ -700,7 +700,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
               accent.iconAccent,
             )}
           />
-          <span className="hidden truncate text-[13px] text-slate-500 group-hover:text-slate-700 sm:inline dark:text-slate-400 dark:group-hover:text-slate-200">
+          <span className="hidden truncate text-[13px] text-slate-500 group-hover:text-slate-700 sm:inline">
             {triggerLabel}
           </span>
         </span>
@@ -717,12 +717,12 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
         >
           <div
             onKeyDown={handleModalKeyDown}
-            className="fixed inset-x-4 top-[13%] z-50 mx-auto max-w-xl overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 animate-in fade-in zoom-in-95 duration-150"
+            className="fixed inset-x-4 top-[13%] z-50 mx-auto max-w-xl overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-150"
           >
             {/* Search input */}
-            <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5 transition-colors focus-within:border-emerald-300 dark:border-slate-800 dark:focus-within:border-emerald-800">
+            <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5 transition-colors focus-within:border-emerald-300">
               {loading ? (
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-600 dark:text-emerald-400" />
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-emerald-600" />
               ) : (
                 <Search className="h-4 w-4 shrink-0 text-slate-400" />
               )}
@@ -739,13 +739,13 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
                 value={query}
                 onChange={(e) => handleInput(e.target.value)}
                 placeholder={inputPlaceholder}
-                className="cmdk-input flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="cmdk-input flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => handleInput("")}
-                  className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  className="rounded-md px-1.5 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-600"
                 >
                   Clear
                 </button>
@@ -754,7 +754,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
                 type="button"
                 onClick={closeModal}
                 aria-label="Close search"
-                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -768,14 +768,14 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
               className="max-h-96 overflow-y-auto p-2 scrollbar-thin"
             >
               {!loading && groupedEntries.length === 0 && (
-                <div className="py-10 text-center text-sm text-slate-400">
+                <div className="py-10 text-center text-sm text-slate-500">
                   No matching pages or records found for &ldquo;{query.trim()}&rdquo;
                 </div>
               )}
 
               {groupedEntries.map(([groupName, items]) => (
                 <div key={groupName} className="mb-2.5 last:mb-0">
-                  <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <p className="px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-slate-500">
                     {groupName}
                   </p>
                   {items.map(({ item, flatIdx }) => {
@@ -793,7 +793,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
                           "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors",
                           isSelected
                             ? accent.activeRow
-                            : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70",
+                            : "text-slate-700 hover:bg-slate-50",
                         )}
                       >
                         <div className="flex min-w-0 items-center gap-3">
@@ -806,7 +806,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium">{item.label}</p>
                             {item.subtitle && (
-                              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                              <p className="truncate text-xs text-slate-500">
                                 {item.subtitle}
                               </p>
                             )}
@@ -830,9 +830,9 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
             </div>
 
             {/* Footer hint */}
-            <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] text-slate-400 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-500">
+            <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-xs text-slate-500">
               <span>↑↓ Navigate · ↵ Open · Esc Close</span>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="hidden items-center gap-1.5 sm:inline-flex">
                 <ShortcutKeys keys={sidebarShortcutKeys} />
                 <span>Toggle Sidebar</span>
               </span>

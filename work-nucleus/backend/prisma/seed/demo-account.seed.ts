@@ -80,8 +80,8 @@ async function seedDemoAccount() {
       create: {
         auth0Sub: DEMO_AUTH0_SUB,
         email: recruiterEmail,
-        name: `${DEMO_NAME} (Recruiter)`,
-        headline: 'Demo Recruiter — Technical Talent Acquisition',
+        name: `${DEMO_NAME} (Talent Scout)`,
+        headline: 'Demo Talent Scout — Technical Talent Acquisition',
         experienceYears: 5,
         specializations: ['Software Engineering', 'Product Management'],
         isVerified: true,

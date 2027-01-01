@@ -192,26 +192,26 @@ export default function RecruiterDiscoverPage() {
   const joinedInView = mandates.filter((m) => m.isJoined).length;
 
   return (
-    <div className="min-h-screen bg-slate-50/70 pb-16 dark:bg-slate-950">
+    <div className="min-h-screen bg-slate-50/70 pb-16">
       {/* Light Evergreen Editorial Header */}
-      <div className="border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/60">
+      <div className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto max-w-7xl space-y-5 px-6 py-7">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div className="space-y-1">
-              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+              <div className="font-mono text-xs font-bold uppercase tracking-wider text-teal-700">
                 TALENT SCOUTS MARKETPLACE
               </div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                 Discover mandates
               </h1>
-              <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-400">
-                Join high-conviction roles, check candidate fit, and earn verified referral bounties.
+              <p className="max-w-2xl text-sm text-slate-600">
+                Join high-conviction roles, check candidate fit, and earn verified referral rewards.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
               {joinedInView > 0 && (
-                <span className="inline-flex h-9 items-center rounded-lg border border-teal-200 bg-teal-50 px-3.5 text-xs font-semibold text-teal-800 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300">
+                <span className="inline-flex h-9 items-center rounded-lg border border-teal-200 bg-teal-50 px-3.5 text-xs font-semibold text-teal-800">
                   {joinedInView} joined in view
                 </span>
               )}
@@ -224,10 +224,10 @@ export default function RecruiterDiscoverPage() {
                     setSortOption(e.target.value as SortOption);
                     setPage(1);
                   }}
-                  className="h-9 rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs font-semibold text-slate-800 transition-colors focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  className="h-9 rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs font-semibold text-slate-800 transition-colors focus:border-emerald-600 focus:outline-none"
                 >
                   <option value="newest">Sort: Newest first</option>
-                  <option value="highest_bounty">Sort: Highest bounty</option>
+                  <option value="highest_bounty">Sort: Highest referral reward</option>
                   <option value="highest_ctc">Sort: Highest salary</option>
                 </select>
               </div>
@@ -242,7 +242,7 @@ export default function RecruiterDiscoverPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by job title, company, or skill..."
               aria-label="Search mandates by job title, company, or skill"
-              className="h-10 rounded-xl border-slate-200 bg-slate-50 pl-10 text-sm focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:focus:bg-slate-900"
+              className="h-10 rounded-xl border-slate-200 bg-slate-50 pl-10 text-sm focus:bg-white"
             />
           </div>
         </div>
@@ -264,7 +264,7 @@ export default function RecruiterDiscoverPage() {
             <button
               type="button"
               onClick={clearAllFilters}
-              className="text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400"
+              className="text-xs font-medium text-red-600 hover:text-red-700"
             >
               Reset filters
             </button>
@@ -273,14 +273,14 @@ export default function RecruiterDiscoverPage() {
 
         {/* Sidebar filters */}
         <aside className={cn("w-full shrink-0 space-y-6 lg:w-64", showFilters ? "block" : "hidden lg:block")}>
-          <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Filters</h2>
+              <h2 className="text-sm font-bold text-slate-900">Filters</h2>
               {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="text-xs font-semibold text-teal-700 hover:text-teal-800 dark:text-teal-400"
+                  className="text-xs font-semibold text-teal-700 hover:text-teal-800"
                 >
                   Reset
                 </button>
@@ -289,7 +289,7 @@ export default function RecruiterDiscoverPage() {
 
             {/* Work model pills */}
             <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Work Mode
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -300,7 +300,7 @@ export default function RecruiterDiscoverPage() {
                     "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
                     workModel === ""
                       ? "border-teal-700 bg-teal-700 text-white"
-                      : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300",
+                      : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100",
                   )}
                 >
                   All
@@ -314,7 +314,7 @@ export default function RecruiterDiscoverPage() {
                       "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
                       workModel === wm
                         ? "border-teal-700 bg-teal-700 text-white"
-                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300",
+                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100",
                     )}
                   >
                     {wm}
@@ -325,8 +325,8 @@ export default function RecruiterDiscoverPage() {
 
             {/* Min reward */}
             <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Min. Bounty (₹)
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Min. Referral Reward (₹)
               </p>
               <Input
                 type="number"
@@ -339,7 +339,7 @@ export default function RecruiterDiscoverPage() {
 
             {/* Location */}
             <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Location
               </p>
               <Input
@@ -352,7 +352,7 @@ export default function RecruiterDiscoverPage() {
 
             {/* Department */}
             <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Department
               </p>
               <DepartmentCombobox
@@ -366,7 +366,7 @@ export default function RecruiterDiscoverPage() {
 
             {/* Industry */}
             <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Industry
               </p>
               <Input
@@ -379,7 +379,7 @@ export default function RecruiterDiscoverPage() {
 
             {/* Skills */}
             <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Skills
               </p>
               <SkillComboboxInput
@@ -406,7 +406,7 @@ export default function RecruiterDiscoverPage() {
                       "rounded-full border px-2.5 py-1 text-xs transition-all",
                       selectedSkills.includes(skill)
                         ? "border-emerald-700 bg-emerald-700 font-semibold text-white"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-teal-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400",
+                        : "border-slate-200 bg-white text-slate-600 hover:border-teal-400",
                     )}
                   >
                     {skill}
@@ -436,7 +436,7 @@ export default function RecruiterDiscoverPage() {
         <div className="min-w-0 flex-1 space-y-5">
           {/* Result count */}
           <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+            <p className="text-sm font-medium text-slate-600">
               {loading ? "Loading mandates..." : `${total} mandate${total !== 1 ? "s" : ""} found`}
             </p>
           </div>
@@ -464,7 +464,7 @@ export default function RecruiterDiscoverPage() {
             <MarketplaceEmptyState
               preset="search"
               title="No Mandates Match Your Search"
-              description="Try adjusting your keywords, work model, or bounty filters to discover active opportunities."
+              description="Try adjusting your keywords, work model, or referral reward filters to discover active opportunities."
               secondaryAction={{
                 label: "Clear all filters",
                 onClick: clearAllFilters,

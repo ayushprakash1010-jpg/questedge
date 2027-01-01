@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
         targetEndpoint = `${apiUrl}/api/v1/recruiter/profile`;
         // Recruiter email is derived server-side from verified Auth0 claims / /userinfo.
         payload = {
-          name: trimOrUndefined(body.name) || session.user.name || "Recruiter",
+          name: trimOrUndefined(body.name) || session.user.name || "Talent Scout",
           phone: trimOrUndefined(body.phone),
           headline: trimOrUndefined(body.headline),
           specializations: Array.isArray(body.specializations) ? body.specializations : [],

@@ -46,20 +46,20 @@ const PORTAL_THEMES = {
     basePath: "/recruiter/external-jobs",
     profilePath: "/recruiter/profile",
     eyebrow: "TALENT SCOUTS MARKETPLACE",
-    eyebrowColor: "text-teal-700 dark:text-teal-400",
+    eyebrowColor: "text-teal-700",
     tabActive:
       "border-teal-700 bg-teal-700 text-white shadow-2xs",
     tabHover:
-      "hover:border-teal-300 hover:text-teal-700 dark:hover:text-teal-300",
+      "hover:border-teal-300 hover:text-teal-700",
     recActive:
       "border-purple-600 bg-purple-600 text-white shadow-2xs",
-    accentIcon: "text-teal-700 dark:text-teal-400",
+    accentIcon: "text-teal-700",
     syncBtn:
-      "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800",
+      "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:text-teal-800",
     ctaBtn:
       "from-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600 shadow-emerald-200",
-    emptyIconFrame: "bg-teal-100 dark:bg-teal-900/40",
-    emptyCardBg: "from-teal-50 to-emerald-50 border-teal-100 dark:from-teal-950/30 dark:to-emerald-950/30 dark:border-teal-900/60",
+    emptyIconFrame: "bg-teal-100",
+    emptyCardBg: "from-teal-50 to-emerald-50 border-teal-100",
     recommendedSubtitle:
       "Ranked by how well each job fits the skills and experience on your profile.",
     savedSubtitle: "Roles you have bookmarked across top company ATS boards.",
@@ -75,20 +75,20 @@ const PORTAL_THEMES = {
     basePath: "/candidate/external-jobs",
     profilePath: "/candidate/profile",
     eyebrow: "CANDIDATE MARKETPLACE",
-    eyebrowColor: "text-emerald-700 dark:text-emerald-400",
+    eyebrowColor: "text-emerald-700",
     tabActive:
       "border-emerald-700 bg-emerald-700 text-white shadow-2xs",
     tabHover:
-      "hover:border-emerald-300 hover:text-emerald-700 dark:hover:text-emerald-300",
+      "hover:border-emerald-300 hover:text-emerald-700",
     recActive:
       "border-purple-600 bg-purple-600 text-white shadow-2xs",
-    accentIcon: "text-emerald-700 dark:text-emerald-400",
+    accentIcon: "text-emerald-700",
     syncBtn:
-      "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:text-emerald-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800",
+      "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:text-emerald-800",
     ctaBtn:
       "from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-200",
-    emptyIconFrame: "bg-emerald-100 dark:bg-emerald-900/40",
-    emptyCardBg: "from-emerald-50 to-teal-50 border-emerald-100 dark:border-emerald-900/60",
+    emptyIconFrame: "bg-emerald-100",
+    emptyCardBg: "from-emerald-50 to-teal-50 border-emerald-100",
     recommendedSubtitle:
       "Ranked by how well each job fits your skills, experience, and preferences.",
     savedSubtitle: "Jobs you've bookmarked across the market.",
@@ -451,9 +451,9 @@ export function ExternalJobsWorkspace({
     Object.values(filters).some((v) => v !== "");
 
   return (
-    <div className="min-h-screen bg-slate-50/70 pb-16 dark:bg-slate-950">
+    <div className="min-h-screen bg-slate-50/70 pb-16">
       {/* Light Evergreen Editorial Header */}
-      <div className="border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/60">
+      <div className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto max-w-7xl space-y-5 px-6 py-7">
           {/* Tabs */}
           <div className="flex flex-wrap items-center gap-2">
@@ -463,7 +463,7 @@ export function ExternalJobsWorkspace({
               className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === "browse"
                   ? theme.tabActive
-                  : `border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 ${theme.tabHover}`
+                  : `border-slate-200 bg-white text-slate-600 ${theme.tabHover}`
               }`}
             >
               <Globe className="h-3.5 w-3.5" />
@@ -476,14 +476,14 @@ export function ExternalJobsWorkspace({
               className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === "recommended"
                   ? theme.recActive
-                  : "border-slate-200 bg-white text-slate-600 hover:border-purple-300 hover:text-purple-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-purple-300"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-purple-300 hover:text-purple-700"
               }`}
             >
               <Sparkles
                 className={`h-3.5 w-3.5 ${
                   viewMode === "recommended"
                     ? "text-white"
-                    : "text-purple-600 dark:text-purple-400"
+                    : "text-purple-600"
                 }`}
               />
               For You
@@ -495,7 +495,7 @@ export function ExternalJobsWorkspace({
               className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === "saved"
                   ? theme.tabActive
-                  : `border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 ${theme.tabHover}`
+                  : `border-slate-200 bg-white text-slate-600 ${theme.tabHover}`
               }`}
             >
               <Bookmark className="h-3.5 w-3.5" />
@@ -508,7 +508,7 @@ export function ExternalJobsWorkspace({
               className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === "history"
                   ? theme.tabActive
-                  : `border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 ${theme.tabHover}`
+                  : `border-slate-200 bg-white text-slate-600 ${theme.tabHover}`
               }`}
             >
               <History className="h-3.5 w-3.5" />
@@ -519,11 +519,11 @@ export function ExternalJobsWorkspace({
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div className="space-y-1">
               <div
-                className={`font-mono text-[11px] font-bold uppercase tracking-wider ${theme.eyebrowColor}`}
+                className={`font-mono text-xs font-bold uppercase tracking-wider ${theme.eyebrowColor}`}
               >
                 {theme.eyebrow}
               </div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                 {viewMode === "recommended"
                   ? portal === "recruiter"
                     ? "Jobs Matched to Your Profile"
@@ -536,7 +536,7 @@ export function ExternalJobsWorkspace({
                   ? "Explore the Global Job Market"
                   : "Explore the Job Market"}
               </h1>
-              <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-400">
+              <p className="max-w-2xl text-sm text-slate-600">
                 {viewMode === "recommended"
                   ? theme.recommendedSubtitle
                   : viewMode === "saved"
@@ -550,9 +550,9 @@ export function ExternalJobsWorkspace({
             {viewMode === "browse" && (
               <div className="flex items-center gap-3">
                 {!loading && !loadFailed && (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
                     <TrendingUp className={`h-3.5 w-3.5 ${theme.accentIcon}`} />
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                    <span className="font-semibold text-slate-900 tabular-nums">
                       {total.toLocaleString("en-US")}
                     </span>
                     <span>jobs found</span>
@@ -619,7 +619,7 @@ export function ExternalJobsWorkspace({
                 className={`relative w-24 h-24 bg-gradient-to-br rounded-3xl flex items-center justify-center border shadow-inner ${theme.emptyCardBg}`}
               >
                 {viewMode === "recommended" ? (
-                  <Sparkles className="h-10 w-10 text-purple-500 dark:text-purple-400" />
+                  <Sparkles className="h-10 w-10 text-purple-500" />
                 ) : viewMode === "saved" ? (
                   <Bookmark className={`h-10 w-10 ${theme.accentIcon}`} />
                 ) : (
@@ -627,14 +627,14 @@ export function ExternalJobsWorkspace({
                 )}
               </div>
             </div>
-            <h3 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">
+            <h3 className="text-xl font-bold text-slate-800 mb-2">
               {viewMode === "recommended"
                 ? "Add your resume to see your matches"
                 : viewMode === "saved"
                 ? "No saved jobs"
                 : "No jobs found"}
             </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mb-6">
+            <p className="text-sm text-slate-500 max-w-sm mb-6">
               {viewMode === "recommended"
                 ? "We compare the skills and experience on your profile with every open job. Your profile does not have enough to compare yet."
                 : viewMode === "saved"
@@ -725,11 +725,11 @@ export function ExternalJobsWorkspace({
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-sm"
+                  className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40 hover:bg-slate-50 transition-colors shadow-sm"
                 >
                   <ChevronLeft className="h-4 w-4" /> Previous
                 </button>
-                <span className="text-sm text-slate-600 dark:text-slate-400">
+                <span className="text-sm text-slate-600">
                   Page <strong>{page}</strong> of{" "}
                   <strong>{totalPages.toLocaleString("en-US")}</strong>
                 </span>
@@ -738,7 +738,7 @@ export function ExternalJobsWorkspace({
                     setPage((p) => Math.min(totalPages, p + 1))
                   }
                   disabled={page === totalPages}
-                  className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-sm"
+                  className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40 hover:bg-slate-50 transition-colors shadow-sm"
                 >
                   Next <ChevronRight className="h-4 w-4" />
                 </button>

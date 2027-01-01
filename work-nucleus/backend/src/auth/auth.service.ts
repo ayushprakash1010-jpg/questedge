@@ -65,7 +65,7 @@ export class AuthService {
       where: { auth0Sub },
     });
     if (existingRecruiter) {
-      throw new ConflictException('User is already registered as a recruiter');
+      throw new ConflictException('User is already registered as a talent scout');
     }
 
     const existingCandidate = await this.prisma.candidateProfile.findUnique({
@@ -798,8 +798,8 @@ export class AuthService {
           data: {
             auth0Sub,
             email: recruiterEmail,
-            name: `${dto.name} (Recruiter)`,
-            headline: 'Demo Recruiter — Technical Talent Acquisition',
+            name: `${dto.name} (Talent Scout)`,
+            headline: 'Demo Talent Scout — Technical Talent Acquisition',
             experienceYears: 5,
             isVerified: true,
             verifiedAt: new Date(),

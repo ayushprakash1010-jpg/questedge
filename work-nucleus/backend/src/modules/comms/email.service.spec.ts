@@ -39,7 +39,7 @@ describe('Comms EmailService (Resend-first with SendGrid fallback)', () => {
     await service.sendApplicationConfirmation({
       toEmail: 'candidate@example.com',
       candidateName: 'Visit evil.com\nClick here',
-      companyName: 'Ignova',
+      companyName: 'Example Corp',
       mandateTitle: 'Human Resources',
     });
 
@@ -67,7 +67,7 @@ describe('Comms EmailService (Resend-first with SendGrid fallback)', () => {
         toEmail: 'cand@example.com',
         candidateName: 'Priya',
         recruiterName: 'Amit',
-        companyName: 'Ignova',
+        companyName: 'Example Corp',
         mandateTitle: 'AI Engineer',
         consentToken: 'tok_secret_12345',
       }),
@@ -109,27 +109,27 @@ describe('Comms EmailService (Resend-first with SendGrid fallback)', () => {
       toEmail: 'candidate@example.com',
       candidateName: 'Priya',
       recruiterName: 'Amit',
-      companyName: 'Ignova',
+      companyName: 'Example Corp',
       mandateTitle: 'AI Engineer',
     });
     await service.sendReferralWithdrawn({
       toEmail: 'dummy@placeholder.com',
       candidateName: 'Dummy',
       recruiterName: 'Amit',
-      companyName: 'Ignova',
+      companyName: 'Example Corp',
       mandateTitle: 'AI Engineer',
     });
     await service.sendReferralWithdrawn({
       toEmail: 'system@questedge.internal',
       candidateName: 'Sys',
       recruiterName: 'Amit',
-      companyName: 'Ignova',
+      companyName: 'Example Corp',
       mandateTitle: 'AI Engineer',
     });
 
     expect(mockResendSend).toHaveBeenCalledTimes(1);
     const sent = mockResendSend.mock.calls[0][0];
-    expect(sent.subject).toBe('Referral withdrawn: AI Engineer at Ignova');
+    expect(sent.subject).toBe('Referral withdrawn: AI Engineer at Example Corp');
     expect(sent.html).toContain('no longer active');
   });
 
@@ -158,13 +158,13 @@ describe('Comms EmailService (Resend-first with SendGrid fallback)', () => {
       await service.sendApplicationConfirmation({
         toEmail: 'first@example.com',
         candidateName: 'Priya',
-        companyName: 'Ignova',
+        companyName: 'Example Corp',
         mandateTitle: 'AI Engineer',
       });
       await service.sendApplicationConfirmation({
         toEmail: 'second@example.com',
         candidateName: 'Arjun',
-        companyName: 'Ignova',
+        companyName: 'Example Corp',
         mandateTitle: 'AI Engineer',
       });
 
@@ -199,7 +199,7 @@ describe('Comms EmailService (Resend-first with SendGrid fallback)', () => {
       await service.sendApplicationConfirmation({
         toEmail: 'bad-recipient@example.com',
         candidateName: 'Test',
-        companyName: 'Ignova',
+        companyName: 'Example Corp',
         mandateTitle: 'AI Engineer',
       });
 

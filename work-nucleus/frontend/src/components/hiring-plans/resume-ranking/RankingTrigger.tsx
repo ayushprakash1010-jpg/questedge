@@ -236,13 +236,13 @@ export default function RankingTrigger({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-      <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+    <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
+      <div className="px-5 py-4 border-b border-slate-100">
+        <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
           <Trophy className="w-4 h-4 text-yellow-500" />
           Select Candidates to Rank
         </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+        <p className="text-xs text-slate-500 mt-1">
           Choose candidates with uploaded resumes or profile data to rank against this mandate&apos;s JD.
         </p>
       </div>
@@ -254,15 +254,15 @@ export default function RankingTrigger({
             type="checkbox"
             checked={allSelected}
             onChange={toggleAll}
-            className="rounded border-slate-300 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-600"
+            className="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
           />
-          <span className="text-xs text-slate-600 dark:text-slate-400">
+          <span className="text-xs text-slate-600">
             {selectable.length > MAX_RANKING_BATCH
               ? `Select up to ${MAX_RANKING_BATCH} candidates (${Math.min(selectable.length, MAX_RANKING_BATCH)} of ${selectable.length})`
               : `Select all candidates (${selectable.length})`}
           </span>
         </label>
-        <span className="text-xs text-slate-400 dark:text-slate-500">
+        <span className="text-xs text-slate-500">
           {selected.size}/{MAX_RANKING_BATCH} selected
         </span>
       </div>
@@ -272,7 +272,7 @@ export default function RankingTrigger({
         {candidates.map((c) => (
           <label
             key={c.id}
-            className={`flex items-center gap-3 px-5 py-2.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${
+            className={`flex items-center gap-3 px-5 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors ${
               !c.hasResume && !c.hasProfileData ? "opacity-50 cursor-not-allowed" : ""
             }`}
           >
@@ -281,21 +281,21 @@ export default function RankingTrigger({
               checked={selected.has(c.id)}
               disabled={!c.hasResume && !c.hasProfileData}
               onChange={() => toggle(c.id)}
-              className="rounded border-slate-300 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-600"
+              className="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
             />
             <div className="flex-1 min-w-0">
-              <span className="text-sm text-slate-900 dark:text-slate-100 truncate block">
+              <span className="text-sm text-slate-900 truncate block">
                 {c.name}
               </span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">{c.email}</span>
+              <span className="text-xs text-slate-500">{c.email}</span>
             </div>
             <span
-              className={`text-[10px] px-1.5 py-0.5 rounded border ${
+              className={`text-xs px-1.5 py-0.5 rounded border ${
                 c.source === "REFERRAL"
-                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                   : c.source === "RECRUITER_DIRECT"
-                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60"
-                  : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/60"
+                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                  : "bg-emerald-50 text-emerald-800 border-emerald-200"
               }`}
             >
               {c.source === "RECRUITER_DIRECT" ? "Talent Scout" : c.source}
@@ -303,24 +303,24 @@ export default function RankingTrigger({
             {c.hasResume ? (
               <FileText className="w-3.5 h-3.5 text-emerald-500" />
             ) : c.hasProfileData ? (
-              <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <Users className="w-3.5 h-3.5 text-emerald-600" />
             ) : (
-              <span className="text-[10px] text-slate-400 dark:text-slate-500">No data</span>
+              <span className="text-xs text-slate-500">No data</span>
             )}
           </label>
         ))}
         {candidates.length === 0 && (
-          <div className="px-5 py-8 text-center text-sm text-slate-400 dark:text-slate-500">
+          <div className="px-5 py-8 text-center text-sm text-slate-500">
             No candidates found for this mandate.
           </div>
         )}
       </div>
 
       {/* Custom weights toggle */}
-      <div className="border-t border-slate-100 dark:border-slate-800">
+      <div className="border-t border-slate-100">
         <button
           onClick={() => setShowWeights(!showWeights)}
-          className="flex items-center gap-2 px-5 py-2.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 w-full"
+          className="flex items-center gap-2 px-5 py-2.5 text-xs text-slate-600 hover:text-slate-900 w-full"
         >
           <Settings2 className="w-3.5 h-3.5" />
           Customize Scoring Weights &amp; Knockout Rules
@@ -342,14 +342,14 @@ export default function RankingTrigger({
       </div>
 
       {/* Action */}
-      <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-3">
+      <div className="px-5 py-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
         <button
           onClick={handleRank}
           disabled={!canRank}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
             canRank
               ? "bg-gradient-to-r from-purple-600 to-purple-700 hover:brightness-110 text-white shadow-[var(--shadow-ai)]"
-              : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed"
+              : "bg-slate-100 text-slate-400 cursor-not-allowed"
           }`}
         >
           {loading ? (
@@ -365,12 +365,12 @@ export default function RankingTrigger({
           )}
         </button>
         {selected.size > 10 && !loading && (
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-xs text-slate-500">
             Large batch ({selected.size}): runs via background queue with live progress updates.
           </span>
         )}
         {error && (
-          <span className="text-xs text-red-600 dark:text-red-400">{error}</span>
+          <span className="text-xs text-red-600">{error}</span>
         )}
       </div>
     </div>

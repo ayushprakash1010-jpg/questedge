@@ -80,7 +80,7 @@ const visibleMandate = {
   clientCompanyId: 'client-visible',
   hideClientIdentity: false,
   hiringManagerName: 'QZMANAGER Iyer',
-  clientCompany: { id: 'client-visible', name: 'Morag Finserve', ...internalDetails },
+  clientCompany: { id: 'client-visible', name: 'Acme Holdings', ...internalDetails },
 };
 const directMandate = {
   ...mandateBase,
@@ -99,7 +99,7 @@ const directMandate = {
 
 const shownAs = [
   ['a hidden client', hiddenMandate, 'Confidential Lender'],
-  ['a visible client', visibleMandate, 'Morag Finserve'],
+  ['a visible client', visibleMandate, 'Acme Holdings'],
   ['a direct employer', directMandate, 'Neon Tech'],
 ] as const;
 
@@ -375,7 +375,7 @@ describe('global search', () => {
   });
 
   it.each([
-    ['morag', 'Branch Manager', 'Morag Finserve'],
+    ['acme', 'Branch Manager', 'Acme Holdings'],
     ['confidential lender', 'Area Manager', 'Confidential Lender'],
     ['neon', 'Office Manager', 'Neon Tech'],
   ])('finds a job by its public employer name "%s"', async (query, title, name) => {
@@ -412,7 +412,7 @@ describe('global search', () => {
     const renamed = { ...visibleMandate, displayCompanyName: 'Growth Partner' };
     mandates.push(renamed as any);
     try {
-      expect(titles((await search(scout, 'morag')).mandates)).toEqual(['Branch Manager']);
+      expect(titles((await search(scout, 'acme')).mandates)).toEqual(['Branch Manager']);
       expect(titles((await search(scout, 'growth partner')).mandates)).toEqual(['Branch Manager']);
     } finally {
       mandates.pop();

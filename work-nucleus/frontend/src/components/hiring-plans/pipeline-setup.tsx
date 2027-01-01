@@ -239,7 +239,7 @@ export function PipelineSetup({ planId }: { planId: string }) {
         <Card className="border-slate-200">
           <CardContent className="flex flex-col items-center py-12">
             <p className="text-sm text-slate-500">No stages configured yet.</p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-slate-500">
               Add stages manually or use the default template.
             </p>
           </CardContent>
@@ -259,7 +259,7 @@ export function PipelineSetup({ planId }: { planId: string }) {
               )}
             >
               <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-slate-400" />
-              <span className="w-6 text-center text-xs font-medium text-slate-400">
+              <span className="w-6 text-center text-xs font-medium text-slate-500">
                 {idx + 1}
               </span>
               <span className="min-w-0 flex-1 text-sm font-medium text-slate-900">
@@ -272,11 +272,11 @@ export function PipelineSetup({ planId }: { planId: string }) {
                 {stage.stageType}
               </Badge>
               {stage.maxDurationDays && (
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-slate-500">
                   {stage.maxDurationDays}d
                 </span>
               )}
-              <span className="flex items-center gap-1 text-xs text-slate-400">
+              <span className="flex items-center gap-1 text-xs text-slate-500">
                 <Users className="h-3 w-3" />
                 {stage.interviewers?.length || 0}
               </span>

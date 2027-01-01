@@ -122,7 +122,7 @@ export function OrganizationProfileFields({
 
       <div className="space-y-1.5">
         <Label htmlFor={`${idPrefix}-website`} className="text-xs font-semibold text-slate-700">
-          Company Website <span className="font-normal text-slate-400">(Optional)</span>
+          Company Website <span className="font-normal text-slate-500">(Optional)</span>
         </Label>
         <Input
           id={`${idPrefix}-website`}
@@ -136,7 +136,7 @@ export function OrganizationProfileFields({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-size`} className="text-xs font-semibold text-slate-700">
-            Company Size <span className="font-normal text-slate-400">(Optional)</span>
+            Company Size <span className="font-normal text-slate-500">(Optional)</span>
           </Label>
           <Select
             id={`${idPrefix}-size`}
@@ -154,7 +154,7 @@ export function OrganizationProfileFields({
 
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-location`} className="text-xs font-semibold text-slate-700">
-            Headquarters <span className="font-normal text-slate-400">(Optional)</span>
+            Headquarters <span className="font-normal text-slate-500">(Optional)</span>
           </Label>
           <Input
             id={`${idPrefix}-location`}
@@ -169,9 +169,9 @@ export function OrganizationProfileFields({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <Label htmlFor={`${idPrefix}-description`} className="text-xs font-semibold text-slate-700">
-            About Organization <span className="font-normal text-slate-400">(Visible to Candidates &amp; Talent Scouts)</span>
+            About Organization <span className="font-normal text-slate-500">(Visible to Candidates &amp; Talent Scouts)</span>
           </Label>
-          <span className="text-[11px] text-slate-400 tabular-nums">
+          <span className="text-xs text-slate-500 tabular-nums">
             {values.description.length}/2000
           </span>
         </div>

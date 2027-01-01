@@ -638,7 +638,7 @@ export function PublicJobView({
                 {job.compensationLabel && (
                   <div className="flex items-start justify-between gap-3 border-b border-[var(--qe-border-subtle)] pb-4">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
                         Compensation
                       </p>
                       <p
@@ -658,7 +658,7 @@ export function PublicJobView({
                 {job.acceptsReferrals && job.rewardLabel && !job.isClosed && (
                   <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
                     <Award className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                    <span>Scout Referral Bounty: {job.rewardLabel} on verified hire</span>
+                    <span>Scout Referral Reward: {job.rewardLabel} on verified hire</span>
                   </div>
                 )}
 
@@ -884,7 +884,7 @@ export function PublicJobView({
                           >
                             {s.name}
                             {s.priority === "MUST_HAVE" && (
-                              <span className="ml-1 text-[10px]">(Required)</span>
+                              <span className="ml-1 text-xs">(Required)</span>
                             )}
                           </Badge>
                         ))}
@@ -984,7 +984,7 @@ export function PublicJobView({
                           <span className="flex-1 truncate text-sm text-slate-700">
                             {resumeFile.name}
                           </span>
-                          <span className="text-xs text-slate-400">
+                          <span className="text-xs text-slate-500">
                             {(resumeFile.size / 1024 / 1024).toFixed(1)} MB
                           </span>
                           <button
@@ -1041,7 +1041,7 @@ export function PublicJobView({
                               coverLetter,
                             ].filter((v) => v.trim().length > 0).length;
                             return count > 0 ? (
-                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
                                 {count} filled
                               </span>
                             ) : null;
@@ -1069,7 +1069,7 @@ export function PublicJobView({
                             </div>
                             <div>
                               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                                LinkedIn Profile URL <span className="font-normal text-slate-400">(Optional)</span>
+                                LinkedIn Profile URL <span className="font-normal text-slate-500">(Optional)</span>
                               </label>
                               <Input
                                 type="text"
@@ -1085,7 +1085,7 @@ export function PublicJobView({
                           <div className="grid gap-4 sm:grid-cols-2">
                             <div>
                               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                                Current Role <span className="font-normal text-slate-400">(Optional)</span>
+                                Current Role <span className="font-normal text-slate-500">(Optional)</span>
                               </label>
                               <Input
                                 value={currentRole}
@@ -1096,7 +1096,7 @@ export function PublicJobView({
                             </div>
                             <div>
                               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                                Current Company <span className="font-normal text-slate-400">(Optional)</span>
+                                Current Company <span className="font-normal text-slate-500">(Optional)</span>
                               </label>
                               <Input
                                 value={currentCompany}
@@ -1110,7 +1110,7 @@ export function PublicJobView({
                           <div className="grid items-end gap-4 sm:grid-cols-2">
                             <div>
                               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                                Experience (Years) <span className="font-normal text-slate-400">(Optional)</span>
+                                Experience (Years) <span className="font-normal text-slate-500">(Optional)</span>
                               </label>
                               <Input
                                 type="number"
@@ -1124,7 +1124,7 @@ export function PublicJobView({
                             </div>
                             <div>
                               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                                Education <span className="font-normal text-slate-400">(Optional)</span>
+                                Education <span className="font-normal text-slate-500">(Optional)</span>
                               </label>
                               <Input
                                 value={education}
@@ -1138,7 +1138,7 @@ export function PublicJobView({
                           <div className="grid items-end gap-4 sm:grid-cols-2">
                             <div>
                               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                                Notice Period (Days) <span className="font-normal text-slate-400">(Optional)</span>
+                                Notice Period (Days) <span className="font-normal text-slate-500">(Optional)</span>
                               </label>
                               <Input
                                 type="number"
@@ -1152,7 +1152,7 @@ export function PublicJobView({
                             </div>
                             <div>
                               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                                Expected CTC <span className="font-normal text-slate-400">(Optional)</span>
+                                Expected CTC <span className="font-normal text-slate-500">(Optional)</span>
                               </label>
                               <Input
                                 type="number"

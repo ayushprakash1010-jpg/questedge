@@ -187,7 +187,7 @@ export default function RewardsPage() {
                               <CheckCircle2 className="h-3 w-3" /> {r.paymentRef || "Paid"}
                             </span>
                             {r.paidAt && (
-                              <span className="text-[11px] text-muted-foreground mt-0.5">
+                              <span className="text-xs text-muted-foreground mt-0.5">
                                 {new Date(r.paidAt).toLocaleDateString()}
                               </span>
                             )}

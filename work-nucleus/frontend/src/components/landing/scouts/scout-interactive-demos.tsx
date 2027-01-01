@@ -345,7 +345,7 @@ export function ScoutInteractiveDemos() {
                           }`}
                         >
                           <span
-                            className={`inline-grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full text-[11px] font-bold ${AVATAR_TINTS[idx % 2]}`}
+                            className={`inline-grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full text-xs font-bold ${AVATAR_TINTS[idx % 2]}`}
                           >
                             {getInitials(contact.name)}
                           </span>
@@ -398,7 +398,7 @@ export function ScoutInteractiveDemos() {
               {mode === "respond" && (
                 <div className={styles.demoAppear}>
                   <div className="mb-3 flex items-center gap-2.5 font-medium text-[#0f172a]">
-                    <span className="inline-grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-[#d9f6e9] text-[11px] font-bold text-[#046748]">
+                    <span className="inline-grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-[#d9f6e9] text-xs font-bold text-[#046748]">
                       DM
                     </span>
                     <span>Dev invited you to apply</span>

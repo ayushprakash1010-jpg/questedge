@@ -39,7 +39,7 @@ export function BrandLoader({
       role="status"
       aria-live="polite"
       className={cn(
-        "flex flex-col items-center justify-center select-none bg-white/95 dark:bg-slate-950/95 backdrop-blur-sm transition-colors",
+        "flex flex-col items-center justify-center select-none bg-white/95 backdrop-blur-sm transition-colors",
         fullscreen
           ? "fixed inset-0 z-50 h-screen w-screen"
           : "h-full min-h-[320px] w-full py-12",
@@ -49,14 +49,14 @@ export function BrandLoader({
       <div className="relative flex flex-col items-center px-4">
         {/* Soft emerald radial backlight glow */}
         <div
-          className="absolute -inset-6 rounded-full bg-emerald-500/15 dark:bg-emerald-400/20 blur-2xl pointer-events-none animate-brand-glow"
+          className="absolute -inset-6 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none animate-brand-glow"
           aria-hidden="true"
         />
 
         {/* Breathing Logo / Monogram (Slido-Style) */}
         <div className="relative z-10 flex items-center justify-center animate-brand-breathe">
           {isIcon ? (
-            <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-2xl bg-white dark:bg-slate-900 p-3 shadow-lg shadow-emerald-500/5 border border-slate-100 dark:border-slate-800">
+            <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-2xl bg-white p-3 shadow-lg shadow-emerald-500/5 border border-slate-100">
               <Image
                 src="/icon-512.png"
                 alt="QuestEdge"
@@ -74,15 +74,7 @@ export function BrandLoader({
                 width={160}
                 height={40}
                 unoptimized
-                className="h-auto w-36 sm:w-44 object-contain dark:hidden"
-              />
-              <Image
-                src="/logo-white.png"
-                alt="QuestEdge"
-                width={160}
-                height={40}
-                unoptimized
-                className="h-auto w-36 sm:w-44 object-contain hidden dark:block"
+                className="h-auto w-36 sm:w-44 object-contain"
               />
             </div>
           )}
@@ -90,7 +82,7 @@ export function BrandLoader({
 
         {/* Sleek indeterminate shimmer progress line */}
         <div
-          className="relative mt-6 h-1 w-28 sm:w-32 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+          className="relative mt-6 h-1 w-28 sm:w-32 overflow-hidden rounded-full bg-slate-100"
           aria-hidden="true"
         >
           <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-700 animate-brand-indeterminate" />
@@ -98,12 +90,12 @@ export function BrandLoader({
 
         {/* Status text */}
         {message && (
-          <p className="mt-4 text-xs font-semibold tracking-wide text-slate-600 dark:text-slate-300">
+          <p className="mt-4 text-xs font-semibold tracking-wide text-slate-600">
             {message}
           </p>
         )}
         {submessage && (
-          <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500 text-center max-w-xs">
+          <p className="mt-1 text-xs text-slate-500 text-center max-w-xs">
             {submessage}
           </p>
         )}

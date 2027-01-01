@@ -85,24 +85,24 @@ export default function ShortlistingRulesComponent({
 
   return (
     // Sized by its container, not the screen: it sits in columns of very different widths.
-    <div className="@container space-y-3 border-t border-slate-200 dark:border-slate-800 pt-5">
+    <div className="@container space-y-3 border-t border-slate-200 pt-5">
       {/* Header with Title and Subtitle */}
       <div>
         <div className="flex items-center gap-2 flex-wrap">
-          <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <h4 className="text-sm font-semibold text-slate-900">
             Shortlisting rules (knockout criteria)
           </h4>
           {requiredCount > 0 && (
-            <span className="text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900/60">
+            <span className="text-xs font-semibold bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
               {requiredCount} {requiredCount === 1 ? "knockout gate" : "knockout gates"} active
             </span>
           )}
         </div>
-        <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-1">
+        <p className="text-[13px] text-slate-500 mt-1">
           Choose how strictly each JD requirement should affect shortlisting.{" "}
-          <span className="font-medium text-slate-700 dark:text-slate-300">Required</span> must match,
+          <span className="font-medium text-slate-700">Required</span> must match,
           or the candidate is knocked out.{" "}
-          <span className="font-medium text-slate-700 dark:text-slate-300">Relaxed</span> is only a
+          <span className="font-medium text-slate-700">Relaxed</span> is only a
           ranking preference.
         </p>
       </div>
@@ -117,15 +117,15 @@ export default function ShortlistingRulesComponent({
               key={key}
               className={`flex flex-col @sm:flex-row @sm:items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 rounded-lg border transition-colors ${
                 isRequired
-                  ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800"
-                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+                  ? "bg-emerald-50/70 border-emerald-300"
+                  : "bg-white border-slate-200"
               }`}
             >
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                <p className="text-[13px] font-semibold text-slate-900">
                   {label}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                <p className="text-xs text-slate-500 leading-snug mt-0.5">
                   {description}
                 </p>
               </div>
@@ -134,7 +134,7 @@ export default function ShortlistingRulesComponent({
               <div
                 role="group"
                 aria-label={label}
-                className="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 shrink-0"
+                className="flex rounded-lg bg-slate-100 p-0.5 shrink-0"
               >
                 <button
                   type="button"
@@ -143,12 +143,12 @@ export default function ShortlistingRulesComponent({
                   className={`flex flex-1 items-center justify-center gap-1.5 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors cursor-pointer ${
                     isRequired
                       ? "bg-emerald-700 text-white shadow-xs"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                   title="Candidate is rejected outright if this criteria is not met"
                 >
                   <Lock
-                    className={`w-3.5 h-3.5 ${isRequired ? "text-white" : "text-slate-400 dark:text-slate-500"}`}
+                    className={`w-3.5 h-3.5 ${isRequired ? "text-white" : "text-slate-400"}`}
                     aria-hidden="true"
                   />
                   <span>Required</span>
@@ -159,13 +159,13 @@ export default function ShortlistingRulesComponent({
                   aria-pressed={!isRequired}
                   className={`flex flex-1 items-center justify-center gap-1.5 px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors cursor-pointer ${
                     !isRequired
-                      ? "bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 shadow-sm"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                   title="Soft criteria: factored into score breakdown without disqualifying candidate"
                 >
                   <SlidersHorizontal
-                    className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500"
+                    className="w-3.5 h-3.5 text-slate-400"
                     aria-hidden="true"
                   />
                   <span>Relaxed</span>
@@ -177,9 +177,9 @@ export default function ShortlistingRulesComponent({
       </div>
 
       {requiredCount > 0 && (
-        <div className="bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-lg px-3.5 py-3 text-[13px] leading-relaxed text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+        <div className="bg-amber-50/80 border border-amber-200 rounded-lg px-3.5 py-3 text-[13px] leading-relaxed text-amber-900 flex items-start gap-2.5">
           <AlertTriangle
-            className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
             aria-hidden="true"
           />
           <span>

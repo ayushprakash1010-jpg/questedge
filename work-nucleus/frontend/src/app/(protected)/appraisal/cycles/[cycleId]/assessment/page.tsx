@@ -137,7 +137,7 @@ export default function SelfAssessmentPage() {
         <p className="mt-1 flex items-center gap-2 text-sm text-slate-500">
           Status: <Badge>{a.status}</Badge>
           {savedAt && (
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-500">
               Saved {savedAt.toLocaleTimeString()}
             </span>
           )}

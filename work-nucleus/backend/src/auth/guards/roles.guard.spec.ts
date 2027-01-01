@@ -30,7 +30,7 @@ describe('RolesGuard', () => {
 
     const allowed = guard.canActivate(
       makeContext({
-        email: 'growytvercel@gmail.com',
+        email: 'platform.owner@example.test',
         isDemoAccount: true,
         userType: UserType.RECRUITER,
       }),

@@ -6,28 +6,28 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <section className="qe-public bg-[var(--qe-bg-canvas)] dark:bg-slate-900">
-      <div className="border-b border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] py-12 sm:py-16 dark:border-slate-800 dark:bg-slate-900/70">
+    <section className="qe-public bg-[var(--qe-bg-canvas)]">
+      <div className="border-b border-[var(--qe-border-subtle)] bg-[var(--qe-bg-surface)] py-12 sm:py-16">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-          <span className="inline-flex items-center rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--qe-brand-ink)]">
+          <span className="inline-flex items-center rounded-full border border-[var(--qe-border-brand-subtle)] bg-[var(--qe-brand-primary-subtle)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--qe-brand-ink)]">
             Legal
           </span>
           <h1
-            className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-[var(--qe-text-primary)] dark:text-slate-100 sm:text-4xl"
+            className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-[var(--qe-text-primary)] sm:text-4xl"
             style={{ fontFamily: "var(--font-display)" }}
           >
             Privacy Policy
           </h1>
-          <p className="mt-3 text-sm text-[var(--qe-text-muted)] dark:text-slate-400">
+          <p className="mt-3 text-sm text-[var(--qe-text-muted)]">
             Last updated: March 26, 2026
           </p>
         </div>
       </div>
 
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div className="space-y-8 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+        <div className="space-y-8 text-sm leading-relaxed text-slate-600">
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               1. Introduction
             </h2>
             <p className="mt-3">
@@ -39,10 +39,10 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               2. Information We Collect
             </h2>
-            <h3 className="mt-3 font-semibold text-slate-800 dark:text-slate-200">
+            <h3 className="mt-3 font-semibold text-slate-800">
               2.1 Account Information
             </h3>
             <p className="mt-2">
@@ -51,7 +51,7 @@ export default function PrivacyPolicyPage() {
               Auth0.
             </p>
 
-            <h3 className="mt-4 font-semibold text-slate-800 dark:text-slate-200">
+            <h3 className="mt-4 font-semibold text-slate-800">
               2.2 Hiring Data
             </h3>
             <p className="mt-2">
@@ -61,7 +61,7 @@ export default function PrivacyPolicyPage() {
               our core services.
             </p>
 
-            <h3 className="mt-4 font-semibold text-slate-800 dark:text-slate-200">
+            <h3 className="mt-4 font-semibold text-slate-800">
               2.3 Usage Data
             </h3>
             <p className="mt-2">
@@ -72,7 +72,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               3. How We Use Your Information
             </h2>
             <ul className="mt-3 list-disc space-y-2 pl-5">
@@ -97,7 +97,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               4. AI Data Processing
             </h2>
             <p className="mt-3">
@@ -110,7 +110,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               5. Data Sharing
             </h2>
             <p className="mt-3">
@@ -133,7 +133,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               6. Data Security
             </h2>
             <p className="mt-3">
@@ -146,7 +146,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               7. Data Retention
             </h2>
             <p className="mt-3">
@@ -161,7 +161,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               8. Your Rights
             </h2>
             <p className="mt-3">
@@ -171,7 +171,7 @@ export default function PrivacyPolicyPage() {
               contact us at{" "}
               <a
                 href="mailto:admin@questedge.in"
-                className="text-emerald-700 dark:text-emerald-400 hover:underline"
+                className="text-emerald-700 hover:underline"
               >
                 admin@questedge.in
               </a>
@@ -180,7 +180,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               9. Changes to This Policy
             </h2>
             <p className="mt-3">
@@ -191,7 +191,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-lg font-semibold text-slate-900">
               10. Contact Us
             </h2>
             <p className="mt-3">
@@ -199,7 +199,7 @@ export default function PrivacyPolicyPage() {
               at{" "}
               <a
                 href="mailto:admin@questedge.in"
-                className="text-emerald-700 dark:text-emerald-400 hover:underline"
+                className="text-emerald-700 hover:underline"
               >
                 admin@questedge.in
               </a>

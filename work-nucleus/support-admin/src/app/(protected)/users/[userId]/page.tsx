@@ -274,7 +274,7 @@ export default function UserDetailPage() {
                     ? user.role
                     : "None"),
               },
-              { label: "User Type", value: user.userType },
+              { label: "User Type", value: user.userType === "RECRUITER" ? "TALENT_SCOUT" : user.userType },
               { label: "Organization", value: user.organization?.name ?? "—", link: user.orgId ? `/organizations/${user.orgId}` : undefined },
               { label: "Industry", value: user.organization?.industry ?? "—" },
               { label: "Created", value: new Date(user.createdAt).toLocaleDateString() },

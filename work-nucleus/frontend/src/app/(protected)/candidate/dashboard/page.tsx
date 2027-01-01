@@ -102,8 +102,8 @@ function StageTracker({
           className={cn(
             "h-1.5 flex-1 rounded-full",
             !closed && i <= step
-              ? "bg-emerald-600 dark:bg-emerald-500"
-              : "bg-slate-200 dark:bg-slate-700"
+              ? "bg-emerald-600"
+              : "bg-slate-200"
           )}
         />
       ))}
@@ -134,24 +134,24 @@ function ConsentCard({
     mandate?.currency,
   );
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-amber-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-amber-900/60 dark:bg-slate-900">
+    <div className="flex flex-col gap-4 rounded-xl border border-amber-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300">
+          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800">
             <Clock className="h-3 w-3" /> {daysLeft > 0 ? `${daysLeft}d left` : "Expires today"}
           </span>
-          <span className="truncate text-[13px] text-slate-500 dark:text-slate-400">
+          <span className="truncate text-[13px] text-slate-500">
             Referred by{" "}
-            <strong className="font-semibold text-slate-700 dark:text-slate-200">
+            <strong className="font-semibold text-slate-700">
               {consent.referral?.recruiter?.name || "Talent Scout"}
             </strong>{" "}
             · Talent Scout
           </span>
         </div>
-        <h4 className="truncate font-display text-base font-bold text-slate-900 dark:text-slate-100">
+        <h4 className="truncate font-display text-base font-bold text-slate-900">
           {mandate?.title ?? "Job opportunity"}
         </h4>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
           {mandate?.organization?.name && (
             <span className="inline-flex items-center gap-1">
               <Building2 className="h-3.5 w-3.5 shrink-0" />
@@ -165,7 +165,7 @@ function ConsentCard({
             </span>
           )}
           {compLabel && (
-            <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <span className="font-mono text-xs font-semibold text-slate-700">
               {compLabel} / yr
             </span>
           )}
@@ -207,22 +207,22 @@ function SavedJobRow({ job }: { job: any }) {
   return (
     <Link
       href="/candidate/jobs"
-      className="flex items-center gap-3 rounded-lg border border-slate-100 p-2.5 transition-colors hover:bg-mint-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
+      className="flex items-center gap-3 rounded-lg border border-slate-100 p-2.5 transition-colors hover:bg-mint-50"
     >
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-600">
         {mandate.organization?.name?.[0] ?? "?"}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+        <p className="truncate text-[13px] font-semibold text-slate-800">
           {mandate.title}
         </p>
-        <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+        <p className="truncate text-xs text-slate-500">
           {mandate.organization?.name}
           {mandate.location ? ` · ${mandate.location}` : ""}
           {compLabel ? (
             <>
               {" · "}
-              <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
+              <span className="font-mono font-semibold text-slate-700">
                 {compLabel} CTC
               </span>
             </>
@@ -348,13 +348,13 @@ export default function CandidateDashboardPage() {
   if (needsProfile) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[70vh] text-center px-4">
-        <div className="w-16 h-16 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center justify-center mb-5 dark:bg-emerald-950/50 dark:border-emerald-900">
-          <UserCircle className="h-8 w-8 text-emerald-700 dark:text-emerald-300" />
+        <div className="w-16 h-16 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center justify-center mb-5">
+          <UserCircle className="h-8 w-8 text-emerald-700" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900 mb-2 dark:text-slate-100">
+        <h2 className="text-xl font-bold text-slate-900 mb-2">
           Welcome to the Candidate Portal
         </h2>
-        <p className="text-sm text-slate-500 mb-6 max-w-md dark:text-slate-400">
+        <p className="text-sm text-slate-500 mb-6 max-w-md">
           Set up your profile once and get discovered by top talent scouts or apply directly.
         </p>
         <Button onClick={() => router.push("/candidate/profile")}>
@@ -474,7 +474,7 @@ export default function CandidateDashboardPage() {
         statusMeta: {
           label: "Offer ready",
           color:
-            "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
+            "border-emerald-300 bg-emerald-50 text-emerald-800",
         },
         href: `/offer/${offer.candidateToken}`,
       };
@@ -488,7 +488,7 @@ export default function CandidateDashboardPage() {
         statusMeta: {
           label: "Onboarding pending",
           color:
-            "border-forest-200 bg-forest-50 text-forest-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200",
+            "border-forest-200 bg-forest-50 text-forest-900",
         },
         href: `/joining/${joining.candidateToken}`,
       };
@@ -498,7 +498,7 @@ export default function CandidateDashboardPage() {
         statusMeta: {
           label: "BGV consent needed",
           color:
-            "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300",
+            "border-amber-200 bg-amber-50 text-amber-800",
         },
         href: `/bgv/consent/${bgv.consentToken}`,
       };
@@ -512,7 +512,7 @@ export default function CandidateDashboardPage() {
         statusMeta: {
           label: "Ready to join",
           color:
-            "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
+            "border-emerald-300 bg-emerald-50 text-emerald-800",
         },
         href: `/joining/${joining.candidateToken}`,
       };
@@ -522,7 +522,7 @@ export default function CandidateDashboardPage() {
         statusMeta: {
           label: "Offer accepted",
           color:
-            "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300",
+            "border-emerald-200 bg-emerald-50 text-emerald-700",
         },
         href: offer?.candidateToken ? `/offer/${offer.candidateToken}` : defaultHref,
       };
@@ -586,10 +586,10 @@ export default function CandidateDashboardPage() {
 
   const strengthTone =
     profileCompletion >= 80
-      ? { text: "text-emerald-700 dark:text-emerald-400", bar: "bg-emerald-600 dark:bg-emerald-500" }
+      ? { text: "text-emerald-700", bar: "bg-emerald-600" }
       : profileCompletion >= 50
-        ? { text: "text-amber-700 dark:text-amber-400", bar: "bg-amber-500" }
-        : { text: "text-rose-700 dark:text-rose-400", bar: "bg-rose-500" };
+        ? { text: "text-amber-700", bar: "bg-amber-500" }
+        : { text: "text-rose-700", bar: "bg-rose-500" };
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-10">
@@ -597,13 +597,13 @@ export default function CandidateDashboardPage() {
       <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="space-y-1.5">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald-700 dark:text-emerald-400">
+            <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-emerald-700">
               Candidate portal
             </span>
-            <h1 className="font-display text-2xl font-extrabold text-slate-900 md:text-3xl dark:text-slate-50">
+            <h1 className="font-display text-2xl font-extrabold text-slate-900 md:text-3xl">
               Welcome back, {profile.name}
             </h1>
-            <p className="max-w-xl text-sm text-slate-600 dark:text-slate-400">
+            <p className="max-w-xl text-sm text-slate-600">
               {profile.headline ||
                 "Track talent scout referrals, direct applications, and open roles."}
             </p>
@@ -620,10 +620,10 @@ export default function CandidateDashboardPage() {
           </div>
         </div>
 
-        <div className="w-full shrink-0 rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs md:w-[380px] dark:border-slate-800 dark:bg-slate-900">
+        <div className="w-full shrink-0 rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs md:w-[380px]">
           <div className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-              <UserCircle className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+            <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-900">
+              <UserCircle className="h-4 w-4 text-emerald-700" />
               Profile strength
             </span>
             <span className={cn("font-display text-2xl font-extrabold tabular-nums", strengthTone.text)}>
@@ -636,7 +636,7 @@ export default function CandidateDashboardPage() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={profileCompletion}
-            className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+            className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100"
           >
             <div
               className={cn("h-full rounded-full transition-all duration-700", strengthTone.bar)}
@@ -644,9 +644,9 @@ export default function CandidateDashboardPage() {
             />
           </div>
           {missingFields.length > 0 && (
-            <p className="mt-3 text-[13px] leading-relaxed text-slate-600 dark:text-slate-400">
+            <p className="mt-3 text-[13px] leading-relaxed text-slate-600">
               Add{" "}
-              <span className="font-semibold text-slate-900 dark:text-slate-100">
+              <span className="font-semibold text-slate-900">
                 {missingFields.slice(0, 2).join(" and ")}
               </span>{" "}
               so companies can review your referrals faster.
@@ -654,7 +654,7 @@ export default function CandidateDashboardPage() {
           )}
           <Link
             href="/candidate/profile"
-            className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+            className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-700 hover:text-emerald-800"
           >
             {profileCompletion < 100 ? "Complete profile" : "Edit profile"}
             <ArrowRight className="h-3.5 w-3.5" />
@@ -677,29 +677,29 @@ export default function CandidateDashboardPage() {
       {consents.length > 0 && (
         <section
           aria-labelledby="consent-requests-heading"
-          className="space-y-3.5 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5 dark:border-amber-900/60 dark:bg-amber-950/20"
+          className="space-y-3.5 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-amber-600 dark:bg-amber-400" />
+                <span className="h-2 w-2 rounded-full bg-amber-600" />
                 <h2
                   id="consent-requests-heading"
-                  className="font-display text-base font-bold text-slate-900 dark:text-slate-100"
+                  className="font-display text-base font-bold text-slate-900"
                 >
                   Referral requests waiting on you
                 </h2>
-                <span className="rounded-full bg-amber-700 px-2 font-mono text-[11px] font-bold leading-[18px] text-white dark:bg-amber-600">
+                <span className="rounded-full bg-amber-700 px-2 font-mono text-xs font-bold leading-[18px] text-white">
                   {consents.length}
                 </span>
               </div>
-              <p className="text-[13px] text-amber-900 dark:text-amber-200/90">
+              <p className="text-[13px] text-amber-900">
                 Your profile is shared with the company only after you approve.
               </p>
             </div>
             <Link
               href="/candidate/referrals"
-              className="inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+              className="inline-flex items-center gap-1 text-[13px] font-semibold text-emerald-700 hover:text-emerald-800"
             >
               All requests <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -719,13 +719,13 @@ export default function CandidateDashboardPage() {
 
       {/* Offer letters ready for signature */}
       {activeOffers.length > 0 && (
-        <Card className="border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/20">
+        <Card className="border-emerald-200 bg-emerald-50/60">
           <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-3">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-            <CardTitle className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+            <CardTitle className="font-display text-base font-bold text-slate-900">
               Offer letter waiting for your signature
             </CardTitle>
-            <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
+            <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-800">
               {activeOffers.length}
             </span>
           </CardHeader>
@@ -733,18 +733,18 @@ export default function CandidateDashboardPage() {
             {activeOffers.map((offer) => (
               <div
                 key={offer.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center dark:border-emerald-900 dark:bg-slate-900"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{offer.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                    From <span className="font-semibold text-slate-800 dark:text-slate-200">{offer.company}</span>
+                  <p className="text-sm font-bold text-slate-900">{offer.title}</p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    From <span className="font-semibold text-slate-800">{offer.company}</span>
                     {offer.expiresAt ? ` · Respond by ${formatShortDate(offer.expiresAt)}` : ""}
                   </p>
                 </div>
                 <Link
                   href={`/offer/${offer.candidateToken}`}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 dark:hover:bg-emerald-600"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800"
                 >
                   Review &amp; sign offer <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
@@ -756,13 +756,13 @@ export default function CandidateDashboardPage() {
 
       {/* Background verification consent (teal — consent for identity checks) */}
       {activeBgvConsents.length > 0 && (
-        <Card className="border-teal-200 bg-teal-50/60 dark:border-teal-900 dark:bg-teal-950/20">
+        <Card className="border-teal-200 bg-teal-50/60">
           <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-3">
-            <ShieldCheck className="h-4 w-4 text-teal-700 dark:text-teal-300" />
-            <CardTitle className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+            <ShieldCheck className="h-4 w-4 text-teal-700" />
+            <CardTitle className="font-display text-base font-bold text-slate-900">
               Background verification consent required
             </CardTitle>
-            <span className="rounded-full bg-teal-100 px-2 py-0.5 font-mono text-xs font-semibold text-teal-800 dark:bg-teal-900/60 dark:text-teal-200">
+            <span className="rounded-full bg-teal-100 px-2 py-0.5 font-mono text-xs font-semibold text-teal-800">
               {activeBgvConsents.length}
             </span>
           </CardHeader>
@@ -770,18 +770,18 @@ export default function CandidateDashboardPage() {
             {activeBgvConsents.map((bgv) => (
               <div
                 key={bgv.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-teal-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center dark:border-teal-900 dark:bg-slate-900"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-teal-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{bgv.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                    Requested by <span className="font-semibold text-slate-800 dark:text-slate-200">{bgv.company}</span>
+                  <p className="text-sm font-bold text-slate-900">{bgv.title}</p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Requested by <span className="font-semibold text-slate-800">{bgv.company}</span>
                     {` · Partner: ${bgv.vendor} · Retention: ${bgv.retentionDays} days`}
                   </p>
                 </div>
                 <Link
                   href={`/bgv/consent/${bgv.consentToken}`}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800 dark:hover:bg-teal-600"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800"
                 >
                   Give BGV consent <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
@@ -793,13 +793,13 @@ export default function CandidateDashboardPage() {
 
       {/* Pre-onboarding checklists (after offer acceptance) */}
       {activeJoinings.length > 0 && (
-        <Card className="border-forest-200 bg-mint-50 dark:border-emerald-900 dark:bg-emerald-950/20">
+        <Card className="border-forest-200 bg-mint-50">
           <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-3">
-            <ClipboardCheck className="h-4 w-4 text-forest-900 dark:text-emerald-300" />
-            <CardTitle className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+            <ClipboardCheck className="h-4 w-4 text-forest-900" />
+            <CardTitle className="font-display text-base font-bold text-slate-900">
               Pre-onboarding checklist
             </CardTitle>
-            <span className="rounded-full bg-forest-50 px-2 py-0.5 font-mono text-xs font-semibold text-forest-900 ring-1 ring-forest-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:ring-emerald-900">
+            <span className="rounded-full bg-forest-50 px-2 py-0.5 font-mono text-xs font-semibold text-forest-900 ring-1 ring-forest-200">
               {activeJoinings.length}
             </span>
           </CardHeader>
@@ -807,12 +807,12 @@ export default function CandidateDashboardPage() {
             {activeJoinings.map((joining) => (
               <div
                 key={joining.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-forest-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center dark:border-emerald-900 dark:bg-slate-900"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-forest-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{joining.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                    With <span className="font-semibold text-slate-800 dark:text-slate-200">{joining.company}</span>
+                  <p className="text-sm font-bold text-slate-900">{joining.title}</p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    With <span className="font-semibold text-slate-800">{joining.company}</span>
                     {joining.joinDate ? ` · Target join date ${formatShortDate(joining.joinDate)}` : ""}
                   </p>
                 </div>
@@ -821,8 +821,8 @@ export default function CandidateDashboardPage() {
                   className={cn(
                     "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors",
                     joining.status === "READY_TO_JOIN"
-                      ? "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
-                      : "bg-emerald-700 text-white hover:bg-emerald-800 dark:hover:bg-emerald-600"
+                      ? "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                      : "bg-emerald-700 text-white hover:bg-emerald-800"
                   )}
                 >
                   {joining.status === "READY_TO_JOIN"
@@ -882,28 +882,28 @@ export default function CandidateDashboardPage() {
             <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
               <div className="space-y-1">
                 <CardTitle className="font-display text-base font-bold">Applications &amp; referrals</CardTitle>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   {TRACKER_STEPS.join(" → ")}
                 </p>
               </div>
               <Link
                 href="/candidate/applications"
-                className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
               >
                 View all <ArrowRight className="h-3 w-3" />
               </Link>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col px-0 pb-0">
               {!appsLoaded ? (
-                <p className="flex flex-1 items-center justify-center px-5 pb-6 pt-4 text-sm text-slate-500 dark:text-slate-400">
+                <p className="flex flex-1 items-center justify-center px-5 pb-6 pt-4 text-sm text-slate-500">
                   Couldn&apos;t load your applications and referrals
                 </p>
               ) : pipelineItems.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center px-5 pb-6 pt-2 text-center">
-                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  <p className="text-sm font-semibold text-slate-800">
                     No active applications yet
                   </p>
-                  <p className="mb-3 mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mb-3 mt-1 max-w-xs text-xs text-slate-500">
                     Browse active openings to apply directly or accept talent scout referrals.
                   </p>
                   <Button size="sm" onClick={() => router.push("/candidate/jobs")}>
@@ -911,28 +911,28 @@ export default function CandidateDashboardPage() {
                   </Button>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
+                <div className="divide-y divide-slate-100 border-t border-slate-100">
                   {pipelineItems.map((item) => (
                     <Link
                       key={item.id}
                       href={item.href}
-                      className="flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-mint-50 dark:hover:bg-slate-800/50"
+                      className="flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-mint-50"
                     >
                       <div
                         className={cn(
                           "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold uppercase",
                           item.kind === "referral"
-                            ? "bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300"
-                            : "border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
+                            ? "bg-teal-50 text-teal-700"
+                            : "border border-slate-200 bg-slate-50 text-slate-600",
                         )}
                       >
                         {item.company[0] ?? "J"}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-200">
+                        <p className="truncate text-[13px] font-semibold text-slate-800">
                           {item.title}
                         </p>
-                        <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                        <p className="truncate text-xs text-slate-500">
                           {item.company} · {item.subtitle}
                         </p>
                         <StageTracker
@@ -949,7 +949,7 @@ export default function CandidateDashboardPage() {
                       <div className="flex shrink-0 justify-end sm:min-w-[108px]">
                         <span
                           className={cn(
-                            "rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                            "rounded-full border px-2.5 py-0.5 text-xs font-medium",
                             item.statusMeta.color,
                           )}
                         >
@@ -970,14 +970,14 @@ export default function CandidateDashboardPage() {
                 <CardTitle className="font-display text-base font-bold">Saved jobs</CardTitle>
                 <Link
                   href="/candidate/jobs?saved=true"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
                 >
                   All saved <ArrowRight className="h-3 w-3" />
                 </Link>
               </CardHeader>
               <CardContent>
                 {savedJobs.length === 0 ? (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                  <p className="text-sm text-slate-500">
                     Couldn&apos;t load your saved jobs
                   </p>
                 ) : (
@@ -999,7 +999,7 @@ export default function CandidateDashboardPage() {
               <CardTitle className="font-display text-base font-bold">Your profile</CardTitle>
               <Link
                 href="/candidate/profile"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
               >
                 Edit <ArrowRight className="h-3 w-3" />
               </Link>
@@ -1033,16 +1033,16 @@ export default function CandidateDashboardPage() {
                 },
               ].map(({ label, value, icon: Icon }) => (
                 <div key={label} className="flex items-center gap-2.5 text-[13px]">
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
-                    <Icon className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-100 bg-slate-50">
+                    <Icon className="h-3.5 w-3.5 text-slate-500" />
                   </div>
-                  <span className="w-28 shrink-0 text-slate-500 dark:text-slate-400">{label}</span>
+                  <span className="w-28 shrink-0 text-slate-500">{label}</span>
                   <span
                     className={cn(
                       "truncate",
                       value
-                        ? "font-semibold text-slate-800 dark:text-slate-200"
-                        : "italic text-slate-500 dark:text-slate-500"
+                        ? "font-semibold text-slate-800"
+                        : "italic text-slate-500"
                     )}
                   >
                     {value || "Not set"}
@@ -1050,19 +1050,19 @@ export default function CandidateDashboardPage() {
                 </div>
               ))}
               {profile.skills?.length > 0 && (
-                <div className="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-                  <p className="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Top skills</p>
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  <p className="mb-2 text-xs font-semibold text-slate-500">Top skills</p>
                   <div className="flex flex-wrap gap-1.5">
                     {profile.skills.slice(0, 6).map((s: string) => (
                       <span
                         key={s}
-                        className="rounded-full border border-emerald-100 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                        className="rounded-full border border-emerald-100 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700"
                       >
                         {s}
                       </span>
                     ))}
                     {profile.skills.length > 6 && (
-                      <span className="self-center text-[11px] text-slate-500 dark:text-slate-400">
+                      <span className="self-center text-xs text-slate-500">
                         +{profile.skills.length - 6}
                       </span>
                     )}
@@ -1076,32 +1076,32 @@ export default function CandidateDashboardPage() {
           <Card className="overflow-hidden">
             <Link
               href="/candidate/jobs"
-              className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-mint-50 dark:hover:bg-slate-800/50"
+              className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-mint-50"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                 <Compass className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">Browse open jobs</span>
-                <span className="block text-xs text-slate-500 dark:text-slate-400">Apply directly or save roles for later</span>
+                <span className="block text-sm font-semibold text-slate-900">Browse open jobs</span>
+                <span className="block text-xs text-slate-500">Apply directly or save roles for later</span>
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-emerald-700" />
             </Link>
             {profileCompletion < 100 && (
               <Link
                 href="/candidate/profile"
-                className="flex items-center gap-3 border-t border-slate-100 px-5 py-4 transition-colors hover:bg-mint-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
+                className="flex items-center gap-3 border-t border-slate-100 px-5 py-4 transition-colors hover:bg-mint-50"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                   <UserCircle className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">Complete your profile</span>
-                  <span className="block text-xs text-slate-500 dark:text-slate-400">
+                  <span className="block text-sm font-semibold text-slate-900">Complete your profile</span>
+                  <span className="block text-xs text-slate-500">
                     {profileCompletion}% complete
                   </span>
                 </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-emerald-700" />
               </Link>
             )}
           </Card>

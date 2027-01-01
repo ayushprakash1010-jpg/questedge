@@ -190,7 +190,7 @@ export class RecruiterService {
         // Prevent account takeover: only relink an email match when Auth0 confirmed verification.
         if (!isEmailVerified) {
           throw new ConflictException(
-            'A recruiter account with this email already exists. Please verify your email or sign in with your original account.',
+            'A talent scout account with this email already exists. Please verify your email or sign in with your original account.',
           );
         }
         existing = existingByEmail;
@@ -417,7 +417,7 @@ export class RecruiterService {
     });
 
     if (!profile || !profile)
-      throw new NotFoundException('Recruiter not found.');
+      throw new NotFoundException('Talent scout not found.');
     return profile;
   }
 
@@ -711,7 +711,7 @@ export class RecruiterService {
   }
 
   private async findById(idOrAuth0Sub: string): Promise<RecruiterProfile> {
-    if (!idOrAuth0Sub) throw new NotFoundException('Recruiter profile not found.');
+    if (!idOrAuth0Sub) throw new NotFoundException('Talent scout profile not found.');
     const isUuid =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         idOrAuth0Sub,
@@ -729,7 +729,7 @@ export class RecruiterService {
       });
     }
 
-    if (!profile) throw new NotFoundException('Recruiter profile not found.');
+    if (!profile) throw new NotFoundException('Talent scout profile not found.');
     await healDemoHeadlineRecord(profile, (id, headline) =>
       this.prisma.recruiterProfile.update({ where: { id }, data: { headline } }),
     );
@@ -804,7 +804,7 @@ export class RecruiterService {
   }> {
     const profile = await this.findById(recruiterId);
     recruiterId = profile.id;
-    if (!profile) throw new NotFoundException('Recruiter profile not found.');
+    if (!profile) throw new NotFoundException('Talent scout profile not found.');
 
     // 1. Placement score (0-100, capped at 50 hires = 100)
     const hiredCount = await this.prisma.referral.count({
@@ -923,7 +923,7 @@ export class RecruiterService {
     const profile = await this.findById(recruiterId);
 
     if (profile.isVerified) {
-      throw new ConflictException('Recruiter is already verified.');
+      throw new ConflictException('Talent scout is already verified.');
     }
 
     const updated = await this.prisma.recruiterProfile.update({
@@ -933,7 +933,7 @@ export class RecruiterService {
         linkedinUrl: dto.linkedinUrl ?? profile.linkedinUrl,
         headline:
           profile.headline ||
-          (dto.companyName ? `Recruiter at ${dto.companyName.trim()}` : undefined),
+          (dto.companyName ? `Talent Scout at ${dto.companyName.trim()}` : undefined),
         bio: profile.bio || dto.statement.trim(),
         verifiedAt: null,
         isVerified: false,
@@ -1073,7 +1073,7 @@ export class RecruiterService {
       },
     });
 
-    if (!profile) throw new NotFoundException('Recruiter not found.');
+    if (!profile) throw new NotFoundException('Talent scout not found.');
 
     const trustScore = await this.computeTrustScore(recruiterId);
 

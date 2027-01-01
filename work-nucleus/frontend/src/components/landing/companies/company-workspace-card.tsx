@@ -105,12 +105,12 @@ export function CompanyWorkspaceCard() {
         ))}
       </div>
 
-      {/* Bounty Note */}
+      {/* Referral reward note */}
       <div className="flex items-center justify-between gap-3 bg-[var(--qe-brand-secondary-subtle)] px-6 py-3.5 sm:px-7">
         <div className="flex items-center gap-2.5">
           <Lock className="h-4 w-4 shrink-0 text-[var(--qe-brand-secondary)]" aria-hidden="true" />
           <span className="text-[14px] font-semibold leading-5 text-[var(--qe-brand-secondary)]">
-            Bounty released after tenure
+            Referral reward released after tenure
           </span>
         </div>
         <span

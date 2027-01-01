@@ -588,7 +588,7 @@ describe('NotificationsService', () => {
       expect(titles).toContain('Candidate Status Update Required');
 
       expect(titles).toContain('Mandate Live: Senior Full Stack Developer');
-      expect(titles).toContain('Recruiter Joined Mandate: Riya');
+      expect(titles).toContain('Talent Scout Joined Mandate: Riya');
       expect(titles).toContain('New Application: Kabir Mehta');
       expect(titles).toContain('Interview Feedback Submitted: Kabir Mehta');
       expect(titles).toContain('Candidate Selected: Kabir Mehta');
@@ -596,7 +596,7 @@ describe('NotificationsService', () => {
       expect(titles).toContain('Onboarding Ready: Kabir Mehta');
       expect(titles).toContain('Assessment Completed: Kabir Mehta');
       expect(titles).toContain('BGV Review Needed: Kabir Mehta');
-      expect(titles).toContain('Bounty Approval Needed: ₹25,000');
+      expect(titles).toContain('Referral Reward Approval Needed: ₹25,000');
 
       const rewardTab = await service.findAll(companyAdmin, {
         page: 1,
@@ -626,7 +626,7 @@ describe('NotificationsService', () => {
       const intTitles = intRes.data.map((n) => n.title);
       expect(intTitles).toContain('Interview Feedback Submitted: Kabir Mehta');
       expect(intTitles).toContain('Assessment Completed: Kabir Mehta');
-      expect(intTitles).not.toContain('Bounty Approval Needed: ₹25,000');
+      expect(intTitles).not.toContain('Referral Reward Approval Needed: ₹25,000');
       expect(intTitles).not.toContain('BGV Review Needed: Kabir Mehta');
       expect(intTitles).not.toContain('Offer Accepted: Kabir Mehta');
     });
@@ -871,7 +871,7 @@ describe('NotificationsService', () => {
       );
 
       const liveNotice = feed.data.find((i: any) => i.id === 'comp-mandate-active-m-pct-1');
-      expect(liveNotice?.body).toContain('8.33% of CTC referral bounty');
+      expect(liveNotice?.body).toContain('8.33% of CTC referral reward');
       expect(liveNotice?.body).not.toContain('₹8.33');
     });
   });

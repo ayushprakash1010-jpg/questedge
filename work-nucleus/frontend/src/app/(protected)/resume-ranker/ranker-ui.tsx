@@ -33,10 +33,10 @@ function StepBadge({
       className={cn(
         "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold tabular-nums",
         invalid
-          ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-950/40 dark:text-red-300 dark:ring-red-900/60"
+          ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200"
           : done
             ? "bg-emerald-700 text-white"
-            : "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"
+            : "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200"
       )}
     >
       {invalid ? (
@@ -66,14 +66,14 @@ export function SectionHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-slate-200 px-5 py-4 sm:px-6 dark:border-slate-800">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-slate-200 px-5 py-4 sm:px-6">
       <div className="flex min-w-0 grow basis-32 items-center gap-3">
         <StepBadge step={step} done={done} />
         <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="text-base font-semibold text-slate-900 dark:text-slate-100">
+          <h2 id={titleId} className="text-base font-semibold text-slate-900">
             {title}
           </h2>
-          <div className="mt-0.5 min-h-5 text-[13px] leading-5 text-slate-500 dark:text-slate-400">
+          <div className="mt-0.5 min-h-5 text-[13px] leading-5 text-slate-500">
             {description}
           </div>
         </div>
@@ -109,25 +109,25 @@ export function SectionToggle({
         aria-expanded={open}
         aria-controls={panelId}
         className={cn(
-          "flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-slate-50 sm:px-6 dark:hover:bg-slate-800/60",
-          open ? "rounded-t-xl border-b border-slate-200 dark:border-slate-800" : "rounded-xl"
+          "flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-slate-50 sm:px-6",
+          open ? "rounded-t-xl border-b border-slate-200" : "rounded-xl"
         )}
       >
         <StepBadge step={step} done={done} invalid={!done} />
         <span className="min-w-0 flex-1">
-          <span className="block text-base font-semibold text-slate-900 dark:text-slate-100">
+          <span className="block text-base font-semibold text-slate-900">
             {title}
           </span>
           <span
             className={cn(
               "mt-0.5 block font-sans text-[13px]",
-              done ? "text-slate-500 dark:text-slate-400" : "font-medium text-red-700 dark:text-red-300"
+              done ? "text-slate-500" : "font-medium text-red-700"
             )}
           >
             {description}
           </span>
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1.5 font-sans text-[13px] font-medium text-slate-600 dark:text-slate-300">
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-sans text-[13px] font-medium text-slate-600">
           {open ? "Hide" : "Configure"}
           <ChevronDown
             className={cn("h-4 w-4 transition-transform", open && "rotate-180")}
@@ -155,12 +155,12 @@ export function Field({
   className?: string;
   children: React.ReactNode;
 }) {
-  const labelClass = "text-[13px] font-medium text-slate-700 dark:text-slate-300";
+  const labelClass = "text-[13px] font-medium text-slate-700";
   const labelText = (
     <>
       {label}
       {required ? (
-        <span className="ml-0.5 text-red-600 dark:text-red-400" aria-hidden="true">
+        <span className="ml-0.5 text-red-600" aria-hidden="true">
           *
         </span>
       ) : null}
@@ -177,7 +177,7 @@ export function Field({
           <span className={labelClass}>{labelText}</span>
         )}
         {meta ? (
-          <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{meta}</span>
+          <span className="text-xs tabular-nums text-slate-500">{meta}</span>
         ) : null}
       </div>
       {children}
@@ -187,8 +187,8 @@ export function Field({
 
 function ProgressSweep() {
   return (
-    <div className="h-1 overflow-hidden bg-emerald-100 dark:bg-emerald-950" aria-hidden="true">
-      <div className="h-full w-1/2 animate-brand-indeterminate bg-emerald-600 dark:bg-emerald-500" />
+    <div className="h-1 overflow-hidden bg-emerald-100" aria-hidden="true">
+      <div className="h-full w-1/2 animate-brand-indeterminate bg-emerald-600" />
     </div>
   );
 }
@@ -197,9 +197,9 @@ export function StatusBanner({ children }: { children: React.ReactNode }) {
   return (
     <div
       role="status"
-      className="overflow-hidden rounded-lg border border-emerald-200 bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/40"
+      className="overflow-hidden rounded-lg border border-emerald-200 bg-emerald-50"
     >
-      <div className="flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium text-emerald-900 dark:text-emerald-200">
+      <div className="flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium text-emerald-900">
         <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
         <span className="min-w-0 truncate">{children}</span>
       </div>
@@ -227,7 +227,7 @@ export function ResumeDropZone({
 
   if (slotsLeft <= 0) {
     return (
-      <p className="rounded-lg bg-slate-50 px-4 py-3 text-center text-[13px] text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
+      <p className="rounded-lg bg-slate-50 px-4 py-3 text-center text-[13px] text-slate-600">
         All {max} slots are used. Remove a resume to add another.
       </p>
     );
@@ -242,8 +242,8 @@ export function ResumeDropZone({
         "flex w-full flex-1 flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60",
         isEmpty ? "min-h-64 py-8" : "min-h-20 py-4",
         dragging
-          ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-          : "border-slate-300 bg-slate-50/60 hover:border-emerald-600 hover:bg-emerald-50/50 dark:border-slate-700 dark:bg-slate-800/40 dark:hover:border-emerald-600 dark:hover:bg-emerald-950/30"
+          ? "border-emerald-600 bg-emerald-50"
+          : "border-slate-300 bg-slate-50/60 hover:border-emerald-600 hover:bg-emerald-50/50"
       )}
     >
       {isEmpty ? (
@@ -251,13 +251,13 @@ export function ResumeDropZone({
           aria-hidden="true"
           className={cn(
             "mb-3 h-9 w-9",
-            dragging ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"
+            dragging ? "text-emerald-700" : "text-slate-400"
           )}
         />
       ) : null}
       <span
         className={cn(
-          "font-semibold text-slate-900 dark:text-slate-100",
+          "font-semibold text-slate-900",
           isEmpty ? "text-[15px]" : "text-[13px]"
         )}
       >
@@ -267,7 +267,7 @@ export function ResumeDropZone({
             ? "Drag and drop resumes here, or click to browse"
             : "Drop more resumes here, or click to browse"}
       </span>
-      <span className="mt-1 max-w-sm text-[13px] text-slate-500 dark:text-slate-400">
+      <span className="mt-1 max-w-sm text-[13px] text-slate-500">
         {isEmpty
           ? `PDF, DOCX or TXT, up to ${max}. Name, role, experience, contact details and skills are picked up for you.`
           : `PDF, DOCX or TXT. ${slotsLeft} ${slotsLeft === 1 ? "slot" : "slots"} left.`}
@@ -309,13 +309,13 @@ export function RunBar({
     // Sticks above <main>'s bottom padding, which clears the phone navigation except at
     // 640-767px. The page-colored strip hides content scrolling past underneath.
     <div className="sticky bottom-[env(safe-area-inset-bottom)] z-20 before:absolute before:-inset-x-1 before:-bottom-6 before:top-1/2 before:bg-background sm:max-md:bottom-[calc(3rem+env(safe-area-inset-bottom))]">
-      <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
+      <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
         {loading ? <ProgressSweep /> : null}
 
         {error ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 border-b border-red-200 bg-red-50 px-4 py-2.5 text-[13px] font-medium text-red-800 sm:px-5 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200"
+            className="flex items-start gap-2.5 border-b border-red-200 bg-red-50 px-4 py-2.5 text-[13px] font-medium text-red-800 sm:px-5"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">{error}</span>
@@ -323,7 +323,7 @@ export function RunBar({
               type="button"
               onClick={onDismissError}
               aria-label="Dismiss message"
-              className="-mr-1 shrink-0 rounded-md p-0.5 hover:bg-red-100 dark:hover:bg-red-900/50"
+              className="-mr-1 shrink-0 rounded-md p-0.5 hover:bg-red-100"
             >
               <X className="h-4 w-4" />
             </button>
@@ -335,10 +335,10 @@ export function RunBar({
             {busyMessage ? (
               <p
                 role="status"
-                className="flex items-center gap-2.5 text-[13px] font-medium text-slate-700 dark:text-slate-200"
+                className="flex items-center gap-2.5 text-[13px] font-medium text-slate-700"
               >
                 <Loader2
-                  className="h-4 w-4 shrink-0 animate-spin text-emerald-700 dark:text-emerald-400"
+                  className="h-4 w-4 shrink-0 animate-spin text-emerald-700"
                   aria-hidden="true"
                 />
                 <span className="line-clamp-2">{busyMessage}</span>
@@ -356,7 +356,7 @@ export function RunBar({
                   {nextCheck ? (
                     <RunCheckButton check={nextCheck} />
                   ) : (
-                    <p className="text-[13px] font-medium text-slate-700 dark:text-slate-200">
+                    <p className="text-[13px] font-medium text-slate-700">
                       Ready to rank
                     </p>
                   )}
@@ -375,7 +375,7 @@ export function RunBar({
               "shrink-0 px-5 font-semibold",
               loading
                 ? "disabled:opacity-80"
-                : "disabled:bg-slate-200 disabled:text-slate-500 disabled:opacity-100 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-400"
+                : "disabled:bg-slate-200 disabled:text-slate-500 disabled:opacity-100 disabled:shadow-none"
             )}
           >
             {loading ? (
@@ -407,21 +407,21 @@ function RunCheckButton({ check }: { check: RunCheck }) {
     >
       {check.done ? (
         <CheckCircle2
-          className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+          className="h-4 w-4 shrink-0 text-emerald-600"
           aria-hidden="true"
         />
       ) : (
         <span
           aria-hidden="true"
-          className="h-4 w-4 shrink-0 rounded-full border-2 border-amber-500 dark:border-amber-400"
+          className="h-4 w-4 shrink-0 rounded-full border-2 border-amber-500"
         />
       )}
       <span
         className={cn(
           "group-hover:underline",
           check.done
-            ? "text-slate-600 dark:text-slate-300"
-            : "font-medium text-amber-800 dark:text-amber-300"
+            ? "text-slate-600"
+            : "font-medium text-amber-800"
         )}
       >
         {check.label}

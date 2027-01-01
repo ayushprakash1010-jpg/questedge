@@ -200,23 +200,23 @@ export function AiQuestionGeneratorModal({
 
   return (
     <Dialog aria-labelledby="ai-questions-title" onClose={onClose} className="bg-slate-900/60">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-purple-600 to-purple-700 text-white flex items-center justify-center shadow-sm">
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 id="ai-questions-title" className="font-bold text-slate-900 dark:text-slate-100 text-base">
+                <h3 id="ai-questions-title" className="font-bold text-slate-900 text-base">
                   Generate Assessment Questions with AI
                 </h3>
-                <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/60 tracking-wider">
+                <span className="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/60 tracking-wider">
                   QuestEdge AI
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 {step === "CONFIG"
                   ? "Configure parameters and prompt to synthesize targeted test questions."
                   : `Review and curate ${generatedQuestions.length} AI-drafted questions before adding.`}
@@ -227,7 +227,7 @@ export function AiQuestionGeneratorModal({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
@@ -236,7 +236,7 @@ export function AiQuestionGeneratorModal({
         {/* Body Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {error && (
-            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" />
               <span>{error}</span>
             </div>
@@ -247,7 +247,7 @@ export function AiQuestionGeneratorModal({
             <form onSubmit={handleGenerate} className="space-y-5">
               {/* Topic / Skills */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                   Assessment Topic & Skills Domain <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -255,7 +255,7 @@ export function AiQuestionGeneratorModal({
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
                   placeholder="e.g. PostgreSQL Query Optimization, Microservices Architecture, React State Management"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 bg-white dark:bg-slate-900"
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 bg-white"
                   required
                 />
               </div>
@@ -264,13 +264,13 @@ export function AiQuestionGeneratorModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Question Count */}
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-bold text-slate-700">
                     Question Count
                   </label>
                   <select
                     value={count}
                     onChange={(e) => setCount(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 bg-white dark:bg-slate-900"
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 bg-white"
                   >
                     <option value={3}>3 Questions</option>
                     <option value={5}>5 Questions (Recommended)</option>
@@ -282,13 +282,13 @@ export function AiQuestionGeneratorModal({
 
                 {/* Difficulty */}
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-bold text-slate-700">
                     Difficulty Level
                   </label>
                   <select
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value as Difficulty)}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 bg-white dark:bg-slate-900"
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 bg-white"
                   >
                     <option value="EASY">Easy (Junior / Associate)</option>
                     <option value="MEDIUM">Medium (Mid-level / Standard)</option>
@@ -298,13 +298,13 @@ export function AiQuestionGeneratorModal({
 
                 {/* Question Type */}
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-bold text-slate-700">
                     Question Format
                   </label>
                   <select
                     value={questionType}
                     onChange={(e) => setQuestionType(e.target.value as QuestionType)}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 bg-white dark:bg-slate-900"
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 bg-white"
                   >
                     <option value="MCQ">Single Choice (MCQ)</option>
                     <option value="MULTI_SELECT">Multiple Choice</option>
@@ -314,7 +314,7 @@ export function AiQuestionGeneratorModal({
 
                 {/* Points */}
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <label className="block text-xs font-bold text-slate-700">
                     Points Per Question
                   </label>
                   <input
@@ -335,14 +335,14 @@ export function AiQuestionGeneratorModal({
                         setPointsPerQuestion(10);
                       }
                     }}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 bg-white dark:bg-slate-900"
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 bg-white"
                   />
                 </div>
               </div>
 
               {/* Custom Instructions */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                   Custom Focus & Instructions (Optional)
                 </label>
                 <textarea
@@ -350,7 +350,7 @@ export function AiQuestionGeneratorModal({
                   onChange={(e) => setContext(e.target.value)}
                   placeholder="e.g. Emphasize real-world debugging scenarios, architecture trade-offs, and practical edge-cases. Avoid purely academic definitions."
                   rows={3}
-                  className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 resize-none bg-white dark:bg-slate-900"
+                  className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-700 resize-none bg-white"
                 />
               </div>
             </form>
@@ -359,17 +359,17 @@ export function AiQuestionGeneratorModal({
           {/* STEP 2: REVIEW & CURATION LIST */}
           {step === "REVIEW" && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-950 px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
+              <div className="flex items-center justify-between bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200/80">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={handleSelectAll}
-                    className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 transition-colors"
+                    className="text-xs font-bold text-emerald-700 hover:text-emerald-800 transition-colors"
                   >
                     {selectedIndices.size === generatedQuestions.length ? "Deselect All" : "Select All"}
                   </button>
-                  <span className="text-xs text-slate-400 dark:text-slate-500">•</span>
-                  <span className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+                  <span className="text-xs text-slate-400">•</span>
+                  <span className="text-xs text-slate-600 font-medium">
                     {selectedCount} of {generatedQuestions.length} selected ({totalPointsToAdd} pts)
                   </span>
                 </div>
@@ -378,7 +378,7 @@ export function AiQuestionGeneratorModal({
                   <button
                     type="button"
                     onClick={() => setStep("CONFIG")}
-                    className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 font-semibold flex items-center gap-1"
+                    className="text-xs text-slate-600 hover:text-slate-900 font-semibold flex items-center gap-1"
                   >
                     <Sliders className="h-3 w-3" />
                     Adjust Prompt
@@ -388,7 +388,7 @@ export function AiQuestionGeneratorModal({
                     type="button"
                     onClick={() => handleGenerate()}
                     disabled={isGenerating}
-                    className="text-xs text-purple-600 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-200 font-semibold flex items-center gap-1"
+                    className="text-xs text-purple-600 hover:text-purple-800 font-semibold flex items-center gap-1"
                   >
                     <RotateCcw className="h-3 w-3" />
                     Regenerate
@@ -404,8 +404,8 @@ export function AiQuestionGeneratorModal({
                       key={qIdx}
                       className={`border rounded-2xl p-4 transition-all ${
                         isSelected
-                          ? "border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 shadow-sm ring-1 ring-emerald-600/20"
-                          : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 opacity-70"
+                          ? "border-emerald-200 bg-white shadow-sm ring-1 ring-emerald-600/20"
+                          : "border-slate-200 bg-slate-50/50 opacity-70"
                       }`}
                     >
                       <div className="flex items-start gap-3">
@@ -413,30 +413,30 @@ export function AiQuestionGeneratorModal({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleToggleSelect(qIdx)}
-                          className="mt-1 h-4 w-4 rounded text-emerald-700 dark:text-emerald-400 focus:ring-emerald-600 border-slate-300 dark:border-slate-700 cursor-pointer"
+                          className="mt-1 h-4 w-4 rounded text-emerald-700 focus:ring-emerald-600 border-slate-300 cursor-pointer"
                         />
 
                         <div className="flex-1 space-y-3">
                           {/* Badges & Points */}
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                            <span className="text-xs font-bold text-emerald-700">
                               Question {qIdx + 1}
                             </span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                               {q.type}
                             </span>
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                              className={`text-xs font-bold px-2 py-0.5 rounded ${
                                 q.difficulty === "HARD"
                                   ? "bg-rose-100 text-rose-700"
                                   : q.difficulty === "MEDIUM"
-                                  ? "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400"
-                                  : "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400"
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-emerald-100 text-emerald-700"
                               }`}
                             >
                               {q.difficulty}
                             </span>
-                            <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
+                            <span className="text-xs text-slate-500 font-medium">
                               ({q.points || pointsPerQuestion} pts)
                             </span>
                           </div>
@@ -446,12 +446,12 @@ export function AiQuestionGeneratorModal({
                             value={q.text}
                             onChange={(e) => handleQuestionTextChange(qIdx, e.target.value)}
                             rows={2}
-                            className="w-full text-xs font-semibold text-slate-800 dark:text-slate-200 p-2 rounded-lg border border-slate-200 dark:border-slate-800 focus:border-emerald-600 focus:outline-none resize-none bg-white dark:bg-slate-900"
+                            className="w-full text-xs font-semibold text-slate-800 p-2 rounded-lg border border-slate-200 focus:border-emerald-600 focus:outline-none resize-none bg-white"
                           />
 
                           {/* Editable Options */}
                           <div className="space-y-1.5 pt-1">
-                            <div className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                               Options (Click radio to set correct answer):
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -460,8 +460,8 @@ export function AiQuestionGeneratorModal({
                                   key={opt.id || oIdx}
                                   className={`p-2 rounded-xl border text-xs flex items-center gap-2 transition-colors ${
                                     opt.isCorrect
-                                      ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 text-emerald-900 font-medium shadow-xs"
-                                      : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300"
+                                      ? "bg-emerald-50 border-emerald-300 text-emerald-900 font-medium shadow-xs"
+                                      : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
                                   }`}
                                 >
                                   <button
@@ -475,7 +475,7 @@ export function AiQuestionGeneratorModal({
                                       className={`h-4 w-4 rounded-full flex items-center justify-center border ${
                                         opt.isCorrect
                                           ? "bg-emerald-600 border-emerald-600 text-white"
-                                          : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                                          : "border-slate-300 bg-white"
                                       }`}
                                     >
                                       {opt.isCorrect && <Check className="h-2.5 w-2.5 stroke-[3]" />}
@@ -491,7 +491,7 @@ export function AiQuestionGeneratorModal({
                                     className="flex-1 bg-transparent border-none text-xs focus:outline-none text-inherit font-medium"
                                   />
                                   {opt.isCorrect && (
-                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                                    <span className="text-xs font-bold text-emerald-700 shrink-0">
                                       ✓ Correct
                                     </span>
                                   )}
@@ -502,8 +502,8 @@ export function AiQuestionGeneratorModal({
 
                           {/* Explanation */}
                           {q.explanation && (
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100/70 p-2 rounded-lg">
-                              <span className="font-semibold text-slate-700 dark:text-slate-300">Explanation: </span>
+                            <div className="text-xs text-slate-500 bg-slate-100/70 p-2 rounded-lg">
+                              <span className="font-semibold text-slate-700">Explanation: </span>
                               {q.explanation}
                             </div>
                           )}
@@ -518,13 +518,13 @@ export function AiQuestionGeneratorModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center justify-between">
+        <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
           {step === "CONFIG" ? (
             <>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 transition-colors"
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 transition-colors"
               >
                 Cancel
               </button>
@@ -552,7 +552,7 @@ export function AiQuestionGeneratorModal({
               <button
                 type="button"
                 onClick={() => setStep("CONFIG")}
-                className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 transition-colors"
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 transition-colors"
               >
                 ← Back to Config
               </button>

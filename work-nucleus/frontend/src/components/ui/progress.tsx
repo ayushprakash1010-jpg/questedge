@@ -32,7 +32,7 @@ function Progress({
       aria-valuenow={value}
       aria-valuemin={0}
       aria-valuemax={max}
-      className={cn("relative h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800", className)}
+      className={cn("relative h-2 w-full overflow-hidden rounded-full bg-slate-100", className)}
       {...props}
     >
       <div

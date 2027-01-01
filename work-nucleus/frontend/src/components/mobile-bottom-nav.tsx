@@ -56,7 +56,7 @@ export function MobileBottomNav({ userType = "company" }: { userType?: PortalRol
   return (
     <nav
       aria-label="Mobile quick navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/95 md:hidden print:hidden pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur-md md:hidden print:hidden pb-[env(safe-area-inset-bottom)]"
     >
       <div className="grid h-16 grid-cols-4">
         {tabs.map((tab) => {
@@ -81,9 +81,9 @@ export function MobileBottomNav({ userType = "company" }: { userType?: PortalRol
           // time-boxed candidate consent (white text clears AA).
           const badgeTone =
             tab.href === "/candidate/referrals"
-              ? "bg-amber-700 text-white dark:bg-amber-600"
+              ? "bg-amber-700 text-white"
               : tab.href === "/candidates" || tab.href === "/recruiter/referrals"
-                ? "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
+                ? "bg-amber-100 text-amber-800"
                 : config.badgeStyle;
 
           return (
@@ -92,10 +92,10 @@ export function MobileBottomNav({ userType = "company" }: { userType?: PortalRol
               href={tab.href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+                "relative flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors",
                 isActive
                   ? cn(config.accent, "font-semibold")
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  : "text-slate-500 hover:text-slate-800"
               )}
             >
               {isActive && (
@@ -112,7 +112,7 @@ export function MobileBottomNav({ userType = "company" }: { userType?: PortalRol
                 {count > 0 && (
                   <span
                     className={cn(
-                      "absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold shadow-2xs ring-2 ring-white dark:ring-slate-900",
+                      "absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-xs font-bold shadow-2xs ring-2 ring-white",
                       badgeTone
                     )}
                   >

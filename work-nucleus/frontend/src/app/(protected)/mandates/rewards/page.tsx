@@ -128,7 +128,7 @@ export default function CompanyRewardsDashboard() {
         </div>
         
         {rewards.length === 0 ? (
-          <div className="p-12 flex flex-col items-center justify-center text-slate-400">
+          <div className="p-12 flex flex-col items-center justify-center text-slate-500">
             <AlertCircle className="h-10 w-10 mb-4 opacity-50" />
             <p>No rewards to manage yet.</p>
           </div>
@@ -179,7 +179,7 @@ export default function CompanyRewardsDashboard() {
                       `}>
                         {reward.status.replace("_", " ")}
                       </span>
-                      {reward.eligibleAt && <p className="text-[10px] text-slate-400 mt-1">Hired {formatDistanceToNow(new Date(reward.eligibleAt), { addSuffix: true })}</p>}
+                      {reward.eligibleAt && <p className="text-xs text-slate-500 mt-1">Hired {formatDistanceToNow(new Date(reward.eligibleAt), { addSuffix: true })}</p>}
                     </td>
                     <td className="p-4 text-right">
                       {reward.status === "PENDING_APPROVAL" || reward.status === "ELIGIBLE" ? (
@@ -192,7 +192,7 @@ export default function CompanyRewardsDashboard() {
                           {processing === reward.id ? "Approving..." : "Approve Payout"}
                         </Button>
                       ) : (
-                        <span className="text-xs text-slate-400 font-medium px-3 py-2">
+                        <span className="text-xs text-slate-500 font-medium px-3 py-2">
                           {reward.approvedAt ? `Approved ${new Date(reward.approvedAt).toLocaleDateString()}` : 'Processed'}
                         </span>
                       )}

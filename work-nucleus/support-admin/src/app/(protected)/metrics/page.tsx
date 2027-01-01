@@ -193,7 +193,7 @@ export default function MetricsPage() {
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={volume.byCategory}>
                     <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="category" tick={{ fontSize: 11 }} />
+                    <XAxis dataKey="category" tick={{ fontSize: 12 }} />
                     <YAxis />
                     <Tooltip />
                     <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />

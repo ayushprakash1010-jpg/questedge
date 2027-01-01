@@ -651,7 +651,7 @@ describe('CandidatePortalService', () => {
 
       await expect(
         service.applyDirectly('profile-uuid-1', 'mandate-1', {} as any, false),
-      ).rejects.toThrow(/active recruiter referral/i);
+      ).rejects.toThrow(/active talent scout referral/i);
     });
   });
 

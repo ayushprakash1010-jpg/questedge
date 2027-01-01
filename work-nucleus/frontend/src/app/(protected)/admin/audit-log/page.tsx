@@ -141,7 +141,7 @@ export default function AuditLogPage() {
           className="w-40"
           title="To date"
         />
-        <span className="text-xs text-slate-400">{total} entries</span>
+        <span className="text-xs text-slate-500">{total} entries</span>
       </div>
 
       {error && (

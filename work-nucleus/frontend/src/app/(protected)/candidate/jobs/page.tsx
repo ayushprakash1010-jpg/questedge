@@ -421,9 +421,9 @@ export default function CandidateJobsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/70 pb-16 dark:bg-slate-950">
+    <div className="min-h-screen bg-slate-50/70 pb-16">
       {/* Light Evergreen Editorial Header */}
-      <div className="border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900/60">
+      <div className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto max-w-7xl space-y-5 px-6 py-7">
           {/* Tab Switcher */}
           <div className="flex flex-wrap items-center gap-2">
@@ -433,7 +433,7 @@ export default function CandidateJobsPage() {
               className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === "all"
                   ? "border-emerald-700 bg-emerald-700 text-white shadow-2xs"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-emerald-300"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
               }`}
             >
               <TrendingUp className="h-3.5 w-3.5" />
@@ -446,10 +446,10 @@ export default function CandidateJobsPage() {
               className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === "ai"
                   ? "border-purple-600 bg-purple-600 text-white shadow-2xs"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-purple-300 hover:text-purple-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-purple-300"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-purple-300 hover:text-purple-700"
               }`}
             >
-              <Sparkles className={`h-3.5 w-3.5 ${viewMode === "ai" ? "text-white" : "text-purple-600 dark:text-purple-400"}`} />
+              <Sparkles className={`h-3.5 w-3.5 ${viewMode === "ai" ? "text-white" : "text-purple-600"}`} />
               AI Recommended
             </button>
 
@@ -459,17 +459,17 @@ export default function CandidateJobsPage() {
               className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === "saved"
                   ? "border-emerald-700 bg-emerald-700 text-white shadow-2xs"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-emerald-300"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
               }`}
             >
               <Bookmark className="h-3.5 w-3.5" />
               Saved Jobs
               {viewMode === "saved" && loadedViewMode === "saved" && jobs.length > 0 && (
                 <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
                     viewMode === "saved"
                       ? "bg-white/20 text-white"
-                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                      : "bg-emerald-100 text-emerald-800"
                   }`}
                 >
                   {jobs.length}
@@ -480,21 +480,21 @@ export default function CandidateJobsPage() {
 
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div className="space-y-1">
-              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              <div className="font-mono text-xs font-bold uppercase tracking-wider text-emerald-700">
                 {viewMode === "ai"
                   ? "AI-RANKED DISCOVERY"
                   : viewMode === "saved"
                     ? "SAVED ROLES"
                     : "CANDIDATE MARKETPLACE"}
               </div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                 {viewMode === "saved"
                   ? "Your Saved Jobs"
                   : viewMode === "ai"
                     ? "AI Smart Matches for You"
                     : "Discover Opportunities"}
               </h1>
-              <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-400">
+              <p className="max-w-2xl text-sm text-slate-600">
                 {viewMode === "saved"
                   ? "Jobs you've bookmarked to revisit later. Open any card to inspect company details and AI competency fit."
                   : viewMode === "ai"
@@ -515,7 +515,7 @@ export default function CandidateJobsPage() {
                     }}
                     placeholder="Search jobs by title or skill..."
                     aria-label="Search jobs by title or skill"
-                    className="h-10 rounded-xl border-slate-200 bg-slate-50 pl-10 text-sm focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:focus:bg-slate-900"
+                    className="h-10 rounded-xl border-slate-200 bg-slate-50 pl-10 text-sm focus:bg-white"
                   />
                 </div>
               </div>
@@ -528,7 +528,7 @@ export default function CandidateJobsPage() {
       <div className="max-w-7xl mx-auto px-6 py-8">
         {loadedViewMode !== viewMode || (loading && jobs.length === 0) ? (
           <div className="space-y-6">
-            <div className="flex items-center justify-center gap-2.5 text-sm font-medium text-slate-600 dark:text-slate-300">
+            <div className="flex items-center justify-center gap-2.5 text-sm font-medium text-slate-600">
               <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
               <span>
                 {viewMode === "ai"
@@ -542,27 +542,27 @@ export default function CandidateJobsPage() {
               {Array.from({ length: 6 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 animate-pulse"
+                  className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 animate-pulse"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
-                    <div className="h-5 w-16 rounded-full bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-4 w-32 rounded bg-slate-200" />
+                    <div className="h-5 w-16 rounded-full bg-slate-200" />
                   </div>
                   <div className="space-y-2">
-                    <div className="h-5 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
-                    <div className="h-3.5 w-1/2 rounded bg-slate-100 dark:bg-slate-800/70" />
+                    <div className="h-5 w-3/4 rounded bg-slate-200" />
+                    <div className="h-3.5 w-1/2 rounded bg-slate-100" />
                   </div>
                   <div className="space-y-1.5">
-                    <div className="h-3 w-2/3 rounded bg-slate-100 dark:bg-slate-800/70" />
-                    <div className="h-3 w-1/3 rounded bg-slate-100 dark:bg-slate-800/70" />
+                    <div className="h-3 w-2/3 rounded bg-slate-100" />
+                    <div className="h-3 w-1/3 rounded bg-slate-100" />
                   </div>
                   <div className="flex gap-1.5">
-                    <div className="h-5 w-16 rounded-md bg-slate-100 dark:bg-slate-800/70" />
-                    <div className="h-5 w-20 rounded-md bg-slate-100 dark:bg-slate-800/70" />
+                    <div className="h-5 w-16 rounded-md bg-slate-100" />
+                    <div className="h-5 w-20 rounded-md bg-slate-100" />
                   </div>
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
-                    <div className="h-7 w-16 rounded-md bg-slate-100 dark:bg-slate-800/70" />
-                    <div className="h-7 w-20 rounded-md bg-slate-200 dark:bg-slate-800" />
+                  <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <div className="h-7 w-16 rounded-md bg-slate-100" />
+                    <div className="h-7 w-20 rounded-md bg-slate-200" />
                   </div>
                 </div>
               ))}
@@ -571,26 +571,26 @@ export default function CandidateJobsPage() {
         ) : loadedViewMode === viewMode && jobs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="relative mb-6">
-              <div className="absolute inset-0 bg-emerald-100 dark:bg-emerald-900/40 rounded-3xl rotate-6 scale-105 opacity-40" />
-              <div className="absolute inset-0 bg-teal-50 dark:bg-teal-950/40 rounded-3xl -rotate-3 scale-102 opacity-60" />
-              <div className="relative w-24 h-24 bg-gradient-to-br from-emerald-50 dark:from-emerald-950/40 to-teal-50 dark:to-teal-950/30 rounded-3xl flex items-center justify-center border border-emerald-100 dark:border-emerald-900/60 shadow-inner">
+              <div className="absolute inset-0 bg-emerald-100 rounded-3xl rotate-6 scale-105 opacity-40" />
+              <div className="absolute inset-0 bg-teal-50 rounded-3xl -rotate-3 scale-102 opacity-60" />
+              <div className="relative w-24 h-24 bg-gradient-to-br from-emerald-50 to-teal-50 rounded-3xl flex items-center justify-center border border-emerald-100 shadow-inner">
                 {viewMode === "saved" ? (
                   <Bookmark className="h-10 w-10 text-emerald-400" />
                 ) : viewMode === "ai" ? (
-                  <Sparkles className="h-10 w-10 text-purple-500 dark:text-purple-400" />
+                  <Sparkles className="h-10 w-10 text-purple-500" />
                 ) : (
                   <Briefcase className="h-10 w-10 text-emerald-400" />
                 )}
               </div>
             </div>
-            <h3 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">
+            <h3 className="text-xl font-bold text-slate-800 mb-2">
               {viewMode === "saved"
                 ? "No saved jobs yet"
                 : viewMode === "ai"
                 ? "No AI recommendations yet"
                 : "No jobs found"}
             </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 max-w-sm">
+            <p className="text-sm text-slate-500 mb-6 max-w-sm">
               {viewMode === "saved"
                 ? "When you find a job you love, click the bookmark icon to save it here for later."
                 : viewMode === "ai"
@@ -645,17 +645,17 @@ export default function CandidateJobsPage() {
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-sm"
+                  className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40 hover:bg-slate-50 transition-colors shadow-sm"
                 >
                   <ChevronLeft className="h-4 w-4" /> Previous
                 </button>
-                <span className="text-sm text-slate-600 dark:text-slate-400">
+                <span className="text-sm text-slate-600">
                   Page <strong>{page}</strong> of <strong>{totalPages}</strong>
                 </span>
                 <button
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages}
-                  className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-sm"
+                  className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40 hover:bg-slate-50 transition-colors shadow-sm"
                 >
                   Next <ChevronRight className="h-4 w-4" />
                 </button>
@@ -689,20 +689,20 @@ export default function CandidateJobsPage() {
           className="bg-slate-950/60 animate-in fade-in duration-200"
         >
           <div
-            className="relative w-full max-w-lg max-h-[90vh] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-100 dark:border-slate-800"
+            className="relative w-full max-w-lg max-h-[90vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-100"
           >
             {/* Header */}
-            <div className="shrink-0 px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between bg-gradient-to-r from-emerald-50/50 to-white dark:to-slate-900">
+            <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-start justify-between bg-gradient-to-r from-emerald-50/50 to-white">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-bold text-lg shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-lg shrink-0">
                   {applyModalJob.organization?.name?.[0] || "C"}
                 </div>
                 <div>
-                  <h3 id="apply-dialog-title" className="font-bold text-slate-900 dark:text-slate-100 text-lg leading-tight">
+                  <h3 id="apply-dialog-title" className="font-bold text-slate-900 text-lg leading-tight">
                     Apply to {applyModalJob.title}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
-                    <span className="font-medium text-slate-700 dark:text-slate-300">{applyModalJob.organization?.name}</span>
+                  <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+                    <span className="font-medium text-slate-700">{applyModalJob.organization?.name}</span>
                     {applyModalJob.location && (
                       <>
                         <span>•</span>
@@ -716,7 +716,7 @@ export default function CandidateJobsPage() {
                 type="button"
                 aria-label="Close"
                 onClick={() => setApplyModalJob(null)}
-                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -729,32 +729,32 @@ export default function CandidateJobsPage() {
                 variant="compact"
               />
 
-              <div className="bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 rounded-xl p-3.5 flex items-start gap-3">
-                <Sparkles className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <div className="text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
+              <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3.5 flex items-start gap-3">
+                <Sparkles className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+                <div className="text-xs text-emerald-900 leading-relaxed">
                   <strong>Direct ATS Submission:</strong> Your unified profile, verified skills, and resume will be sent directly to the hiring managers at <strong>{applyModalJob.organization?.name || "the company"}</strong>.
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wide">
-                  Cover Note / Pitch <span className="font-normal text-slate-400 dark:text-slate-500 lowercase">(optional)</span>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">
+                  Cover Note / Pitch <span className="font-normal text-slate-500 lowercase">(optional)</span>
                 </label>
                 <textarea
                   value={coverLetter}
                   onChange={(e) => setCoverLetter(e.target.value)}
                   placeholder="Share a brief note about why you're a great fit for this position or any relevant projects..."
                   rows={3}
-                  className="w-full text-sm rounded-xl border border-slate-200 dark:border-slate-800 p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent placeholder:text-slate-400 resize-none"
+                  className="w-full text-sm rounded-xl border border-slate-200 p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent placeholder:text-slate-400 resize-none"
                 />
               </div>
 
               {applyModalJob.mandatorySkills && applyModalJob.mandatorySkills.length > 0 && (
                 <div>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block mb-1.5">Required Skills:</span>
+                  <span className="text-xs text-slate-500 font-medium block mb-1.5">Required Skills:</span>
                   <div className="flex flex-wrap gap-1.5">
                     {applyModalJob.mandatorySkills.slice(0, 6).map((skill: string) => (
-                      <span key={skill} className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs rounded-md">
+                      <span key={skill} className="px-2 py-0.5 bg-slate-100 text-slate-600 text-xs rounded-md">
                         {skill}
                       </span>
                     ))}
@@ -764,11 +764,11 @@ export default function CandidateJobsPage() {
             </div>
 
             {/* Footer */}
-            <div className="shrink-0 px-6 py-4 bg-slate-50 dark:bg-slate-950 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div className="shrink-0 px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => setApplyModalJob(null)}
-                className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg transition-colors"
+                className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 rounded-lg transition-colors"
               >
                 Cancel
               </button>
