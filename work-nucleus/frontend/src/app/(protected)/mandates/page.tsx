@@ -42,6 +42,7 @@ import {
 import { CardGridSkeleton } from "@/components/ui/skeleton-states";
 import { MarketplaceEmptyState } from "@/components/ui/marketplace-empty-state";
 import { ErrorBanner } from "@/components/ui/error-state";
+import { Dialog } from "@/components/ui/dialog";
 
 // ── Stat Card ────────────────────────────────────────────────────
 
@@ -825,7 +826,15 @@ export default function MandatesPage() {
                           className="cursor-pointer hover:bg-mint-50/70 dark:hover:bg-slate-800/50 transition-colors"
                         >
                           <td className="py-3.5 px-4">
-                            <p className="font-semibold text-slate-900 dark:text-slate-100">{m.title}</p>
+                            <p className="font-semibold text-slate-900 dark:text-slate-100">
+                              <Link
+                                href={`/mandates/${m.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="rounded"
+                              >
+                                {m.title}
+                              </Link>
+                            </p>
                             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                               {joinDistinct([m.department, m.location, m.workModel, exp])}
                             </p>
@@ -974,19 +983,18 @@ export default function MandatesPage() {
 
       {/* Delete Draft Confirmation Modal */}
       {draftToDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
-          onClick={() => !deletingDraft && setDraftToDelete(null)}
+        <Dialog
+          aria-labelledby="delete-draft-title"
+          onClose={deletingDraft ? undefined : () => setDraftToDelete(null)}
+          closeOnBackdrop
+          className="bg-black/45"
         >
-          <div
-            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl">
             <div className="flex items-center gap-3 mb-3 text-red-600 dark:text-red-400">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 dark:bg-red-950/50">
                 <Trash2 className="h-5 w-5" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              <h3 id="delete-draft-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 Delete Draft Mandate?
               </h3>
             </div>
@@ -1014,7 +1022,7 @@ export default function MandatesPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

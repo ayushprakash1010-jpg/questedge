@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -80,52 +81,19 @@ export function ConfirmDialog({
   const [val1, setVal1] = React.useState(input?.defaultValue ?? "");
   const [val2, setVal2] = React.useState(secondInput?.defaultValue ?? "");
   const [validationError, setValidationError] = React.useState<string | null>(null);
-  const dialogRef = React.useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
 
   React.useEffect(() => {
     if (open) {
       setVal1(input?.defaultValue ?? (input?.options?.[0]?.value || ""));
       setVal2(secondInput?.defaultValue ?? (secondInput?.options?.[0]?.value || ""));
       setValidationError(null);
-      setTimeout(() => {
-        const el = dialogRef.current?.querySelector<HTMLElement>(
-          "input, select, textarea, button[data-autofocus='true'], button:not([disabled])"
-        );
-        el?.focus();
-      }, 10);
     }
   }, [open, input?.defaultValue, input?.options, secondInput?.defaultValue, secondInput?.options]);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !loading) {
-        onClose();
-        return;
-      }
-      if (e.key === "Tab" && dialogRef.current) {
-        const focusables = Array.from(
-          dialogRef.current.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-          )
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, loading, onClose]);
-
   if (!open) return null;
+
+  const hasInput = Boolean(input || secondInput);
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,7 +115,8 @@ export function ConfirmDialog({
     field: ConfirmDialogField,
     value: string,
     onChange: (v: string) => void,
-    id: string
+    id: string,
+    autoFocus: boolean
   ) => (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -158,6 +127,7 @@ export function ConfirmDialog({
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          autoFocus={autoFocus}
           className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:focus:border-emerald-500 dark:bg-slate-800 dark:text-slate-100"
         >
           {(field.options || []).map((opt) => (
@@ -173,6 +143,7 @@ export function ConfirmDialog({
           placeholder={field.placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          autoFocus={autoFocus}
         />
       ) : (
         <Input
@@ -183,25 +154,20 @@ export function ConfirmDialog({
           placeholder={field.placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          autoFocus={autoFocus}
         />
       )}
     </div>
   );
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-      <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
-        onClick={() => !loading && onClose()}
-        aria-hidden="true"
-      />
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="confirm-dialog-title"
-        className="relative z-10 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in zoom-in-95 duration-150"
-      >
+    <Dialog
+      aria-labelledby={titleId}
+      onClose={loading ? undefined : onClose}
+      closeOnBackdrop={!hasInput}
+      className="z-[70] bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
+    >
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in zoom-in-95 duration-150">
         <form onSubmit={handleConfirm} className="space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -212,7 +178,7 @@ export function ConfirmDialog({
               )}
               <div>
                 <h2
-                  id="confirm-dialog-title"
+                  id={titleId}
                   className="text-base font-semibold text-slate-900 dark:text-slate-100"
                 >
                   {title}
@@ -235,8 +201,8 @@ export function ConfirmDialog({
             </button>
           </div>
 
-          {input && renderField(input, val1, setVal1, "confirm-dialog-input-1")}
-          {secondInput && renderField(secondInput, val2, setVal2, "confirm-dialog-input-2")}
+          {input && renderField(input, val1, setVal1, "confirm-dialog-input-1", true)}
+          {secondInput && renderField(secondInput, val2, setVal2, "confirm-dialog-input-2", !input)}
           {children}
 
           {validationError && (
@@ -246,7 +212,14 @@ export function ConfirmDialog({
           )}
 
           <div className="flex items-center justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={loading}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              disabled={loading}
+              data-autofocus={hasInput ? undefined : true}
+            >
               {cancelLabel}
             </Button>
             <Button
@@ -254,13 +227,12 @@ export function ConfirmDialog({
               size="sm"
               variant={variant === "danger" ? "destructive" : "default"}
               disabled={loading || confirmDisabled}
-              data-autofocus="true"
             >
               {loading ? "Processing..." : confirmLabel}
             </Button>
           </div>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 }

@@ -43,6 +43,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
+import { Dialog } from "@/components/ui/dialog";
 import {
   extractResumeText,
   isSupportedResumeFile,
@@ -872,7 +873,11 @@ export default function RecruiterMandateDetail() {
 
       {/* Referral Submission Modal with AI Pre-flight Checker */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150">
+        <Dialog
+          aria-labelledby="refer-candidate-title"
+          onClose={() => setIsModalOpen(false)}
+          className="bg-black/60 animate-in fade-in duration-150"
+        >
           <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex items-center gap-2">
@@ -880,7 +885,7 @@ export default function RecruiterMandateDetail() {
                   <UserPlus className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  <h3 id="refer-candidate-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
                     Refer a Candidate
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">For {mandate.title}</p>
@@ -1076,12 +1081,16 @@ export default function RecruiterMandateDetail() {
               )}
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Recruiter Self-Apply Modal */}
       {isSelfApplyModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150">
+        <Dialog
+          aria-labelledby="self-apply-title"
+          onClose={() => setIsSelfApplyModalOpen(false)}
+          className="bg-black/60 animate-in fade-in duration-150"
+        >
           <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex items-center gap-2">
@@ -1089,7 +1098,7 @@ export default function RecruiterMandateDetail() {
                   <Briefcase className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  <h3 id="self-apply-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
                     Apply for Myself
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">For {mandate.title}</p>
@@ -1260,7 +1269,7 @@ export default function RecruiterMandateDetail() {
               )}
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

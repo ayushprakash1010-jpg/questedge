@@ -716,9 +716,11 @@ function OnboardingContent() {
               >
                 <div className="grid gap-4 sm:grid-cols-3">
                   {/* Company */}
-                  <div
+                  <button
+                    type="button"
+                    aria-pressed={selectedRole === "company"}
                     onClick={() => setSelectedRole("company")}
-                    className={`relative cursor-pointer rounded-2xl border-2 p-5 transition-all ${
+                    className={`relative flex cursor-pointer flex-col rounded-2xl border-2 p-5 text-left transition-all ${
                       selectedRole === "company"
                         ? "border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 shadow-md ring-2 ring-emerald-700/20"
                         : "border-slate-200 dark:border-slate-800 hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -736,12 +738,14 @@ function OnboardingContent() {
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       Post mandates, set bounty rewards, review screened candidates, and hire top talent.
                     </p>
-                  </div>
+                  </button>
 
                   {/* Recruiter */}
-                  <div
+                  <button
+                    type="button"
+                    aria-pressed={selectedRole === "recruiter"}
                     onClick={() => setSelectedRole("recruiter")}
-                    className={`relative cursor-pointer rounded-2xl border-2 p-5 transition-all ${
+                    className={`relative flex cursor-pointer flex-col rounded-2xl border-2 p-5 text-left transition-all ${
                       selectedRole === "recruiter"
                         ? "border-teal-600 bg-teal-50 dark:bg-teal-950/40 shadow-md ring-2 ring-teal-600/20"
                         : "border-slate-200 dark:border-slate-800 hover:border-teal-300 hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -759,12 +763,14 @@ function OnboardingContent() {
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       Refer candidates from your network to open mandates and earn guaranteed payout bounties.
                     </p>
-                  </div>
+                  </button>
 
                   {/* Candidate */}
-                  <div
+                  <button
+                    type="button"
+                    aria-pressed={selectedRole === "candidate"}
                     onClick={() => setSelectedRole("candidate")}
-                    className={`relative cursor-pointer rounded-2xl border-2 p-5 transition-all ${
+                    className={`relative flex cursor-pointer flex-col rounded-2xl border-2 p-5 text-left transition-all ${
                       selectedRole === "candidate"
                         ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 shadow-md ring-2 ring-emerald-600/20"
                         : "border-slate-200 dark:border-slate-800 hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -782,7 +788,7 @@ function OnboardingContent() {
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       Build your profile, consent to curated referrals, track offers, and discover top roles.
                     </p>
-                  </div>
+                  </button>
                 </div>
 
                 <div className="mt-8 flex justify-end">

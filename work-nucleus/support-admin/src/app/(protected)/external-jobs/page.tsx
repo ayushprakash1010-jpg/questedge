@@ -19,6 +19,8 @@ import {
   Globe,
   Radio,
 } from "lucide-react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useProfile } from "@/hooks/use-profile";
 import { isSupportAdminProfile } from "@/lib/support-role";
 
@@ -86,6 +88,7 @@ export default function ExternalJobsPage() {
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [jobToToggle, setJobToToggle] = useState<ExternalJobItem | null>(null);
 
   // Debounce search input
   useEffect(() => {
@@ -153,10 +156,10 @@ export default function ExternalJobsPage() {
         setVerifyResult(result);
         await Promise.all([loadStats(), loadJobs()]);
       } else {
-        alert("Failed to run URL verification");
+        toast.error("Failed to run URL verification");
       }
     } catch (e: any) {
-      alert(`Verification failed: ${e.message}`);
+      toast.error(`Verification failed: ${e.message}`);
     } finally {
       setVerifying(false);
     }
@@ -179,7 +182,7 @@ export default function ExternalJobsPage() {
         }, 5000);
       }
     } catch (e: any) {
-      alert(`Sync failed: ${e.message}`);
+      toast.error(`Sync failed: ${e.message}`);
     } finally {
       setSyncing(false);
     }
@@ -188,9 +191,6 @@ export default function ExternalJobsPage() {
   async function handleToggleActive(job: ExternalJobItem) {
     if (!isAdmin) return;
     const actionLabel = job.isActive ? "deactivate" : "activate";
-    if (!confirm(`Are you sure you want to ${actionLabel} "${job.title}" at ${job.companyName}?`)) {
-      return;
-    }
     setTogglingId(job.id);
     try {
       const res = await fetch(`/api/support/external-jobs/${job.id}/toggle`, {
@@ -200,13 +200,14 @@ export default function ExternalJobsPage() {
           reason: `Admin manual ${actionLabel}`,
         }),
       });
-      if (res.ok) {
-        await Promise.all([loadStats(), loadJobs()]);
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await Promise.all([loadStats(), loadJobs()]);
     } catch (e) {
       console.error("Toggle error", e);
+      toast.error(`Couldn't ${actionLabel} "${job.title}". Try again.`);
     } finally {
       setTogglingId(null);
+      setJobToToggle(null);
     }
   }
 
@@ -548,7 +549,7 @@ export default function ExternalJobsPage() {
                         </a>
                         {isAdmin && (
                           <button
-                            onClick={() => handleToggleActive(job)}
+                            onClick={() => setJobToToggle(job)}
                             disabled={togglingId === job.id}
                             className={`text-xs px-2.5 py-1 rounded border font-medium transition ${
                               job.isActive
@@ -597,6 +598,19 @@ export default function ExternalJobsPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={jobToToggle !== null}
+        title={jobToToggle?.isActive ? "Deactivate this job?" : "Reactivate this job?"}
+        description={`"${jobToToggle?.title}" at ${jobToToggle?.companyName}`}
+        variant={jobToToggle?.isActive ? "danger" : "info"}
+        confirmLabel={jobToToggle?.isActive ? "Deactivate" : "Reactivate"}
+        submitting={togglingId !== null}
+        onConfirm={() => {
+          if (jobToToggle) void handleToggleActive(jobToToggle);
+        }}
+        onCancel={() => setJobToToggle(null)}
+      />
     </div>
   );
 }

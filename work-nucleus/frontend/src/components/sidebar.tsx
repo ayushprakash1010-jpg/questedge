@@ -41,6 +41,7 @@ import {
   ClipboardList,
   Receipt,
 } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useProfile } from "@/hooks/use-profile";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
@@ -777,17 +778,6 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
     shell?.setMobileOpen(false);
   }, [shell]);
 
-  useEffect(() => {
-    if (!isMobileOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        closeMobile();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isMobileOpen, closeMobile]);
-
   const isSectionCollapsed = useCallback(
     (title: string) => {
       if (shell) return shell.isSectionCollapsed(title);
@@ -1466,21 +1456,16 @@ export function Sidebar({ userType = "company" }: SidebarProps) {
 
       {/* Mobile & Tablet Slide-Over Drawer */}
       {isMobileOpen && (
-        <div
-          className="fixed inset-0 z-50 flex lg:hidden"
-          role="dialog"
-          aria-modal="true"
+        <Dialog
           aria-label="Mobile navigation menu"
+          onClose={closeMobile}
+          closeOnBackdrop
+          className="items-stretch justify-start bg-slate-900/50 p-0 backdrop-blur-[2px] animate-in fade-in duration-150 lg:hidden"
         >
-          <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] animate-in fade-in duration-150"
-            onClick={closeMobile}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 flex h-full w-[272px] max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in slide-in-from-left duration-200">
+          <aside className="flex h-full w-[272px] max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in slide-in-from-left duration-200">
             {renderSidebarBody({ collapsed: false, mobile: true })}
           </aside>
-        </div>
+        </Dialog>
       )}
 
       {/* Sliding Circular Colored Pop-Out Orb for Collapsed Icon Rail */}

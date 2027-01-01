@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, IndianRupee, Trophy } from "lucide-react";
 import { ConfirmJoiningDialog, formatDay } from "@/components/confirm-joining-dialog";
+import { Dialog } from "@/components/dialog";
 import { useProfile } from "@/hooks/use-profile";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatMoney } from "@/lib/currency";
@@ -223,11 +224,10 @@ export default function RewardsPage() {
       </div>
 
       {settlingReward && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
+        <Dialog
           aria-labelledby="settle-reward-title"
+          onClose={submitting ? undefined : () => setSettlingReward(null)}
+          className="bg-black/60"
         >
           <div className="w-full max-w-md rounded-2xl bg-card border p-6 shadow-xl space-y-4">
             <div>
@@ -296,7 +296,7 @@ export default function RewardsPage() {
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {joiningReward && (

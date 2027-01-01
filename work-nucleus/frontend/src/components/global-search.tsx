@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPortalNavSections, NavItem } from "@/components/sidebar";
+import { Dialog } from "@/components/ui/dialog";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import {
   PortalRole,
@@ -256,8 +257,6 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
   const [results, setResults] = useState<SearchResults | null>(null);
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const modalRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const router = useRouter();
@@ -300,19 +299,14 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !e.shiftKey) {
         e.preventDefault();
         setOpen((prev) => !prev);
-      } else if (e.key === "Escape" && open) {
-        closeModal();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, closeModal]);
+  }, []);
 
   useEffect(() => {
-    if (open) {
-      setActiveIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 10);
-    }
+    if (open) setActiveIndex(0);
   }, [open]);
 
   const search = useCallback(
@@ -657,27 +651,6 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
   }, [allSelectableEntries]);
 
   const handleModalKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Tab" && modalRef.current) {
-      const focusables = Array.from(
-        modalRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      );
-      if (focusables.length > 0) {
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-          return;
-        }
-        if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-          return;
-        }
-      }
-    }
     if (allSelectableEntries.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -687,7 +660,8 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
       setActiveIndex(
         (prev) => (prev - 1 + allSelectableEntries.length) % allSelectableEntries.length,
       );
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+      // On a button, Enter presses that button
       e.preventDefault();
       allSelectableEntries[activeIndex]?.action();
     }
@@ -735,16 +709,13 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
 
       {/* Modal */}
       {open && (
-        <>
+        <Dialog
+          aria-label="Quick command palette"
+          onClose={closeModal}
+          closeOnBackdrop
+          className="block bg-slate-900/45 p-0 animate-in fade-in duration-150"
+        >
           <div
-            className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm animate-in fade-in duration-150"
-            onClick={closeModal}
-          />
-          <div
-            ref={modalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Quick command palette"
             onKeyDown={handleModalKeyDown}
             className="fixed inset-x-4 top-[13%] z-50 mx-auto max-w-xl overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 animate-in fade-in zoom-in-95 duration-150"
           >
@@ -756,7 +727,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
                 <Search className="h-4 w-4 shrink-0 text-slate-400" />
               )}
               <input
-                ref={inputRef}
+                autoFocus
                 role="combobox"
                 aria-expanded="true"
                 aria-controls="global-search-listbox"
@@ -867,7 +838,7 @@ export function GlobalSearch({ userType = "company" }: { userType?: PortalRole }
               </span>
             </div>
           </div>
-        </>
+        </Dialog>
       )}
     </>
   );

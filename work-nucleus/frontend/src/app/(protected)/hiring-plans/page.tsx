@@ -269,7 +269,13 @@ export default function HiringPlansPage() {
                     onClick={() => setSelectedPlanId(plan.id)}
                   >
                     <DataTableCell>
-                      <div className="font-medium text-slate-900">{plan.title}</div>
+                      {/* For the keyboard: the click is handled by the row */}
+                      <button
+                        type="button"
+                        className="block rounded text-left font-medium text-slate-900"
+                      >
+                        {plan.title}
+                      </button>
                       <div className="text-xs text-slate-400">{plan.industry}</div>
                     </DataTableCell>
                     <DataTableCell>{plan.department}</DataTableCell>

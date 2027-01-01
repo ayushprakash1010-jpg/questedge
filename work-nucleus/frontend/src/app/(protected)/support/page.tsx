@@ -19,6 +19,7 @@ import {
   DataTableRow,
 } from "@/components/shared/data-table";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { Dialog } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api";
 
 
@@ -143,11 +144,15 @@ export default function SupportPage() {
       </Card>
 
       {dialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+        <Dialog
+          aria-labelledby="create-ticket-title"
+          onClose={() => setDialogOpen(false)}
+          className="bg-black/50"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-              <h3 className="font-bold text-lg text-slate-900 dark:text-slate-100">Create Support Ticket</h3>
-              <button onClick={() => setDialogOpen(false)} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
+              <h3 id="create-ticket-title" className="font-bold text-lg text-slate-900 dark:text-slate-100">Create Support Ticket</h3>
+              <button type="button" aria-label="Close" onClick={() => setDialogOpen(false)} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
                 <Plus className="h-5 w-5 rotate-45" />
               </button>
             </div>
@@ -212,7 +217,7 @@ export default function SupportPage() {
               </form>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

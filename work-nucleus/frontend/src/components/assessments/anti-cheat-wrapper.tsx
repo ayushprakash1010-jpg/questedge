@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { AlertTriangle, Maximize2, ShieldAlert } from "lucide-react";
 import { updateCandidateAntiCheat } from "@/lib/assessment-api";
+import { Dialog } from "@/components/ui/dialog";
 
 interface AntiCheatWrapperProps {
   token: string;
@@ -171,14 +172,14 @@ export function AntiCheatWrapper({
 
       {/* Warning Modal Alert */}
       {showWarning && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <Dialog aria-labelledby="anti-cheat-title" role="alertdialog" className="bg-slate-900/60">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-amber-200 dark:border-amber-800">
             <div className="flex items-center gap-3 text-amber-600 mb-3">
               <div className="h-10 w-10 rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center shrink-0">
                 <AlertTriangle className="h-5 w-5 text-amber-600" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg">Anti-Cheat Alert</h3>
+                <h3 id="anti-cheat-title" className="font-bold text-slate-900 dark:text-slate-100 text-lg">Anti-Cheat Alert</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">Activity logged by QuestEdge proctoring</p>
               </div>
             </div>
@@ -199,7 +200,7 @@ export function AntiCheatWrapper({
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {children}

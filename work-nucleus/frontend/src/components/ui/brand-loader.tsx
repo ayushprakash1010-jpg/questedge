@@ -58,7 +58,7 @@ export function BrandLoader({
           {isIcon ? (
             <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-2xl bg-white dark:bg-slate-900 p-3 shadow-lg shadow-emerald-500/5 border border-slate-100 dark:border-slate-800">
               <Image
-                src="/logo-icon.png"
+                src="/icon-512.png"
                 alt="QuestEdge"
                 width={64}
                 height={64}

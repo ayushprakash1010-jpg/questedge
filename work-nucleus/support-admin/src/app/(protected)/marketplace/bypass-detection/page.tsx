@@ -21,6 +21,7 @@ import {
   Award,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/dialog";
 import { useProfile } from "@/hooks/use-profile";
 import { isSupportAdminProfile } from "@/lib/support-role";
 
@@ -671,12 +672,16 @@ export default function BypassDetectionPage() {
 
       {/* Resolve Modal Dialog */}
       {selectedFlag && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+        <Dialog
+          aria-labelledby="resolve-flag-title"
+          onClose={resolving ? undefined : () => setSelectedFlag(null)}
+          className="bg-black/50"
+        >
           <div className="w-full max-w-lg rounded-2xl border bg-card p-6 shadow-2xl">
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="h-5 w-5 text-red-600" />
-                <h3 className="text-lg font-bold">Investigate Bypass Alert</h3>
+                <h3 id="resolve-flag-title" className="text-lg font-bold">Investigate Bypass Alert</h3>
               </div>
               <button
                 onClick={() => setSelectedFlag(null)}
@@ -765,7 +770,7 @@ export default function BypassDetectionPage() {
               </div>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

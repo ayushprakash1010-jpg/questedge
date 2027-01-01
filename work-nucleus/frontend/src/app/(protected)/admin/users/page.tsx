@@ -23,6 +23,7 @@ import {
   DataTablePagination,
   DataTableRow,
 } from "@/components/shared/data-table";
+import { Dialog } from "@/components/ui/dialog";
 
 interface User {
   id: string;
@@ -259,11 +260,12 @@ export default function AdminUsersPage() {
       </Card>
 
       {dialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+        <Dialog aria-labelledby="user-dialog-title" onClose={() => setDialogOpen(false)}>
           <Card className="max-h-[90vh] w-full max-w-md overflow-y-auto shadow-2xl">
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>{editingUser ? "Edit User" : "Invite User"}</CardTitle>
+              <CardTitle id="user-dialog-title">{editingUser ? "Edit User" : "Invite User"}</CardTitle>
               <Button
+                aria-label="Close"
                 variant="ghost"
                 size="icon-sm"
                 onClick={() => setDialogOpen(false)}
@@ -330,7 +332,7 @@ export default function AdminUsersPage() {
               </form>
             </CardContent>
           </Card>
-        </div>
+        </Dialog>
       )}
       <ConfirmDialog
         open={Boolean(deactivatingUser)}

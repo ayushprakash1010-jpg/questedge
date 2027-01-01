@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { ArrowLeft, Download, Trash2, CheckCircle } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { AdminOnlyGate } from "@/components/admin-only-gate";
 
 interface OrgOption { id: string; name: string; }
@@ -48,14 +49,14 @@ function BulkToolsContent() {
 
   const executeBulk = async () => {
     if (!bulkReason.trim() || bulkReason.trim().length < 5) {
-      alert("A valid reason of at least 5 characters is required.");
+      toast.error("A valid reason of at least 5 characters is required.");
       return;
     }
     setBulkResult(null);
     const params: any = { daysOld: parseInt(bulkDays) };
     if (bulkAction === "deactivate-inactive-users") {
       if (!selectedOrg) {
-        alert("Please select an organization");
+        toast.error("Please select an organization");
         return;
       }
       params.orgId = selectedOrg;

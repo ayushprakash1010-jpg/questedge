@@ -21,6 +21,37 @@ const FOCUSABLE_SELECTOR = [
   "[contenteditable]",
 ].join(", ");
 
+/** Open dialogs, the newest last. Only that one answers the keyboard. */
+const openDialogs: object[] = [];
+
+let scrollLocks = 0;
+let unlockScroll = () => {};
+
+/** Stops the page behind from scrolling until every open dialog has closed. */
+function lockBodyScroll() {
+  scrollLocks += 1;
+  if (scrollLocks === 1) {
+    const { style } = document.body;
+    const { overflow, paddingRight } = style;
+    // Hiding the scrollbar would otherwise move the page sideways
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    style.overflow = "hidden";
+    if (scrollbarWidth > 0) style.paddingRight = `${scrollbarWidth}px`;
+    unlockScroll = () => {
+      style.overflow = overflow;
+      style.paddingRight = paddingRight;
+    };
+  }
+  return () => {
+    scrollLocks -= 1;
+    if (scrollLocks === 0) unlockScroll();
+  };
+}
+
+/**
+ * Keeps the keyboard inside an open dialog: Tab and Shift+Tab go round, Escape calls `onClose`,
+ * and focus returns to where it was on close. Most dialogs should use `Dialog` instead.
+ */
 export function useFocusTrap<T extends HTMLElement = HTMLDivElement>({
   isOpen,
   onClose,
@@ -28,74 +59,79 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>({
   lockScroll = true,
 }: UseFocusTrapOptions) {
   const containerRef = useRef<T | null>(null);
-  const previouslyFocusedElementRef = useRef<HTMLElement | null>(null);
+
+  // Kept in a ref so that a new function on each render does not restart the trap, which would
+  // pull focus out of the field someone is typing in
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  // A field with autoFocus takes focus before the effect below runs, so note the opener here
+  const openerRef = useRef<Element | null>(null);
+  const wasOpenRef = useRef(false);
+  if (isOpen && !wasOpenRef.current && typeof document !== "undefined") {
+    openerRef.current = document.activeElement;
+  }
+  wasOpenRef.current = isOpen;
 
   useEffect(() => {
     if (!isOpen) return;
 
-    // Save previous active element to restore upon close
-    previouslyFocusedElementRef.current = document.activeElement as HTMLElement | null;
-
-    // Lock body scroll
-    const originalOverflow = document.body.style.overflow;
-    if (lockScroll) {
-      document.body.style.overflow = "hidden";
-    }
-
-    // Focus target element (initialFocusRef or first focusable element)
     const container = containerRef.current;
-    const focusTarget = () => {
-      if (initialFocusRef?.current) {
-        initialFocusRef.current.focus();
-        return;
-      }
-      if (container) {
-        const focusable = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-        if (focusable.length > 0) {
-          focusable[0].focus();
-        } else {
-          container.focus();
-        }
-      }
-    };
+    const dialog = {};
+    openDialogs.push(dialog);
 
-    // Use requestAnimationFrame so DOM has mounted
-    const frameId = requestAnimationFrame(focusTarget);
+    const focusedNow = document.activeElement;
+    const returnFocusTo = container?.contains(focusedNow) ? openerRef.current : focusedNow;
+    const unlock = lockScroll ? lockBodyScroll() : undefined;
+
+    const getFocusable = () =>
+      Array.from(container?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? []).filter(
+        (element) => element.getClientRects().length > 0, // only visible elements
+      );
+
+    const frameId = requestAnimationFrame(() => {
+      if (container?.contains(document.activeElement)) return;
+      const target =
+        initialFocusRef?.current ??
+        container?.querySelector<HTMLElement>("[data-autofocus]") ??
+        getFocusable()[0] ??
+        container;
+      target?.focus();
+    });
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (openDialogs[openDialogs.length - 1] !== dialog) return;
+      // Already used by something inside, such as an open list of suggestions
+      if (event.defaultPrevented || event.isComposing) return;
+
       if (event.key === "Escape") {
         event.stopPropagation();
-        onClose?.();
+        onCloseRef.current?.();
         return;
       }
 
-      if (event.key !== "Tab") return;
+      // A hidden dialog, such as the mobile menu on a widened window, must not hold the keyboard
+      if (event.key !== "Tab" || !container || container.getClientRects().length === 0) return;
 
-      if (!container) return;
-      const focusableElements = Array.from(
-        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => el.offsetParent !== null); // only visible elements
-
-      if (focusableElements.length === 0) {
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
         event.preventDefault();
         return;
       }
 
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const isOutside = active === container || !container.contains(active);
 
-      if (event.shiftKey) {
-        // Shift + Tab
-        if (document.activeElement === firstElement || document.activeElement === container) {
-          event.preventDefault();
-          lastElement.focus();
-        }
-      } else {
-        // Tab
-        if (document.activeElement === lastElement) {
-          event.preventDefault();
-          firstElement.focus();
-        }
+      if (event.shiftKey && (active === first || isOutside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || isOutside)) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
@@ -104,15 +140,11 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>({
     return () => {
       cancelAnimationFrame(frameId);
       document.removeEventListener("keydown", handleKeyDown);
-      if (lockScroll) {
-        document.body.style.overflow = originalOverflow;
-      }
-      // Restore focus to previous element
-      if (previouslyFocusedElementRef.current && typeof previouslyFocusedElementRef.current.focus === "function") {
-        previouslyFocusedElementRef.current.focus();
-      }
+      openDialogs.splice(openDialogs.indexOf(dialog), 1);
+      unlock?.();
+      if (returnFocusTo instanceof HTMLElement) returnFocusTo.focus();
     };
-  }, [isOpen, onClose, initialFocusRef, lockScroll]);
+  }, [isOpen, initialFocusRef, lockScroll]);
 
   return containerRef;
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Dialog } from "@/components/dialog";
 import { getApiErrorMessage } from "@/lib/api-error";
 
 interface ConfirmJoiningDialogProps {
@@ -44,14 +45,6 @@ export function ConfirmJoiningDialog({
   const [submitting, setSubmitting] = useState(false);
   const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
@@ -84,11 +77,10 @@ export function ConfirmJoiningDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      role="dialog"
-      aria-modal="true"
+    <Dialog
       aria-labelledby="confirm-joining-title"
+      onClose={submitting ? undefined : onClose}
+      className="bg-black/60"
     >
       <form
         onSubmit={handleSubmit}
@@ -161,6 +153,6 @@ export function ConfirmJoiningDialog({
           )}
         </div>
       </form>
-    </div>
+    </Dialog>
   );
 }

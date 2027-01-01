@@ -23,6 +23,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "@/components/ui/toaster";
 import { PageHeader } from "@/components/shared/page-header";
+import { Dialog } from "@/components/ui/dialog";
 import { useProfile } from "@/hooks/use-profile";
 import { readResponseError } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -404,7 +405,11 @@ export default function TrainingPage() {
 
       {/* Reader Modal */}
       {readingModule && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <Dialog
+          aria-labelledby="module-reader-title"
+          onClose={() => setReadingModule(null)}
+          className="z-[70]"
+        >
           <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
               <div>
@@ -414,7 +419,7 @@ export default function TrainingPage() {
                 >
                   {categoryLabels[readingModule.category] ?? readingModule.category}
                 </Badge>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{readingModule.title}</h2>
+                <h2 id="module-reader-title" className="text-lg font-semibold text-slate-900 dark:text-slate-100">{readingModule.title}</h2>
               </div>
               <button
                 type="button"
@@ -455,15 +460,19 @@ export default function TrainingPage() {
               </div>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Create Module Modal (Admin / HR) */}
       {createOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <Dialog
+          aria-labelledby="create-module-title"
+          onClose={() => setCreateOpen(false)}
+          className="z-[70]"
+        >
           <div className="w-full max-w-lg rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Create Training Module</h2>
+              <h2 id="create-module-title" className="text-lg font-semibold text-slate-900 dark:text-slate-100">Create Training Module</h2>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
@@ -523,7 +532,7 @@ export default function TrainingPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
 
       <ConfirmDialog

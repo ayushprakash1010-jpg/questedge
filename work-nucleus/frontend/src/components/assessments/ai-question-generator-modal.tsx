@@ -24,6 +24,7 @@ import {
   Difficulty,
   GeneratedQuestionItem,
 } from "@/lib/assessment-api";
+import { Dialog } from "@/components/ui/dialog";
 
 interface AiQuestionGeneratorModalProps {
   assessment: HiringAssessment;
@@ -198,7 +199,7 @@ export function AiQuestionGeneratorModal({
     .reduce((sum, q) => sum + (q.points || pointsPerQuestion), 0);
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <Dialog aria-labelledby="ai-questions-title" onClose={onClose} className="bg-slate-900/60">
       <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
@@ -208,7 +209,7 @@ export function AiQuestionGeneratorModal({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
+                <h3 id="ai-questions-title" className="font-bold text-slate-900 dark:text-slate-100 text-base">
                   Generate Assessment Questions with AI
                 </h3>
                 <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/60 tracking-wider">
@@ -223,6 +224,8 @@ export function AiQuestionGeneratorModal({
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close"
             onClick={onClose}
             className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
@@ -455,26 +458,33 @@ export function AiQuestionGeneratorModal({
                               {q.options.map((opt, oIdx) => (
                                 <div
                                   key={opt.id || oIdx}
-                                  onClick={() => handleSetCorrectOption(qIdx, oIdx)}
-                                  className={`p-2 rounded-xl border text-xs flex items-center gap-2 cursor-pointer transition-colors ${
+                                  className={`p-2 rounded-xl border text-xs flex items-center gap-2 transition-colors ${
                                     opt.isCorrect
                                       ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 text-emerald-900 font-medium shadow-xs"
                                       : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300"
                                   }`}
                                 >
-                                  <div
-                                    className={`h-4 w-4 rounded-full flex items-center justify-center shrink-0 border ${
-                                      opt.isCorrect
-                                        ? "bg-emerald-600 border-emerald-600 text-white"
-                                        : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                                    }`}
+                                  <button
+                                    type="button"
+                                    aria-label={`Mark option ${oIdx + 1} as correct`}
+                                    aria-pressed={Boolean(opt.isCorrect)}
+                                    onClick={() => handleSetCorrectOption(qIdx, oIdx)}
+                                    className="-m-2 shrink-0 rounded-xl p-2"
                                   >
-                                    {opt.isCorrect && <Check className="h-2.5 w-2.5 stroke-[3]" />}
-                                  </div>
+                                    <span
+                                      className={`h-4 w-4 rounded-full flex items-center justify-center border ${
+                                        opt.isCorrect
+                                          ? "bg-emerald-600 border-emerald-600 text-white"
+                                          : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                                      }`}
+                                    >
+                                      {opt.isCorrect && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                                    </span>
+                                  </button>
                                   <input
                                     type="text"
                                     value={opt.text}
-                                    onClick={(e) => e.stopPropagation()}
+                                    aria-label={`Option ${oIdx + 1}`}
                                     onChange={(e) =>
                                       handleOptionTextChange(qIdx, oIdx, e.target.value)
                                     }
@@ -568,6 +578,6 @@ export function AiQuestionGeneratorModal({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

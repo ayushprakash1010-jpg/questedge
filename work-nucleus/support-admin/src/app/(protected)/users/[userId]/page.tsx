@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useProfile } from "@/hooks/use-profile";
 import { isSupportAdminProfile } from "@/lib/support-role";
+import { Dialog } from "@/components/dialog";
 
 interface UserDetail {
   id: string;
@@ -174,6 +175,10 @@ export default function UserDetailPage() {
     }
   }
 
+  function closeConfirm() {
+    setConfirm({ open: false, action: null, reason: "", submitting: false, error: "" });
+  }
+
   async function submitAction() {
     if (!confirm.action || !confirm.reason.trim()) return;
     setConfirm((c) => ({ ...c, submitting: true, error: "" }));
@@ -190,7 +195,7 @@ export default function UserDetailPage() {
       setSuccessMsg(
         confirm.action === "deactivate" ? "User deactivated successfully." : "User reactivated successfully."
       );
-      setConfirm({ open: false, action: null, reason: "", submitting: false, error: "" });
+      closeConfirm();
       await fetchUser();
     } catch (e: any) {
       setConfirm((c) => ({ ...c, submitting: false, error: e.message }));
@@ -488,11 +493,10 @@ export default function UserDetailPage() {
 
       {/* Confirm Dialog */}
       {confirm.open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
+        <Dialog
           aria-labelledby="confirm-dialog-title"
+          onClose={confirm.submitting ? undefined : closeConfirm}
+          className="bg-black/60"
         >
           <div className="w-full max-w-md rounded-2xl bg-card border p-6 shadow-xl space-y-4">
             <div className="flex items-start gap-3">
@@ -537,7 +541,7 @@ export default function UserDetailPage() {
             <div className="flex gap-3 justify-end">
               <button
                 id="confirm-cancel"
-                onClick={() => setConfirm({ open: false, action: null, reason: "", submitting: false, error: "" })}
+                onClick={closeConfirm}
                 className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-accent"
               >
                 Cancel
@@ -556,7 +560,7 @@ export default function UserDetailPage() {
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

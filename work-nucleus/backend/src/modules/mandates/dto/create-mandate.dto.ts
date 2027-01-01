@@ -268,7 +268,7 @@ export class CreateMandateDto {
 
   @ApiPropertyOptional({
     description: 'Internal job/client reference code (never exposed to candidates or scouts)',
-    example: 'DNSYN278',
+    example: 'REQ-104',
   })
   @IsOptional()
   @IsString()

@@ -168,7 +168,17 @@ export default function OfferTemplatesPage() {
               <CardContent className="p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-900">{t.name}</p>
+                    {/* For the keyboard: the click is handled by the card */}
+                    {canManage ? (
+                      <button
+                        type="button"
+                        className="block max-w-full truncate rounded text-left font-semibold text-slate-900"
+                      >
+                        {t.name}
+                      </button>
+                    ) : (
+                      <p className="truncate font-semibold text-slate-900">{t.name}</p>
+                    )}
                     <p className="mt-0.5 text-xs text-slate-500">
                       v{t.version} · updated{" "}
                       {new Date(t.updatedAt).toLocaleDateString()}

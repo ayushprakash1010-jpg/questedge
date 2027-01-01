@@ -320,7 +320,15 @@ export default function AssessmentsPage() {
                     className="hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
                   >
                     <td className="py-4 px-6">
-                      <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">{a.title}</div>
+                      <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                        <Link
+                          href={`/assessments/${a.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="rounded"
+                        >
+                          {a.title}
+                        </Link>
+                      </div>
                       <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 line-clamp-1">
                         {a.description || "No description provided"}
                       </div>

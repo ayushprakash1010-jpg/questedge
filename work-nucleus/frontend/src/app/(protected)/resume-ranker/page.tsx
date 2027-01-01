@@ -42,6 +42,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toaster";
+import { Dialog } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api";
 import { extractJobDescriptionText, MAX_JD_TEXT_LENGTH } from "@/lib/jd-text";
 import {
@@ -394,6 +395,11 @@ export default function ResumeRankerPage() {
   const firstResumeMatchRef = useRef<HTMLElement | null>(null);
   const [copiedResumeText, setCopiedResumeText] = useState(false);
   const trimmedResumeSearch = resumeSearchTerm.trim();
+
+  const closeResumeViewer = () => {
+    setViewingResume(null);
+    setResumeSearchTerm("");
+  };
 
   const resumeSearch = useMemo(() => {
     const text = viewingResume?.text || "";
@@ -2181,20 +2187,13 @@ export default function ResumeRankerPage() {
 
               {/* View Resume Quick-Peek Drawer / Modal */}
               {viewingResume && (
-                <div
-                  className="fixed inset-0 z-50 m-0 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs print:hidden animate-in fade-in duration-150"
-                  onClick={() => {
-                    setViewingResume(null);
-                    setResumeSearchTerm("");
-                  }}
+                <Dialog
+                  aria-label={`Resume: ${formatCandidateName(viewingResume.name)}`}
+                  onClose={closeResumeViewer}
+                  closeOnBackdrop
+                  className="bg-slate-900/50 backdrop-blur-xs print:hidden animate-in fade-in duration-150"
                 >
-                  <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label={`Resume: ${formatCandidateName(viewingResume.name)}`}
-                    className="relative w-full max-w-3xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[85vh] overflow-hidden"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  <div className="relative w-full max-w-3xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[85vh] overflow-hidden">
                     {/* Header */}
                     <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
@@ -2253,10 +2252,7 @@ export default function ResumeRankerPage() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          onClick={() => {
-                            setViewingResume(null);
-                            setResumeSearchTerm("");
-                          }}
+                          onClick={closeResumeViewer}
                           title="Close resume viewer"
                           aria-label="Close resume viewer"
                         >
@@ -2327,7 +2323,7 @@ export default function ResumeRankerPage() {
                       </Button>
                     </div>
                   </div>
-                </div>
+                </Dialog>
               )}
 
               {/* Comparison Modal */}

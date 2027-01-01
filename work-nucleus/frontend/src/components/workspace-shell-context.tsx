@@ -223,14 +223,9 @@ export function WorkspaceShellProvider({
     setIsMobileOpen(false);
   }, [pathname]);
 
-  // Keyboard shortcuts: Cmd/Ctrl+B toggles sidebar (or mobile drawer below lg), Escape closes drawer
+  // Keyboard shortcut: Cmd/Ctrl+B toggles sidebar (or mobile drawer below lg)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isMobileOpen) {
-        setIsMobileOpen(false);
-        return;
-      }
-
       if (
         (e.metaKey || e.ctrlKey) &&
         e.key.toLowerCase() === "b" &&
@@ -250,7 +245,7 @@ export function WorkspaceShellProvider({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isMobileOpen, toggleCollapsed, toggleMobileOpen]);
+  }, [toggleCollapsed, toggleMobileOpen]);
 
   // The list, for the TopBar bell and the Notification Center. Loaded when someone looks at it.
   const refreshNotifications = useCallback(

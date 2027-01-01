@@ -468,15 +468,7 @@ export default function NotificationsPage() {
             return (
               <div
                 key={n.id}
-                role={n.actionUrl ? "button" : undefined}
-                tabIndex={n.actionUrl ? 0 : undefined}
                 onClick={() => handleItemClick(n)}
-                onKeyDown={(e) => {
-                  if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                    e.preventDefault();
-                    void handleItemClick(n);
-                  }
-                }}
                 className={cn(
                   "group relative flex items-start gap-4 p-5 rounded-2xl border transition-all cursor-pointer shadow-xs dark:border-slate-800 dark:bg-slate-900",
                   !n.read
@@ -523,15 +515,21 @@ export default function NotificationsPage() {
 
                   {/* Actions Bar */}
                   <div className="mt-3 flex items-center gap-4">
+                    {/* For the keyboard: the click is handled by the card */}
                     {n.actionUrl && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors">
+                      <button
+                        type="button"
+                        aria-label={`View details: ${n.title}`}
+                        className="inline-flex items-center gap-1 rounded text-xs font-semibold text-emerald-700 dark:text-emerald-400 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors"
+                      >
                         View details
                         <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
-                      </span>
+                      </button>
                     )}
 
                     {!n.read && (
                       <button
+                        type="button"
                         onClick={(e) => handleMarkRead(n.id, e)}
                         className="text-[11px] font-medium text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
                       >

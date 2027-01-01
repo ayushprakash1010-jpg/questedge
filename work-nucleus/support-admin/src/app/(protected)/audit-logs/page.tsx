@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   Shield, Search, Download, RefreshCw, ChevronLeft, ChevronRight,
   Filter, X, Clock, User, Database, Zap,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { AdminOnlyGate } from "@/components/admin-only-gate";
 
@@ -112,7 +113,7 @@ function AuditLogsContent() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (e: any) {
-      alert(`Export failed: ${e.message}`);
+      toast.error(`Export failed: ${e.message}`);
     }
   }
 
@@ -287,11 +288,14 @@ function AuditLogsContent() {
           ) : (
             <tbody className="divide-y">
               {entries.map((entry) => (
-                <>
+                <Fragment key={entry.id}>
                   <tr
-                    key={entry.id}
-                    className="hover:bg-muted/20 transition-colors cursor-pointer"
-                    onClick={() => setExpanded(expanded === entry.id ? null : entry.id)}
+                    className={`hover:bg-muted/20 transition-colors ${entry.changes ? "cursor-pointer" : ""}`}
+                    onClick={
+                      entry.changes
+                        ? () => setExpanded(expanded === entry.id ? null : entry.id)
+                        : undefined
+                    }
                   >
                     <td className="px-4 py-3">
                       <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-mono font-medium ${actionColor(entry.action)}`}>
@@ -332,11 +336,22 @@ function AuditLogsContent() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-primary">
-                      {entry.changes ? (expanded === entry.id ? "▲ Hide" : "▼ Show") : "—"}
+                      {/* For the keyboard: the click is handled by the row */}
+                      {entry.changes ? (
+                        <button
+                          type="button"
+                          aria-expanded={expanded === entry.id}
+                          className="rounded focus-visible:outline-2 focus-visible:outline-primary"
+                        >
+                          {expanded === entry.id ? "▲ Hide" : "▼ Show"}
+                        </button>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                   </tr>
                   {expanded === entry.id && entry.changes && (
-                    <tr key={`${entry.id}-expanded`} className="bg-muted/30">
+                    <tr className="bg-muted/30">
                       <td colSpan={6} className="px-6 py-3">
                         <p className="text-xs font-semibold text-muted-foreground mb-1.5">Changes / Payload</p>
                         <pre className="text-xs font-mono whitespace-pre-wrap break-all text-foreground/80 bg-background rounded-md p-3 border max-h-48 overflow-auto">
@@ -345,7 +360,7 @@ function AuditLogsContent() {
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               ))}
             </tbody>
           )}

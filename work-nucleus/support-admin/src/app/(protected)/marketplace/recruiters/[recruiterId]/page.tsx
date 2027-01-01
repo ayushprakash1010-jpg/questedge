@@ -19,6 +19,7 @@ import {
 import { useProfile } from "@/hooks/use-profile";
 import { formatMoney } from "@/lib/currency";
 import { isSupportAdminProfile } from "@/lib/support-role";
+import { Dialog } from "@/components/dialog";
 
 interface RecruiterDetail {
   id: string;
@@ -88,6 +89,10 @@ export default function RecruiterDetailPage() {
     finally { setLoading(false); }
   }
 
+  function closeConfirm() {
+    setConfirm({ open: false, action: null, reason: "", submitting: false, error: "" });
+  }
+
   async function submitAction() {
     if (!confirm.action) return;
     setConfirm((c) => ({ ...c, submitting: true, error: "" }));
@@ -109,7 +114,7 @@ export default function RecruiterDetailPage() {
       setSuccessMsg(
         confirm.action === "verify" ? "Talent Scout verified successfully." : "Talent Scout deactivated successfully."
       );
-      setConfirm({ open: false, action: null, reason: "", submitting: false, error: "" });
+      closeConfirm();
       await fetchRecruiter();
     } catch (e: any) {
       setConfirm((c) => ({ ...c, submitting: false, error: e.message }));
@@ -327,8 +332,11 @@ export default function RecruiterDetailPage() {
 
       {/* Confirm Dialog */}
       {confirm.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-          role="dialog" aria-modal="true" aria-labelledby="recruiter-confirm-title">
+        <Dialog
+          aria-labelledby="recruiter-confirm-title"
+          onClose={confirm.submitting ? undefined : closeConfirm}
+          className="bg-black/60"
+        >
           <div className="w-full max-w-md rounded-2xl bg-card border p-6 shadow-xl space-y-4">
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-5 w-5 text-amber-500 mt-0.5 shrink-0" />
@@ -361,7 +369,7 @@ export default function RecruiterDetailPage() {
 
             <div className="flex gap-3 justify-end">
               <button id="recruiter-confirm-cancel"
-                onClick={() => setConfirm({ open: false, action: null, reason: "", submitting: false, error: "" })}
+                onClick={closeConfirm}
                 className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-accent">
                 Cancel
               </button>
@@ -375,7 +383,7 @@ export default function RecruiterDetailPage() {
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

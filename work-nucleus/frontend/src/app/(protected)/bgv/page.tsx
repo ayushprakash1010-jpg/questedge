@@ -36,6 +36,7 @@ import {
   DataTableHeader,
   DataTableRow,
 } from "@/components/shared/data-table";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 // BGV surface — design-system-v2/ui-kit/09-BGV-Consent.html.
@@ -658,9 +659,13 @@ export default function BgvListPage() {
                                 </AvatarFallback>
                               </Avatar>
                               <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                {/* For the keyboard: the click is handled by the row */}
+                                <button
+                                  type="button"
+                                  className="block max-w-full truncate rounded text-left text-sm font-semibold text-slate-900 dark:text-slate-100"
+                                >
                                   {r.candidate.name}
-                                </p>
+                                </button>
                                 <p className="truncate text-[11px] text-slate-400 dark:text-slate-500">
                                   {r.candidate.email}
                                 </p>
@@ -778,13 +783,17 @@ export default function BgvListPage() {
 
       {/* Initiate BGV Modal */}
       {initiateOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <Dialog
+          aria-labelledby="initiate-bgv-title"
+          onClose={() => setInitiateOpen(false)}
+          className="z-[70]"
+        >
           <div className="w-full max-w-lg rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
                 <div>
-                  <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Initiate BGV</h2>
+                  <h2 id="initiate-bgv-title" className="text-lg font-semibold text-slate-900 dark:text-slate-100">Initiate BGV</h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">Creates a DPDP-consented verification request</p>
                 </div>
               </div>
@@ -933,7 +942,7 @@ export default function BgvListPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

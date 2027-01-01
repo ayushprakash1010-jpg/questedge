@@ -63,7 +63,9 @@ function DropdownMenu({
       setOpen(false);
     };
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
     };
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -185,6 +187,8 @@ const DropdownMenuItem = React.forwardRef<HTMLButtonElement, DropdownMenuItemPro
   ) => {
     const ctx = useDropdownMenu();
     const handleClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
+      // Before the item goes away, so a dialog it opens can return focus here when it closes
+      if (closeOnSelect) ctx.triggerRef.current?.focus();
       onClick?.(event);
       if (closeOnSelect && !event.defaultPrevented) ctx.setOpen(false);
     };
