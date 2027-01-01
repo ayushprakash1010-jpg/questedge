@@ -5,6 +5,7 @@ import {
   canOpenPrivateLinks,
   contactEmail,
   isPlaceholderEmail,
+  sameEmail,
 } from '../../common/account-email';
 import { hasCandidateConsent } from '../../common/candidate-consent';
 import { EmailService } from '../email/email.service';
@@ -314,7 +315,7 @@ export class NotificationsService {
     if (includeUserIdAsCandidate && user?.id) orClauses.push({ id: user.id });
     if (user?.auth0Sub) orClauses.push({ auth0Sub: user.auth0Sub });
     if (rawEmail) {
-      orClauses.push({ email: { equals: rawEmail, mode: 'insensitive' } });
+      orClauses.push({ email: sameEmail(rawEmail) });
     }
     if (isDemo) orClauses.push({ isDemoAccount: true });
 
@@ -438,7 +439,7 @@ export class NotificationsService {
     }
     for (const email of candidateEmails) {
       appOrClauses.push({
-        candidate: { email: { equals: email, mode: 'insensitive' } },
+        candidate: { email: sameEmail(email) },
       });
     }
     return appOrClauses;

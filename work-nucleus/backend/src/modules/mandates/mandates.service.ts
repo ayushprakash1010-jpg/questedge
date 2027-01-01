@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+import { sameEmail } from '../../common/account-email';
 import {
   CONSENTED_REFERRAL_WHERE,
   hasCandidateConsent,
@@ -1299,7 +1300,7 @@ export class MandatesService {
 
     const candidateProfile = this.prisma.candidateProfile?.findFirst
       ? await this.prisma.candidateProfile.findFirst({
-          where: { email: { equals: email, mode: 'insensitive' } },
+          where: { email: sameEmail(email) },
           select: { id: true },
         })
       : null;
@@ -1325,7 +1326,7 @@ export class MandatesService {
     const existingCandidate = await this.prisma.candidate.findFirst({
       where: {
         orgId: mandate.orgId,
-        email: { equals: email, mode: 'insensitive' },
+        email: sameEmail(email),
       },
     });
 
@@ -2163,7 +2164,7 @@ export class MandatesService {
 
       const cp: any = ref.candidateProfile;
       let legacyCandidate = await this.prisma.candidate.findFirst({
-        where: { orgId, email: { equals: cp.email, mode: 'insensitive' } },
+        where: { orgId, email: sameEmail(cp.email) },
       });
 
       const referralProfileInput = {

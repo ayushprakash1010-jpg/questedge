@@ -16,6 +16,15 @@ export function hashEmail(email: string): string {
 }
 
 /**
+ * A `where` filter for this exact address, ignoring upper and lower case. Use it for every lookup
+ * by email. Prisma turns a case-insensitive `equals` into ILIKE, which reads `_` and `%` as
+ * wildcards, and addresses may contain both. It compares `in` with LOWER(...) instead.
+ */
+export function sameEmail(email: string) {
+  return { in: [email], mode: 'insensitive' as const };
+}
+
+/**
  * Whether an account may see scouts' referrals and its own consent, offer, joining and
  * background-check links. They are matched by email, so the email has to be proven first. The demo
  * account only holds made-up records.

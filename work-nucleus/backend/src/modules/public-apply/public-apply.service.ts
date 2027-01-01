@@ -8,6 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { sameEmail } from '../../common/account-email';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { EmailService } from '../comms/email.service';
@@ -120,7 +121,7 @@ export class PublicApplyService {
     const existing = await this.prisma.candidate.findFirst({
       where: {
         orgId,
-        email: { equals: email, mode: 'insensitive' },
+        email: sameEmail(email),
       },
     });
 
@@ -143,7 +144,7 @@ export class PublicApplyService {
     // Anyone can type any email here. If it has an account, the application stays off it, and off
     // the resume already on file, until the owner of the email opens the link we send them.
     const account = await this.prisma.candidateProfile.findFirst({
-      where: { email: { equals: email, mode: 'insensitive' } },
+      where: { email: sameEmail(email) },
       select: { id: true },
     });
     const confirmation = account ? newGuestConfirmation(account.id) : null;

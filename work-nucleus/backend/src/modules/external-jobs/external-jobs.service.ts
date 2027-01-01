@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { isPlaceholderEmail } from '../../common/account-email';
+import { isPlaceholderEmail, sameEmail } from '../../common/account-email';
 import { HotCacheService } from '../cache/cache.service';
 import { AggregationService } from './services/aggregation.service';
 import {
@@ -722,7 +722,7 @@ export class ExternalJobsService {
       const cleanEmail = user.email.toLowerCase().trim();
       const cand = await this.prisma.candidateProfile.findFirst({
         where: {
-          email: { equals: cleanEmail, mode: 'insensitive' },
+          email: sameEmail(cleanEmail),
         },
         select: { id: true },
       });
