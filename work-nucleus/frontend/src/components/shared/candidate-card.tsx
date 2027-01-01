@@ -79,7 +79,14 @@ export const CandidateCard = React.forwardRef<HTMLDivElement, CandidateCardProps
             </Avatar>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100">
-                {name}
+                {props.onClick ? (
+                  // For the keyboard: the click is handled by the card
+                  <button type="button" className="block max-w-full truncate rounded text-left">
+                    {name}
+                  </button>
+                ) : (
+                  name
+                )}
               </p>
               {role ? (
                 <p className="mt-0.5 truncate text-[11px] text-slate-400 dark:text-slate-500">{role}</p>

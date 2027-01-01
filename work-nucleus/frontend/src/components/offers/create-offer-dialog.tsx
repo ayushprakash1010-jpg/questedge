@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toaster";
+import { Dialog } from "@/components/ui/dialog";
 import { readResponseError } from "@/lib/api";
 import { PORTAL_LAUNCH_FLAGS } from "@/lib/feature-flags";
 import { LegalEmployerField, type OfferEmployerInfo } from "./legal-employer-field";
@@ -170,13 +171,13 @@ export function CreateOfferDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+    <Dialog aria-labelledby="create-offer-title" onClose={onClose} className="z-[70]">
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
           <div className="flex items-center gap-2">
             <Receipt className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
             <div>
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Create Draft Offer</h2>
+              <h2 id="create-offer-title" className="text-lg font-semibold text-slate-900 dark:text-slate-100">Create Draft Offer</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">Issue an offer package for a selected candidate</p>
             </div>
           </div>
@@ -351,6 +352,6 @@ export function CreateOfferDialog({
           </div>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 }

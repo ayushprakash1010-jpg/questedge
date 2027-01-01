@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
@@ -39,11 +39,11 @@ import {
   type PipelineOutcomeFilter,
 } from "@/lib/pipeline-export";
 import { toast } from "@/components/ui/toaster";
-import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useProfile } from "@/hooks/use-profile";
 import { CandidateSheet } from "@/components/hiring-plans/candidate-sheet";
 import { InviteModal } from "@/components/assessments/invite-modal";
 import { ScheduleVideoModal } from "@/components/assessments/schedule-video-modal";
+import { Dialog } from "@/components/ui/dialog";
 import { fetchAssessments, type HiringAssessment } from "@/lib/assessment-api";
 
 interface StageDef {
@@ -174,6 +174,7 @@ export function PipelineKanban({
 
   // Portal-anchored quick action menu & modals
   const [openMenu, setOpenMenu] = useState<OpenMenuState | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const [videoTarget, setVideoTarget] = useState<CandidateApplication | null>(null);
   const [assessmentTarget, setAssessmentTarget] = useState<CandidateApplication | null>(null);
   const [assessments, setAssessments] = useState<HiringAssessment[]>([]);
@@ -219,15 +220,16 @@ export function PipelineKanban({
     setAddError("");
   }, []);
 
-  const addModalRef = useFocusTrap<HTMLDivElement>({
-    isOpen: addModalOpen,
-    onClose: () => {
-      if (!addingCandidate) {
-        setAddModalOpen(false);
-        resetAddCandidateForm();
-      }
-    },
-  });
+  const closeAddModal = () => {
+    setAddModalOpen(false);
+    resetAddCandidateForm();
+  };
+
+  const isAddFormEmpty =
+    !newResume &&
+    [newName, newEmail, newPhone, newRole, newCompany, newExp, newLinkedin, newNotes].every(
+      (value) => !value.trim(),
+    );
 
   const handleAddCandidateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -380,6 +382,7 @@ export function PipelineKanban({
       setOpenMenu(null);
       return;
     }
+    menuButtonRef.current = e.currentTarget;
     const rect = e.currentTarget.getBoundingClientRect();
     const menuWidth = 224;
     const estMenuHeight = 320;
@@ -1024,8 +1027,14 @@ export function PipelineKanban({
                         className="group relative h-[184px] flex flex-col bg-white dark:bg-slate-900 rounded-lg p-3 shadow-sm border border-slate-200 dark:border-slate-800 cursor-pointer hover:border-emerald-300 hover:shadow-md transition-all"
                       >
                         <div className="flex justify-between items-center gap-2 mb-1 h-6 shrink-0">
-                          <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors truncate">
-                            {app.candidateProfile.name}
+                          <h4 className="min-w-0 font-bold text-slate-900 dark:text-slate-100 text-sm group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
+                            {/* For the keyboard: the click is handled by the card */}
+                            <button
+                              type="button"
+                              className="block max-w-full truncate rounded text-left"
+                            >
+                              {app.candidateProfile.name}
+                            </button>
                           </h4>
                           <button
                             type="button"
@@ -1196,9 +1205,13 @@ export function PipelineKanban({
                         className="hover:bg-emerald-50/30 dark:hover:bg-emerald-950/60 cursor-pointer transition-colors"
                       >
                         <td className="px-4 py-3 max-w-[260px]">
-                          <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          {/* For the keyboard: the click is handled by the row */}
+                          <button
+                            type="button"
+                            className="block max-w-full truncate rounded text-left font-semibold text-slate-900 dark:text-slate-100"
+                          >
                             {app.candidateProfile.name}
-                          </p>
+                          </button>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                             {app.candidateProfile.headline || app.candidateProfile.email}
                           </p>
@@ -1319,6 +1332,8 @@ export function PipelineKanban({
         createPortal(
           <div
             style={{ top: openMenu.top, left: openMenu.left }}
+            // Before the menu goes away, so a dialog opened from it can return focus here
+            onClickCapture={() => menuButtonRef.current?.focus()}
             onClick={(e) => e.stopPropagation()}
             className="fixed z-50 w-56 max-h-[75vh] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1.5 shadow-xl"
           >
@@ -1442,11 +1457,15 @@ export function PipelineKanban({
 
       {/* Assessment Picker Modal */}
       {assessmentTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <Dialog
+          aria-labelledby="assessment-picker-title"
+          onClose={() => setAssessmentTarget(null)}
+          className="bg-slate-900/50 backdrop-blur-xs"
+        >
           <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                <h3 id="assessment-picker-title" className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Send Assessment Invite
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1454,6 +1473,7 @@ export function PipelineKanban({
                 </p>
               </div>
               <button
+                aria-label="Close"
                 type="button"
                 onClick={() => setAssessmentTarget(null)}
                 className="rounded-md p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300"
@@ -1509,7 +1529,7 @@ export function PipelineKanban({
               </div>
             )}
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Assessment Invite Modal */}
@@ -1531,24 +1551,13 @@ export function PipelineKanban({
       {addModalOpen &&
         typeof document !== "undefined" &&
         createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-            onClick={() => {
-              if (!addingCandidate) {
-                setAddModalOpen(false);
-                resetAddCandidateForm();
-              }
-            }}
+          <Dialog
+            aria-labelledby="add-candidate-modal-title"
+            onClose={addingCandidate ? undefined : closeAddModal}
+            closeOnBackdrop={isAddFormEmpty}
+            className="bg-slate-950/60 backdrop-blur-xs"
           >
-            <div
-              ref={addModalRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="add-candidate-modal-title"
-              tabIndex={-1}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl focus:outline-none"
-            >
+            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
               <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-5 py-4">
                 <div>
                   <h3
@@ -1564,10 +1573,7 @@ export function PipelineKanban({
                 <button
                   type="button"
                   disabled={addingCandidate}
-                  onClick={() => {
-                    setAddModalOpen(false);
-                    resetAddCandidateForm();
-                  }}
+                  onClick={closeAddModal}
                   aria-label="Close add candidate dialog"
                   className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-200"
                 >
@@ -1807,7 +1813,7 @@ export function PipelineKanban({
                 </div>
               </form>
             </div>
-          </div>,
+          </Dialog>,
           document.body,
         )}
     </div>

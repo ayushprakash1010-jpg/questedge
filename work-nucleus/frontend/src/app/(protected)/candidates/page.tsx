@@ -1112,7 +1112,14 @@ export default function CandidatesPage() {
                         </div>
                         <div className="flex flex-col gap-0.5 min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <p className="font-semibold text-slate-900 dark:text-slate-100">{c.name}</p>
+                            {/* For the keyboard: the click is handled by the row */}
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              className="rounded text-left font-semibold text-slate-900 dark:text-slate-100"
+                            >
+                              {c.name}
+                            </button>
                             {duplicateNameSet.has(c.name.trim().toLowerCase().replace(/\s+/g, " ")) && (
                               <span className="inline-flex items-center rounded-full border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
                                 Duplicate

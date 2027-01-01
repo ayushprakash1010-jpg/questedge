@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { EligibleApplicationOption } from "@/components/offers/create-offer-dialog";
 import { LegalEmployerField, type OfferEmployerInfo } from "@/components/offers/legal-employer-field";
 import { toast } from "@/components/ui/toaster";
+import { Dialog } from "@/components/ui/dialog";
 import { readResponseError } from "@/lib/api";
 import { useProfile } from "@/hooks/use-profile";
 import { cn } from "@/lib/utils";
@@ -257,12 +258,12 @@ export function DecisionModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+    <Dialog aria-labelledby="decision-title" onClose={onClose} className="z-[60]">
       <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white dark:bg-slate-900 shadow-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 id="decision-title" className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               {decisionMade ? "Decision Recorded" : "Make Decision"}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -582,6 +583,6 @@ export function DecisionModal({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

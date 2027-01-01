@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toaster";
+import { Dialog } from "@/components/ui/dialog";
 import { readResponseError } from "@/lib/api";
 
 export interface GoalCycleOption {
@@ -157,13 +158,13 @@ export function CreateGoalDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <Dialog aria-labelledby="create-goal-title" onClose={onClose} className="z-[70]">
       <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl border border-slate-200">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div className="flex items-center gap-2">
             <Target className="h-5 w-5 text-indigo-600" />
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">Add Appraisal Goal</h2>
+              <h2 id="create-goal-title" className="text-lg font-semibold text-slate-900">Add Appraisal Goal</h2>
               <p className="text-xs text-slate-500">Weights per employee in a cycle cannot exceed 100%</p>
             </div>
           </div>
@@ -301,6 +302,6 @@ export function CreateGoalDialog({
           </div>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 }

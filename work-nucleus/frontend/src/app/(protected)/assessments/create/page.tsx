@@ -118,10 +118,12 @@ export default function CreateAssessmentPage() {
             1. Select Assessment Format
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div
-              onClick={() => codingEnabled && setType("CODING")}
-              aria-disabled={!codingEnabled}
-              className={`p-4 rounded-xl border-2 transition-all flex flex-col justify-between ${
+            <button
+              type="button"
+              disabled={!codingEnabled}
+              aria-pressed={type === "CODING"}
+              onClick={() => setType("CODING")}
+              className={`p-4 rounded-xl border-2 text-left transition-all flex flex-col justify-between ${
                 !codingEnabled
                   ? "border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 opacity-65 cursor-not-allowed"
                   : type === "CODING"
@@ -147,11 +149,13 @@ export default function CreateAssessmentPage() {
                     : "Compiler API offline until post-launch activation. Use MCQ Quiz or Video Interview."}
                 </p>
               </div>
-            </div>
+            </button>
 
-            <div
+            <button
+              type="button"
+              aria-pressed={type === "QUIZ"}
               onClick={() => setType("QUIZ")}
-              className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
+              className={`p-4 rounded-xl border-2 cursor-pointer text-left transition-all flex flex-col justify-between ${
                 type === "QUIZ"
                   ? "border-amber-500 bg-amber-50/50 dark:bg-amber-950/40 shadow-sm"
                   : "border-slate-200 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-900"
@@ -166,11 +170,13 @@ export default function CreateAssessmentPage() {
                   Timed multiple choice & situational judgment. Ideal for MBA & business roles.
                 </p>
               </div>
-            </div>
+            </button>
 
-            <div
+            <button
+              type="button"
+              aria-pressed={type === "VIDEO_INTERVIEW"}
               onClick={() => setType("VIDEO_INTERVIEW")}
-              className={`p-4 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
+              className={`p-4 rounded-xl border-2 cursor-pointer text-left transition-all flex flex-col justify-between ${
                 type === "VIDEO_INTERVIEW"
                   ? "border-teal-600 bg-teal-50/50 dark:bg-teal-950/30 shadow-sm"
                   : "border-slate-200 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-900"
@@ -185,7 +191,7 @@ export default function CreateAssessmentPage() {
                   Embedded 1-on-1 HD video call with real-time scorecard and resume viewer.
                 </p>
               </div>
-            </div>
+            </button>
           </div>
         </div>
 

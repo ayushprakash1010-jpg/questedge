@@ -6,6 +6,7 @@ import {
   withdrawDirectApplication,
   withdrawReferralConsent,
 } from "@/lib/marketplace-api";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toaster";
 import {
   Loader2,
@@ -42,6 +43,10 @@ export default function CandidateApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const [confirmWithdraw, setConfirmWithdraw] = useState<{
+    type: "application" | "referral";
+    id: string;
+  } | null>(null);
 
   const fetchApplications = useCallback(async () => {
     try {
@@ -60,9 +65,6 @@ export default function CandidateApplicationsPage() {
   }, []);
 
   const handleWithdrawDirect = async (applicationId: string) => {
-    if (!window.confirm("Withdraw this application? You can still re-apply later if the role remains open.")) {
-      return;
-    }
     try {
       setWithdrawingId(applicationId);
       const tokenRes = await fetch("/api/auth/token");
@@ -79,9 +81,6 @@ export default function CandidateApplicationsPage() {
   };
 
   const handleWithdrawReferral = async (referralId: string) => {
-    if (!window.confirm("Withdraw your referral consent? This releases the talent scout's exclusivity claim for this role.")) {
-      return;
-    }
     try {
       setWithdrawingId(referralId);
       const tokenRes = await fetch("/api/auth/token");
@@ -210,7 +209,7 @@ export default function CandidateApplicationsPage() {
                               <button
                                 type="button"
                                 disabled={withdrawingId === app.id}
-                                onClick={() => handleWithdrawDirect(app.id)}
+                                onClick={() => setConfirmWithdraw({ type: "application", id: app.id })}
                                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/60 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-50"
                               >
                                 {withdrawingId === app.id ? (
@@ -298,7 +297,7 @@ export default function CandidateApplicationsPage() {
                               <button
                                 type="button"
                                 disabled={withdrawingId === ref.id}
-                                onClick={() => handleWithdrawReferral(ref.id)}
+                                onClick={() => setConfirmWithdraw({ type: "referral", id: ref.id })}
                                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-400 hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/60 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-50"
                               >
                                 {withdrawingId === ref.id ? (
@@ -321,6 +320,34 @@ export default function CandidateApplicationsPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmWithdraw !== null}
+        onClose={() => setConfirmWithdraw(null)}
+        onConfirm={() => {
+          if (!confirmWithdraw) return;
+          setConfirmWithdraw(null);
+          if (confirmWithdraw.type === "application") {
+            void handleWithdrawDirect(confirmWithdraw.id);
+          } else {
+            void handleWithdrawReferral(confirmWithdraw.id);
+          }
+        }}
+        variant="danger"
+        title={
+          confirmWithdraw?.type === "referral"
+            ? "Withdraw your referral consent?"
+            : "Withdraw this application?"
+        }
+        description={
+          confirmWithdraw?.type === "referral"
+            ? "This releases the talent scout's exclusivity claim for this role."
+            : "You can still re-apply later if the role remains open."
+        }
+        confirmLabel={
+          confirmWithdraw?.type === "referral" ? "Withdraw Consent" : "Withdraw Application"
+        }
+      />
     </div>
   );
 }

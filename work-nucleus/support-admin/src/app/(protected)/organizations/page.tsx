@@ -8,6 +8,7 @@ import {
   ChevronLeft, ChevronRight, Download, RefreshCw, Clock, AlertTriangle,
 } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
 import { isSupportAdminProfile } from "@/lib/support-role";
@@ -105,7 +106,7 @@ export default function OrganizationsPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (e: any) {
-      alert(`Export failed: ${e.message}`);
+      toast.error(`Export failed: ${e.message}`);
     }
   }
 

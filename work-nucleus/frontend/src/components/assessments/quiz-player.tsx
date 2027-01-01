@@ -12,6 +12,7 @@ import {
   FileQuestion,
 } from "lucide-react";
 import { AssessmentQuestion } from "@/lib/assessment-api";
+import { Dialog } from "@/components/ui/dialog";
 
 export interface QuizPlayerHandle {
   submitNow: () => Promise<void>;
@@ -177,10 +178,12 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
                   const letter = String.fromCharCode(65 + oIdx);
 
                   return (
-                    <div
+                    <button
                       key={opt.id}
+                      type="button"
+                      aria-pressed={isSelected}
                       onClick={() => handleOptionSelect(opt.id)}
-                      className={`flex items-center gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                      className={`flex w-full items-center gap-4 p-4 rounded-xl border-2 text-left cursor-pointer transition-all ${
                         isSelected
                           ? "border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/30 shadow-sm"
                           : "border-slate-200 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-900"
@@ -198,7 +201,7 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
                       <span className="text-sm font-medium text-slate-700 dark:text-slate-300 leading-normal flex-1">
                         {opt.text}
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -310,9 +313,13 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
 
       {/* Confirmation Modal */}
       {showConfirmModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <Dialog
+          aria-labelledby="submit-assessment-title"
+          onClose={isSubmitting ? undefined : () => setShowConfirmModal(false)}
+          className="bg-slate-900/60"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
-            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg mb-2">Ready to submit your assessment?</h3>
+            <h3 id="submit-assessment-title" className="font-bold text-slate-900 dark:text-slate-100 text-lg mb-2">Ready to submit your assessment?</h3>
             <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
               You have answered <span className="font-bold text-emerald-700 dark:text-emerald-400">{answeredCount}</span> out of{" "}
               <span className="font-bold text-slate-800 dark:text-slate-200">{questions.length}</span> questions.
@@ -342,7 +349,7 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

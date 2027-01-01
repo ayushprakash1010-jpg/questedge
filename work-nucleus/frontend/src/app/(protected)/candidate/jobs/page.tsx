@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "@/components/ui/toaster";
+import { Dialog } from "@/components/ui/dialog";
 import { getCandidateApplyState } from "@/lib/mandate-utils";
 
 interface EnhancedMandate extends Mandate {
@@ -681,13 +682,14 @@ export default function CandidateJobsPage() {
 
       {/* Direct Apply Dialog Modal */}
       {applyModalJob && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200"
-          onClick={() => setApplyModalJob(null)}
+        <Dialog
+          aria-labelledby="apply-dialog-title"
+          onClose={() => setApplyModalJob(null)}
+          closeOnBackdrop={!coverLetter.trim()}
+          className="bg-slate-950/60 animate-in fade-in duration-200"
         >
           <div
             className="relative w-full max-w-lg max-h-[90vh] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-slate-100 dark:border-slate-800"
-            onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
             <div className="shrink-0 px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between bg-gradient-to-r from-emerald-50/50 to-white dark:to-slate-900">
@@ -696,7 +698,7 @@ export default function CandidateJobsPage() {
                   {applyModalJob.organization?.name?.[0] || "C"}
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg leading-tight">
+                  <h3 id="apply-dialog-title" className="font-bold text-slate-900 dark:text-slate-100 text-lg leading-tight">
                     Apply to {applyModalJob.title}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
@@ -711,6 +713,8 @@ export default function CandidateJobsPage() {
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Close"
                 onClick={() => setApplyModalJob(null)}
                 className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
@@ -787,7 +791,7 @@ export default function CandidateJobsPage() {
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

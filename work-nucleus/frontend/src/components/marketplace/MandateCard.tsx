@@ -385,9 +385,16 @@ export function MandateCard({
       <div className="min-w-0">
         <h3
           title={title}
-          className="font-semibold text-slate-900 text-base leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors dark:text-slate-100 dark:group-hover:text-emerald-400"
+          className="font-semibold text-slate-900 text-base leading-snug group-hover:text-emerald-700 transition-colors dark:text-slate-100 dark:group-hover:text-emerald-400"
         >
-          {title}
+          {/* For the keyboard: the click is handled by the card */}
+          {onClick ? (
+            <button type="button" className="block rounded text-left">
+              <span className="line-clamp-2">{title}</span>
+            </button>
+          ) : (
+            <span className="line-clamp-2">{title}</span>
+          )}
         </h3>
         {(orgContextParts.length > 0 || (safeWebsite && viewAs !== "company")) && (
           <div className="mt-1.5 flex items-center gap-2 min-h-[22px] min-w-0 text-xs text-slate-500 dark:text-slate-400">

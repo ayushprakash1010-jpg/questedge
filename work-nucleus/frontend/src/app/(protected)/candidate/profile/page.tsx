@@ -442,10 +442,10 @@ export default function CandidateProfilePage() {
   };
 
   const [confirmEraseOpen, setConfirmEraseOpen] = useState(false);
+  const [confirmDeleteResumeOpen, setConfirmDeleteResumeOpen] = useState(false);
   const [isDeletingResume, setIsDeletingResume] = useState(false);
 
   const handleDeleteResume = async () => {
-    if (!window.confirm("Delete your saved resume from QuestEdge?")) return;
     try {
       setIsDeletingResume(true);
       const tokenRes = await fetch("/api/auth/token");
@@ -458,6 +458,7 @@ export default function CandidateProfilePage() {
       toast.error(err?.message || "Failed to delete resume");
     } finally {
       setIsDeletingResume(false);
+      setConfirmDeleteResumeOpen(false);
     }
   };
 
@@ -848,7 +849,7 @@ export default function CandidateProfilePage() {
                         </button>
                         <button
                           type="button"
-                          onClick={handleDeleteResume}
+                          onClick={() => setConfirmDeleteResumeOpen(true)}
                           disabled={isDeletingResume}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-100/80 hover:bg-rose-200/70 px-2.5 py-1 rounded-md transition-colors shadow-xs disabled:opacity-50"
                         >
@@ -1295,6 +1296,16 @@ export default function CandidateProfilePage() {
           </aside>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmDeleteResumeOpen}
+        onClose={() => setConfirmDeleteResumeOpen(false)}
+        onConfirm={handleDeleteResume}
+        variant="danger"
+        title="Delete your saved resume?"
+        description="It will be removed from your profile. You can upload a new one at any time."
+        confirmLabel="Delete Resume"
+        loading={isDeletingResume}
+      />
       <ConfirmDialog
         open={confirmEraseOpen}
         onClose={() => setConfirmEraseOpen(false)}

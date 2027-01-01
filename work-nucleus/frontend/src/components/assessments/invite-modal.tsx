@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Copy, Check, Send, X, ExternalLink, Link2, Sparkles, AlertTriangle, RotateCcw, Users, User, Video } from "lucide-react";
 import { sendAssessmentInvite, scheduleVideoInterview, HiringAssessment } from "@/lib/assessment-api";
+import { Dialog } from "@/components/ui/dialog";
 
 interface InviteModalProps {
   assessment: HiringAssessment;
@@ -131,7 +132,7 @@ export function InviteModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <Dialog aria-labelledby="invite-candidate-title" onClose={onClose} className="bg-slate-900/60">
       <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-5">
           <div className="flex items-center gap-2.5">
@@ -139,11 +140,13 @@ export function InviteModal({
               <Link2 className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">Invite Candidate to Assessment</h3>
+              <h3 id="invite-candidate-title" className="font-bold text-slate-900 dark:text-slate-100 text-base">Invite Candidate to Assessment</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">{assessment.title}</p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close"
             onClick={onClose}
             className="p-1 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
@@ -409,6 +412,6 @@ export function InviteModal({
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 }

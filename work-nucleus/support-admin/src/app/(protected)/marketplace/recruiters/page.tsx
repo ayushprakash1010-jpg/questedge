@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Search, BadgeCheck, BadgeX, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useProfile } from "@/hooks/use-profile";
 import { isSupportAdminProfile } from "@/lib/support-role";
 
@@ -35,7 +37,7 @@ export default function RecruitersPage() {
   const [verifiedFilter, setVerifiedFilter] = useState("");
   const [activeFilter, setActiveFilter] = useState("");
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
-  const [toast, setToast] = useState("");
+  const [recruiterToVerify, setRecruiterToVerify] = useState<Recruiter | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setSearch(searchInput), 300);
@@ -61,25 +63,18 @@ export default function RecruitersPage() {
   }
 
   async function handleVerify(r: Recruiter) {
-    if (!confirm(`Verify ${r.name} as a talent scout?`)) return;
     setVerifyingId(r.id);
     try {
       const res = await fetch(`/api/support/recruiters/${r.id}/verify`, { method: "PATCH" });
       if (!res.ok) throw new Error("Verification failed");
-      setToast(`${r.name} verified successfully.`);
-      setTimeout(() => setToast(""), 4000);
+      toast.success(`${r.name} verified successfully.`);
       fetchRecruiters();
-    } catch (e: any) { alert(e.message); }
-    finally { setVerifyingId(null); }
+    } catch (e: any) { toast.error(e.message); }
+    finally { setVerifyingId(null); setRecruiterToVerify(null); }
   }
 
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-2.5 text-sm text-green-700">
-          ✓ {toast}
-        </div>
-      )}
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Talent Scouts</h1>
         <p className="text-sm text-muted-foreground">{total.toLocaleString()} talent scout profiles</p>
@@ -164,7 +159,7 @@ export default function RecruitersPage() {
                             <button
                               id={`verify-recruiter-${r.id}`}
                               disabled={verifyingId === r.id}
-                              onClick={() => handleVerify(r)}
+                              onClick={() => setRecruiterToVerify(r)}
                               className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
                             >
                               {verifyingId === r.id ? "Verifying…" : "Verify"}
@@ -191,6 +186,19 @@ export default function RecruitersPage() {
             </>
           )}
       </div>
+
+      <ConfirmDialog
+        open={recruiterToVerify !== null}
+        title="Verify this talent scout?"
+        description={`${recruiterToVerify?.name} will be marked as verified.`}
+        variant="info"
+        confirmLabel="Verify"
+        submitting={verifyingId !== null}
+        onConfirm={() => {
+          if (recruiterToVerify) void handleVerify(recruiterToVerify);
+        }}
+        onCancel={() => setRecruiterToVerify(null)}
+      />
     </div>
   );
 }

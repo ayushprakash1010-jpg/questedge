@@ -8,6 +8,7 @@ const SRC = path.join(__dirname, "..", "src");
 const compilerOptions = {
   module: ts.ModuleKind.CommonJS,
   target: ts.ScriptTarget.ES2020,
+  jsx: ts.JsxEmit.ReactJSX,
   esModuleInterop: true,
 };
 

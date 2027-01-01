@@ -1,4 +1,7 @@
-import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
+"use client";
+
+import { AlertTriangle, Info } from "lucide-react";
+import { Dialog } from "@/components/dialog";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -66,12 +69,12 @@ export function ConfirmDialog({
   const isDisabled = submitting || (requireReason && (reason?.trim().length ?? 0) < 10);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
+    <Dialog
+      role="alertdialog"
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-desc"
+      onClose={submitting ? undefined : onCancel}
+      className="bg-black/60"
     >
       <div className="w-full max-w-md rounded-2xl bg-card border shadow-2xl p-6 space-y-4">
         {/* Header */}
@@ -127,6 +130,7 @@ export function ConfirmDialog({
         {/* Actions */}
         <div className="flex gap-3 justify-end pt-1">
           <button
+            type="button"
             id="confirm-dialog-cancel"
             onClick={onCancel}
             disabled={submitting}
@@ -135,6 +139,7 @@ export function ConfirmDialog({
             {cancelLabel}
           </button>
           <button
+            type="button"
             id="confirm-dialog-submit"
             onClick={onConfirm}
             disabled={isDisabled}
@@ -144,6 +149,6 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

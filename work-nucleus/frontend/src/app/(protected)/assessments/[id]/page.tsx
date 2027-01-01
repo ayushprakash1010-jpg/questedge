@@ -35,6 +35,7 @@ import { InviteModal } from "@/components/assessments/invite-modal";
 import { AiQuestionGeneratorModal } from "@/components/assessments/ai-question-generator-modal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toaster";
+import { Dialog } from "@/components/ui/dialog";
 
 export default function AssessmentDetailPage() {
   const params = useParams();
@@ -516,9 +517,13 @@ export default function AssessmentDetailPage() {
 
       {/* QUESTION MODAL */}
       {showQuestionModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <Dialog
+          aria-labelledby="add-question-title"
+          onClose={() => setShowQuestionModal(false)}
+          className="bg-slate-900/60"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
-            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg mb-4">Add Question</h3>
+            <h3 id="add-question-title" className="font-bold text-slate-900 dark:text-slate-100 text-lg mb-4">Add Question</h3>
             <form onSubmit={handleAddQuestion} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -639,14 +644,18 @@ export default function AssessmentDetailPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* CHALLENGE MODAL */}
       {showChallengeModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <Dialog
+          aria-labelledby="add-challenge-title"
+          onClose={() => setShowChallengeModal(false)}
+          className="bg-slate-900/60"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
-            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg mb-4">Add Coding Challenge</h3>
+            <h3 id="add-challenge-title" className="font-bold text-slate-900 dark:text-slate-100 text-lg mb-4">Add Coding Challenge</h3>
             <form onSubmit={handleAddChallenge} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -788,7 +797,7 @@ export default function AssessmentDetailPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Invite Modal */}

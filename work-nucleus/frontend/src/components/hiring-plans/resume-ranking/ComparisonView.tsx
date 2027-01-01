@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { X, Trophy, AlertTriangle, TrendingUp, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { formatCandidateName } from "./RankedCandidateCard";
 
 interface ComparisonCandidate {
@@ -195,18 +196,16 @@ export default function ComparisonView({
   const dimensions = Object.keys(DIMENSION_LABELS);
 
   return (
-    // m-0: a parent's space-y-* margin would leave a strip of the page uncovered.
-    <div className="fixed inset-0 z-50 m-0 flex items-center justify-center bg-slate-900/50 p-4 print:hidden">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Side-by-side comparison"
-        className="relative w-full max-w-6xl max-h-[90vh] overflow-auto rounded-xl bg-white dark:bg-slate-900 shadow-2xl"
-      >
+    <Dialog
+      aria-labelledby="comparison-title"
+      onClose={onClose}
+      className="bg-slate-900/50 print:hidden backdrop-blur-none"
+    >
+      <div className="relative w-full max-w-6xl max-h-[90vh] overflow-auto rounded-xl bg-white dark:bg-slate-900 shadow-2xl">
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white dark:bg-slate-900 px-5 sm:px-6 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 id="comparison-title" className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Side-by-Side Comparison
             </h2>
             <p className="text-[13px] text-slate-500 dark:text-slate-400">
@@ -514,6 +513,6 @@ export default function ComparisonView({
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 }

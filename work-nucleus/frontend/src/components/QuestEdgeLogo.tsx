@@ -52,7 +52,7 @@ export function QuestEdgeLogo({
     ? theme === "dark"
       ? "/logo-white.png"
       : "/logo.png"
-    : "/logo-icon.png";
+    : "/icon-512.png";
 
   const renderWordmarkImages = (
     dims: { width: number; height: number },
@@ -114,7 +114,7 @@ export function QuestEdgeLogo({
       }}
     >
       <Image
-        src="/logo-icon.png"
+        src="/icon-512.png"
         alt={isCollapsed ? "QuestEdge" : ""}
         aria-hidden={!isCollapsed}
         width={iconDims.width}

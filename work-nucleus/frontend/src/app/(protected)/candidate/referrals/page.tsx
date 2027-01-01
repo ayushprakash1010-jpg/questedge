@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toaster";
 import { formatDistanceToNow } from "date-fns";
 import { getReferralStatusMeta } from "@/lib/referral-status";
@@ -60,6 +61,7 @@ export default function CandidateReferralsPage() {
   const [loading, setLoading] = useState(true);
   const [respondingTo, setRespondingTo] = useState<string | null>(null);
   const [withdrawingReferralId, setWithdrawingReferralId] = useState<string | null>(null);
+  const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -109,13 +111,6 @@ export default function CandidateReferralsPage() {
   };
 
   const handleWithdrawAcceptedReferral = async (referralId: string) => {
-    if (
-      !window.confirm(
-        "Withdraw your referral consent? This releases the talent scout's claim on this opportunity before any offer is made.",
-      )
-    ) {
-      return;
-    }
     setWithdrawingReferralId(referralId);
     try {
       const tokenRes = await fetch("/api/auth/token");
@@ -461,7 +456,7 @@ export default function CandidateReferralsPage() {
                                   <button
                                     type="button"
                                     disabled={withdrawingReferralId === ref.id}
-                                    onClick={() => handleWithdrawAcceptedReferral(ref.id)}
+                                    onClick={() => setConfirmWithdrawId(ref.id)}
                                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-red-950/60 dark:hover:text-red-400"
                                   >
                                     {withdrawingReferralId === ref.id ? (
@@ -512,6 +507,20 @@ export default function CandidateReferralsPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmWithdrawId !== null}
+        onClose={() => setConfirmWithdrawId(null)}
+        onConfirm={() => {
+          if (!confirmWithdrawId) return;
+          setConfirmWithdrawId(null);
+          void handleWithdrawAcceptedReferral(confirmWithdrawId);
+        }}
+        variant="danger"
+        title="Withdraw your referral consent?"
+        description="This releases the talent scout's claim on this opportunity before any offer is made."
+        confirmLabel="Withdraw Consent"
+      />
     </div>
   );
 }

@@ -96,7 +96,7 @@ describe('organization-profile employer resolution', () => {
       displayCompanyName: 'Confidential BFSI Client',
       displayCompanyDescription: 'Leading non-banking lender expanding in Western India.',
       showPostedVia: false,
-      internalRefCode: 'DNSYN263',
+      internalRefCode: 'REQ-104',
       internalNotes: 'Internal Remarks (vendors cannot see)',
     });
 
@@ -115,7 +115,7 @@ describe('organization-profile employer resolution', () => {
     expect(serialized).not.toContain('SMFG');
     expect(serialized).not.toContain('client-smfg');
     expect(serialized).not.toContain('smfg.example');
-    expect(serialized).not.toContain('DNSYN263');
+    expect(serialized).not.toContain('REQ-104');
     expect(serialized).not.toContain('Internal Remarks');
     expect(serialized).not.toContain('DENSi Nexus');
   });

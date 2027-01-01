@@ -14,6 +14,7 @@ import {
   CandidateCard,
   slaBadgeClass,
 } from "@/components/shared/candidate-card";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 interface KanbanCandidate {
@@ -462,11 +463,11 @@ function AddCandidateDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+    <Dialog aria-labelledby="add-candidate-title" onClose={onClose}>
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-slate-900">Add Candidate</h3>
-          <Button variant="ghost" size="icon-sm" onClick={onClose}>
+          <h3 id="add-candidate-title" className="text-lg font-semibold text-slate-900">Add Candidate</h3>
+          <Button aria-label="Close" variant="ghost" size="icon-sm" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -577,6 +578,6 @@ function AddCandidateDialog({
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 }

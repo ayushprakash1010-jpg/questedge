@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   getMyTrustProfile,
   submitVerificationRequest,
@@ -93,10 +93,8 @@ export function TrustProfileCard({
   const [companyName, setCompanyName] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
 
-  // Both must keep the same identity between renders. The trap starts over when its onClose
-  // changes, which pulls focus out of the form on every keystroke.
-  const closeModal = useCallback(() => setModalOpen(false), []);
-  const closeBreakdown = useCallback(() => setExpanded(false), []);
+  const closeModal = () => setModalOpen(false);
+  const closeBreakdown = () => setExpanded(false);
   // The other variants open the breakdown in place, not in a window.
   const breakdownWindowOpen = expanded && (variant === "glass" || variant === "header");
 
@@ -607,6 +605,7 @@ export function TrustProfileCard({
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="scout-verification-title"
         >
           <div
             ref={modalRef}
@@ -618,7 +617,10 @@ export function TrustProfileCard({
                   <Award className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  <h2
+                    id="scout-verification-title"
+                    className="text-base font-bold text-slate-900 dark:text-slate-100"
+                  >
                     Apply for Talent Scout Verification
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -627,6 +629,8 @@ export function TrustProfileCard({
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Close"
                 onClick={() => setModalOpen(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >

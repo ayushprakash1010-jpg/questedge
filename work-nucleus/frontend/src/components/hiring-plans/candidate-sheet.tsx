@@ -44,6 +44,7 @@ import { InviteModal } from "@/components/assessments/invite-modal";
 import { ScheduleVideoModal } from "@/components/assessments/schedule-video-modal";
 import { fetchAssessments, type HiringAssessment } from "@/lib/assessment-api";
 import { toast } from "@/components/ui/toaster";
+import { Dialog } from "@/components/ui/dialog";
 import { readResponseError } from "@/lib/api";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 
@@ -1031,14 +1032,19 @@ export function CandidateSheet({
       )}
 
       {showAssessmentPicker && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <Dialog
+          aria-labelledby="assessment-picker-title"
+          onClose={() => setShowAssessmentPicker(false)}
+          className="z-[70] bg-slate-900/50 backdrop-blur-xs"
+        >
           <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Send Assessment Invite</h3>
+                <h3 id="assessment-picker-title" className="text-sm font-bold text-slate-900 dark:text-slate-100">Send Assessment Invite</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">Choose an assessment for {app?.candidate.name}</p>
               </div>
               <button
+                aria-label="Close"
                 type="button"
                 onClick={() => setShowAssessmentPicker(false)}
                 className="rounded-md p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-300"
@@ -1085,7 +1091,7 @@ export function CandidateSheet({
               </div>
             )}
           </div>
-        </div>
+        </Dialog>
       )}
 
       {selectedAssessmentForInvite && app && (

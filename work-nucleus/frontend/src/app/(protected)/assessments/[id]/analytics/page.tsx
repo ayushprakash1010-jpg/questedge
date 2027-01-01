@@ -24,6 +24,7 @@ import {
   fetchAttemptResults,
   HiringAssessment,
 } from "@/lib/assessment-api";
+import { Dialog } from "@/components/ui/dialog";
 
 export default function AssessmentAnalyticsPage() {
   const params = useParams();
@@ -66,6 +67,11 @@ export default function AssessmentAnalyticsPage() {
     } finally {
       setIsLoadingDetails(false);
     }
+  };
+
+  const closeAttempt = () => {
+    setSelectedAttempt(null);
+    setAttemptDetails(null);
   };
 
   if (isLoading) {
@@ -252,15 +258,16 @@ export default function AssessmentAnalyticsPage() {
 
       {/* Attempt Details Modal / Drawer */}
       {selectedAttempt && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <Dialog
+          aria-labelledby="attempt-details-title"
+          onClose={closeAttempt}
+          className="bg-slate-900/60"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg">Evaluation Scorecard & Audit</h3>
+              <h3 id="attempt-details-title" className="font-bold text-slate-900 dark:text-slate-100 text-lg">Evaluation Scorecard & Audit</h3>
               <button
-                onClick={() => {
-                  setSelectedAttempt(null);
-                  setAttemptDetails(null);
-                }}
+                onClick={closeAttempt}
                 className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 text-sm font-bold"
               >
                 ✕ Close
@@ -352,7 +359,7 @@ export default function AssessmentAnalyticsPage() {
               </div>
             ) : null}
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

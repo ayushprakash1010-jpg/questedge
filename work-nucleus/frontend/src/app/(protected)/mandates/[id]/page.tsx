@@ -46,6 +46,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { PipelineKanban } from "./PipelineKanban";
 
 export default function MandateDetailPage() {
@@ -480,13 +481,17 @@ export default function MandateDetailPage() {
 
       {/* Pause Confirmation Modal */}
       {showPauseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+        <Dialog
+          aria-labelledby="pause-mandate-title"
+          onClose={actionLoading ? undefined : () => setShowPauseModal(false)}
+          className="bg-black/40"
+        >
           <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl">
             <div className="flex items-center gap-3 mb-3 text-amber-700 dark:text-amber-400">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/40">
                 <PauseCircle className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Pause Mandate?</h3>
+              <h3 id="pause-mandate-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">Pause Mandate?</h3>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
               Pausing <strong>{mandate.title}</strong> temporarily hides it from new talent scout referrals and candidate applications. Existing candidates in your pipeline stay active, and you can reactivate anytime.
@@ -510,18 +515,22 @@ export default function MandateDetailPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
         {/* Fill Confirmation Modal */}
         {showFillModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <Dialog
+            aria-labelledby="fill-mandate-title"
+            onClose={actionLoading ? undefined : () => setShowFillModal(false)}
+            className="bg-black/40"
+          >
             <div className="w-full max-w-md rounded-2xl border bg-white dark:bg-slate-900 p-6 shadow-xl">
               <div className="flex items-center gap-3 mb-3 text-emerald-600 dark:text-emerald-400">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/40">
                   <CheckCircle2 className="h-6 w-6" />
                 </div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Mark Mandate as Filled?</h3>
+                <h3 id="fill-mandate-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">Mark Mandate as Filled?</h3>
               </div>
               <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
                 Marking <strong>{mandate.title}</strong> as filled signals that your open headcount is met. Active candidate verification check-ins will be scheduled, and unselected referrals will be gracefully wrapped up.
@@ -545,18 +554,22 @@ export default function MandateDetailPage() {
                 </Button>
               </div>
             </div>
-          </div>
+          </Dialog>
         )}
 
         {/* Close Confirmation Modal */}
         {showCloseModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <Dialog
+            aria-labelledby="close-mandate-title"
+            onClose={actionLoading ? undefined : () => setShowCloseModal(false)}
+            className="bg-black/40"
+          >
             <div className="w-full max-w-md rounded-2xl border bg-white dark:bg-slate-900 p-6 shadow-xl">
               <div className="flex items-center gap-3 mb-3 text-red-600 dark:text-red-400">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/40">
                   <AlertCircle className="h-6 w-6" />
                 </div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Close Mandate?</h3>
+                <h3 id="close-mandate-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">Close Mandate?</h3>
               </div>
               <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
                 Are you sure you want to close <strong>{mandate.title}</strong>? Talent scouts will no longer be able to submit referrals, and candidate check-ins will verify the hiring status of any candidates currently in process.
@@ -580,7 +593,7 @@ export default function MandateDetailPage() {
                 </Button>
               </div>
             </div>
-          </div>
+          </Dialog>
         )}
 
         <ConfirmDialog
@@ -601,13 +614,17 @@ export default function MandateDetailPage() {
 
         {/* Delete Draft Confirmation Modal */}
         {showDeleteModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <Dialog
+            aria-labelledby="delete-draft-title"
+            onClose={actionLoading ? undefined : () => setShowDeleteModal(false)}
+            className="bg-black/40"
+          >
             <div className="w-full max-w-md rounded-2xl border bg-white dark:bg-slate-900 p-6 shadow-xl">
               <div className="flex items-center gap-3 mb-3 text-red-600 dark:text-red-400">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/40">
                   <Trash2 className="h-5 w-5" />
                 </div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Delete Draft Mandate?</h3>
+                <h3 id="delete-draft-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">Delete Draft Mandate?</h3>
               </div>
               <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 leading-relaxed">
                 Permanently delete draft <strong>{mandate.title}</strong>? This removes the unpublished draft from your workspace and cannot be undone.
@@ -631,7 +648,7 @@ export default function MandateDetailPage() {
                 </Button>
               </div>
             </div>
-          </div>
+          </Dialog>
         )}
 
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5">

@@ -470,6 +470,7 @@ export function SkillComboboxInput({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
+      if (showMenu) e.preventDefault(); // closes only the list, not a dialog around it
       closeMenu();
       return;
     }

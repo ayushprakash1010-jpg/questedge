@@ -6,9 +6,11 @@ import {
   Search, Filter, ChevronRight, Download, RefreshCw, CheckSquare,
   Square, Users, X, Clock, AlertTriangle, UserPlus, ShieldCheck,
 } from "lucide-react";
+import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
 import { TableSkeleton } from "@/components/skeletons";
 import { EmptyState, ErrorState } from "@/components/feedback";
+import { Dialog } from "@/components/dialog";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useProfile } from "@/hooks/use-profile";
 import { isSupportAdminProfile } from "@/lib/support-role";
@@ -216,7 +218,7 @@ export default function UsersPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (e: any) {
-      alert(`Export failed: ${e.message}`);
+      toast.error(`Export failed: ${e.message}`);
     }
   }
 
@@ -316,7 +318,7 @@ export default function UsersPage() {
           bulkResult.startsWith("Error") ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
         }`}>
           <span>{bulkResult}</span>
-          <button onClick={() => setBulkResult(null)}><X className="h-4 w-4" /></button>
+          <button type="button" aria-label="Dismiss" onClick={() => setBulkResult(null)}><X className="h-4 w-4" /></button>
         </div>
       )}
 
@@ -328,7 +330,7 @@ export default function UsersPage() {
               <AlertTriangle className="h-4 w-4 text-amber-500" />
               Bulk Action — {selected.size} user(s) selected
             </p>
-            <button onClick={() => setShowBulkPanel(false)}><X className="h-4 w-4 text-muted-foreground" /></button>
+            <button type="button" aria-label="Close" onClick={() => setShowBulkPanel(false)}><X className="h-4 w-4 text-muted-foreground" /></button>
           </div>
           <div className="flex flex-wrap gap-3">
             <div className="flex gap-2">
@@ -556,11 +558,10 @@ export default function UsersPage() {
 
       {/* Add Support Admin Modal */}
       {showAddAdminModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
+        <Dialog
           aria-labelledby="add-admin-modal-title"
+          onClose={() => setShowAddAdminModal(false)}
+          className="bg-black/60"
         >
           <div className="w-full max-w-lg rounded-2xl bg-card border p-6 shadow-2xl space-y-4 animate-in fade-in-0 zoom-in-95">
             <div className="flex items-start justify-between">
@@ -578,6 +579,8 @@ export default function UsersPage() {
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Close"
                 onClick={() => setShowAddAdminModal(false)}
                 className="text-muted-foreground hover:text-foreground p-1 rounded-md"
               >
@@ -689,7 +692,7 @@ export default function UsersPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

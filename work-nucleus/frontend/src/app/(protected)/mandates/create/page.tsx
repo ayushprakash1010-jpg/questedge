@@ -41,6 +41,7 @@ import {
   OfferReview,
   fieldElementId,
 } from "@/components/marketplace/mandate-authoring-notices";
+import { Dialog } from "@/components/ui/dialog";
 import { extractJobDescriptionText, MAX_JD_TEXT_LENGTH } from "@/lib/jd-text";
 import {
   describeAiFields,
@@ -3596,19 +3597,18 @@ function CreateMandateContent() {
       </div>
 
       {showDeleteDraftModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
-          onClick={() => !deletingDraft && setShowDeleteDraftModal(false)}
+        <Dialog
+          aria-labelledby="delete-draft-title"
+          onClose={deletingDraft ? undefined : () => setShowDeleteDraftModal(false)}
+          closeOnBackdrop
+          className="bg-black/45"
         >
-          <div
-            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl">
             <div className="flex items-center gap-3 mb-3 text-red-600 dark:text-red-400">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 dark:bg-red-950/50">
                 <Trash2 className="h-5 w-5" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              <h3 id="delete-draft-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 Delete Draft Mandate?
               </h3>
             </div>
@@ -3636,7 +3636,7 @@ function CreateMandateContent() {
               </Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

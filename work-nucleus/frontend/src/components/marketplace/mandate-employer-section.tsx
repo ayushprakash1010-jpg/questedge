@@ -340,7 +340,7 @@ export function MandateEmployerSection({
             <Input
               value={values.internalRefCode}
               onChange={(e) => onChange("internalRefCode", e.target.value)}
-              placeholder="e.g. DNSYN278"
+              placeholder="e.g. REQ-104"
               className="bg-white dark:bg-slate-900"
             />
           </div>

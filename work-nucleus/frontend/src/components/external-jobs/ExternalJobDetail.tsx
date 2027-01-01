@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ExternalJob, ExternalJobMatchData, reportExternalJobInactive } from "@/lib/external-jobs-api";
 import { sanitizeJobDescriptionHtml } from "@/lib/sanitize-html";
 import { toast } from "@/components/ui/toaster";
+import { Dialog } from "@/components/ui/dialog";
 import { CompanyLogo } from "./CompanyLogo";
 import {
   formatEmploymentType,
@@ -90,15 +91,6 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
   const [reporting, setReporting] = useState(false);
   const [reportedJobId, setReportedJobId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [isOpen, onClose]);
-
   if (!isOpen || !job) return null;
 
   const reported = reportedJobId === job.id;
@@ -128,17 +120,13 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
   const linkBackUrl = getLinkBackUrl(job);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={onClose}
+    <Dialog
+      aria-label={`${job.title} at ${job.companyName}`}
+      onClose={onClose}
+      closeOnBackdrop
+      className="justify-end bg-slate-950/60 animate-in fade-in duration-200 p-0"
     >
-      <div
-        className="w-full max-w-xl bg-white dark:bg-slate-900 h-full overflow-y-auto shadow-2xl animate-in slide-in-from-right duration-300"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${job.title} at ${job.companyName}`}
-      >
+      <div className="w-full max-w-xl bg-white dark:bg-slate-900 h-full overflow-y-auto shadow-2xl animate-in slide-in-from-right duration-300">
         {/* Header */}
         <div className="sticky top-0 z-10 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-6 py-4">
           <div className="flex items-start justify-between gap-3">
@@ -420,7 +408,7 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
