@@ -226,6 +226,53 @@ describe('CompRevisionsService', () => {
         expect(saved()).toMatchObject({ finalHikePct: 10, newFixed: 1100000 });
       },
     );
+
+    describe('during approval', () => {
+      const approved = { level: 'MANAGER_REVIEW', action: 'APPROVE', actorUserId: 'manager-1' };
+      const during = (status: string, dto: any) =>
+        override(dto, { status, approvalChain: [approved] });
+
+      it.each(['DIRECTOR_APPROVAL', 'CHRO_APPROVAL', 'CEO_APPROVAL'])(
+        'starts approval again when the amount changes at %s, and records why',
+        async (status) => {
+          for (const dto of [{ finalHikePct: 20 }, { finalHikeINR: 1 }, { finalBonusINR: 5000 }]) {
+            await expect(during(status, dto)).resolves.toMatchObject({
+              status: 'MANAGER_REVIEW',
+              approvalChain: [
+                approved,
+                { level: status, action: 'CHANGE', actorUserId: 'hr-1', comment: 'market rate' },
+              ],
+            });
+          }
+        },
+      );
+
+      it('keeps the approvals when the amount stays the same', async () => {
+        for (const dto of [{}, { finalHikePct: 10 }, { finalHikeINR: 100000.001, finalBonusINR: 0 }]) {
+          await expect(during('CEO_APPROVAL', dto)).resolves.toMatchObject({
+            status: 'CEO_APPROVAL',
+            approvalChain: [approved],
+            overrideReason: 'market rate',
+          });
+        }
+      });
+
+      it.each(['DRAFT', 'MANAGER_REVIEW'])('has nothing to start again at %s', async (status) => {
+        const saved = await override({ finalHikePct: 20 }, { status });
+        expect(saved).toMatchObject({ status, finalHikePct: 20, approvalChain: [] });
+      });
+
+      it('needs every level again before the new amount is final', async () => {
+        const { service, saved } = setup([revision({ status: 'CEO_APPROVAL' })]);
+        const dto = { finalHikePct: 20, overrideReason: 'market rate' };
+        await service.override(ORG, 'rev-1', 'manager-1', dto, Role.HIRING_MANAGER);
+        for (const next of ['DIRECTOR_APPROVAL', 'CHRO_APPROVAL', 'CEO_APPROVAL', 'APPROVED']) {
+          await service.act(ORG, 'rev-1', 'hr-1', Role.HR, 'APPROVE');
+          expect(saved().status).toBe(next);
+        }
+        expect(saved().newFixed).toBe(1200000);
+      });
+    });
   });
 
   describe('approval', () => {

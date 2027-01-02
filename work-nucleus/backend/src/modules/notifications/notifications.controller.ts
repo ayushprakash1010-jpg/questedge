@@ -10,6 +10,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserType } from '@prisma/client';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UserTypes } from '../../auth/decorators/user-types.decorator';
+import { readNumber, readPage } from '../../common/read-number.util';
 import { MarkNotificationsReadDto } from './dto/notifications.dto';
 import { NotificationsService } from './notifications.service';
 
@@ -42,11 +43,9 @@ export class NotificationsController {
     @Query('type') type?: string,
   ) {
     this.assertProvisionedCaller(user);
-    const safePage = Math.max(1, parseInt(page || '1', 10) || 1);
-    const safeLimit = Math.min(100, Math.max(1, parseInt(limit || '20', 10) || 20));
     return this.notificationsService.findAll(user, {
-      page: safePage,
-      limit: safeLimit,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
       unreadOnly: unreadOnly === 'true',
       type,
     });

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { PublicPageBanner } from "@/components/hiring-plans/public-page-banner";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toaster";
 import { readResponseError } from "@/lib/api";
@@ -16,9 +17,6 @@ import {
   ChevronDown,
   Shield,
   Clock,
-  Globe,
-  Link2,
-  ExternalLink,
   Wand2,
   Search,
   Send,
@@ -254,7 +252,14 @@ function printJdPdf(jd: JdData) {
   }, 400);
 }
 
-export function JdTab({ planId }: { planId: string }) {
+interface JdTabProps {
+  planId: string;
+  planStatus: string;
+  /** Publishing also makes a draft plan active. */
+  onPublished: () => void;
+}
+
+export function JdTab({ planId, planStatus, onPublished }: JdTabProps) {
   const [jd, setJd] = useState<JdData | null>(null);
   const [versions, setVersions] = useState<JdData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -267,7 +272,6 @@ export function JdTab({ planId }: { planId: string }) {
   const [approving, setApproving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publicUrl, setPublicUrl] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const fetchJd = useCallback(async () => {
     try {
@@ -386,6 +390,7 @@ export function JdTab({ planId }: { planId: string }) {
         const data = await res.json();
         setPublicUrl(data.publicUrl);
         setJd((prev) => (prev ? { ...prev, status: "PUBLISHED" } : prev));
+        onPublished();
         toast.success("Job description published");
       } else {
         toast.error(await readResponseError(res, "Failed to publish job description"));
@@ -397,22 +402,14 @@ export function JdTab({ planId }: { planId: string }) {
     }
   };
 
-  const handleCopyLink = () => {
-    if (publicUrl) {
-      navigator.clipboard.writeText(publicUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
   useEffect(() => {
     if (jd?.status === "PUBLISHED") {
       fetch(`/api/hiring-plans/${planId}/publish`)
         .then((res) => res.json())
         .then((data) => {
-          if (Array.isArray(data) && data.length > 0) {
-            setPublicUrl(data[0].publicUrl);
-          }
+          // Newest first. The link of a removed listing no longer opens.
+          const live = Array.isArray(data) && data.find((p) => p.status === "PUBLISHED");
+          setPublicUrl(live ? live.publicUrl : null);
         })
         .catch(() => {});
     }
@@ -631,30 +628,7 @@ export function JdTab({ planId }: { planId: string }) {
 
         {/* Published banner */}
         {jd.status === "PUBLISHED" && publicUrl && (
-          <div className="flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5">
-            <div className="flex items-center gap-2 text-sm">
-              <Globe className="h-4 w-4 text-indigo-600" />
-              <span className="font-medium text-indigo-700">Published</span>
-              <a
-                href={publicUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 text-indigo-600 underline hover:text-indigo-800"
-              >
-                {publicUrl}
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCopyLink}
-              className="border-indigo-200 text-indigo-700 hover:bg-indigo-100"
-            >
-              <Link2 className="h-3 w-3" />
-              {copied ? "Copied!" : "Copy"}
-            </Button>
-          </div>
+          <PublicPageBanner url={publicUrl} planStatus={planStatus} />
         )}
 
         {/* Title */}

@@ -471,7 +471,11 @@ export default function HiringPlanDetailPage() {
 
         {/* JD Tab */}
         <TabsContent value="jd">
-          <JdTab planId={plan.id} />
+          <JdTab
+            planId={plan.id}
+            planStatus={plan.status}
+            onPublished={() => setPlan((prev) => prev && { ...prev, status: "ACTIVE" })}
+          />
         </TabsContent>
 
         <TabsContent value="pipeline">

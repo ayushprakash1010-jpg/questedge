@@ -100,14 +100,14 @@ describe('the public job page of a hiring plan', () => {
     return world;
   };
 
-  it.each(['ACTIVE', 'COMPLETED'])('is shown for a plan that is %s', async (status) => {
-    await expect(withStatus(status).service.getJobBySlug('area-manager')).resolves.toMatchObject({
+  it('is shown while the plan is active', async () => {
+    await expect(withStatus('ACTIVE').service.getJobBySlug('area-manager')).resolves.toMatchObject({
       title: 'Area Manager',
       summary: 'Run the area',
     });
   });
 
-  it.each(['CANCELLED', 'DRAFT'])(
+  it.each(['COMPLETED', 'CANCELLED', 'DRAFT'])(
     'is gone, and takes no applications, when the plan is %s',
     async (status) => {
       const { data, files, service, apply } = withStatus(status);

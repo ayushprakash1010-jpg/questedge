@@ -10,6 +10,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { readNumber, readOffset } from '../../common/read-number.util';
 import { BYPASS_RESOLUTIONS, HireDetectionService } from './hire-detection.service';
 import { Public } from '../../auth/decorators/public.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -141,8 +142,8 @@ export class HireDetectionController {
           : isResolved === 'false'
             ? false
             : undefined,
-      limit: limit ? parseInt(limit, 10) : undefined,
-      offset: offset ? parseInt(offset, 10) : undefined,
+      limit: readNumber(limit, 20, 50),
+      offset: readOffset(offset),
     });
   }
 
@@ -181,8 +182,8 @@ export class HireDetectionController {
     @Query('offset') offset?: string,
   ) {
     return this.hireDetection.getAllTrustScores(
-      limit ? parseInt(limit) : undefined,
-      offset ? parseInt(offset) : undefined,
+      readNumber(limit, 50, 100),
+      readOffset(offset),
     );
   }
 

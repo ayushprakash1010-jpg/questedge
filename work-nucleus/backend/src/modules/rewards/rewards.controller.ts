@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   ForbiddenException,
 } from '@nestjs/common';
+import { readNumber, readOffset } from '../../common/read-number.util';
 import { RewardsService } from './rewards.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
@@ -46,8 +47,8 @@ export class RewardsController {
   ) {
     return this.rewardsService.getCompanyRewards(
       user.orgId,
-      limit ? parseInt(limit, 10) : 200,
-      offset ? parseInt(offset, 10) : 0,
+      readNumber(limit, 200, 500),
+      readOffset(offset),
     );
   }
 
@@ -105,8 +106,8 @@ export class RewardsController {
   ) {
     return this.rewardsService.getRecruiterRewards(
       user.id || user.auth0Sub,
-      limit ? parseInt(limit, 10) : 50,
-      offset ? parseInt(offset, 10) : 0,
+      readNumber(limit, 50, 100),
+      readOffset(offset),
     );
   }
 
@@ -231,8 +232,8 @@ export class RewardsController {
     return this.rewardsService.getDisputes({
       orgId: isCompany ? user.orgId : undefined,
       recruiterId: isRecruiter ? user.id : undefined,
-      limit: limit ? parseInt(limit, 10) : 20,
-      offset: offset ? parseInt(offset, 10) : 0,
+      limit: readNumber(limit, 20, 50),
+      offset: readOffset(offset),
     });
   }
 }

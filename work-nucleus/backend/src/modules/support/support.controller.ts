@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { readNumber, readPage } from '../../common/read-number.util';
 import { SupportService } from './support.service';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { csvCell } from '../../common/csv.util';
@@ -28,8 +29,8 @@ export class SupportController {
     @Query('industry') industry?: string,
   ) {
     return this.supportService.getOrganizations({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 20,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
       search,
       industry,
     });
@@ -85,8 +86,8 @@ export class SupportController {
     @Query('limit') limit?: string,
   ) {
     return this.supportService.getOrgUsers(orgId, {
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 20,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
     });
   }
 
@@ -99,8 +100,8 @@ export class SupportController {
     @Query('status') status?: string,
   ) {
     return this.supportService.getOrgHiringPlans(orgId, {
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 20,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
       status,
     });
   }
@@ -113,7 +114,7 @@ export class SupportController {
   ) {
     return this.supportService.getOrgHealth(
       orgId,
-      months ? parseInt(months) : 6,
+      readNumber(months, 6, 120),
     );
   }
 }

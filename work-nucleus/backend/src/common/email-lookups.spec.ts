@@ -71,7 +71,12 @@ function setup(people: { id: string; email: string }[]) {
         status: 'PUBLISHED',
         orgId: 'org-1',
         hiringPlanId: 'plan-1',
-        hiringPlan: { title: 'Area Manager', organization: { name: 'Acme' }, pipelineStages: [] },
+        hiringPlan: {
+          title: 'Area Manager',
+          status: 'ACTIVE',
+          organization: { name: 'Acme' },
+          pipelineStages: [],
+        },
       },
     ],
   };

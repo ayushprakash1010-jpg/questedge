@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { readDate } from '../../common/read-date.util';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -119,8 +120,8 @@ export class PlatformObservabilityService {
     if (status) where.status = status;
     if (from || to) {
       where.createdAt = {};
-      if (from) where.createdAt.gte = new Date(from);
-      if (to) where.createdAt.lte = new Date(to);
+      if (from) where.createdAt.gte = readDate(from, 'from');
+      if (to) where.createdAt.lte = readDate(to, 'to');
     }
 
     const [data, total] = await this.prisma.$transaction([
@@ -181,8 +182,8 @@ export class PlatformObservabilityService {
     if (entityType) where.entityType = entityType;
     if (from || to) {
       where.createdAt = {};
-      if (from) where.createdAt.gte = new Date(from);
-      if (to) where.createdAt.lte = new Date(to);
+      if (from) where.createdAt.gte = readDate(from, 'from');
+      if (to) where.createdAt.lte = readDate(to, 'to');
     }
 
     const [data, total] = await this.prisma.$transaction([
@@ -221,8 +222,8 @@ export class PlatformObservabilityService {
       where.eventType = { contains: eventType, mode: 'insensitive' };
     if (from || to) {
       where.createdAt = {};
-      if (from) where.createdAt.gte = new Date(from);
-      if (to) where.createdAt.lte = new Date(to);
+      if (from) where.createdAt.gte = readDate(from, 'from');
+      if (to) where.createdAt.lte = readDate(to, 'to');
     }
 
     const [data, total] = await this.prisma.$transaction([

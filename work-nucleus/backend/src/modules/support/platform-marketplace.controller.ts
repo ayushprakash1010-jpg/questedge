@@ -21,6 +21,7 @@ import {
   getSupportActorId,
   hasSupportAdminPrivilege,
 } from '../../auth/support-role.util';
+import { readNumber, readPage } from '../../common/read-number.util';
 import { PlatformMarketplaceService } from './platform-marketplace.service';
 import {
   DeactivateAccountDto,
@@ -51,8 +52,8 @@ export class PlatformMarketplaceController {
     @Query('search') search?: string,
   ) {
     return this.svc.listMandates({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 20,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
       status,
       orgId,
       search,
@@ -82,8 +83,8 @@ export class PlatformMarketplaceController {
     @Query('search') search?: string,
   ) {
     return this.svc.listRecruiters({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 20,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
       isVerified: isVerified !== undefined ? isVerified === 'true' : undefined,
       isActive: isActive !== undefined ? isActive === 'true' : undefined,
       search,
@@ -152,8 +153,8 @@ export class PlatformMarketplaceController {
   ) {
     const isAdmin = hasSupportAdminPrivilege(req?.user);
     return this.svc.listRewards({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 20,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
       status,
       orgId,
       recruiterId,
@@ -191,8 +192,8 @@ export class PlatformMarketplaceController {
     @Query('status') status?: string,
   ) {
     return this.svc.listClaimScopes({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 20,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
       orgId,
       status,
     });

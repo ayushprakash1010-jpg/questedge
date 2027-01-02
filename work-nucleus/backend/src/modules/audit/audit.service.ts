@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { readDate } from '../../common/read-date.util';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -65,8 +66,8 @@ export class AuditService {
     if (entityType) where.entityType = entityType;
     if (from || to) {
       where.createdAt = {};
-      if (from) where.createdAt.gte = new Date(from);
-      if (to) where.createdAt.lte = new Date(to);
+      if (from) where.createdAt.gte = readDate(from, 'from');
+      if (to) where.createdAt.lte = readDate(to, 'to');
     }
 
     const [data, total] = await Promise.all([

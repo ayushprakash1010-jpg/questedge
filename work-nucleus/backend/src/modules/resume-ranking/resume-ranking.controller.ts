@@ -22,6 +22,7 @@ import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserTypes } from '../../auth/decorators/user-types.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Role, UserType } from '@prisma/client';
+import { readNumber, readPage } from '../../common/read-number.util';
 import { ResumeRankingService } from './resume-ranking.service';
 import {
   CompareCandidatesDto,
@@ -77,8 +78,8 @@ export class ResumeRankingController {
     return this.rankingService.getSessionsForMandate(
       user.orgId,
       mandateId,
-      page ? parseInt(page, 10) : 1,
-      limit ? parseInt(limit, 10) : 10,
+      readPage(page),
+      readNumber(limit, 10, 100),
     );
   }
 

@@ -19,6 +19,7 @@ import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserTypes } from '../../auth/decorators/user-types.decorator';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
+import { readNumber } from '../../common/read-number.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MANDATE_PUBLIC_EMPLOYER_INCLUDE } from '../../common/organization-profile';
 
@@ -144,7 +145,7 @@ export class AiMatchingController {
       return [];
     }
 
-    const maxResults = limit ? parseInt(limit, 10) : 10;
+    const maxResults = readNumber(limit, 10, 50);
     return this.aiMatchingService.getTalentPoolMatchesForMandate(
       mandateId,
       recruiter.id,

@@ -81,12 +81,15 @@ describe('PublishingService', () => {
       expect(data.hiringPlan[0].status).toBe('DRAFT');
     });
 
-    it('refuses a cancelled plan, also when it was published before', async () => {
+    it.each([
+      ['CANCELLED', 'This hiring plan is cancelled. Reopen it'],
+      ['COMPLETED', 'This hiring plan is completed. Reopen it'],
+    ])('refuses a %s plan, also when it was published before', async (planStatus, message) => {
       for (const listings of [[], [listing()]]) {
-        const { data, service } = setup({ planStatus: 'CANCELLED', listings });
-        await expect(service.publish(ORG, 'plan-1', 'LINKEDIN')).rejects.toThrow('is cancelled');
+        const { data, service } = setup({ planStatus, listings });
+        await expect(service.publish(ORG, 'plan-1', 'LINKEDIN')).rejects.toThrow(message);
         expect(data.jobPublishing).toHaveLength(listings.length);
-        expect(data.hiringPlan[0].status).toBe('CANCELLED');
+        expect(data.hiringPlan[0].status).toBe(planStatus);
       }
     });
 

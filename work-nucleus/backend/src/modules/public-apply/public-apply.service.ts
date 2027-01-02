@@ -26,12 +26,6 @@ import {
   mapUtmToCandidateSource,
 } from '../../common/candidate-profile.util';
 
-/** Plans with no public job page: cancelled ones, and cancelled ones reopened as a draft. */
-const HIDDEN_PLANS: HiringPlanStatus[] = [
-  HiringPlanStatus.CANCELLED,
-  HiringPlanStatus.DRAFT,
-];
-
 @Injectable()
 export class PublicApplyService {
   private readonly logger = new Logger(PublicApplyService.name);
@@ -60,7 +54,7 @@ export class PublicApplyService {
     if (
       !publishing ||
       publishing.status !== 'PUBLISHED' ||
-      HIDDEN_PLANS.includes(publishing.hiringPlan.status)
+      publishing.hiringPlan.status !== HiringPlanStatus.ACTIVE
     ) {
       throw new NotFoundException('Job listing not found or no longer active');
     }
@@ -122,7 +116,7 @@ export class PublicApplyService {
     if (
       !publishing ||
       publishing.status !== 'PUBLISHED' ||
-      HIDDEN_PLANS.includes(publishing.hiringPlan.status)
+      publishing.hiringPlan.status !== HiringPlanStatus.ACTIVE
     ) {
       throw new NotFoundException('Job listing not found or no longer active');
     }
