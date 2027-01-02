@@ -19,6 +19,17 @@ it('seed.sql only adds missing rows', () => {
   expect(seed.join()).not.toMatch(/\b(DELETE|TRUNCATE|DROP|UPDATE|ALTER)\b/i);
 });
 
+it('no migration starts with a byte-order mark, which the database cannot read', () => {
+  const folder = join(process.cwd(), 'prisma', 'migrations');
+  const migrations = readdirSync(folder).filter((name) => !name.endsWith('.toml'));
+  const marked = migrations.filter((name) =>
+    readFileSync(join(folder, name, 'migration.sql'), 'utf8').startsWith('\uFEFF'),
+  );
+
+  expect(migrations).toContain('0001_baseline');
+  expect(marked).toEqual([]);
+});
+
 it('migration 0013 only adds columns that existing rows and the old code can ignore', () => {
   const folder = readdirSync(join(process.cwd(), 'prisma', 'migrations')).find((name) =>
     name.startsWith('0013_'),
