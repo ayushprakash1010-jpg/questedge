@@ -13,7 +13,14 @@ export interface CandidateApplyState {
   isReferralOnly: boolean;
 }
 
-/** Evaluates whether a mandate application deadline has passed (treating UTC midnight dates as end-of-day). */
+/**
+ * Evaluates whether a mandate application deadline has passed.
+ *
+ * A date picked in the form is saved as the end of that day in India (older ones as midnight UTC).
+ * It closes when that day is over both in India and where the visitor is, so nobody west of India
+ * loses part of the last day. The server accepts applications until the day is over everywhere (see
+ * backend/src/common/application-deadline.ts). A deadline with any other time closes at that time.
+ */
 export function getMandateDeadlineState(
   applicationDeadline?: string | Date | null,
 ): MandateDeadlineState {
@@ -26,18 +33,16 @@ export function getMandateDeadlineState(
     return { isDeadlinePassed: false, deadlineText: null, formattedDeadline: null };
   }
 
+  const lastDay = deadlineDate.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const endOfDayInIndia = Date.parse(`${lastDay}T23:59:59.999+05:30`);
   const isMidnight =
     deadlineDate.getUTCHours() === 0 && deadlineDate.getUTCMinutes() === 0;
-  const effectiveDeadlineMs = isMidnight
-    ? new Date(
-        deadlineDate.getFullYear(),
-        deadlineDate.getMonth(),
-        deadlineDate.getDate(),
-        23,
-        59,
-        59,
-        999,
-      ).getTime()
+  const isDateOnly = isMidnight || deadlineDate.getTime() === endOfDayInIndia;
+  // The server doesn't know where the visitor is, so there the day ends in India
+  const endOfDayHere =
+    typeof window === "undefined" ? endOfDayInIndia : Date.parse(`${lastDay}T23:59:59.999`);
+  const effectiveDeadlineMs = isDateOnly
+    ? Math.max(endOfDayInIndia, endOfDayHere)
     : deadlineDate.getTime();
 
   const isDeadlinePassed = effectiveDeadlineMs < Date.now();
@@ -54,6 +59,20 @@ export function getMandateDeadlineState(
       ? `Deadline passed (${formattedDeadline})`
       : `Deadline: ${formattedDeadline}`,
   };
+}
+
+/** The same job, open or closed by the visitor's own date. The server worked it out by India's. */
+export function withVisitorDeadline<
+  T extends {
+    status: string;
+    applicationDeadline?: string | null;
+    isDeadlinePassed: boolean;
+    isClosed: boolean;
+  },
+>(job: T): T {
+  const { isDeadlinePassed } = getMandateDeadlineState(job.applicationDeadline);
+  if (isDeadlinePassed === job.isDeadlinePassed) return job;
+  return { ...job, isDeadlinePassed, isClosed: job.status !== "ACTIVE" || isDeadlinePassed };
 }
 
 /** Computes consistent disabled state and label for candidate direct-apply actions across cards and modals. */

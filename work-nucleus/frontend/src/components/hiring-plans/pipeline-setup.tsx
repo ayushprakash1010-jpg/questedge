@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toaster";
 import { Dialog } from "@/components/ui/dialog";
+import { saveStages } from "@/lib/pipeline-stages";
 import { cn } from "@/lib/utils";
 import {
   GripVertical, Plus, Pencil, Trash2, Zap, Users, X,
@@ -50,6 +51,7 @@ export function PipelineSetup({ planId }: { planId: string }) {
   const [formMaxDays, setFormMaxDays] = useState("");
   const [formDescription, setFormDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
   const [deleteStageId, setDeleteStageId] = useState<string | null>(null);
   const [confirmDefaultOpen, setConfirmDefaultOpen] = useState(false);
@@ -79,6 +81,7 @@ export function PipelineSetup({ planId }: { planId: string }) {
     setFormType("SCREENING");
     setFormMaxDays("");
     setFormDescription("");
+    setSaveError("");
     setShowDialog(true);
   };
 
@@ -88,44 +91,32 @@ export function PipelineSetup({ planId }: { planId: string }) {
     setFormType(stage.stageType);
     setFormMaxDays(stage.maxDurationDays?.toString() || "");
     setFormDescription(stage.description || "");
+    setSaveError("");
     setShowDialog(true);
   };
 
   const handleSave = async () => {
     if (!formName.trim()) return;
     setSaving(true);
+    setSaveError("");
 
     try {
+      const stage = {
+        name: formName,
+        stageType: formType,
+        maxDurationDays: formMaxDays ? parseInt(formMaxDays) : null,
+        description: formDescription || null,
+      };
       if (editingStage) {
-        // Update
-        await fetch(`/api/hiring-plans/${planId}/stages`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            stageId: editingStage.id,
-            name: formName,
-            stageType: formType,
-            maxDurationDays: formMaxDays ? parseInt(formMaxDays) : null,
-            description: formDescription || null,
-          }),
-        });
+        await saveStages(planId, "PATCH", { stageId: editingStage.id, ...stage });
       } else {
-        // Create
-        await fetch(`/api/hiring-plans/${planId}/stages`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: formName,
-            stageType: formType,
-            maxDurationDays: formMaxDays ? parseInt(formMaxDays) : null,
-            description: formDescription || null,
-          }),
-        });
+        await saveStages(planId, "POST", stage);
       }
       setShowDialog(false);
       fetchStages();
-    } catch {
-      // ignore
+    } catch (err) {
+      // The dialog stays open, so what was typed can be saved again
+      setSaveError(err instanceof Error ? err.message : "The stage could not be saved");
     } finally {
       setSaving(false);
     }
@@ -197,13 +188,10 @@ export function PipelineSetup({ planId }: { planId: string }) {
     setDraggedIdx(null);
     // Save new order
     try {
-      await fetch(`/api/hiring-plans/${planId}/stages?action=reorder`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stageIds: stages.map((s) => s.id) }),
-      });
-    } catch {
-      // ignore
+      await saveStages(planId, "POST", { stageIds: stages.map((s) => s.id) }, "reorder");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "The new order could not be saved");
+      fetchStages();
     }
   };
 
@@ -345,6 +333,11 @@ export function PipelineSetup({ planId }: { planId: string }) {
                 />
               </div>
             </div>
+            {saveError && (
+              <p role="alert" className="mt-4 text-sm text-red-700">
+                {saveError}
+              </p>
+            )}
             <div className="mt-6 flex justify-end gap-2">
               <Button variant="outline" onClick={() => setShowDialog(false)}>Cancel</Button>
               <Button onClick={handleSave} disabled={saving || !formName.trim()}>

@@ -81,6 +81,22 @@ describe('PublishingService', () => {
       expect(data.hiringPlan[0].status).toBe('DRAFT');
     });
 
+    it('refuses a cancelled plan, also when it was published before', async () => {
+      for (const listings of [[], [listing()]]) {
+        const { data, service } = setup({ planStatus: 'CANCELLED', listings });
+        await expect(service.publish(ORG, 'plan-1', 'LINKEDIN')).rejects.toThrow('is cancelled');
+        expect(data.jobPublishing).toHaveLength(listings.length);
+        expect(data.hiringPlan[0].status).toBe('CANCELLED');
+      }
+    });
+
+    it('makes a plan reopened as a draft active again, with the listing it had', async () => {
+      const { data, service } = setup({ listings: [listing()] });
+      await service.publish(ORG, 'plan-1', 'LINKEDIN');
+      expect(data.hiringPlan[0].status).toBe('ACTIVE');
+      expect(data.jobPublishing).toHaveLength(1);
+    });
+
     it('returns the current listing when the channel is already live', async () => {
       const { data, service } = setup({ listings: [listing()] });
       const result = await service.publish(ORG, 'plan-1', 'LINKEDIN');

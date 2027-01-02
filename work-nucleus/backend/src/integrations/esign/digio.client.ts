@@ -7,6 +7,7 @@ import {
   ESignStatusResult,
   IESignProvider,
 } from './esign-provider.interface';
+import { statusSays } from '../status-words';
 
 const DIGIO_BASE_URL_DEFAULT = 'https://ext-gateway.digio.in:444';
 
@@ -172,10 +173,9 @@ export class DigioClient implements IESignProvider {
 }
 
 function mapDigioStatus(data: any): ESignStatusResult {
-  const raw = (data?.agreement_status ?? data?.status ?? '')
-    .toString()
-    .toLowerCase();
-  if (raw.includes('completed') || raw.includes('signed')) {
+  const status = data?.agreement_status ?? data?.status;
+  const raw = String(status ?? '').toLowerCase();
+  if (statusSays(status, 'completed', 'signed')) {
     return {
       status: 'SIGNED',
       signedAt: data?.completed_at ? new Date(data.completed_at) : new Date(),
@@ -185,8 +185,7 @@ function mapDigioStatus(data: any): ESignStatusResult {
   if (raw.includes('expired')) return { status: 'EXPIRED' };
   if (raw.includes('failed') || raw.includes('rejected'))
     return { status: 'FAILED' };
-  if (raw.includes('viewed')) return { status: 'VIEWED' };
-  if (raw.includes('sent') || raw.includes('initiated'))
-    return { status: 'SENT' };
+  if (statusSays(status, 'viewed')) return { status: 'VIEWED' };
+  if (statusSays(status, 'sent', 'initiated')) return { status: 'SENT' };
   return { status: 'PENDING' };
 }

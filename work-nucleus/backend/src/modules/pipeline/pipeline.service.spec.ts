@@ -24,6 +24,11 @@ function setup(settings: Record<string, unknown> = {}) {
     ],
     pipelineStageInterviewer: [{ id: 'i-1', stageId: 'screening', userId: 'user-1' }],
     candidateApplication: [],
+    user: [
+      { id: 'user-1', orgId: ORG },
+      { id: 'user-2', orgId: ORG },
+      { id: 'outsider', orgId: 'org-2' },
+    ],
   };
   const prisma = savingClient(data);
   prisma.pipelineStage.delete = jest.fn(async () => ({}));
@@ -32,6 +37,21 @@ function setup(settings: Record<string, unknown> = {}) {
   };
   const service = new PipelineService(prisma);
   return { data, prisma, service };
+}
+
+/** As in Postgres, what a transaction saves can only be read from outside once it has ended. */
+function hideUntilSaved({ data, prisma }: { data: Record<string, any[]>; prisma: any }) {
+  prisma.$transaction = jest.fn(async (work: (tx: any) => Promise<unknown>) => {
+    const inside = Object.fromEntries(
+      Object.entries(data).map(([model, rows]) => [model, rows.map((row) => ({ ...row }))]),
+    );
+    const result = await work(savingClient(inside));
+    for (const [model, rows] of Object.entries(inside)) data[model].splice(0, Infinity, ...rows);
+    for (const stage of data.pipelineStage) {
+      stage.hiringPlan = data.hiringPlan.find((plan) => plan.id === stage.hiringPlanId);
+    }
+    return result;
+  });
 }
 
 describe('PipelineService', () => {
@@ -123,6 +143,31 @@ describe('PipelineService', () => {
     );
   });
 
+  it('returns a stage as it was saved, when adding and when changing one', async () => {
+    const world = setup();
+    hideUntilSaved(world);
+    const added = await world.service.createStage('plan-1', { name: 'Panel', stageType: 'HR' }, ORG);
+    expect(added).toMatchObject({ name: 'Panel', stageOrder: 3 });
+    expect(world.data.pipelineStage).toHaveLength(4);
+
+    await expect(
+      world.service.updateStage(added.id, { name: 'Final panel' }, ORG),
+    ).resolves.toMatchObject({ id: added.id, name: 'Final panel' });
+  });
+
+  it('only accepts interviewers from the organisation', async () => {
+    const { data, service } = setup();
+    const before = JSON.stringify(data);
+    const interviewers = [{ userId: 'user-1' }, { userId: 'outsider' }];
+    for (const attempt of [
+      service.createStage('plan-1', { name: 'Panel', stageType: 'HR', interviewers }, ORG),
+      service.updateStage('screening', { interviewers }, ORG),
+    ]) {
+      await expect(attempt).rejects.toThrow('Interviewer not found in organization');
+    }
+    expect(JSON.stringify(data)).toBe(before);
+  });
+
   describe('updateStage', () => {
     it('leaves interviewers alone when they are not sent', async () => {
       const { data, prisma, service } = setup();
@@ -176,6 +221,18 @@ describe('PipelineService', () => {
     await service.reorderStages('plan-1', { stageIds: ['technical', 'screening'] }, ORG);
     const order = Object.fromEntries(data.pipelineStage.map((s) => [s.id, s.stageOrder]));
     expect(order).toMatchObject({ technical: 1, screening: 2 });
+  });
+
+  it('does not reorder stages of another organisation or another plan', async () => {
+    const { data, service } = setup();
+    data.pipelineStage.push({ id: 'elsewhere', hiringPlanId: 'plan-empty', stageOrder: 1 });
+    const before = JSON.stringify(data);
+    for (const id of ['other-stage', 'elsewhere', 'missing']) {
+      await expect(
+        service.reorderStages('plan-1', { stageIds: ['technical', id] }, ORG),
+      ).rejects.toThrow('Stage not found in this hiring plan');
+    }
+    expect(JSON.stringify(data)).toBe(before);
   });
 
   describe('createDefaultTemplate', () => {

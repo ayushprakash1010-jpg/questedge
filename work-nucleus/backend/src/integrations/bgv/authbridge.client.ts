@@ -8,6 +8,7 @@ import {
   IBgvProvider,
   VendorCheckStatus,
 } from './bgv-provider.interface';
+import { statusSays } from '../status-words';
 
 const DEFAULT_BASE = 'https://api.authbridge.com';
 
@@ -226,12 +227,13 @@ function mapCheckType(t: BgvCheckType): string {
 }
 
 function mapStatusResponse(data: any): VendorCheckStatus {
-  const raw = (data?.status ?? data?.state ?? '').toString().toLowerCase();
+  const text = data?.status ?? data?.state;
+  const raw = String(text ?? '').toLowerCase();
   let status: VendorCheckStatus['status'] = 'IN_PROGRESS';
   if (raw.includes('queued')) status = 'QUEUED';
   else if (raw.includes('progress') || raw.includes('processing'))
     status = 'IN_PROGRESS';
-  else if (raw.includes('complete') || raw.includes('done'))
+  else if (statusSays(text, 'complete', 'completed', 'done'))
     status = 'COMPLETED';
   else if (raw.includes('fail')) status = 'FAILED';
   else if (raw.includes('cancel')) status = 'CANCELLED';

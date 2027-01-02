@@ -64,7 +64,7 @@ export class CompBudgetService {
         `Budget is ${b.status}; create a new one or unlock first`,
       );
     }
-    if (dto.matrix || dto.bonusMatrix || dto.hikePoolINR != null) {
+    if (dto.matrix || dto.bonusMatrix || dto.splits || dto.hikePoolINR != null) {
       this.validateBudget({
         ...(b as unknown as CreateBudgetDto),
         ...dto,

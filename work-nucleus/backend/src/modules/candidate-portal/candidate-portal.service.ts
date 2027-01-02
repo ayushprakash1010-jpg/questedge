@@ -17,6 +17,7 @@ import {
   isPlaceholderEmail,
   sameEmail,
 } from '../../common/account-email';
+import { isDeadlineOver } from '../../common/application-deadline';
 import { CONSENTED_REFERRAL_WHERE } from '../../common/candidate-consent';
 import {
   CLAIM_REFERRAL_INCLUDE,
@@ -1367,10 +1368,7 @@ export class CandidatePortalService {
       throw new BadRequestException(
         'This mandate is no longer accepting applications.',
       );
-    if (
-      mandate.applicationDeadline &&
-      new Date(mandate.applicationDeadline).getTime() < Date.now()
-    )
+    if (isDeadlineOver(mandate.applicationDeadline))
       throw new BadRequestException(
         'The application deadline for this mandate has passed.',
       );
@@ -1987,10 +1985,7 @@ export class CandidatePortalService {
           'This mandate is no longer accepting referral acceptances.',
         );
       }
-      if (
-        mandate?.applicationDeadline &&
-        new Date(mandate.applicationDeadline).getTime() < Date.now()
-      ) {
+      if (isDeadlineOver(mandate?.applicationDeadline)) {
         throw new BadRequestException(
           'The application deadline for this mandate has passed.',
         );

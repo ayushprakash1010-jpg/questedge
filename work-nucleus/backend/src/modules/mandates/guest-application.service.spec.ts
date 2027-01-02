@@ -44,7 +44,7 @@ function setup() {
     email as any,
     { create: jest.fn() } as any,
     {} as any,
-    { onMandateStatusChange: jest.fn() } as any,
+    { onMandateStatusChange: jest.fn(async () => undefined) } as any,
     files as any,
   );
   jest.spyOn(mandates, 'ensureMandatePipelineSetup').mockResolvedValue({
@@ -63,8 +63,34 @@ function setup() {
     const { confirmToken } = email.sendApplicationConfirmation.mock.calls.at(-1)[0];
     return { reply, application, token: confirmToken as string };
   };
-  return { data, prisma, profile, email, files, apply, guest: new GuestApplicationService(prisma, email as any) };
+  return { data, mandate, prisma, profile, email, files, apply, guest: new GuestApplicationService(prisma, email as any) };
 }
+
+describe('applying around the deadline', () => {
+  // The form saves a deadline as the end of that day in India
+  const deadline = '2027-01-10T23:59:59.999+05:30';
+  const applyAt = async (now: string) => {
+    const world = setup();
+    Object.assign(world.mandate, { applicationDeadline: new Date(deadline) });
+    jest.useFakeTimers({ now: new Date(now), doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      await world.apply();
+    } finally {
+      jest.useRealTimers();
+    }
+    return world;
+  };
+
+  it('works until the last day is over where the candidate is', async () => {
+    const { data, mandate } = await applyAt('2027-01-10T22:00:00-08:00');
+    expect(data.candidateApplication).toHaveLength(1);
+    expect(mandate.status).toBe('ACTIVE');
+  });
+
+  it('is refused once the day is over everywhere', async () => {
+    await expect(applyAt('2027-01-11T12:00:01Z')).rejects.toThrow('no longer accepting');
+  });
+});
 
 describe('a guest application with the email of an existing account', () => {
   it('stays off the account until its owner opens the emailed link', async () => {

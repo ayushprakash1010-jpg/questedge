@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, timingSafeEqual } from 'crypto';
+import { statusSays } from '../status-words';
 
 export interface SmsRequest {
   /** DLT-registered template id (regulatory requirement in India). */
@@ -151,13 +152,14 @@ export class Msg91Client {
   ): { providerId: string; status: 'DELIVERED' | 'FAILED' | 'BOUNCED' } | null {
     if (!body || typeof body !== 'object') return null;
     const id = body.request_id ?? body.id ?? body.message_id;
-    const status = (body.status ?? body.event ?? '').toString().toLowerCase();
+    const raw = body.status ?? body.event;
+    const status = String(raw ?? '').toLowerCase();
     if (!id) return null;
-    if (status.includes('deliver'))
-      return { providerId: id, status: 'DELIVERED' };
     if (status.includes('bounce')) return { providerId: id, status: 'BOUNCED' };
-    if (status.includes('fail') || status.includes('reject'))
+    if (/fail|reject|undeliver|\bnot[\s_-]*deliver/.test(status))
       return { providerId: id, status: 'FAILED' };
+    if (statusSays(raw, 'delivered'))
+      return { providerId: id, status: 'DELIVERED' };
     return null;
   }
 }

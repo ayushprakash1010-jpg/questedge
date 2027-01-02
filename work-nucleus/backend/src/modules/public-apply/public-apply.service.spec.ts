@@ -15,9 +15,12 @@ function setup(candidate: any[] = [], candidateProfile: any[] = []) {
         hiringPlanId: 'plan-1',
         hiringPlan: {
           title: 'Area Manager',
+          status: 'ACTIVE',
           organization: { name: 'Acme' },
           pipelineStages: [{ id: 'stage-1' }],
+          skills: [],
         },
+        jobDescription: { id: 'jd-1', content: { summary: 'Run the area' } },
       },
     ],
     candidate,
@@ -39,7 +42,7 @@ function setup(candidate: any[] = [], candidateProfile: any[] = []) {
       { name: ' Asha Rao ', email: 'Asha@Example.com', phone: '9876543210' } as any,
       file,
     );
-  return { data, prisma, files, queue, email, apply };
+  return { data, prisma, files, queue, email, service, apply };
 }
 
 describe('applying to a published hiring plan', () => {
@@ -88,6 +91,33 @@ describe('applying to a published hiring plan', () => {
     prisma.candidateApplication.create.mockRejectedValue(Object.assign(new Error(), { code: 'P2002' }));
     await expect(apply()).rejects.toThrow('already applied');
   });
+});
+
+describe('the public job page of a hiring plan', () => {
+  const withStatus = (status: string) => {
+    const world = setup();
+    world.data.jobPublishing[0].hiringPlan.status = status;
+    return world;
+  };
+
+  it.each(['ACTIVE', 'COMPLETED'])('is shown for a plan that is %s', async (status) => {
+    await expect(withStatus(status).service.getJobBySlug('area-manager')).resolves.toMatchObject({
+      title: 'Area Manager',
+      summary: 'Run the area',
+    });
+  });
+
+  it.each(['CANCELLED', 'DRAFT'])(
+    'is gone, and takes no applications, when the plan is %s',
+    async (status) => {
+      const { data, files, service, apply } = withStatus(status);
+      const gone = 'Job listing not found or no longer active';
+      await expect(service.getJobBySlug('area-manager')).rejects.toThrow(gone);
+      await expect(apply()).rejects.toThrow(gone);
+      expect(files.uploadResume).not.toHaveBeenCalled();
+      expect(data.candidateApplication).toHaveLength(0);
+    },
+  );
 });
 
 describe('applying to a hiring plan with the email of an existing account', () => {

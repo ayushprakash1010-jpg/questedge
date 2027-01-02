@@ -9,7 +9,42 @@ const { formatWebsiteDisplay, getOrganizationIndustryOptions, getSafeExternalUrl
   "lib/organization-utils.ts",
 );
 const { getSupportPortalRole, isPurePlatformAccount } = load("lib/portal-access.ts");
+const { saveStages } = load("lib/pipeline-stages.ts");
 const { sanitizeJobDescriptionHtml } = load("lib/sanitize-html.ts");
+
+describe("saving a hiring plan's stages", () => {
+  const reply = (status, body) => async () =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    });
+
+  test("gives the reason to show when the server refuses", async (t) => {
+    t.mock.method(globalThis, "fetch", reply(404, { message: "Stage not found" }));
+    const stage = { name: "Panel", stageType: "HR" };
+    await assert.rejects(saveStages("plan-1", "POST", stage), { message: "Stage not found" });
+    await assert.rejects(saveStages("plan-1", "PATCH", stage), { message: "Stage not found" });
+    await assert.rejects(saveStages("plan-1", "POST", { stageIds: [] }, "reorder"), {
+      message: "Stage not found",
+    });
+  });
+
+  test("always has something to show, also when the server gives no reason", async (t) => {
+    t.mock.method(globalThis, "fetch", async () => new Response("", { status: 500 }));
+    await assert.rejects(saveStages("plan-1", "POST", {}), /could not be saved/);
+  });
+
+  test("sends the change to the right place", async (t) => {
+    const send = t.mock.method(globalThis, "fetch", reply(200, {}));
+    await saveStages("plan-1", "POST", { name: "Panel" });
+    await saveStages("plan-1", "POST", { stageIds: ["a", "b"] }, "reorder");
+    const sent = send.mock.calls.map(({ arguments: [url, { method, body }] }) => [url, method, body]);
+    assert.deepEqual(sent, [
+      ["/api/hiring-plans/plan-1/stages", "POST", '{"name":"Panel"}'],
+      ["/api/hiring-plans/plan-1/stages?action=reorder", "POST", '{"stageIds":["a","b"]}'],
+    ]);
+  });
+});
 
 describe("who counts as support staff", () => {
   test("only the two support roles and platform admins", () => {

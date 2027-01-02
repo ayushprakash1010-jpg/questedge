@@ -10,6 +10,7 @@ import {
 import { randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { sameEmail } from '../../common/account-email';
+import { endedDeadlineCutoff, isDeadlineOver } from '../../common/application-deadline';
 import {
   CONSENTED_REFERRAL_WHERE,
   hasCandidateConsent,
@@ -225,7 +226,8 @@ export class MandatesService {
   }
 
   /**
-   * Auto-close mandates whose application deadline has passed.
+   * Auto-close mandates whose last day to apply is over everywhere. Job lists stop showing them
+   * earlier, when the day ends in India.
    */
   async autoCloseExpiredMandates(orgId?: string): Promise<void> {
     if (!orgId) {
@@ -244,7 +246,7 @@ export class MandatesService {
         where: {
           status: MandateStatus.ACTIVE,
           applicationDeadline: {
-            lt: new Date(),
+            lt: endedDeadlineCutoff(),
           },
           ...(orgId ? { orgId } : {}),
         },
@@ -1472,10 +1474,7 @@ export class MandatesService {
         'This position is no longer accepting applications.',
       );
     }
-    if (
-      mandate.applicationDeadline &&
-      new Date(mandate.applicationDeadline).getTime() < Date.now()
-    ) {
+    if (isDeadlineOver(mandate.applicationDeadline)) {
       throw new BadRequestException(
         'The application deadline for this position has passed.',
       );
@@ -1597,7 +1596,15 @@ export class MandatesService {
           : []),
       ],
     };
-    where.AND = Array.isArray(where.AND) ? [...where.AND, visible] : [visible];
+    const beforeDeadline: Prisma.MandateWhereInput = {
+      OR: [
+        { applicationDeadline: null },
+        { applicationDeadline: { gte: new Date() } },
+      ],
+    };
+    where.AND = Array.isArray(where.AND)
+      ? [...where.AND, visible, beforeDeadline]
+      : [visible, beforeDeadline];
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
@@ -1756,10 +1763,7 @@ export class MandatesService {
         'This mandate is not currently accepting talent scout referrals.',
       );
     }
-    if (
-      mandate.applicationDeadline &&
-      new Date(mandate.applicationDeadline).getTime() < Date.now()
-    ) {
+    if (isDeadlineOver(mandate.applicationDeadline)) {
       throw new BadRequestException(
         'The application deadline for this mandate has passed.',
       );

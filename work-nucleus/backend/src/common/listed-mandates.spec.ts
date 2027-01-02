@@ -107,6 +107,18 @@ describe('roles that are not for everyone', () => {
   });
 });
 
+it('every list drops a role when its last day ends in India', async () => {
+  const mandates = [
+    role('Role open until tomorrow', { applicationDeadline: new Date(Date.now() + 86_400_000) }),
+    role('Role that ended a minute ago', { applicationDeadline: new Date(Date.now() - 60_000) }),
+  ];
+  for (const [place, show] of Object.entries(listings(mandates, { q: 'role' }))) {
+    expect({ [place]: await show() }).toEqual({
+      [place]: ['Role open until tomorrow'],
+    });
+  }
+});
+
 describe('searching by employer name', () => {
   const client = (name: string) => ({ clientCompanyId: name, clientCompany: { id: name, name } });
   const mandates = [

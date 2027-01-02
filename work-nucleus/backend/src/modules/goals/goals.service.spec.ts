@@ -159,6 +159,51 @@ describe('GoalsService', () => {
     });
   });
 
+  describe('people and links from another organisation', () => {
+    it.each([
+      ['employee', { employeeId: 'outsider' }],
+      ['manager', { managerId: 'outsider' }],
+      ['someone who has left', { managerId: 'left' }],
+      ['cycle', { cycleId: 'cycle-other' }],
+      ['org goal', { alignedToOrgGoalId: 'org-goal-other' }],
+    ])('cannot be put on an existing goal: %s', async (_what, change) => {
+      const { data, service } = setup();
+      const before = JSON.stringify(data);
+      await expect(service.update(ORG, 'goal-1', 'hr-1', Role.HR, change)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(JSON.stringify(data)).toBe(before);
+    });
+
+    it('cannot be given a shared goal', async () => {
+      const { prisma, service } = setup();
+      await expect(
+        service.cascadeOrgGoal(ORG, 'org-goal-1', ['emp-1', 'outsider']),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.goal.createMany).not.toHaveBeenCalled();
+    });
+
+    it('cannot own an org goal or be its parent', async () => {
+      const { data, service } = setup();
+      const add = (more: object) =>
+        service.createOrgGoal(ORG, { cycleId: 'cycle-1', title: 'Grow more', ...more });
+      await expect(add({ ownerId: 'outsider' })).rejects.toThrow(NotFoundException);
+      await expect(add({ parentId: 'org-goal-other' })).rejects.toThrow(NotFoundException);
+      expect(data.orgGoal).toHaveLength(2);
+      await add({ ownerId: 'manager-1', parentId: 'org-goal-1' });
+      expect(data.orgGoal).toHaveLength(3);
+    });
+  });
+
+  it('still lets HR edit a goal whose manager has left', async () => {
+    const { data, service } = setup();
+    data.goal[0].managerId = 'left';
+    const change = { title: 'Updated', managerId: 'left', employeeId: 'emp-1' };
+    await expect(
+      service.update(ORG, 'goal-1', 'hr-1', Role.HR, change),
+    ).resolves.toMatchObject({ title: 'Updated' });
+  });
+
   describe('agree', () => {
     it('is for the assigned manager or HR', async () => {
       for (const [userId, role] of [

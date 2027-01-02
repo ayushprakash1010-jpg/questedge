@@ -7,7 +7,50 @@ jest.mock('@google/genai', () => ({
 
 import { Role } from '@prisma/client';
 import { mockLlmProviders } from '../../../test/mocks/llm-providers';
+import { savingClient } from '../../../test/mocks/prisma-rows';
 import { AssessmentsService } from './assessments.service';
+
+describe('AssessmentsService.start', () => {
+  function setup(appraisalAssessment: any[] = []) {
+    const user = (id: string) => ({ id, orgId: 'org-1', isActive: true });
+    const data: Record<string, any[]> = {
+      appraisalCycle: [{ id: 'c-1', orgId: 'org-1' }],
+      user: ['emp-1', 'manager-1', 'manager-2', 'hr-1'].map(user),
+      appraisalAssessment,
+    };
+    const service = new AssessmentsService(savingClient(data), {} as any);
+    const start = (userId: string, role: Role, type: any, managerId = 'manager-1') =>
+      service.start('org-1', userId, role, { cycleId: 'c-1', employeeId: 'emp-1', managerId, type });
+    return { data, start };
+  }
+  const review = { id: 'a-1', cycleId: 'c-1', employeeId: 'emp-1', managerId: 'manager-1' };
+
+  it.each(['MANAGER', 'SKIP_LEVEL'])('lets only HR or an admin choose the %s reviewer', async (type) => {
+    const { data, start } = setup();
+    await expect(start('manager-1', Role.HIRING_MANAGER, type)).rejects.toThrow(
+      'ADMIN or HR must assign you',
+    );
+    expect(data.appraisalAssessment).toHaveLength(0);
+
+    await start('hr-1', Role.HR, type);
+    expect(data.appraisalAssessment).toMatchObject([{ managerId: 'manager-1', type }]);
+  });
+
+  it('opens the review for the assigned manager, and for no other manager', async () => {
+    const { data, start } = setup([{ ...review, type: 'MANAGER' }]);
+    await expect(start('manager-1', Role.HIRING_MANAGER, 'MANAGER')).resolves.toMatchObject(review);
+    await expect(
+      start('manager-2', Role.HIRING_MANAGER, 'MANAGER', 'manager-2'),
+    ).rejects.toThrow('ADMIN or HR must assign you');
+    expect(data.appraisalAssessment).toHaveLength(1);
+  });
+
+  it('still lets people start their own self-assessment', async () => {
+    const { data, start } = setup();
+    await start('emp-1', Role.VIEWER, 'SELF');
+    expect(data.appraisalAssessment).toMatchObject([{ type: 'SELF', status: 'DRAFT' }]);
+  });
+});
 
 describe('AssessmentsService.aiSuggest', () => {
   const ai = mockLlmProviders(mockGenerateContent);

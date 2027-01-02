@@ -106,6 +106,22 @@ describe('CompBudgetService', () => {
       );
     });
 
+    it('checks new splits against the pool already saved', async () => {
+      const { data, service } = setup();
+      const split = (hikeINR: number) => ({
+        splits: [{ scope: { department: 'Sales' }, hikeINR, bonusINR: 0 }],
+      });
+      await expect(service.update(ORG, 'budget-1', split(989999))).rejects.toThrow('within 1%');
+      await expect(service.update(ORG, 'budget-1', split(1010001))).rejects.toThrow('within 1%');
+      expect(data.appraisalBudget[0].splits).toEqual([]);
+
+      await service.update(ORG, 'budget-1', split(990000));
+      expect(data.appraisalBudget[0].splits).toEqual(split(990000).splits);
+      // Removing the splits is fine too
+      await service.update(ORG, 'budget-1', { splits: [] });
+      expect(data.appraisalBudget[0].splits).toEqual([]);
+    });
+
     it('changes only what was sent', async () => {
       const { data, service } = setup();
       const before = { ...data.appraisalBudget[0] };

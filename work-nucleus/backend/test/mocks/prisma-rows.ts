@@ -10,6 +10,7 @@ const JSON_COLUMNS = [
   'negotiationLog',
   'breakup',
   'brandingJson',
+  'content',
   'items',
   'submissions',
   'signals',

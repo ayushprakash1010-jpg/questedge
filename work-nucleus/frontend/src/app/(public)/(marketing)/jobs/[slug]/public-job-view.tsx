@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
+import { withVisitorDeadline } from "@/lib/mandate-utils";
 import type { UnifiedPublicJob } from "@/lib/public-job";
 import {
   readCurrentUtmParams,
@@ -267,7 +268,13 @@ export function PublicJobView({
 }: {
   initialJob: UnifiedPublicJob | null;
 }) {
-  const job = initialJob;
+  // The first render must match the server's, which doesn't know the visitor's date
+  const [isInBrowser, setIsInBrowser] = useState(false);
+  useEffect(() => setIsInBrowser(true), []);
+  const job = useMemo(
+    () => (isInBrowser && initialJob ? withVisitorDeadline(initialJob) : initialJob),
+    [isInBrowser, initialJob],
+  );
   const [showForm, setShowForm] = useState(false);
   const [showExtraDetails, setShowExtraDetails] = useState(false);
   const [name, setName] = useState("");

@@ -13,7 +13,7 @@ import { FileUploadService } from '../file-upload/file-upload.service';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { EmailService } from '../comms/email.service';
 import { SubmitApplicationDto } from './dto/submit-application.dto';
-import { CandidateSource, Prisma } from '@prisma/client';
+import { CandidateSource, HiringPlanStatus, Prisma } from '@prisma/client';
 import {
   PUBLIC_ORG_SELECT,
   serializePublicOrganization,
@@ -25,6 +25,12 @@ import {
   buildCandidateBackgroundPatch,
   mapUtmToCandidateSource,
 } from '../../common/candidate-profile.util';
+
+/** Plans with no public job page: cancelled ones, and cancelled ones reopened as a draft. */
+const HIDDEN_PLANS: HiringPlanStatus[] = [
+  HiringPlanStatus.CANCELLED,
+  HiringPlanStatus.DRAFT,
+];
 
 @Injectable()
 export class PublicApplyService {
@@ -51,7 +57,11 @@ export class PublicApplyService {
       },
     });
 
-    if (!publishing || publishing.status !== 'PUBLISHED') {
+    if (
+      !publishing ||
+      publishing.status !== 'PUBLISHED' ||
+      HIDDEN_PLANS.includes(publishing.hiringPlan.status)
+    ) {
       throw new NotFoundException('Job listing not found or no longer active');
     }
 
@@ -109,7 +119,11 @@ export class PublicApplyService {
       },
     });
 
-    if (!publishing || publishing.status !== 'PUBLISHED') {
+    if (
+      !publishing ||
+      publishing.status !== 'PUBLISHED' ||
+      HIDDEN_PLANS.includes(publishing.hiringPlan.status)
+    ) {
       throw new NotFoundException('Job listing not found or no longer active');
     }
 

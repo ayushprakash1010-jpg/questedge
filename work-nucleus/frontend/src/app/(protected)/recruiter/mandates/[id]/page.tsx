@@ -20,7 +20,11 @@ import {
 import { apiClient } from "@/lib/api";
 import { MandateStatusBadge, RewardBadge, SkillChip } from "@/components/marketplace/MandateCard";
 import { ShareMandateButton } from "@/components/marketplace/share-mandate-button";
-import { formatCompensationRange, formatRequiredExperience } from "@/lib/mandate-utils";
+import {
+  formatCompensationRange,
+  formatRequiredExperience,
+  getMandateDeadlineState,
+} from "@/lib/mandate-utils";
 import { OrganizationOverviewCard } from "@/components/shared/organization-overview-card";
 import {
   Loader2,
@@ -471,9 +475,7 @@ export default function RecruiterMandateDetail() {
     );
   }
 
-  const isDeadlinePassed = mandate.applicationDeadline
-    ? new Date(mandate.applicationDeadline).getTime() < Date.now()
-    : false;
+  const { isDeadlinePassed } = getMandateDeadlineState(mandate.applicationDeadline);
   const compensationRange = formatCompensationRange(
     mandate.compensationMin,
     mandate.compensationMax,
