@@ -144,7 +144,7 @@ export default function ProtectedLayout({
           <p className="mt-2 text-sm text-slate-400">
             Signed in as <span className="font-semibold text-white">{profile.email || "Current User"}</span>.
           </p>
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-slate-400">
             This account does not have <span className="text-amber-400 font-mono">SUPPORT_ADMIN</span> or <span className="text-amber-400 font-mono">SUPPORT_REP</span> role assigned in the database.
           </p>
           <div className="mt-6 flex flex-col gap-3">

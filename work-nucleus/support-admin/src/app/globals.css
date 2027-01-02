@@ -13,7 +13,7 @@
   --color-secondary: hsl(187 92% 69%);
   --color-secondary-foreground: hsl(222 47% 11%);
   --color-muted: hsl(210 40% 96%);
-  --color-muted-foreground: hsl(215 16% 47%);
+  --color-muted-foreground: var(--color-slate-500);
   --color-accent: hsl(38 92% 50%);
   --color-accent-foreground: hsl(0 0% 100%);
   --color-destructive: hsl(0 84% 60%);
@@ -40,7 +40,9 @@
   --color-slate-200: #e2e8f0;
   --color-slate-300: #cbd5e1;
   --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
+  /* Same as the main app: a little darker than Tailwind's own #64748b, so that small
+     text on our grey backgrounds has the 4.5:1 contrast that WCAG AA asks for. */
+  --color-slate-500: #5d6d84;
   --color-slate-600: #475569;
   --color-slate-700: #334155;
   --color-slate-800: #1e293b;
