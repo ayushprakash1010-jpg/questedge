@@ -19,6 +19,7 @@ import {
   canManageCompanyMandates,
   formatCompensationRange,
   formatRequiredExperience,
+  getMandateDeadlineState,
   joinDistinct,
 } from "@/lib/mandate-utils";
 import { OfferReview } from "@/components/marketplace/mandate-authoring-notices";
@@ -200,9 +201,7 @@ export default function MandateDetailPage() {
 
   if (!mandate) return <div className="flex items-center justify-center min-h-[60vh] text-slate-500 text-sm">Mandate not found.</div>;
 
-  const isDeadlinePassed = mandate.applicationDeadline
-    ? new Date(mandate.applicationDeadline).getTime() < Date.now()
-    : false;
+  const { isDeadlinePassed } = getMandateDeadlineState(mandate.applicationDeadline);
 
   const canMutate = mandate.status === "ACTIVE" || mandate.status === "PAUSED";
   const canPause = mandate.status === "ACTIVE";

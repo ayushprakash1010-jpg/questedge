@@ -105,11 +105,88 @@ describe('reading webhook messages', () => {
     });
   });
 
+  it.each([
+    ['Delivered', 'DELIVERED'],
+    ['message.delivered', 'DELIVERED'],
+    ['undelivered', 'FAILED'],
+    ['UNDELIVERED', 'FAILED'],
+    ['undeliverable', 'FAILED'],
+    ['not delivered', 'FAILED'],
+    ['notDelivered', 'FAILED'],
+    ['delivery failed', 'FAILED'],
+    ['failed to deliver', 'FAILED'],
+    ['delivery bounced', 'BOUNCED'],
+    // Not final, so the message keeps the status it had
+    ['delivery pending', undefined],
+    ['to be delivered', undefined],
+    ['partially delivered', undefined],
+    ['sent', undefined],
+  ])('MSG91: "%s" means %s', (status, expected) => {
+    const receipt = new Msg91Client(config()).parseDeliveryReceipt({ id: 'msg-1', status });
+    expect(receipt?.status).toBe(expected);
+  });
+
+  it.each([
+    ['Complete', 'COMPLETED'],
+    ['check.completed', 'COMPLETED'],
+    ['completed - not clear', 'COMPLETED'],
+    ['incomplete', 'IN_PROGRESS'],
+    ['not completed', 'IN_PROGRESS'],
+    ['partially_completed', 'IN_PROGRESS'],
+    ['abandoned', 'IN_PROGRESS'],
+    ['failed to complete', 'FAILED'],
+    ['cancelled', 'CANCELLED'],
+    ['queued', 'QUEUED'],
+  ])('AuthBridge: a check that is "%s" is %s', (status, expected) => {
+    const client = new AuthBridgeProvider(config());
+    expect(client.parseWebhookEvent({ check_id: 'chk-1', status })?.status).toBe(expected);
+  });
+
   it('ignores a message with no id or no content', () => {
     for (const message of [null, 'text', {}, { status: 'done' }]) {
       expect(new DigioClient(config()).parseWebhookEvent(message)).toBeNull();
       expect(new AuthBridgeProvider(config()).parseWebhookEvent(message)).toBeNull();
       expect(new Msg91Client(config()).parseDeliveryReceipt(message)).toBeNull();
+    }
+  });
+});
+
+describe('asking Digio for the status of a document', () => {
+  const statusOf = async (answer: object) => {
+    const reply = { ok: true, json: async () => answer } as Response;
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(reply);
+    try {
+      return await new DigioClient(config()).getStatus('doc-1');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  };
+
+  it.each([
+    ['completed', 'SIGNED'],
+    ['Signed', 'SIGNED'],
+    ['agreement_signed', 'SIGNED'],
+    ['unsigned', 'PENDING'],
+    ['not signed', 'PENDING'],
+    ['notSigned', 'PENDING'],
+    ['partially_signed', 'PENDING'],
+    ['to be signed', 'PENDING'],
+    ['incomplete', 'PENDING'],
+    ['requested', 'PENDING'],
+    ['sent', 'SENT'],
+    ['sent, not signed', 'SENT'],
+    ['unsent', 'PENDING'],
+    ['consent pending', 'PENDING'],
+    ['viewed', 'VIEWED'],
+    ['not viewed', 'PENDING'],
+    ['expired', 'EXPIRED'],
+    ['failed', 'FAILED'],
+  ])('reads "%s" as %s', async (status, expected) => {
+    for (const answer of [{ agreement_status: status }, { status }]) {
+      const result = await statusOf(answer);
+      expect(result.status).toBe(expected);
+      // Only a signed document has a signing date
+      expect(Boolean(result.signedAt)).toBe(expected === 'SIGNED');
     }
   });
 });

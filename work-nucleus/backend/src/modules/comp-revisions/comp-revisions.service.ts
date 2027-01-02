@@ -6,7 +6,13 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { CompLetterStatus, Prisma, RevisionStatus, Role } from '@prisma/client';
+import {
+  AssessmentType,
+  CompLetterStatus,
+  Prisma,
+  RevisionStatus,
+  Role,
+} from '@prisma/client';
 import { csvText } from '../../common/csv.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
@@ -39,35 +45,24 @@ export class CompRevisionsService {
     @Optional() private readonly email?: EmailService,
   ) {}
 
+  /**
+   * The people someone reviews as manager or skip-level manager, as assigned by ADMIN or HR.
+   * Goals and self-assessments don't count: whoever creates one types in the manager.
+   */
   private async getManagedEmployeeIds(
     orgId: string,
     cycleId: string | undefined,
     managerUserId: string,
   ): Promise<string[]> {
-    const [goals, assessments] = await Promise.all([
-      this.prisma.goal.findMany({
-        where: {
-          managerId: managerUserId,
-          cycle: { orgId, ...(cycleId ? { id: cycleId } : {}) },
-        },
-        select: { employeeId: true },
-        distinct: ['employeeId'],
-      }),
-      this.prisma.appraisalAssessment.findMany({
-        where: {
-          managerId: managerUserId,
-          cycle: { orgId, ...(cycleId ? { id: cycleId } : {}) },
-        },
-        select: { employeeId: true },
-        distinct: ['employeeId'],
-      }),
-    ]);
-    return Array.from(
-      new Set([
-        ...goals.map((g) => g.employeeId),
-        ...assessments.map((a) => a.employeeId),
-      ]),
-    );
+    const assessments = await this.prisma.appraisalAssessment.findMany({
+      where: {
+        managerId: managerUserId,
+        type: { in: [AssessmentType.MANAGER, AssessmentType.SKIP_LEVEL] },
+        cycle: { orgId, ...(cycleId ? { id: cycleId } : {}) },
+      },
+      select: { employeeId: true },
+    });
+    return Array.from(new Set(assessments.map((a) => a.employeeId)));
   }
 
   private async assertCanAccessEmployee(
@@ -87,6 +82,25 @@ export class CompRevisionsService {
     if (!managed.includes(employeeId)) {
       throw new ForbiddenException(
         'Managers may only view or modify compensation for their direct reports',
+      );
+    }
+  }
+
+  /** Nobody approves their own pay, unless there is no other ADMIN or HR user who could. */
+  private async assertNoOtherApprover(orgId: string, userId: string) {
+    const other = await this.prisma.user.findFirst({
+      where: {
+        orgId,
+        id: { not: userId },
+        role: { in: [Role.ADMIN, Role.HR] },
+        isActive: true,
+        isPlatformOnly: false,
+      },
+      select: { id: true },
+    });
+    if (other) {
+      throw new ForbiddenException(
+        'Another ADMIN or HR user must review your own compensation',
       );
     }
   }
@@ -143,7 +157,8 @@ export class CompRevisionsService {
 
   /**
    * Manager override: edit final hike/bonus values with required reason.
-   * Conservative — locks revisions can't be overridden.
+   * Once approved, a revision can't be overridden. Re-running the allocator (ADMIN/HR only)
+   * sends an approved revision back to DRAFT, so a correction is approved again.
    */
   async override(
     orgId: string,
@@ -155,6 +170,7 @@ export class CompRevisionsService {
     const r = await this.findOne(orgId, id);
     await this.assertCanAccessEmployee(orgId, r.cycleId, r.employeeId, userId, userRole);
     if (
+      r.status === RevisionStatus.APPROVED ||
       r.status === RevisionStatus.LOCKED ||
       r.status === RevisionStatus.COMMUNICATED
     ) {
@@ -228,6 +244,7 @@ export class CompRevisionsService {
         'Only ADMIN or HR can act on approval steps beyond MANAGER_REVIEW',
       );
     }
+    if (r.employeeId === userId) await this.assertNoOtherApprover(orgId, userId);
     const chain = (r.approvalChain as unknown as ApprovalChainEntry[]) ?? [];
     chain.push({
       level: r.status,
@@ -320,11 +337,16 @@ export class CompRevisionsService {
     userRole: Role,
   ) {
     const r = await this.findOne(orgId, id);
-    if (r.employeeId !== userId) {
+    const isOwnLetter = r.employeeId === userId;
+    if (!isOwnLetter) {
       await this.assertCanAccessEmployee(orgId, r.cycleId, r.employeeId, userId, userRole);
     }
-    if (!r.letterUrl) {
-      throw new NotFoundException('Compensation letter has not been generated yet');
+    const isDelivered =
+      r.letterStatus === CompLetterStatus.DELIVERED ||
+      r.letterStatus === CompLetterStatus.ACKNOWLEDGED;
+    // The employee sees their letter once it is delivered, which comes after the 1-on-1
+    if (!r.letterUrl || (isOwnLetter && !isDelivered)) {
+      throw new NotFoundException('Compensation letter is not available yet');
     }
     return { url: await this.offerRender.signedUrl(r.letterUrl) };
   }
@@ -371,6 +393,10 @@ export class CompRevisionsService {
     const r = await this.findOne(orgId, id);
     if (r.employeeId !== userId)
       throw new BadRequestException('Only the employee can acknowledge');
+    if (r.letterStatus === CompLetterStatus.ACKNOWLEDGED) return r;
+    if (r.letterStatus !== CompLetterStatus.DELIVERED) {
+      throw new BadRequestException('Compensation letter is not available yet');
+    }
     return this.prisma.compensationRevision.update({
       where: { id },
       data: {

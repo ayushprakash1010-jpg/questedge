@@ -1,4 +1,5 @@
 import { savingClient } from '../../../test/mocks/prisma-rows';
+import { PlatformObservabilityController } from '../support/platform-observability.controller';
 import { AuditController } from './audit.controller';
 import { AuditService } from './audit.service';
 
@@ -78,5 +79,41 @@ describe('AuditService', () => {
       orderBy: { createdAt: 'desc' },
     });
     expect(page.meta).toEqual({ total: 0, page: 3, limit: 10, totalPages: 0 });
+  });
+
+  describe.each([
+    [undefined, 1, 50],
+    ['', 1, 50],
+    ['abc', 1, 50],
+    ['NaN', 1, 50],
+    ['0', 1, 1],
+    ['-5', 1, 1],
+    ['2', 2, 2],
+  ])('when the web address has page and limit %j', (text, page, limit) => {
+    it('asks the database for a real page', async () => {
+      const { prisma, controller } = setup();
+      const { meta } = await controller.findAll({ user: { orgId: ORG } }, text, text);
+      expect(meta).toMatchObject({ page, limit });
+      expect(prisma.auditLog.findMany.mock.calls[0][0]).toMatchObject({
+        skip: (page - 1) * limit,
+        take: limit,
+      });
+    });
+
+    it('does the same in the support portal', async () => {
+      const service = { listPlatformAuditLog: jest.fn() };
+      const support = new PlatformObservabilityController(service as any);
+      await support.listPlatformAuditLog(text, text);
+      expect(service.listPlatformAuditLog.mock.calls[0][0]).toMatchObject({ page, limit });
+    });
+  });
+
+  it('keeps very large page numbers within what the database accepts', async () => {
+    const { prisma, controller } = setup();
+    const huge = '99999999999999999999';
+    await controller.findAll({ user: { orgId: ORG } }, huge, huge);
+    const { skip, take } = prisma.auditLog.findMany.mock.calls[0][0];
+    expect(skip).toBeLessThan(2 ** 31);
+    expect(take).toBe(1000);
   });
 });

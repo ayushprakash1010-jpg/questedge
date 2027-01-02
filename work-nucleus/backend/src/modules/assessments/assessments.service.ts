@@ -70,14 +70,25 @@ export class AssessmentsService {
     if (orgMemberCount !== participantIds.length) {
       throw new NotFoundException('Employee or manager not found in organization');
     }
-    return this.prisma.appraisalAssessment.upsert({
-      where: {
-        cycleId_employeeId_type: {
-          cycleId: dto.cycleId,
-          employeeId: dto.employeeId,
-          type: dto.type,
-        },
+    const where = {
+      cycleId_employeeId_type: {
+        cycleId: dto.cycleId,
+        employeeId: dto.employeeId,
+        type: dto.type,
       },
+    };
+    if (dto.type !== AssessmentType.SELF && !isAdminOrHr) {
+      // The reviewer can also see the employee's pay, so ADMIN or HR chooses who that is
+      const assigned = await this.prisma.appraisalAssessment.findUnique({ where });
+      if (assigned?.managerId !== userId) {
+        throw new ForbiddenException(
+          'ADMIN or HR must assign you as the reviewer for this employee first',
+        );
+      }
+      return assigned;
+    }
+    return this.prisma.appraisalAssessment.upsert({
+      where,
       update: {},
       create: { ...dto, status: AssessmentStatus.DRAFT },
     });

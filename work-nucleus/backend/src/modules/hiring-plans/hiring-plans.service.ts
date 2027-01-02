@@ -15,6 +15,7 @@ export class HiringPlansService {
 
   async create(orgId: string, userId: string, dto: CreateHiringPlanDto) {
     const { skills, ...planData } = dto;
+    await this.assertHiringManagerInOrg(orgId, planData.hiringManagerId);
 
     const plan = await this.prisma.$transaction(async (tx) => {
       const created = await tx.hiringPlan.create({
@@ -114,6 +115,9 @@ export class HiringPlansService {
   async update(orgId: string, id: string, dto: UpdateHiringPlanDto) {
     await this.findOne(orgId, id);
     const { skills, ...planData } = dto;
+    if (planData.hiringManagerId !== undefined) {
+      await this.assertHiringManagerInOrg(orgId, planData.hiringManagerId);
+    }
 
     await this.prisma.$transaction(async (tx) => {
       const updateData: Prisma.HiringPlanUpdateInput = {};
@@ -307,5 +311,15 @@ export class HiringPlansService {
       avgBudgetMin: avgBudget._avg.budgetMin || 0,
       avgBudgetMax: avgBudget._avg.budgetMax || 0,
     };
+  }
+
+  private async assertHiringManagerInOrg(orgId: string, userId: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, orgId },
+      select: { id: true },
+    });
+    if (!user) {
+      throw new NotFoundException('Hiring manager not found in organization');
+    }
   }
 }

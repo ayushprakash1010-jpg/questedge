@@ -5,16 +5,19 @@ const { describe, test } = require("node:test");
 require("react").cache ??= (work) => work;
 const load = require("./load-ts.cjs");
 
-const { formatRequiredExperience, getCandidateApplyState, getMandateDeadlineState } = load(
-  "lib/mandate-utils.ts",
-);
+const {
+  formatRequiredExperience,
+  getCandidateApplyState,
+  getMandateDeadlineState,
+  withVisitorDeadline,
+} = load("lib/mandate-utils.ts");
 const { classifyPipelineOutcome } = load("lib/pipeline-export.ts");
 const { buildPublicJobExcerpt, normalizeLegacyPublishingToPublicJob, normalizeMandateToPublicJob } =
   load("lib/public-job.ts");
 
 const DAY = 24 * 60 * 60 * 1000;
 const daysFromNow = (days) => new Date(Date.now() + days * DAY);
-/** A date picked in the form, which is saved as midnight UTC. */
+/** A date picked in the form, as it was saved at first: midnight UTC. */
 const dateOnly = (days) => `${daysFromNow(days).toISOString().slice(0, 10)}T00:00:00.000Z`;
 
 describe("application deadlines", () => {
@@ -42,6 +45,77 @@ describe("application deadlines", () => {
   test("the text shows the day in India", () => {
     const { deadlineText } = getMandateDeadlineState("2020-03-05T20:00:00.000Z");
     assert.equal(deadlineText, "Deadline passed (6 Mar)");
+  });
+});
+
+describe("the last day of a deadline of 10 January", () => {
+  // How the form's date is saved now, and how it was saved at first
+  const saved = ["2027-01-10T18:29:59.999Z", "2027-01-10T00:00:00.000Z"];
+
+  /** Runs `check` as a browser in `timeZone` at the time `now`, or on the server without a zone. */
+  function visit(t, now, timeZone, check) {
+    const before = process.env.TZ;
+    t.mock.method(Date, "now", () => Date.parse(now));
+    process.env.TZ = timeZone ?? "UTC";
+    if (timeZone) globalThis.window = {};
+    try {
+      return check();
+    } finally {
+      delete globalThis.window;
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+      Date.now.mock.restore();
+    }
+  }
+  const isClosed = (t, now, timeZone) => {
+    const answers = visit(t, now, timeZone, () =>
+      saved.map((deadline) => getMandateDeadlineState(deadline).isDeadlinePassed),
+    );
+    assert.equal(answers[0], answers[1], "both ways of saving the date must agree");
+    return answers[0];
+  };
+
+  for (const [timeZone, offset] of [
+    ["Asia/Kolkata", "+05:30"],
+    ["Europe/London", "+00:00"],
+    ["America/Sao_Paulo", "-03:00"],
+    ["America/New_York", "-05:00"],
+    ["America/Los_Angeles", "-08:00"],
+    ["Pacific/Honolulu", "-10:00"],
+  ]) {
+    test(`is open all day in ${timeZone} and closed the next`, (t) => {
+      assert.equal(isClosed(t, `2027-01-10T00:00:00${offset}`, timeZone), false);
+      assert.equal(isClosed(t, `2027-01-10T13:45:00${offset}`, timeZone), false);
+      assert.equal(isClosed(t, `2027-01-10T23:59:59${offset}`, timeZone), false);
+      assert.equal(isClosed(t, `2027-01-11T00:00:00${offset}`, timeZone), true);
+    });
+  }
+
+  test("east of India it stays open until the day ends in India", (t) => {
+    assert.equal(isClosed(t, "2027-01-10T23:59:59+05:30", "Australia/Sydney"), false);
+    assert.equal(isClosed(t, "2027-01-11T00:00:00+05:30", "Australia/Sydney"), true);
+  });
+
+  test("the server, which doesn't know the visitor's zone, goes by India", (t) => {
+    assert.equal(isClosed(t, "2027-01-10T23:59:59+05:30"), false);
+    assert.equal(isClosed(t, "2027-01-11T00:00:00+05:30"), true);
+  });
+
+  test("the public page opens again in the browser where it is still the 10th", (t) => {
+    const now = "2027-01-10T15:00:00-08:00";
+    const mandate = { id: "m-1", title: "Sales Lead", applicationDeadline: saved[0] };
+    const fromServer = (status) =>
+      visit(t, now, null, () => normalizeMandateToPublicJob({ ...mandate, status }));
+    const shownIn = (timeZone, job) => visit(t, now, timeZone, () => withVisitorDeadline(job));
+
+    const job = fromServer("ACTIVE");
+    assert.deepEqual([job.isClosed, job.isDeadlinePassed], [true, true]);
+    const inLosAngeles = shownIn("America/Los_Angeles", job);
+    assert.deepEqual([inLosAngeles.isClosed, inLosAngeles.isDeadlinePassed], [false, false]);
+    assert.equal(shownIn("Asia/Kolkata", job), job);
+
+    // A paused role stays closed wherever you are
+    assert.equal(shownIn("America/Los_Angeles", fromServer("PAUSED")).isClosed, true);
   });
 });
 

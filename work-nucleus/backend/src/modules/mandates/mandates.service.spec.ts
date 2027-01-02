@@ -249,7 +249,7 @@ describe('MandatesService', () => {
       id: 'm-expired',
       status: 'ACTIVE',
       acceptsReferrals: true,
-      applicationDeadline: new Date(Date.now() - 60_000),
+      applicationDeadline: new Date(Date.now() - 24 * 60 * 60_000),
       participationType: 'OPEN',
     });
     await expect(service.joinMandate('rec-1', 'm-expired')).rejects.toThrow(

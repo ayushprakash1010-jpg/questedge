@@ -35,11 +35,24 @@ export class PublishingService {
     });
 
     if (!plan) throw new NotFoundException('Hiring plan not found');
+    if (plan.status === HiringPlanStatus.CANCELLED) {
+      throw new BadRequestException(
+        'This hiring plan is cancelled. Reopen it before publishing.',
+      );
+    }
     const jd = plan.jobDescriptions[0];
     if (!jd) {
       throw new BadRequestException(
         'No approved job description found. Approve the JD before publishing.',
       );
+    }
+
+    // Auto-activate hiring plan if still in DRAFT
+    if (plan.status === HiringPlanStatus.DRAFT) {
+      await this.prisma.hiringPlan.update({
+        where: { id: planId },
+        data: { status: HiringPlanStatus.ACTIVE },
+      });
     }
 
     // Check if already published on this channel
@@ -76,14 +89,6 @@ export class PublishingService {
       await this.prisma.jobDescription.update({
         where: { id: jd.id },
         data: { status: JdStatus.PUBLISHED },
-      });
-    }
-
-    // Auto-activate hiring plan if still in DRAFT
-    if (plan.status === HiringPlanStatus.DRAFT) {
-      await this.prisma.hiringPlan.update({
-        where: { id: planId },
-        data: { status: HiringPlanStatus.ACTIVE },
       });
     }
 

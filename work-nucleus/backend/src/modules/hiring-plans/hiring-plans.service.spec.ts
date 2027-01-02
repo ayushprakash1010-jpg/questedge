@@ -25,6 +25,10 @@ function setup(hiringPlan: any[] = [plan()], hiringPlanSkill: any[] = []) {
   const data: Record<string, any[]> = {
     hiringPlan: [...hiringPlan, plan({ id: 'plan-other', orgId: 'org-2' })],
     hiringPlanSkill,
+    user: [
+      { id: 'manager-1', orgId: ORG },
+      { id: 'outsider', orgId: 'org-2' },
+    ],
   };
   const prisma = savingClient(data);
   return { data, prisma, service: new HiringPlansService(prisma) };
@@ -49,6 +53,7 @@ describe('HiringPlansService', () => {
   describe('create', () => {
     const dto: any = {
       title: 'Data hiring',
+      hiringManagerId: 'manager-1',
       budgetMin: 1000000,
       budgetMax: 1500000.5,
       skills: [{ skillId: 'skill-1', priority: 'MUST_HAVE', minProficiency: 3 }],
@@ -133,6 +138,20 @@ describe('HiringPlansService', () => {
       await service.update(ORG, 'plan-1', { skills: [] });
       expect(data.hiringPlanSkill).toHaveLength(0);
     });
+  });
+
+  it('only accepts a hiring manager from the organisation', async () => {
+    const { data, service } = setup();
+    const before = JSON.stringify(data);
+    const dto: any = { title: 'X', budgetMin: 1, budgetMax: 2, hiringManagerId: 'outsider' };
+    await expect(service.create(ORG, 'user-1', dto)).rejects.toThrow('Hiring manager not found');
+    await expect(
+      service.update(ORG, 'plan-1', { hiringManagerId: 'outsider' }),
+    ).rejects.toThrow('Hiring manager not found');
+    expect(JSON.stringify(data)).toBe(before);
+
+    await service.update(ORG, 'plan-1', { hiringManagerId: 'manager-1' });
+    expect(data.hiringPlan[0].hiringManager).toEqual({ connect: { id: 'manager-1' } });
   });
 
   it('cancels a plan instead of deleting it', async () => {

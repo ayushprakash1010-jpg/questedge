@@ -36,21 +36,9 @@ export class GoalsService {
       );
     }
     await this.assertCycleInOrg(orgId, dto.cycleId);
-    const memberIds = Array.from(new Set([dto.employeeId, dto.managerId]));
-    const memberCount = await this.prisma.user.count({
-      where: { id: { in: memberIds }, orgId, isActive: true },
-    });
-    if (memberCount !== memberIds.length) {
-      throw new NotFoundException('Employee or manager not found in organization');
-    }
+    await this.assertMembersInOrg(orgId, [dto.employeeId, dto.managerId]);
     if (dto.alignedToOrgGoalId) {
-      const orgGoal = await this.prisma.orgGoal.findFirst({
-        where: { id: dto.alignedToOrgGoalId, orgId },
-        select: { id: true },
-      });
-      if (!orgGoal) {
-        throw new NotFoundException('Aligned org goal not found in organization');
-      }
+      await this.assertOrgGoalInOrg(orgId, dto.alignedToOrgGoalId);
     }
     await this.assertWeightCapacity(dto.cycleId, dto.employeeId, dto.weight);
     return this.prisma.goal.create({ data: { ...dto } });
@@ -116,6 +104,20 @@ export class GoalsService {
       throw new ForbiddenException(
         'Employees cannot modify manager ratings, comments, or ownership on their own goals',
       );
+    }
+    if (dto.cycleId && dto.cycleId !== goal.cycleId) {
+      await this.assertCycleInOrg(orgId, dto.cycleId);
+    }
+    // Only people being changed, so a goal whose manager has left can still be edited
+    await this.assertMembersInOrg(
+      orgId,
+      [dto.employeeId, dto.managerId].filter(
+        (memberId) =>
+          memberId && memberId !== goal.employeeId && memberId !== goal.managerId,
+      ) as string[],
+    );
+    if (dto.alignedToOrgGoalId) {
+      await this.assertOrgGoalInOrg(orgId, dto.alignedToOrgGoalId);
     }
     if (dto.weight !== undefined && dto.weight !== goal.weight) {
       await this.assertWeightCapacity(
@@ -193,6 +195,7 @@ export class GoalsService {
     });
     if (!og) throw new NotFoundException('Org goal not found');
     if (reportIds.length === 0) return { created: 0 };
+    await this.assertMembersInOrg(orgId, reportIds);
     const ownerId = og.ownerId ?? reportIds[0];
     await this.prisma.goal.createMany({
       data: reportIds.map((employeeId) => ({
@@ -215,6 +218,8 @@ export class GoalsService {
 
   async createOrgGoal(orgId: string, dto: CreateOrgGoalDto) {
     await this.assertCycleInOrg(orgId, dto.cycleId);
+    if (dto.ownerId) await this.assertMembersInOrg(orgId, [dto.ownerId]);
+    if (dto.parentId) await this.assertOrgGoalInOrg(orgId, dto.parentId);
     return this.prisma.orgGoal.create({ data: { orgId, ...dto } });
   }
 
@@ -234,6 +239,27 @@ export class GoalsService {
       select: { id: true },
     });
     if (!c) throw new NotFoundException('Cycle not found');
+  }
+
+  private async assertMembersInOrg(orgId: string, userIds: string[]) {
+    const ids = Array.from(new Set(userIds));
+    if (ids.length === 0) return;
+    const found = await this.prisma.user.count({
+      where: { id: { in: ids }, orgId, isActive: true },
+    });
+    if (found !== ids.length) {
+      throw new NotFoundException('Employee or manager not found in organization');
+    }
+  }
+
+  private async assertOrgGoalInOrg(orgId: string, orgGoalId: string) {
+    const orgGoal = await this.prisma.orgGoal.findFirst({
+      where: { id: orgGoalId, orgId },
+      select: { id: true },
+    });
+    if (!orgGoal) {
+      throw new NotFoundException('Org goal not found in organization');
+    }
   }
 
   /**

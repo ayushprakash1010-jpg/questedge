@@ -9,6 +9,7 @@ import {
 import { Role } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { csvCell } from '../../common/csv.util';
+import { readNumber } from '../../common/read-number.util';
 import { PlatformObservabilityService } from './platform-observability.service';
 
 @ApiTags('Platform Observability (Support Admin)')
@@ -93,8 +94,8 @@ export class PlatformObservabilityController {
     @Query('to') to?: string,
   ) {
     return this.svc.listPlatformAuditLog({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? Math.min(parseInt(limit), 100) : 50,
+      page: readNumber(page, 1, 1_000_000),
+      limit: readNumber(limit, 50, 100),
       orgId,
       userId,
       action,

@@ -41,6 +41,7 @@ export class PipelineService {
     }
 
     const { interviewers, skillsToEvaluate, ...stageData } = dto;
+    await this.assertInterviewersInOrg(interviewers, resolvedOrgId);
 
     // Get the next order position
     const maxOrder = await this.prisma.pipelineStage.findFirst({
@@ -49,7 +50,7 @@ export class PipelineService {
       select: { stageOrder: true },
     });
 
-    return this.prisma.$transaction(async (tx) => {
+    const stageId = await this.prisma.$transaction(async (tx) => {
       const stage = await tx.pipelineStage.create({
         data: {
           ...stageData,
@@ -69,8 +70,10 @@ export class PipelineService {
         });
       }
 
-      return this.getStageById(stage.id, orgId);
+      return stage.id;
     });
+    // Read after the transaction: until it ends, the new stage is only visible inside it
+    return this.getStageById(stageId, orgId);
   }
 
   async getStages(hiringPlanId: string, orgId?: string) {
@@ -118,8 +121,9 @@ export class PipelineService {
   async updateStage(id: string, dto: UpdateStageDto, orgId?: string) {
     await this.getStageById(id, orgId);
     const { interviewers, skillsToEvaluate, ...stageData } = dto;
+    await this.assertInterviewersInOrg(interviewers, orgId);
 
-    return this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       await tx.pipelineStage.update({
         where: { id },
         data: {
@@ -142,9 +146,8 @@ export class PipelineService {
           });
         }
       }
-
-      return this.getStageById(id, orgId);
     });
+    return this.getStageById(id, orgId);
   }
 
   async deleteStage(id: string, orgId?: string) {
@@ -171,6 +174,14 @@ export class PipelineService {
         where: { id: hiringPlanId, orgId },
       });
       if (!plan) throw new NotFoundException('Hiring plan not found');
+    }
+
+    const stageIds = Array.from(new Set(dto.stageIds));
+    const inPlan = await this.prisma.pipelineStage.count({
+      where: { id: { in: stageIds }, hiringPlanId },
+    });
+    if (inPlan !== stageIds.length) {
+      throw new NotFoundException('Stage not found in this hiring plan');
     }
 
     return this.prisma.$transaction(
@@ -225,5 +236,19 @@ export class PipelineService {
     });
 
     return this.getStages(hiringPlanId, orgId);
+  }
+
+  private async assertInterviewersInOrg(
+    interviewers: { userId: string }[] | undefined,
+    orgId?: string,
+  ) {
+    if (!interviewers?.length || !orgId) return;
+    const userIds = Array.from(new Set(interviewers.map((i) => i.userId)));
+    const inOrg = await this.prisma.user.count({
+      where: { id: { in: userIds }, orgId },
+    });
+    if (inOrg !== userIds.length) {
+      throw new NotFoundException('Interviewer not found in organization');
+    }
   }
 }

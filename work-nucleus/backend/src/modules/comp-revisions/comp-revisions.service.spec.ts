@@ -36,10 +36,13 @@ function setup(own: any[] = [revision()], more: Record<string, any[]> = {}) {
   const cycle = { id: CYCLE, orgId: ORG };
   const data: Record<string, any[]> = {
     compensationRevision: [...own, revision({ id: 'rev-other', orgId: 'org-2' })],
-    // manager-1 set a goal for emp-1, and is also the manager on an assessment of emp-2
-    goal: [{ id: 'g-1', managerId: 'manager-1', employeeId: 'emp-1', cycle }],
-    appraisalAssessment: [{ id: 'a-1', managerId: 'manager-1', employeeId: 'emp-2', cycle }],
+    // HR assigned manager-1 as the reviewer of emp-1, and as the skip-level reviewer of emp-2
+    appraisalAssessment: [
+      { id: 'a-1', type: 'MANAGER', managerId: 'manager-1', employeeId: 'emp-1', cycle },
+      { id: 'a-2', type: 'SKIP_LEVEL', managerId: 'manager-1', employeeId: 'emp-2', cycle },
+    ],
     organization: [{ id: ORG, name: 'Acme' }],
+    user: [{ id: 'hr-1', orgId: ORG, role: 'HR', isActive: true, isPlatformOnly: false }],
     ...more,
   };
   const render = {
@@ -80,7 +83,7 @@ describe('CompRevisionsService', () => {
     const read = (id: string, userId = 'manager-1') =>
       setup(revisions).service.findOneForActor(ORG, id, userId, Role.HIRING_MANAGER);
 
-    it('their own reports, from goals or assessments', async () => {
+    it('the people HR assigned to them, as manager or skip-level manager', async () => {
       await expect(read('rev-1')).resolves.toMatchObject({ employeeId: 'emp-1' });
       await expect(read('rev-2')).resolves.toMatchObject({ employeeId: 'emp-2' });
     });
@@ -90,10 +93,24 @@ describe('CompRevisionsService', () => {
       await expect(read('rev-1', 'manager-2')).rejects.toThrow(ForbiddenException);
     });
 
-    it('not their own pay, even when they set their own goals', async () => {
+    it('nobody extra by setting a goal or starting a self-assessment for them', async () => {
+      const link = { managerId: 'manager-1', employeeId: 'emp-3', cycle: { id: CYCLE, orgId: ORG } };
+      const { service } = setup(revisions, {
+        goal: [{ id: 'g-1', ...link }],
+        appraisalAssessment: [{ id: 'a-3', type: 'SELF', ...link }],
+      });
+      await expect(
+        service.findOneForActor(ORG, 'rev-3', 'manager-1', Role.HIRING_MANAGER),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.list(ORG, { cycleId: CYCLE, managerUserId: 'manager-1' }),
+      ).resolves.toEqual([]);
+    });
+
+    it('not their own pay, even when they are their own reviewer', async () => {
       const cycle = { id: CYCLE, orgId: ORG };
-      const goal = [{ id: 'g-1', managerId: 'manager-1', employeeId: 'manager-1', cycle }];
-      const { service } = setup(revisions, { goal });
+      const own = { type: 'MANAGER', managerId: 'manager-1', employeeId: 'manager-1', cycle };
+      const { service } = setup(revisions, { appraisalAssessment: [{ id: 'a-1', ...own }] });
       await expect(
         service.findOneForActor(ORG, 'rev-4', 'manager-1', Role.HIRING_MANAGER),
       ).rejects.toThrow('your own compensation');
@@ -101,8 +118,8 @@ describe('CompRevisionsService', () => {
 
     it('does not count a report from another cycle or organisation', async () => {
       for (const cycle of [{ id: 'cycle-old', orgId: ORG }, { id: CYCLE, orgId: 'org-2' }]) {
-        const goal = [{ id: 'g-1', managerId: 'manager-1', employeeId: 'emp-3', cycle }];
-        const { service } = setup(revisions, { goal });
+        const review = { type: 'MANAGER', managerId: 'manager-1', employeeId: 'emp-3', cycle };
+        const { service } = setup(revisions, { appraisalAssessment: [{ id: 'a-1', ...review }] });
         await expect(
           service.findOneForActor(ORG, 'rev-3', 'manager-1', Role.HIRING_MANAGER),
         ).rejects.toThrow(ForbiddenException);
@@ -193,9 +210,22 @@ describe('CompRevisionsService', () => {
       }
     });
 
-    it.each(['LOCKED', 'COMMUNICATED'])('refuses once the revision is %s', async (status) => {
-      await expect(override({ finalHikePct: 1 }, { status })).rejects.toThrow(BadRequestException);
-    });
+    it.each(['APPROVED', 'LOCKED', 'COMMUNICATED'])(
+      'refuses once the revision is %s, also for an admin',
+      async (status) => {
+        const { service, saved } = setup([revision({ status })]);
+        await expect(
+          service.override(
+            ORG,
+            'rev-1',
+            'hr-1',
+            { finalHikePct: 50, overrideReason: 'market rate' },
+            Role.ADMIN,
+          ),
+        ).rejects.toThrow(`Revision is ${status}`);
+        expect(saved()).toMatchObject({ finalHikePct: 10, newFixed: 1100000 });
+      },
+    );
   });
 
   describe('approval', () => {
@@ -222,6 +252,39 @@ describe('CompRevisionsService', () => {
         action: 'APPROVE',
         actorUserId: 'manager-1',
         comment: 'agreed',
+      });
+    });
+
+    describe("an HR user's own pay", () => {
+      const act = async (others: any[], action: 'APPROVE' | 'REJECT' = 'APPROVE') => {
+        const world = setup([revision({ employeeId: 'hr-1', status: 'CEO_APPROVAL' })]);
+        world.data.user.push(
+          ...others.map((other, i) => ({
+            id: `user-${i}`,
+            orgId: ORG,
+            role: 'HR',
+            isActive: true,
+            isPlatformOnly: false,
+            ...other,
+          })),
+        );
+        await world.service.act(ORG, 'rev-1', 'hr-1', Role.HR, action);
+        return world.saved().status;
+      };
+
+      it.each(['ADMIN', 'HR'])('is for another %s user to approve', async (role) => {
+        await expect(act([{ role }])).rejects.toThrow('Another ADMIN or HR user');
+        await expect(act([{ role }], 'REJECT')).rejects.toThrow('Another ADMIN or HR user');
+      });
+
+      it.each([
+        ['there is nobody else', []],
+        ['the others have left', [{ isActive: false }]],
+        ['the others are not ADMIN or HR', [{ role: 'HIRING_MANAGER' }]],
+        ['the others are in another organisation', [{ orgId: 'org-2' }]],
+        ['the others are support staff', [{ isPlatformOnly: true }]],
+      ])('can be approved by them when %s', async (_when, others) => {
+        await expect(act(others)).resolves.toBe('APPROVED');
       });
     });
 
@@ -303,7 +366,9 @@ describe('CompRevisionsService', () => {
     });
 
     it('can be opened by the employee, HR and their manager only', async () => {
-      const { service } = setup([revision({ letterUrl: 'comp/letter.html' })]);
+      const { service } = setup([
+        revision({ letterUrl: 'comp/letter.html', letterStatus: 'DELIVERED' }),
+      ]);
       const open = (userId: string, role: Role) => service.getLetterUrl(ORG, 'rev-1', userId, role);
       const link = { url: 'https://files.example.com/comp/letter.html' };
       await expect(open('emp-1', Role.VIEWER)).resolves.toEqual(link);
@@ -316,7 +381,39 @@ describe('CompRevisionsService', () => {
     it('says so when there is no letter yet', async () => {
       await expect(
         setup().service.getLetterUrl(ORG, 'rev-1', 'emp-1', Role.VIEWER),
-      ).rejects.toThrow('has not been generated yet');
+      ).rejects.toThrow('not available yet');
+    });
+
+    it('stays closed to the employee until it is delivered', async () => {
+      const { service, saved } = setup([revision({ status: 'LOCKED' })]);
+      await service.generateLetter(ORG, 'rev-1');
+      const open = (userId: string, role: Role) => service.getLetterUrl(ORG, 'rev-1', userId, role);
+      const notYet = async () => {
+        await expect(open('emp-1', Role.VIEWER)).rejects.toThrow('not available yet');
+        await expect(service.acknowledge(ORG, 'rev-1', 'emp-1')).rejects.toThrow('not available yet');
+        expect(saved()).toMatchObject({ letterStatus: 'RENDERED' });
+      };
+
+      await notYet();
+      // HR and the manager can prepare for the 1-on-1
+      await expect(open('hr-1', Role.HR)).resolves.toHaveProperty('url');
+      await expect(open('manager-1', Role.HIRING_MANAGER)).resolves.toHaveProperty('url');
+      await service.markOneOnOne(ORG, 'rev-1', 'manager-1', Role.HIRING_MANAGER);
+      await notYet();
+
+      await service.deliver(ORG, 'rev-1');
+      await expect(open('emp-1', Role.VIEWER)).resolves.toHaveProperty('url');
+      await service.acknowledge(ORG, 'rev-1', 'emp-1');
+      await expect(open('emp-1', Role.VIEWER)).resolves.toHaveProperty('url');
+    });
+
+    it('keeps the first acknowledgement when it is sent twice', async () => {
+      const acknowledgedAt = new Date('2027-04-02');
+      const { service, saved } = setup([
+        revision({ status: 'COMMUNICATED', letterStatus: 'ACKNOWLEDGED', acknowledgedAt }),
+      ]);
+      await service.acknowledge(ORG, 'rev-1', 'emp-1');
+      expect(saved().acknowledgedAt).toBe(acknowledgedAt);
     });
 
     it('is not delivered before the 1-on-1 or before it is written', async () => {

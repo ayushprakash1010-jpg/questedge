@@ -55,8 +55,8 @@ export class CompAllocatorService {
 
   /**
    * Allocate persistently: writes one CompensationRevision per employee.
-   * Re-running before any revision is LOCKED is allowed; LOCKED revisions
-   * are preserved untouched (idempotent for the calibrated subset).
+   * Re-running before any revision is LOCKED is allowed; LOCKED and COMMUNICATED
+   * revisions are preserved untouched (idempotent for the calibrated subset).
    */
   async allocate(
     orgId: string,
@@ -86,7 +86,10 @@ export class CompAllocatorService {
     await this.prisma.$transaction(
       async (tx) => {
         const locked = await tx.compensationRevision.findMany({
-          where: { cycleId, status: RevisionStatus.LOCKED },
+          where: {
+            cycleId,
+            status: { in: [RevisionStatus.LOCKED, RevisionStatus.COMMUNICATED] },
+          },
           select: { employeeId: true },
         });
         const lockedSet = new Set(locked.map((l) => l.employeeId));

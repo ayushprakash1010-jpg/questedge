@@ -13,6 +13,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { agreedRewardTerms } from '../rewards/rewards.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
 import { isPlaceholderEmail, sameEmail } from '../../common/account-email';
+import { isDeadlineOver } from '../../common/application-deadline';
 import { CreateReferralDto } from './dto/create-referral.dto';
 import { randomBytes, createHash } from 'crypto';
 import {
@@ -131,10 +132,7 @@ export class ReferralsService {
       }
     }
 
-    if (
-      mandate.applicationDeadline &&
-      new Date(mandate.applicationDeadline).getTime() < Date.now()
-    ) {
+    if (isDeadlineOver(mandate.applicationDeadline)) {
       throw new BadRequestException(
         'The application deadline for this mandate has passed.',
       );

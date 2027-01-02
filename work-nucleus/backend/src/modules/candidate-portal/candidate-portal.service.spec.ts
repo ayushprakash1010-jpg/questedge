@@ -253,7 +253,7 @@ describe('CandidatePortalService', () => {
         id: 'mandate-1',
         status: 'ACTIVE',
         acceptsDirectApply: true,
-        applicationDeadline: new Date(Date.now() - 60_000),
+        applicationDeadline: new Date(Date.now() - 24 * 60 * 60_000),
         organization: { name: 'Acme' },
       });
       prisma.candidateProfile.findUnique.mockResolvedValue(mockProfile);
