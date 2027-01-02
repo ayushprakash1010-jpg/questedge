@@ -123,7 +123,7 @@ function AuditLogsContent() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <Shield className="h-6 w-6 text-primary" />
@@ -138,7 +138,7 @@ function AuditLogsContent() {
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Auto-refresh toggle */}
           <button
             id="audit-toggle-refresh"
@@ -245,6 +245,7 @@ function AuditLogsContent() {
 
       {/* Table */}
       <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
         <table className="w-full text-sm" aria-label="Audit log table" aria-busy={loading}>
           <thead className="border-b bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -365,6 +366,7 @@ function AuditLogsContent() {
             </tbody>
           )}
         </table>
+        </div>
 
         {/* Pagination */}
         {!loading && !error && entries.length > 0 && (

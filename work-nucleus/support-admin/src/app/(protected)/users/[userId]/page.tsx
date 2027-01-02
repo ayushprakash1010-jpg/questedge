@@ -299,6 +299,7 @@ export default function UserDetailPage() {
           {(!user.recentActivity || user.recentActivity.length === 0) ? (
             <div className="p-8 text-center text-sm text-muted-foreground">No recent activity.</div>
           ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/30 text-xs uppercase text-muted-foreground">
                 <tr>
@@ -326,6 +327,7 @@ export default function UserDetailPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
