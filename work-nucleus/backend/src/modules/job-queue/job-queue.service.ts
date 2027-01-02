@@ -6,9 +6,20 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PgBoss } from 'pg-boss';
-import type { SendOptions, WorkOptions, ScheduleOptions, Job } from 'pg-boss';
+import type {
+  SendOptions,
+  WorkOptions,
+  ScheduleOptions,
+  Job,
+  JobWithMetadata,
+} from 'pg-boss';
+import { reportJobFailure } from '../../common/monitoring/sentry';
 
 const DEFAULT_WORKER_POLLING_INTERVAL_SECONDS = 60;
+
+function isLastTry({ retryCount, retryLimit }: JobWithMetadata<unknown>): boolean {
+  return retryCount >= retryLimit;
+}
 
 @Injectable()
 export class JobQueueService implements OnModuleInit, OnModuleDestroy {
@@ -34,8 +45,9 @@ export class JobQueueService implements OnModuleInit, OnModuleDestroy {
 
   private async ensureStarted(): Promise<PgBoss> {
     if (!this.startPromise) {
-      this.boss.on('error', (error: Error) => {
+      this.boss.on('error', (error: Error & { queue?: string }) => {
         this.logger.error(`pg-boss error: ${error.message}`, error.stack);
+        reportJobFailure(error.queue ?? 'pg-boss', error);
       });
 
       this.startPromise = this.boss.start().then((boss) => {
@@ -95,6 +107,8 @@ export class JobQueueService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Register a worker. The handler receives a batch of jobs (default batchSize=1).
+   * When it throws on a job's last try, the error is reported. A handler that catches its own
+   * errors has to call `reportJobFailure` itself.
    */
   async registerWorker<T = any>(
     name: string,
@@ -103,14 +117,23 @@ export class JobQueueService implements OnModuleInit, OnModuleDestroy {
   ) {
     await this.ensureStarted();
     try {
-      const workerOptions: WorkOptions = {
+      const workerOptions = {
         pollingIntervalSeconds: DEFAULT_WORKER_POLLING_INTERVAL_SECONDS,
         ...options,
+        includeMetadata: true as const, // tells how many tries are left
       };
-      await this.boss.work<T>(name, workerOptions, handler);
+      await this.boss.work<T>(name, workerOptions, async (jobs) => {
+        try {
+          await handler(jobs);
+        } catch (error) {
+          if (jobs.some(isLastTry)) reportJobFailure(name, error);
+          throw error;
+        }
+      });
       this.logger.log(`Worker registered for "${name}"`);
     } catch (err: any) {
       this.logger.warn(`Failed to register worker "${name}": ${err.message}`);
+      reportJobFailure(name, err);
     }
   }
 }

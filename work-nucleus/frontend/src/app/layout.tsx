@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Auth0Provider } from "@auth0/nextjs-auth0/client";
+import { Monitoring } from "@/components/providers/monitoring";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { ProfileProvider } from "@/components/providers/profile-provider";
 import { Toaster } from "@/components/ui/toaster";
@@ -126,6 +127,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}>
       <body>
+        <Monitoring />
         <Auth0Provider>
           <PostHogProvider>
             <ProfileProvider>{children}</ProfileProvider>

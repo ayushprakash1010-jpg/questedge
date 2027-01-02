@@ -4,6 +4,7 @@ const API_ORIGIN =
   (isDev ? "http://localhost:3000" : "https://questedge.onrender.com");
 const FILE_STORAGE = "https://*.amazonaws.com https://*.r2.cloudflarestorage.com";
 const POSTHOG = "https://*.i.posthog.com";
+const SENTRY = "https://*.ingest.de.sentry.io https://*.ingest.sentry.io";
 // The code editor in assessments loads Monaco from here.
 const MONACO_CDN = "https://cdn.jsdelivr.net";
 
@@ -17,7 +18,7 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
-  `connect-src 'self' ${API_ORIGIN} ${POSTHOG} ${FILE_STORAGE}${isDev ? " ws:" : ""}`,
+  `connect-src 'self' ${API_ORIGIN} ${POSTHOG} ${SENTRY} ${FILE_STORAGE}${isDev ? " ws:" : ""}`,
   `frame-src 'self' blob: ${FILE_STORAGE}`,
   "object-src 'none'",
   "base-uri 'self'",
@@ -47,8 +48,12 @@ const PRIVATE_LINK_PAGES = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  webpack: (config) => {
+  webpack: (config, { webpack }) => {
     config.resolve.alias.canvas = false;
+    // We only use Sentry for errors, so leave its tracing and debug code out of the download
+    config.plugins.push(
+      new webpack.DefinePlugin({ __SENTRY_TRACING__: false, __SENTRY_DEBUG__: false }),
+    );
     return config;
   },
   eslint: {

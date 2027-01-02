@@ -2,8 +2,9 @@
 
 import { useEffect } from "react";
 import { AlertTriangle } from "lucide-react";
+import { reportPageError } from "@/lib/monitoring/report-error";
 
-export default function GlobalError({
+export default function ErrorPage({
   error,
   reset,
 }: {
@@ -12,6 +13,7 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error("Global Error Boundary caught an error:", error);
+    reportPageError(error);
   }, [error]);
 
   return (

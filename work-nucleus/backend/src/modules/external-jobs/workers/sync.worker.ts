@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { reportJobFailure } from '../../../common/monitoring/sentry';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AggregationService } from '../services/aggregation.service';
@@ -161,6 +162,7 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
       this.logger.log(`ATS sync complete: ${summary}`);
     } catch (err: any) {
       this.logger.error(`ATS sync failed: ${err.message}`, err.stack);
+      reportJobFailure('external-jobs-ats-sync', err);
     }
   }
 
@@ -174,6 +176,7 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
       this.logger.log(`Remote sync complete: ${summary}`);
     } catch (err: any) {
       this.logger.error(`Remote sync failed: ${err.message}`, err.stack);
+      reportJobFailure('external-jobs-remote-sync', err);
     }
   }
 
@@ -187,6 +190,7 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
       this.logger.log(`Aggregator sync complete: ${summary}`);
     } catch (err: any) {
       this.logger.error(`Aggregator sync failed: ${err.message}`, err.stack);
+      reportJobFailure('external-jobs-aggregator-sync', err);
     }
   }
 
@@ -197,11 +201,13 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
       this.logger.log(`Expiry check complete: ${count} jobs marked expired`);
     } catch (err: any) {
       this.logger.error(`Expiry check failed: ${err.message}`, err.stack);
+      reportJobFailure('external-jobs-expiry', err);
     }
     try {
       await this.aggregation.purgeClosedJobs();
     } catch (err: any) {
       this.logger.error(`Cleanup of closed jobs failed: ${err.message}`, err.stack);
+      reportJobFailure('external-jobs-expiry', err);
     }
   }
 
@@ -214,6 +220,7 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
       );
     } catch (err: any) {
       this.logger.error(`URL verification probe failed: ${err.message}`, err.stack);
+      reportJobFailure('external-jobs-url-verify', err);
     }
   }
 
@@ -226,6 +233,7 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
       );
     } catch (err: any) {
       this.logger.error(`Match computation failed: ${err.message}`, err.stack);
+      reportJobFailure('external-jobs-match-compute', err);
     }
   }
 }

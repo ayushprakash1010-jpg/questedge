@@ -30,6 +30,14 @@ for (const [name, config] of Object.entries(portals)) {
   });
 }
 
+test("frontend: pages may send error reports to Sentry", async () => {
+  const headers = await headersFor(portals.frontend, "/");
+  const connect = /connect-src ([^;]+)/.exec(headers["Content-Security-Policy-Report-Only"])[1];
+  for (const host of ["https://*.ingest.de.sentry.io", "https://*.ingest.sentry.io"]) {
+    assert.ok(connect.split(" ").includes(host), host);
+  }
+});
+
 describe("X-Robots-Tag", () => {
   test("keeps private-link pages out of search engines", async () => {
     for (const path of [

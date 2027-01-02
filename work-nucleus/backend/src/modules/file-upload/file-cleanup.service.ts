@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { reportJobFailure } from '../../common/monitoring/sentry';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { FileUploadService } from './file-upload.service';
 
@@ -54,9 +55,10 @@ export class FileCleanupService implements OnModuleInit {
         await this.queue.enqueue(QUEUE, job, RETRIES);
       } catch (err: any) {
         this.logger.warn(`Could not queue a file deletion, deleting now: ${err?.message || err}`);
-        await this.run(job).catch((error: any) =>
-          this.logger.error(`A file deletion failed and was not queued: ${error?.message || error}`),
-        );
+        await this.run(job).catch((error: any) => {
+          this.logger.error(`A file deletion failed and was not queued: ${error?.message || error}`);
+          reportJobFailure(QUEUE, error);
+        });
       }
     }
   }
