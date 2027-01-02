@@ -177,13 +177,13 @@ export default function TicketDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Link href="/tickets">
           <Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4" /></Button>
         </Link>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1 basis-60">
           <h1 className="text-xl font-bold">{ticket.title}</h1>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             <Building2 className="h-3.5 w-3.5" /> {ticket.organization.name}
             <span>&middot;</span>
             Created {new Date(ticket.createdAt).toLocaleString()}

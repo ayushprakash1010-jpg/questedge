@@ -123,6 +123,7 @@ function AiOperationsContent() {
                 View Logs <ChevronRight className="h-3 w-3" />
               </Link>
             </div>
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/30 text-xs text-muted-foreground">
                 <tr>
@@ -150,6 +151,7 @@ function AiOperationsContent() {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}

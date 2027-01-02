@@ -138,7 +138,7 @@ export default function RecruiterDetailPage() {
       </Link>
 
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{recruiter.name}</h1>
           <p className="text-sm text-muted-foreground">{recruiter.email}</p>
@@ -232,6 +232,7 @@ export default function RecruiterDetailPage() {
           {(!recruiter.referrals || recruiter.referrals.length === 0) ? (
             <div className="p-8 text-center text-sm text-muted-foreground">No referrals yet.</div>
           ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/30 text-xs uppercase text-muted-foreground">
                 <tr>
@@ -260,6 +261,7 @@ export default function RecruiterDetailPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
@@ -270,6 +272,7 @@ export default function RecruiterDetailPage() {
           {(!recruiter.rewards || recruiter.rewards.length === 0) ? (
             <div className="p-8 text-center text-sm text-muted-foreground">No rewards yet.</div>
           ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/30 text-xs uppercase text-muted-foreground">
                 <tr>
@@ -294,6 +297,7 @@ export default function RecruiterDetailPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}

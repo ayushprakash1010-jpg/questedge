@@ -85,6 +85,7 @@ export default function MandatesPage() {
           : mandates.length === 0 ? <div className="p-12 text-center text-sm text-muted-foreground">No mandates found.</div>
           : (
             <>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/30 text-xs uppercase text-muted-foreground">
                   <tr>
@@ -127,6 +128,7 @@ export default function MandatesPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
               <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
                 <span>Page {page} of {totalPages} — {total.toLocaleString()} mandates</span>
                 <div className="flex gap-2">

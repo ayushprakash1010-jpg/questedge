@@ -107,6 +107,7 @@ function SecurityContent() {
             <div className="p-12 text-center text-sm text-muted-foreground">No audit entries found.</div>
           ) : (
             <>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/30 text-xs uppercase text-muted-foreground">
                   <tr>
@@ -135,6 +136,7 @@ function SecurityContent() {
                   ))}
                 </tbody>
               </table>
+              </div>
               <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
                 <span>Page {page} of {totalPages} — {total.toLocaleString()} entries</span>
                 <div className="flex gap-2">
@@ -154,6 +156,7 @@ function SecurityContent() {
             <div className="p-12 text-center text-sm text-muted-foreground">No security events found.</div>
           ) : (
             <>
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/30 text-xs uppercase text-muted-foreground">
                   <tr>
@@ -178,6 +181,7 @@ function SecurityContent() {
                   ))}
                 </tbody>
               </table>
+              </div>
               <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
                 <span>Page {page} of {totalPages} — {total.toLocaleString()} events</span>
                 <div className="flex gap-2">

@@ -169,6 +169,7 @@ export default function MandateDetailPage() {
           {(!mandate.participations || mandate.participations.length === 0) ? (
             <div className="p-8 text-center text-sm text-muted-foreground">No talent scouts participating yet.</div>
           ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/30 text-xs uppercase text-muted-foreground">
                 <tr>
@@ -205,6 +206,7 @@ export default function MandateDetailPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}

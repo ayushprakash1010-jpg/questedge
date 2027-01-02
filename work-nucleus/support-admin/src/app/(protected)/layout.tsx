@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { SupportSidebar } from "@/components/support-sidebar";
 import { SupportTopBar } from "@/components/support-top-bar";
 import { useProfile } from "@/hooks/use-profile";
@@ -10,6 +10,41 @@ import { getEffectiveSupportRole, isSupportStaffProfile } from "@/lib/support-ro
 const IS_MOCK =
   process.env.NODE_ENV !== "production" &&
   process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true";
+
+/** The sidebar, the top bar and the page. Below `lg` the sidebar opens as a menu over the page. */
+function SupportShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+
+  // Also covers the browser's Back and Forward buttons
+  useEffect(() => {
+    closeMobileMenu();
+  }, [pathname, closeMobileMenu]);
+
+  // The menu is hidden on wide screens, so it must not stay open behind the page
+  useEffect(() => {
+    const wideScreen = window.matchMedia("(min-width: 64rem)"); // Tailwind's lg, 1024px
+    const closeWhenWide = () => {
+      if (wideScreen.matches) closeMobileMenu();
+    };
+    wideScreen.addEventListener("change", closeWhenWide);
+    return () => wideScreen.removeEventListener("change", closeWhenWide);
+  }, [closeMobileMenu]);
+
+  return (
+    <div className="flex h-screen">
+      <SupportSidebar mobileMenuOpen={mobileMenuOpen} onCloseMobileMenu={closeMobileMenu} />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <SupportTopBar
+          mobileMenuOpen={mobileMenuOpen}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        />
+        <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}
 
 export default function ProtectedLayout({
   children,
@@ -57,15 +92,7 @@ export default function ProtectedLayout({
         </div>
       );
     }
-    return (
-      <div className="flex h-screen">
-        <SupportSidebar />
-        <div className="flex flex-1 flex-col overflow-hidden">
-          <SupportTopBar />
-          <main className="flex-1 overflow-y-auto p-6">{children}</main>
-        </div>
-      </div>
-    );
+    return <SupportShell>{children}</SupportShell>;
   }
 
   if (!sessionChecked || !hasSession || profileLoading) {
@@ -139,13 +166,5 @@ export default function ProtectedLayout({
     );
   }
 
-  return (
-    <div className="flex h-screen">
-      <SupportSidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
-        <SupportTopBar />
-        <main className="flex-1 overflow-y-auto p-6">{children}</main>
-      </div>
-    </div>
-  );
+  return <SupportShell>{children}</SupportShell>;
 }

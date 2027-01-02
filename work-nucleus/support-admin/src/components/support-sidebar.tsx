@@ -18,8 +18,10 @@ import {
   FileText,
   ScrollText,
   Briefcase,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useProfile } from "@/hooks/use-profile";
 import { getEffectiveSupportRole, isSupportAdminProfile } from "@/lib/support-role";
 
@@ -69,21 +71,29 @@ const navGroups: NavGroup[] = [
 
 const MAIN_APP_URL = process.env.NEXT_PUBLIC_MAIN_APP_URL || "https://www.questedge.in";
 
-export function SupportSidebar() {
+interface SupportSidebarProps {
+  mobileMenuOpen: boolean;
+  onCloseMobileMenu: () => void;
+}
+
+/** Always visible from `lg` up. Below that it is a menu that slides over the page. */
+export function SupportSidebar({ mobileMenuOpen, onCloseMobileMenu }: SupportSidebarProps) {
   const pathname = usePathname();
   const { profile } = useProfile();
   const isAdmin = isSupportAdminProfile(profile);
   const effectiveSupportRole = getEffectiveSupportRole(profile);
 
-  return (
-    <aside className="flex h-full w-64 shrink-0 flex-col overflow-hidden border-r bg-card">
-      <div className="flex h-14 shrink-0 items-center border-b px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <Headset className="h-5 w-5 text-primary" />
-          <span className="text-xl font-bold">QuestEdge Admin</span>
-        </Link>
-      </div>
+  const drawerRef = useFocusTrap({ isOpen: mobileMenuOpen, onClose: onCloseMobileMenu });
 
+  const brand = (
+    <Link href="/" onClick={onCloseMobileMenu} className="flex items-center gap-2">
+      <Headset className="h-5 w-5 text-primary" />
+      <span className="whitespace-nowrap text-lg font-bold lg:text-xl">QuestEdge Admin</span>
+    </Link>
+  );
+
+  const menu = (
+    <>
       <nav className="min-h-0 flex-1 overflow-y-auto p-3 space-y-4">
         {navGroups.map((group) => (
           <div key={group.label ?? "root"}>
@@ -104,6 +114,7 @@ export function SupportSidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
+                      onClick={onCloseMobileMenu}
                       className={cn(
                         "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                         isActive
@@ -142,7 +153,48 @@ export function SupportSidebar() {
           Sign Out
         </a>
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      <aside className="hidden h-full w-64 shrink-0 flex-col overflow-hidden border-r bg-card lg:flex">
+        <div className="flex h-14 shrink-0 items-center border-b px-6">{brand}</div>
+        {menu}
+      </aside>
+
+      {mobileMenuOpen && (
+        <div className="lg:hidden">
+          <div
+            aria-hidden="true"
+            onClick={onCloseMobileMenu}
+            className="fixed inset-0 z-40 bg-slate-900/50"
+          />
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            tabIndex={-1}
+            className="fixed inset-y-0 left-0 z-50 flex w-64 max-w-[85vw] flex-col overflow-hidden border-r bg-card shadow-2xl outline-none"
+          >
+            <div className="flex h-14 shrink-0 items-center justify-between border-b pl-4 pr-2">
+              {brand}
+              <button
+                type="button"
+                data-autofocus
+                onClick={onCloseMobileMenu}
+                aria-label="Close navigation menu"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {menu}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

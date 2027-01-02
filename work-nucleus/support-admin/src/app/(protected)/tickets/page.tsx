@@ -135,10 +135,10 @@ export default function TicketsPage() {
             <Link key={t.id} href={`/tickets/${t.id}`}>
               <Card className="hover:shadow-md transition-shadow cursor-pointer">
                 <CardContent className="py-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 mb-1">
-                        <Ticket className="h-4 w-4 text-muted-foreground" />
+                        <Ticket className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <span className="font-medium">{t.title}</span>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -155,7 +155,7 @@ export default function TicketsPage() {
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 ml-4">
+                    <div className="flex flex-wrap items-center gap-2">
                       <SlaIndicator deadline={t.slaDeadline} status={t.status} />
                       <Badge className={priorityColor[t.priority]}>{t.priority}</Badge>
                       <Badge className={statusColor[t.status]}>{t.status.replace(/_/g, " ")}</Badge>
