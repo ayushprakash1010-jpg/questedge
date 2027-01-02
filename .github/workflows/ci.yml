@@ -38,6 +38,9 @@ jobs:
       - name: TypeScript type-check
         run: npx tsc --noEmit
 
+      - name: Lint (errors only, changes no files)
+        run: npm run lint:check
+
       - name: Run unit tests
         run: npm test -- --passWithNoTests
 
@@ -64,6 +67,9 @@ jobs:
 
       - name: TypeScript type-check
         run: npx tsc --noEmit
+
+      - name: Lint (errors only, changes no files)
+        run: npm run lint:check
 
       - name: Run unit tests
         run: npm test
@@ -98,3 +104,6 @@ jobs:
 
       - name: TypeScript type-check
         run: npx tsc --noEmit
+
+      - name: Lint (errors only, changes no files)
+        run: npm run lint:check
