@@ -307,7 +307,7 @@ function ResumeViewerContent() {
                 type="button"
                 onClick={handleDownload}
                 disabled={isDownloading}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-700 hover:bg-emerald-600 text-white transition-colors shadow-lg disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors shadow-lg disabled:opacity-60"
               >
                 {isDownloading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

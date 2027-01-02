@@ -147,7 +147,7 @@ export function SupportSidebar({ mobileMenuOpen, onCloseMobileMenu }: SupportSid
         </a>
         <a
           href="/auth/logout"
-          className="flex items-center gap-2 text-xs text-muted-foreground hover:text-red-500"
+          className="flex items-center gap-2 text-xs text-muted-foreground hover:text-red-600"
         >
           <LogOut className="h-3 w-3" />
           Sign Out

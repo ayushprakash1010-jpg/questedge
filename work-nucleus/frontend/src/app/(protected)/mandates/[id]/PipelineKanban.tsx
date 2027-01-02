@@ -1585,7 +1585,7 @@ export function PipelineKanban({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor="add-cand-name" className="mb-1 block font-semibold text-slate-700">
-                      Full Name <span className="text-red-500">*</span>
+                      Full Name <span className="text-red-600">*</span>
                     </label>
                     <input
                       id="add-cand-name"
@@ -1600,7 +1600,7 @@ export function PipelineKanban({
                   </div>
                   <div>
                     <label htmlFor="add-cand-email" className="mb-1 block font-semibold text-slate-700">
-                      Email <span className="text-red-500">*</span>
+                      Email <span className="text-red-600">*</span>
                     </label>
                     <input
                       id="add-cand-email"

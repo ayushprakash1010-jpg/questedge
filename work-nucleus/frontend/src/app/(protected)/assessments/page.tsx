@@ -176,7 +176,7 @@ export default function AssessmentsPage() {
             </div>
           </div>
           <div className="text-2xl font-bold text-slate-900 mt-2 tabular-nums">{totalAttempts}</div>
-          <div className="text-xs text-emerald-600 mt-1">Tracked in-platform</div>
+          <div className="text-xs text-emerald-700 mt-1">Tracked in-platform</div>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">

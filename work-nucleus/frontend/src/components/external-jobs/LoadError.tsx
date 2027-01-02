@@ -16,7 +16,7 @@ export function LoadError({ what, onRetry }: { what: string; onRetry: () => void
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-600"
+        className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
       >
         <RefreshCw className="h-4 w-4" /> Try Again
       </button>

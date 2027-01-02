@@ -53,9 +53,9 @@ function isDifferentFieldMatch(match: ExternalJobMatchData): boolean {
 
 function getScoreColor(score: number, isDifferentField = false): string {
   if (isDifferentField) return "text-slate-600";
-  if (score >= 80) return "text-emerald-600";
+  if (score >= 80) return "text-emerald-700";
   if (score >= 65) return "text-teal-700";
-  return "text-amber-600";
+  return "text-amber-700";
 }
 
 function getScoreBg(score: number, isDifferentField = false): string {
@@ -283,7 +283,7 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
               <Banknote className="h-4 w-4 text-emerald-600" />
               <span className="text-sm font-semibold text-emerald-800">{salary}</span>
               {job.salaryPeriod && (
-                <span className="text-xs text-emerald-600">per {job.salaryPeriod.toLowerCase()}</span>
+                <span className="text-xs text-emerald-700">per {job.salaryPeriod.toLowerCase()}</span>
               )}
             </div>
           )}
@@ -402,7 +402,7 @@ export function ExternalJobDetail({ job, isOpen, onClose, onSave, onApply, isSav
           </button>
           <button
             onClick={() => onApply?.(job)}
-            className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-emerald-300"
+            className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-800 hover:to-teal-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-emerald-300"
           >
             Apply Now <ExternalLink className="h-4 w-4" />
           </button>

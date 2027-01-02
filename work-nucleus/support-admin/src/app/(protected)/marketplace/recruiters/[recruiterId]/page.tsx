@@ -150,7 +150,7 @@ export default function RecruiterDetailPage() {
             : <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-sm font-medium text-slate-500"><BadgeX className="h-4 w-4" /> Unverified</span>}
           {recruiter.isActive
             ? <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-sm font-medium text-blue-700"><CheckCircle2 className="h-4 w-4" /> Active</span>
-            : <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 border border-red-200 px-3 py-1 text-sm font-medium text-red-600"><XCircle className="h-4 w-4" /> Inactive</span>}
+            : <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 border border-red-200 px-3 py-1 text-sm font-medium text-red-700"><XCircle className="h-4 w-4" /> Inactive</span>}
         </div>
       </div>
 
@@ -359,7 +359,7 @@ export default function RecruiterDetailPage() {
             {confirm.action === "deactivate" && (
               <div>
                 <label htmlFor="recruiter-confirm-reason" className="block text-sm font-medium mb-1">
-                  Reason <span className="text-red-500">*</span>
+                  Reason <span className="text-red-600">*</span>
                 </label>
                 <textarea id="recruiter-confirm-reason" rows={3}
                   className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary resize-none"

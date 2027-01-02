@@ -140,7 +140,7 @@ export function ExternalJobHistory({ getToken }: ExternalJobHistoryProps) {
                   {entry.externalJob.title}
                 </h4>
                 {!entry.externalJob.isActive && (
-                  <span className="px-1.5 py-0.5 text-xs bg-red-50 text-red-600 rounded font-medium">
+                  <span className="px-1.5 py-0.5 text-xs bg-red-50 text-red-700 rounded font-medium">
                     Expired
                   </span>
                 )}

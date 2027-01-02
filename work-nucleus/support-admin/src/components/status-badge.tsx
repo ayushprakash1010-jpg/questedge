@@ -51,9 +51,9 @@ const presets: Record<string, { classes: string; icon?: React.ElementType }> = {
   // Danger
   inactive: { classes: "bg-slate-100 text-slate-500 border border-slate-200", icon: XCircle },
   CLOSED: { classes: "bg-slate-100 text-slate-500 border border-slate-200", icon: XCircle },
-  CANCELLED: { classes: "bg-red-50 text-red-500 border border-red-200", icon: XCircle },
-  ERROR: { classes: "bg-red-50 text-red-600 border border-red-200", icon: AlertCircle },
-  DISPUTED: { classes: "bg-red-50 text-red-600 border border-red-200", icon: AlertCircle },
+  CANCELLED: { classes: "bg-red-50 text-red-700 border border-red-200", icon: XCircle },
+  ERROR: { classes: "bg-red-50 text-red-700 border border-red-200", icon: AlertCircle },
+  DISPUTED: { classes: "bg-red-50 text-red-700 border border-red-200", icon: AlertCircle },
 
   // Verification
   verified: { classes: "bg-green-50 text-green-700 border border-green-200", icon: BadgeCheck },

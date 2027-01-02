@@ -79,7 +79,7 @@ export function TimerBar({
         <div
           className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-mono font-bold text-sm border transition-colors ${
             isUrgent
-              ? "bg-rose-50 border-rose-200 text-rose-600 animate-pulse"
+              ? "bg-rose-50 border-rose-200 text-rose-700 animate-pulse"
               : "bg-slate-50 border-slate-200 text-slate-700"
           }`}
         >

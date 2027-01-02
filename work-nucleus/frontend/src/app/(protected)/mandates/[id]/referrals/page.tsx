@@ -116,7 +116,7 @@ const STATUS_CONFIG: Record<
   },
   CANDIDATE_DECLINED: {
     label: "Declined",
-    color: "text-red-600",
+    color: "text-red-700",
     bg: "bg-red-50",
     border: "border-red-200",
   },
@@ -790,7 +790,7 @@ function ReferralCard({
               ) : referral.consent.status === "DECLINED" ? (
                 <>
                   <XCircle className="h-4 w-4 text-rose-500 shrink-0" />
-                  <span className="text-rose-600 font-medium">Consent declined by candidate</span>
+                  <span className="text-rose-700 font-medium">Consent declined by candidate</span>
                 </>
               ) : (
                 <>
@@ -862,7 +862,7 @@ function ReferralCard({
               <Lock className="h-3.5 w-3.5" /> Consent required before pipeline progression
             </span>
           ) : referral.status === "CANDIDATE_DECLINED" || referral.consent?.status === "DECLINED" ? (
-            <span className="inline-flex items-center gap-1.5 text-xs text-rose-600 font-medium">
+            <span className="inline-flex items-center gap-1.5 text-xs text-rose-700 font-medium">
               <XCircle className="h-3.5 w-3.5" /> Pipeline locked: Candidate declined
             </span>
           ) : (
@@ -1048,7 +1048,7 @@ export default function MandateReferralsPage() {
       {toast && (
         <div
           className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all ${
-            toast.type === "ok" ? "bg-emerald-600 text-white" : "bg-red-600 text-white"
+            toast.type === "ok" ? "bg-emerald-700 text-white" : "bg-red-600 text-white"
           }`}
         >
           {toast.type === "ok" ? (
@@ -1152,18 +1152,18 @@ export default function MandateReferralsPage() {
               >
                 {tab.label}
                 {tab.value === "" && referrals.length > 0 && (
-                  <span className="ml-1.5 text-xs opacity-75">{referrals.length}</span>
+                  <span className="ml-1.5 text-xs opacity-90">{referrals.length}</span>
                 )}
                 {tab.value === "action" && needsAction > 0 && (
-                  <span className="ml-1.5 text-xs opacity-75">{needsAction}</span>
+                  <span className="ml-1.5 text-xs opacity-90">{needsAction}</span>
                 )}
                 {tab.value === "sla_alerts" && slaAlerts > 0 && (
-                  <span className="ml-1.5 text-xs px-1.5 py-0.2 rounded-full bg-amber-500 text-white font-bold">
+                  <span className="ml-1.5 text-xs px-1.5 py-0.2 rounded-full bg-amber-500 text-amber-950 font-bold">
                     {slaAlerts}
                   </span>
                 )}
                 {tab.value === "consent" && consentPending > 0 && (
-                  <span className="ml-1.5 text-xs opacity-75">{consentPending}</span>
+                  <span className="ml-1.5 text-xs opacity-90">{consentPending}</span>
                 )}
               </button>
             ))}

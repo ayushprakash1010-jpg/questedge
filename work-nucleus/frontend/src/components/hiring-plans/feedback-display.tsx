@@ -76,8 +76,8 @@ const categoryColors: Record<string, string> = {
 };
 
 function scoreColor(score: number): string {
-  if (score >= 80) return "text-green-600";
-  if (score >= 60) return "text-amber-600";
+  if (score >= 80) return "text-green-700";
+  if (score >= 60) return "text-amber-700";
   return "text-red-600";
 }
 
@@ -248,7 +248,7 @@ export function FeedbackDisplay({
                                 {fb.interviewer.name}
                               </span>
                               {!fb.isSubmitted && (
-                                <Badge variant="outline" className="text-xs text-amber-600">
+                                <Badge variant="outline" className="text-xs text-amber-700">
                                   Draft
                                 </Badge>
                               )}

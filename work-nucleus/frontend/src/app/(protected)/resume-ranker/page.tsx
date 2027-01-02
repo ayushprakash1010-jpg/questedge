@@ -1808,7 +1808,7 @@ export default function ResumeRankerPage() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <span className="text-xs font-bold uppercase tracking-wider text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded">
+                    <span className="text-xs font-bold uppercase tracking-wider text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded">
                       Strictly Confidential
                     </span>
                     <p className="text-xs text-slate-500 mt-1">

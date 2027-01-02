@@ -34,7 +34,7 @@ function StatusBadge({ status }: { status?: string }) {
   if (s === "degraded")
     return <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-medium text-amber-700">Degraded</span>;
   if (s === "down" || s === "error")
-    return <span className="inline-flex items-center rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-xs font-medium text-red-600">Down</span>;
+    return <span className="inline-flex items-center rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-xs font-medium text-red-700">Down</span>;
   return <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">{status ?? "Unknown"}</span>;
 }
 

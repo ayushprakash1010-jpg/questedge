@@ -79,7 +79,7 @@ export function SuccessBanner({ message, onDismiss }: { message: string; onDismi
       {onDismiss && (
         <button
           onClick={onDismiss}
-          className="ml-4 text-green-600 hover:text-green-800 text-xs underline"
+          className="ml-4 text-green-700 hover:text-green-800 text-xs underline"
           aria-label="Dismiss success message"
         >
           Dismiss

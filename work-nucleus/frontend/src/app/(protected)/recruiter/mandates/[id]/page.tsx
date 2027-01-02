@@ -925,7 +925,7 @@ export default function RecruiterMandateDetail() {
                         Attach Candidate Resume (PDF or DOCX)
                       </label>
                       {resumeFileName && (
-                        <span className="flex items-center gap-1 text-xs font-medium text-emerald-600">
+                        <span className="flex items-center gap-1 text-xs font-medium text-emerald-700">
                           <CheckCircle2 className="h-3 w-3" /> Auto-filled
                         </span>
                       )}
@@ -1060,7 +1060,7 @@ export default function RecruiterMandateDetail() {
                   </div>
 
                   {submitError && (
-                    <div className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-600">
+                    <div className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-700">
                       {submitError}
                     </div>
                   )}
@@ -1172,7 +1172,7 @@ export default function RecruiterMandateDetail() {
                         className="flex cursor-pointer flex-col items-center justify-center gap-1"
                       >
                         {isParsingSelfResume ? (
-                          <div className="flex items-center gap-1.5 py-1 text-xs font-medium text-teal-600">
+                          <div className="flex items-center gap-1.5 py-1 text-xs font-medium text-teal-700">
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             Extracting resume text &amp; calculating AI fit...
                           </div>
@@ -1248,7 +1248,7 @@ export default function RecruiterMandateDetail() {
                   </div>
 
                   {selfApplyError && (
-                    <div className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-600">
+                    <div className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-700">
                       {selfApplyError}
                     </div>
                   )}

@@ -134,7 +134,7 @@ export default function CandidateInterviewJoinPage() {
 
             <button
               onClick={() => setJoined(true)}
-              className="w-full py-3 px-6 rounded-2xl font-bold text-sm text-white bg-emerald-700 hover:bg-emerald-600 shadow-lg shadow-emerald-700/30 transition-all flex items-center justify-center gap-2"
+              className="w-full py-3 px-6 rounded-2xl font-bold text-sm text-white bg-emerald-700 hover:bg-emerald-800 shadow-lg shadow-emerald-700/30 transition-all flex items-center justify-center gap-2"
             >
               <Video className="h-4 w-4" />
               Join Interview Room

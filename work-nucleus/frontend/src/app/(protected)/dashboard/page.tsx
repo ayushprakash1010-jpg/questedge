@@ -320,7 +320,7 @@ export default function DashboardPage() {
               href={SUPPORT_ADMIN_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-colors"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-colors"
             >
               Open Support Admin Portal
               <ExternalLink className="h-4 w-4" />

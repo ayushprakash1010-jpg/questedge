@@ -99,7 +99,7 @@ export function ConfirmDialog({
         {requireReason && onReasonChange !== undefined && (
           <div>
             <label htmlFor="confirm-reason" className="block text-sm font-medium mb-1">
-              Reason <span className="text-red-500" aria-hidden="true">*</span>
+              Reason <span className="text-red-600" aria-hidden="true">*</span>
               <span className="sr-only">(required, minimum 10 characters)</span>
             </label>
             <textarea
@@ -113,7 +113,7 @@ export function ConfirmDialog({
               aria-describedby={reason && reason.trim().length < 10 ? "reason-error" : undefined}
             />
             {reason !== undefined && reason.length > 0 && reason.trim().length < 10 && (
-              <p id="reason-error" className="text-xs text-red-500 mt-1" role="alert">
+              <p id="reason-error" className="text-xs text-red-600 mt-1" role="alert">
                 Minimum 10 characters required ({reason.trim().length}/10)
               </p>
             )}
@@ -122,7 +122,7 @@ export function ConfirmDialog({
 
         {/* Error */}
         {error && (
-          <p className="text-xs text-red-600 rounded-lg bg-red-50 border border-red-200 px-3 py-2" role="alert">
+          <p className="text-xs text-red-700 rounded-lg bg-red-50 border border-red-200 px-3 py-2" role="alert">
             {error}
           </p>
         )}

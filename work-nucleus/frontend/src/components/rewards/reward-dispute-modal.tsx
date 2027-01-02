@@ -226,7 +226,7 @@ export function RewardDisputeModal({
             <button
               type="submit"
               disabled={submitting || details.trim().length < 10}
-              className="px-5 py-2 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white shadow-sm disabled:opacity-50 flex items-center gap-2"
+              className="px-5 py-2 text-xs font-semibold rounded-lg bg-amber-700 hover:bg-amber-800 text-white shadow-sm disabled:opacity-50 flex items-center gap-2"
             >
               {submitting ? (
                 <>

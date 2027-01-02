@@ -1011,7 +1011,7 @@ export default function CandidateProfilePage() {
               </div>
               <div className="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4">
                 <p className="text-xs text-emerald-700 font-medium mb-2 flex items-center gap-1.5"><Lightbulb className="h-3.5 w-3.5 shrink-0" />Tip: Be specific with skills</p>
-                <p className="text-xs text-emerald-600">Use exact skill names like "React 18", "PostgreSQL", "System Design" to match more job requirements.</p>
+                <p className="text-xs text-emerald-700">Use exact skill names like "React 18", "PostgreSQL", "System Design" to match more job requirements.</p>
               </div>
               <TagInput
                 label="Education"

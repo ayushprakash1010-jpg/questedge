@@ -468,7 +468,7 @@ export default function CandidateJobsPage() {
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
                     viewMode === "saved"
-                      ? "bg-white/20 text-white"
+                      ? "bg-white/10 text-white"
                       : "bg-emerald-100 text-emerald-800"
                   }`}
                 >
@@ -777,7 +777,7 @@ export default function CandidateJobsPage() {
                 type="button"
                 disabled={isApplying}
                 onClick={handleSubmitApply}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-sm hover:shadow transition-all"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-sm hover:shadow transition-all"
               >
                 {isApplying ? (
                   <>

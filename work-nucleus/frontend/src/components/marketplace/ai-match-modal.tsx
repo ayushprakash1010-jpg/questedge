@@ -627,7 +627,7 @@ export function AiMatchModal({
                           </li>
                         ))
                       ) : (
-                        <li className="text-emerald-600 font-medium">
+                        <li className="text-emerald-700 font-medium">
                           No significant qualification gaps identified.
                         </li>
                       )}

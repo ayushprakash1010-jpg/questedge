@@ -149,7 +149,7 @@ export function ExternalJobFilters({
           <SlidersHorizontal className="h-4 w-4" />
           Filters
           {activeCount > 0 && (
-            <span className="bg-emerald-600 text-white text-xs px-1.5 py-0.5 rounded-full font-bold">
+            <span className="bg-emerald-700 text-white text-xs px-1.5 py-0.5 rounded-full font-bold">
               {activeCount}
             </span>
           )}

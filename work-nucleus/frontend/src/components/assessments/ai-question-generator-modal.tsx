@@ -248,7 +248,7 @@ export function AiQuestionGeneratorModal({
               {/* Topic / Skills */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Assessment Topic & Skills Domain <span className="text-rose-500">*</span>
+                  Assessment Topic & Skills Domain <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -560,7 +560,7 @@ export function AiQuestionGeneratorModal({
                 type="button"
                 onClick={handleSaveToAssessment}
                 disabled={isSaving || selectedCount === 0}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSaving ? (
                   <>

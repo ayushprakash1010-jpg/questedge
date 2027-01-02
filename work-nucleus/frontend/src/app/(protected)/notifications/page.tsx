@@ -408,7 +408,7 @@ export default function NotificationsPage() {
             >
               {tab.label}
               {tab.id === "UNREAD" && unreadCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-rose-500 text-white px-1.5 py-0.2 text-xs font-bold">
+                <span className="ml-1.5 rounded-full bg-rose-600 text-white px-1.5 py-0.2 text-xs font-bold">
                   {unreadCount}
                 </span>
               )}

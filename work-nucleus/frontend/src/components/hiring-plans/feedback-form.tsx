@@ -94,7 +94,7 @@ const VERDICTS: ReadonlyArray<{
     iconBg: "bg-emerald-100",
     iconColor: "text-emerald-600",
     labelColor: "text-emerald-800",
-    subColor: "text-emerald-600",
+    subColor: "text-emerald-700",
   },
   {
     value: "YES",
@@ -116,7 +116,7 @@ const VERDICTS: ReadonlyArray<{
     iconBg: "bg-amber-100",
     iconColor: "text-amber-600",
     labelColor: "text-amber-800",
-    subColor: "text-amber-600",
+    subColor: "text-amber-700",
   },
   {
     value: "STRONG_NO",
@@ -127,7 +127,7 @@ const VERDICTS: ReadonlyArray<{
     iconBg: "bg-red-100",
     iconColor: "text-red-600",
     labelColor: "text-red-800",
-    subColor: "text-red-600",
+    subColor: "text-red-700",
   },
 ];
 
@@ -414,7 +414,7 @@ export function FeedbackForm({
         <CardContent className="space-y-4">
           <div>
             <Label htmlFor="overall-impression">
-              Overall Impression <span className="text-red-500">*</span>
+              Overall Impression <span className="text-red-600">*</span>
             </Label>
             <Textarea
               id="overall-impression"
@@ -559,7 +559,7 @@ export function FeedbackForm({
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">
-            Overall Rating <span className="text-red-500">*</span>
+            Overall Rating <span className="text-red-600">*</span>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -589,7 +589,7 @@ export function FeedbackForm({
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">
-            Hiring Recommendation <span className="text-red-500">*</span>
+            Hiring Recommendation <span className="text-red-600">*</span>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -783,7 +783,7 @@ function ProgressTrackerCard({ progress }: { progress: ProgressStep[] }) {
                 className={cn(
                   "z-10 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold",
                   step.status === "done" &&
-                    "border-emerald-500 bg-emerald-500 text-white",
+                    "border-emerald-700 bg-emerald-700 text-white",
                   step.status === "active" &&
                     "border-emerald-700 bg-white text-emerald-700",
                   step.status === "pending" &&
@@ -810,7 +810,7 @@ function ProgressTrackerCard({ progress }: { progress: ProgressStep[] }) {
                     className={cn(
                       "mt-0.5 text-xs",
                       step.status === "active"
-                        ? "text-emerald-600"
+                        ? "text-emerald-700"
                         : "text-slate-500"
                     )}
                   >

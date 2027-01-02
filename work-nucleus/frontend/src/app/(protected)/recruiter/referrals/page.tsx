@@ -312,7 +312,7 @@ export default function MyReferralsPage() {
                           >
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-3">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-sm font-bold text-white">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-700 to-teal-700 text-sm font-bold text-white">
                                   {ref.candidateProfile?.name?.[0] ?? "C"}
                                 </div>
                                 <div>

@@ -34,9 +34,9 @@ const statusColors: Record<string, string> = {
   PENDING_APPROVAL: "bg-amber-100 text-amber-700",
   ELIGIBLE: "bg-blue-100 text-blue-700",
   APPROVED: "bg-indigo-100 text-indigo-700",
-  PAID: "bg-green-100 text-green-700",
+  PAID: "bg-green-100 text-green-800",
   CANCELLED: "bg-slate-100 text-slate-500",
-  DISPUTED: "bg-red-100 text-red-600",
+  DISPUTED: "bg-red-100 text-red-700",
 };
 
 const AWAITING_PAYOUT = ["PENDING_APPROVAL", "ELIGIBLE", "APPROVED"];

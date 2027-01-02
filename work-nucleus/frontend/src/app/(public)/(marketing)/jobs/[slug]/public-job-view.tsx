@@ -944,7 +944,7 @@ export function PublicJobView({
                     <div className="grid gap-5 sm:grid-cols-2">
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                          Full Name <span className="text-red-500">*</span>
+                          Full Name <span className="text-red-600">*</span>
                         </label>
                         <Input
                           value={name}
@@ -955,7 +955,7 @@ export function PublicJobView({
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                          Email <span className="text-red-500">*</span>
+                          Email <span className="text-red-600">*</span>
                         </label>
                         <Input
                           type="email"
@@ -969,7 +969,7 @@ export function PublicJobView({
 
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                        Resume <span className="text-red-500">*</span>
+                        Resume <span className="text-red-600">*</span>
                       </label>
                       <input
                         ref={fileInputRef}

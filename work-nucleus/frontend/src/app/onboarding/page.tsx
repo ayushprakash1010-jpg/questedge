@@ -958,7 +958,7 @@ function OnboardingContent() {
                   </div>
 
                   {error && (
-                    <div className="rounded-xl bg-red-50 p-3 border border-red-100 text-sm text-red-600">
+                    <div className="rounded-xl bg-red-50 p-3 border border-red-100 text-sm text-red-700">
                       {error}
                     </div>
                   )}
@@ -1236,7 +1236,7 @@ function OnboardingContent() {
                   </div>
 
                   {error && (
-                    <div className="rounded-xl bg-red-50 p-3 border border-red-100 text-sm text-red-600">
+                    <div className="rounded-xl bg-red-50 p-3 border border-red-100 text-sm text-red-700">
                       {error}
                     </div>
                   )}
@@ -1504,7 +1504,7 @@ function OnboardingContent() {
                             onClick={() => toggleCandidateSkill(sk)}
                             className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                               active
-                                ? "bg-emerald-600 text-white"
+                                ? "bg-emerald-700 text-white"
                                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                             }`}
                           >
@@ -1519,7 +1519,7 @@ function OnboardingContent() {
                             type="button"
                             key={sk}
                             onClick={() => toggleCandidateSkill(sk)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition-all"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-700 text-white transition-all"
                           >
                             {sk}
                             <X className="h-3 w-3" />
@@ -1538,7 +1538,7 @@ function OnboardingContent() {
                   </div>
 
                   {error && (
-                    <div className="rounded-xl bg-red-50 p-3 border border-red-100 text-sm text-red-600">
+                    <div className="rounded-xl bg-red-50 p-3 border border-red-100 text-sm text-red-700">
                       {error}
                     </div>
                   )}
@@ -1547,7 +1547,7 @@ function OnboardingContent() {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition-all hover:bg-emerald-700 disabled:opacity-50 shadow-md shadow-emerald-600/20"
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-sm font-semibold text-white transition-all hover:bg-emerald-800 disabled:opacity-50 shadow-md shadow-emerald-600/20"
                     >
                       {loading ? (
                         <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />

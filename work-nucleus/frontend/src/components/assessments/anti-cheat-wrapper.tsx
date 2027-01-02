@@ -153,7 +153,7 @@ export function AntiCheatWrapper({
     <div className="relative min-h-screen bg-slate-50 select-none">
       {/* Top Warning Banner if any flags */}
       {(tabSwitches > 0 || fullscreenExits > 0) && (
-        <div className="bg-amber-500 text-white px-4 py-1.5 text-xs font-medium flex items-center justify-between shadow-sm sticky top-0 z-50">
+        <div className="bg-amber-500 text-amber-950 px-4 py-1.5 text-xs font-medium flex items-center justify-between shadow-sm sticky top-0 z-50">
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4" />
             <span>
@@ -162,7 +162,7 @@ export function AntiCheatWrapper({
           </div>
           <button
             onClick={requestFullscreen}
-            className="flex items-center gap-1 bg-amber-600 hover:bg-amber-700 px-2.5 py-0.5 rounded text-xs transition-colors"
+            className="flex items-center gap-1 bg-amber-600 hover:bg-amber-400 px-2.5 py-0.5 rounded text-xs transition-colors"
           >
             <Maximize2 className="h-3 w-3" />
             Enable Fullscreen

@@ -127,7 +127,7 @@ export function ConfirmJoiningDialog({
         {error && (
           <p
             role="alert"
-            className="text-xs text-red-600 rounded-lg bg-red-50 border border-red-200 px-3 py-2"
+            className="text-xs text-red-700 rounded-lg bg-red-50 border border-red-200 px-3 py-2"
           >
             {error}
           </p>

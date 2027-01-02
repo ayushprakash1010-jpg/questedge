@@ -43,9 +43,9 @@ function getSourceBadgeConfig(source: string): { bg: string; text: string; borde
 }
 
 function getMatchScoreColor(score: number): string {
-  if (score >= 80) return "from-emerald-500 to-green-500 text-white";
-  if (score >= 65) return "from-teal-600 to-emerald-700 text-white";
-  return "from-amber-500 to-orange-500 text-white";
+  if (score >= 80) return "from-emerald-700 to-green-700 text-white";
+  if (score >= 65) return "from-teal-700 to-teal-800 text-white";
+  return "from-amber-700 to-orange-700 text-white";
 }
 
 function formatPostingFreshness(dateStr?: string | null): string {
@@ -207,7 +207,7 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
             <Banknote className="h-3 w-3" />
             {salary}
             {job.salaryPeriod && (
-              <span className="ml-0.5 font-medium text-emerald-600">per {job.salaryPeriod.toLowerCase()}</span>
+              <span className="ml-0.5 font-medium text-emerald-700">per {job.salaryPeriod.toLowerCase()}</span>
             )}
           </div>
         )}
@@ -231,7 +231,7 @@ export function ExternalJobCard({ job, onSave, onClick, isSaved }: ExternalJobCa
               );
             })}
             {job.extractedSkills.length > 5 && (
-              <span className="px-2 py-0.5 text-xs font-semibold rounded-lg bg-teal-50 text-teal-600 border border-teal-200/70">
+              <span className="px-2 py-0.5 text-xs font-semibold rounded-lg bg-teal-50 text-teal-700 border border-teal-200/70">
                 +{job.extractedSkills.length - 5}
               </span>
             )}

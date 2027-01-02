@@ -83,7 +83,7 @@ export default function SupportDashboardPage() {
             onClick={() => setAutoRefresh((v) => !v)}
             className={`flex items-center gap-1.5 h-9 rounded-md border px-3 text-xs font-medium transition-colors ${
               autoRefresh
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700"
                 : "border-muted text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -106,7 +106,7 @@ export default function SupportDashboardPage() {
         <p className="text-xs text-muted-foreground flex items-center gap-1">
           <Clock className="h-3 w-3" />
           Last refreshed: {lastRefreshed.toLocaleTimeString()}
-          {autoRefresh && <span className="ml-1 text-emerald-500">(auto-refreshing every 30s)</span>}
+          {autoRefresh && <span className="ml-1 text-emerald-700">(auto-refreshing every 30s)</span>}
         </p>
       )}
 

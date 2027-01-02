@@ -159,7 +159,7 @@ export default function LeaderboardPage() {
                   <td className="px-6 py-4 font-medium text-slate-700">
                     {leader.hiredCount}
                   </td>
-                  <td className="px-6 py-4 text-right font-bold text-emerald-600">
+                  <td className="px-6 py-4 text-right font-bold text-emerald-700">
                     {formatTotals(earningsOf(leader))}
                   </td>
                 </tr>
