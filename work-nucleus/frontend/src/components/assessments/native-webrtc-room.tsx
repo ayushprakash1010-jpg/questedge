@@ -1399,7 +1399,7 @@ export function NativeWebRtcRoom({
           />
           {(isVideoOff || !localStream || mediaFallbackMode !== "full") && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900 text-slate-400 text-xs space-y-1">
-              <VideoOff className="h-6 w-6 text-slate-500" />
+              <VideoOff className="h-6 w-6 text-slate-400" />
               <span className="text-xs">
                 {mediaFallbackMode === "audio-only"
                   ? "Audio Only"
@@ -1434,7 +1434,7 @@ export function NativeWebRtcRoom({
             {/* Messages */}
             <div className="flex-1 p-3 overflow-y-auto space-y-2.5 text-xs">
               {chatMessages.length === 0 ? (
-                <div className="text-center text-slate-500 pt-10 text-xs">
+                <div className="text-center text-slate-400 pt-10 text-xs">
                   No messages yet. Send a link, code snippet, or note to everyone in the room.
                 </div>
               ) : (
@@ -1582,7 +1582,7 @@ export function NativeWebRtcRoom({
         </div>
 
         {/* Right: Connection Status Badge */}
-        <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500">
+        <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-400">
           <span
             className={`h-2 w-2 rounded-full ${
               connectionStatus === "connected"

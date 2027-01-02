@@ -296,14 +296,14 @@ export function RewardAuditModal({
                       >
                         <div className="flex items-center justify-between text-teal-300">
                           <span>{b.payload?.action || b.eventType}</span>
-                          <span className="text-slate-500">
+                          <span className="text-slate-400">
                             {new Date(b.createdAt).toLocaleTimeString()}
                           </span>
                         </div>
                         <div className="truncate text-emerald-400">
                           hash: {b.hash}
                         </div>
-                        <div className="truncate text-slate-500">
+                        <div className="truncate text-slate-400">
                           prev: {b.prevHash || "0000000000000000000000000000000000000000000000000000000000000000"}
                         </div>
                       </div>

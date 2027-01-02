@@ -68,3 +68,17 @@ test('visible text says "referral reward", not "bounty"', () => {
   );
   assert.deepEqual(shown.map(({ place, text }) => `${place} ${text.trim()}`), []);
 });
+
+test("small grey text is readable on the grey page background", () => {
+  const css = read("frontend/src/app/globals.css");
+  const brightness = (name) => {
+    const hex = new RegExp(`--color-${name}:\\s*#([0-9a-f]{6})`, "i").exec(css)[1];
+    const [red, green, blue] = [0, 2, 4]
+      .map((start) => parseInt(hex.slice(start, start + 2), 16) / 255)
+      .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  // slate-100 is the darkest of our light greys; WCAG AA asks for 4.5 to 1
+  const contrast = (brightness("slate-100") + 0.05) / (brightness("slate-500") + 0.05);
+  assert.ok(contrast >= 4.5, `text-slate-500 on slate-100 is only ${contrast.toFixed(2)} to 1`);
+});

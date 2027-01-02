@@ -269,13 +269,13 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
                   className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs font-mono space-y-2"
                 >
                   <div>
-                    <span className="text-slate-500 block mb-0.5">Input:</span>
+                    <span className="text-slate-400 block mb-0.5">Input:</span>
                     <pre className="bg-slate-950 p-2 rounded text-slate-200 overflow-x-auto">
                       {tc.input}
                     </pre>
                   </div>
                   <div>
-                    <span className="text-slate-500 block mb-0.5">Expected Output:</span>
+                    <span className="text-slate-400 block mb-0.5">Expected Output:</span>
                     <pre className="bg-slate-950 p-2 rounded text-emerald-400 overflow-x-auto">
                       {tc.expectedOutput}
                     </pre>
@@ -428,7 +428,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
                   )}
 
                   {!isRunning && !isSubmitting && !runResults && !submitResults && (
-                    <div className="text-slate-500 py-4 text-center">
+                    <div className="text-slate-400 py-4 text-center">
                       Click <span className="text-slate-300 font-bold">Run Code</span> to test against sample test cases, or{" "}
                       <span className="text-slate-300 font-bold">Submit Code</span> for final grading.
                     </div>
@@ -468,12 +468,12 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
                           </div>
                           {tc.actualOutput !== null && (
                             <div>
-                              <span className="text-slate-500">Your Output:</span>{" "}
+                              <span className="text-slate-400">Your Output:</span>{" "}
                               <span className="text-slate-200">{tc.actualOutput}</span>
                             </div>
                           )}
                           <div>
-                            <span className="text-slate-500">Expected:</span>{" "}
+                            <span className="text-slate-400">Expected:</span>{" "}
                             <span className="text-emerald-300">{tc.expectedOutput}</span>
                           </div>
                           {tc.error && (
