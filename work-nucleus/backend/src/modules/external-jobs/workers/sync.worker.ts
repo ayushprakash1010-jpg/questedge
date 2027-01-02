@@ -116,7 +116,7 @@ export class ExternalJobsSyncWorker implements OnModuleInit {
     this.logger.log('External jobs sync workers registered (all sources + match pre-compute)');
 
     // Trigger initial background sync on boot if no jobs exist
-    this.triggerInitialSyncIfEmpty();
+    void this.triggerInitialSyncIfEmpty();
   }
 
   async triggerImmediateSync(): Promise<{ status: string }> {

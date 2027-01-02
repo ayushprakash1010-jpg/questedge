@@ -437,7 +437,7 @@ export class ReferralsService {
 
     // 8. In-app notification event for Candidate (email already sent via sendConsentRequest above)
     if (candidate.auth0Sub || candidate.isDemoAccount || isDemoEmail) {
-      this.notificationsService.create({
+      void this.notificationsService.create({
         userId: candidate.id,
         orgId: mandate.orgId,
         type: 'CONSENT_REQUESTED',
@@ -462,7 +462,7 @@ export class ReferralsService {
       })
       .then((admins) => {
         for (const admin of admins) {
-          this.notificationsService.create({
+          void this.notificationsService.create({
             userId: admin.id,
             orgId: mandate.orgId,
             type: 'REFERRAL_SUBMITTED',

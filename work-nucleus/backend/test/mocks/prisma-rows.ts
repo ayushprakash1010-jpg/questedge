@@ -13,6 +13,9 @@ const JSON_COLUMNS = [
   'items',
   'submissions',
   'signals',
+  'matrix',
+  'bonusMatrix',
+  'splits',
 ];
 
 const isRelation = (key: string, value: unknown) =>
@@ -56,6 +59,7 @@ export function matchesWhere(row: any, where: Row = {}): boolean {
     if (condition === undefined) return true;
     if (key === 'AND') return [condition].flat().every((part) => matchesWhere(row, part));
     if (key === 'OR') return condition.some((part: Row) => matchesWhere(row, part));
+    if (key === 'NOT') return ![condition].flat().some((part) => matchesWhere(row, part));
 
     const value = row?.[key] ?? null;
     // A compound unique key, such as `candidateProfileId_mandateId: { ... }`
@@ -92,7 +96,12 @@ export function matchesWhere(row: any, where: Row = {}): boolean {
         : condition.in.includes(value);
     }
     if ('notIn' in condition) return !condition.notIn.includes(value);
-    if ('not' in condition) return value !== condition.not;
+    if ('not' in condition) {
+      // `not: { startsWith: ... }`. In SQL an empty column matches neither side of a NOT.
+      return condition.not !== null && typeof condition.not === 'object'
+        ? value !== null && !matchesWhere(row, { [key]: condition.not })
+        : value !== condition.not;
+    }
     if ('gte' in condition) return value !== null && value >= condition.gte;
     if ('gt' in condition) return value !== null && value > condition.gt;
     if ('lt' in condition) return value !== null && value < condition.lt;

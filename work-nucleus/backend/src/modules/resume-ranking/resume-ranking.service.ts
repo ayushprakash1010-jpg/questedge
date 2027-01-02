@@ -2190,7 +2190,8 @@ If the document appears to be a scanned image with no selectable text, extract w
         const maxScore = appliedWeights
           ? Math.max(0, Number(appliedWeights[dimKey] ?? DEFAULT_DIMENSION_WEIGHTS[dimKey]))
           : rawDim && typeof rawDim === 'object' && rawDim.maxScore !== undefined
-            ? Math.max(0, Number(rawDim.maxScore) ?? DEFAULT_DIMENSION_WEIGHTS[dimKey])
+            ? // eslint-disable-next-line no-constant-binary-expression -- Number() is never null, so the default is unused here
+              Math.max(0, Number(rawDim.maxScore) ?? DEFAULT_DIMENSION_WEIGHTS[dimKey])
             : DEFAULT_DIMENSION_WEIGHTS[dimKey];
 
         if (maxScore === 0) {
