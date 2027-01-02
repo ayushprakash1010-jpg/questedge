@@ -11,6 +11,16 @@ import { Response } from 'express';
 import { reportServerError } from '../monitoring/sentry';
 import { FieldErrors } from '../validation/validation-errors';
 
+/**
+ * True when Express could not read a request, for example because it is too large. Express marks
+ * these errors with `expose`. An error from another service can have a 4xx status too, but that
+ * one is for us to fix, not for the person who called.
+ */
+function isUnreadableRequest(error: unknown): error is Error & { status: number } {
+  const { status, expose } = (error ?? {}) as { status?: unknown; expose?: unknown };
+  return expose === true && typeof status === 'number' && status >= 400 && status < 500;
+}
+
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(GlobalExceptionFilter.name);
@@ -42,6 +52,13 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         fields = (res as any).fields;
       }
       code = this.getCodeFromStatus(status);
+    } else if (isUnreadableRequest(exception)) {
+      status = exception.status;
+      code = this.getCodeFromStatus(status);
+      message =
+        status === HttpStatus.PAYLOAD_TOO_LARGE
+          ? 'This is too large to send. Please shorten the text or use a smaller file.'
+          : exception.message;
     } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       switch (exception.code) {
         case 'P2002':
@@ -102,6 +119,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         return 'NOT_FOUND';
       case 409:
         return 'CONFLICT';
+      case 413:
+        return 'PAYLOAD_TOO_LARGE';
+      case 415:
+        return 'UNSUPPORTED_MEDIA_TYPE';
       case 429:
         return 'TOO_MANY_REQUESTS';
       default:

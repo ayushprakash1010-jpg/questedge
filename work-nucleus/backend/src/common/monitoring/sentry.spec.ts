@@ -128,8 +128,8 @@ describe('with a SENTRY_DSN', () => {
         clientVersion: '6',
       }),
     ],
-    // Express reports a body it cannot read itself, as an error with its own status
-    [500, Object.assign(new Error('request entity too large'), { status: 413 })],
+    // Express throws this when it cannot read a request
+    [413, Object.assign(new Error('request entity too large'), { status: 413, expose: true })],
   ])('does not report a mistake in the request (answered with %i)', async (status, exception) => {
     expect(answer(exception)).toBe(status);
     expect(await takeSent()).toEqual([]);
@@ -139,6 +139,8 @@ describe('with a SENTRY_DSN', () => {
     [500, 'TypeError', new TypeError('Cannot read properties of undefined')],
     [500, 'InternalServerErrorException', new InternalServerErrorException('Ranking failed')],
     [503, 'ServiceUnavailableException', new ServiceUnavailableException('Storage is down')],
+    // Another service refused our key. Its 4xx is our problem, so it must not go unnoticed
+    [500, 'Error', Object.assign(new Error('API key not valid'), { status: 403 })],
     [
       500,
       'PrismaClientKnownRequestError',
