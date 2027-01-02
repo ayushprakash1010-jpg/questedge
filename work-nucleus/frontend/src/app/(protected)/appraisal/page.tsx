@@ -602,7 +602,7 @@ export default function AppraisalHomePage() {
                         className={cn(
                           "h-6 w-6 rounded border text-xs font-semibold transition-colors",
                           tg.managerRating === r
-                            ? "border-emerald-600 bg-emerald-600 text-white"
+                            ? "border-emerald-700 bg-emerald-700 text-white"
                             : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300"
                         )}
                       >
@@ -767,8 +767,8 @@ function Kpi({
 }) {
   const subClass = subTone
     ? {
-        emerald: "text-emerald-600",
-        amber: "text-amber-600",
+        emerald: "text-emerald-700",
+        amber: "text-amber-700",
         purple: "text-purple-600",
       }[subTone]
     : "text-slate-500";
@@ -826,7 +826,7 @@ function CyclePhasesTimeline({ activeIdx }: { activeIdx: number }) {
                 className={cn(
                   "flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-bold",
                   isDone &&
-                    "border-emerald-500 bg-emerald-500 text-white",
+                    "border-emerald-700 bg-emerald-700 text-white",
                   isActive &&
                     "border-indigo-600 bg-white text-indigo-600 ring-[3px] ring-indigo-100",
                   !isDone &&

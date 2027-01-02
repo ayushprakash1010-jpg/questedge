@@ -308,7 +308,7 @@ export default function ConsentPage() {
             {/* Recruiter attribution + endorsement note */}
             <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-600 to-emerald-700 text-sm font-bold text-white">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-700 to-emerald-700 text-sm font-bold text-white">
                   {recruiter.name?.[0] ?? "S"}
                 </div>
                 <div className="min-w-0 flex-1">

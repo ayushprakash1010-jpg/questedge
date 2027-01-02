@@ -99,7 +99,7 @@ export default function CompanyRewardsDashboard() {
         <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm relative overflow-hidden group">
           <div className="absolute top-0 right-0 w-32 h-32 bg-amber-100 rounded-full blur-3xl -mr-10 -mt-10 opacity-50"></div>
           <div className="relative">
-            <div className="flex items-center gap-3 mb-2 text-amber-600">
+            <div className="flex items-center gap-3 mb-2 text-amber-700">
               <div className="p-2 bg-amber-50 rounded-lg"><Clock className="h-5 w-5" /></div>
               <span className="font-semibold text-sm">Action Required: Pending Approvals</span>
             </div>
@@ -111,7 +111,7 @@ export default function CompanyRewardsDashboard() {
         <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm relative overflow-hidden group">
           <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100 rounded-full blur-3xl -mr-10 -mt-10 opacity-50"></div>
           <div className="relative">
-            <div className="flex items-center gap-3 mb-2 text-emerald-600">
+            <div className="flex items-center gap-3 mb-2 text-emerald-700">
               <div className="p-2 bg-emerald-50 rounded-lg"><CheckCircle2 className="h-5 w-5" /></div>
               <span className="font-semibold text-sm">Total Disbursed / Approved</span>
             </div>
@@ -160,7 +160,7 @@ export default function CompanyRewardsDashboard() {
                       <p className="font-medium text-slate-800">{reward.recruiter?.name}</p>
                       <p className="text-xs text-slate-500">{reward.recruiter?.email}</p>
                     </td>
-                    <td className="p-4 font-bold text-emerald-600">
+                    <td className="p-4 font-bold text-emerald-700">
                       {formatMoney(reward.rewardAmount, reward.currency)}
                     </td>
                     <td className="p-4 text-sm">

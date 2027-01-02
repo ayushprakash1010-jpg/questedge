@@ -238,7 +238,7 @@ export function InviteModal({
                         type="button"
                         disabled={isGenerating}
                         onClick={() => handleGenerate(undefined, true)}
-                        className="px-4 py-1.5 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
+                        className="px-4 py-1.5 text-xs font-bold text-white bg-amber-700 hover:bg-amber-800 rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         {isGenerating ? "Generating..." : "Allow Retake"}
@@ -373,7 +373,7 @@ export function InviteModal({
                 <button
                   type="button"
                   onClick={copyPublicLink}
-                  className="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
+                  className="p-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white transition-colors"
                   title="Copy public link"
                 >
                   {publicCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -397,7 +397,7 @@ export function InviteModal({
                 href={publicLink}
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs text-emerald-600 hover:underline flex items-center gap-1"
+                className="text-xs text-emerald-700 hover:underline flex items-center gap-1"
               >
                 Preview registration page <ExternalLink className="h-3 w-3" />
               </a>

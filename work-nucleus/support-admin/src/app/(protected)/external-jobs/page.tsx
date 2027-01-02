@@ -309,7 +309,7 @@ export default function ExternalJobsPage() {
               <button
                 onClick={handleVerifyUrls}
                 disabled={verifying}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition shadow-sm"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 transition shadow-sm"
               >
                 <Play className={`h-3.5 w-3.5 ${verifying ? "animate-spin" : ""}`} />
                 {verifying ? "Auditing 30 Job URLs..." : "Run URL Health Audit (30 Jobs)"}
@@ -332,7 +332,7 @@ export default function ExternalJobsPage() {
               <button
                 onClick={handleTriggerSync}
                 disabled={syncing}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-50 transition shadow-sm"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-600 disabled:opacity-50 transition shadow-sm"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
                 {syncing ? "Initiating Market Sync..." : "Trigger Market Sync"}
@@ -554,7 +554,7 @@ export default function ExternalJobsPage() {
                             className={`text-xs px-2.5 py-1 rounded border font-medium transition ${
                               job.isActive
                                 ? "border-red-200 text-red-600 hover:bg-red-50"
-                                : "border-green-200 text-green-600 hover:bg-green-50"
+                                : "border-green-200 text-green-700 hover:bg-green-50"
                             } disabled:opacity-50`}
                           >
                             {togglingId === job.id

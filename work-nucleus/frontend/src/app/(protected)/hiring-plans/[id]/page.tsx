@@ -746,11 +746,11 @@ function DecisionsTab({
                     </DataTableCell>
                     <DataTableCell>
                       {d.communicationSent ? (
-                        <span className="flex items-center gap-1 text-xs text-emerald-600">
+                        <span className="flex items-center gap-1 text-xs text-emerald-700">
                           <Check className="h-3 w-3" /> Sent
                         </span>
                       ) : d.communicationDraft ? (
-                        <span className="flex items-center gap-1 text-xs text-amber-600">
+                        <span className="flex items-center gap-1 text-xs text-amber-700">
                           <Mail className="h-3 w-3" /> Draft
                         </span>
                       ) : (

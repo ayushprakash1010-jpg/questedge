@@ -8,7 +8,7 @@
   --color-card-foreground: hsl(222 47% 11%);
   --color-popover: hsl(0 0% 100%);
   --color-popover-foreground: hsl(222 47% 11%);
-  --color-primary: hsl(239 84% 67%);
+  --color-primary: hsl(239 84% 65%);
   --color-primary-foreground: hsl(0 0% 100%);
   --color-secondary: hsl(187 92% 69%);
   --color-secondary-foreground: hsl(222 47% 11%);
@@ -16,11 +16,11 @@
   --color-muted-foreground: var(--color-slate-500);
   --color-accent: hsl(38 92% 50%);
   --color-accent-foreground: hsl(0 0% 100%);
-  --color-destructive: hsl(0 84% 60%);
+  --color-destructive: hsl(0 72% 46%); /* dark enough for text, also on its own pale tint */
   --color-destructive-foreground: hsl(0 0% 98%);
   --color-border: hsl(214 32% 91%);
   --color-input: hsl(214 32% 91%);
-  --color-ring: hsl(239 84% 67%);
+  --color-ring: var(--color-primary);
   --radius: 0.5rem;
 
   /* Brand colors for direct use */

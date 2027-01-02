@@ -198,7 +198,7 @@ export default function CandidateAssessmentLandingPage() {
             <span className="text-xs font-bold uppercase text-slate-500 block flex items-center justify-center gap-1">
               <Award className="h-3 w-3" /> Pass Benchmark
             </span>
-            <span className="text-base font-extrabold text-emerald-600">
+            <span className="text-base font-extrabold text-emerald-700">
               {assessment.passingPercentage}%
             </span>
           </div>

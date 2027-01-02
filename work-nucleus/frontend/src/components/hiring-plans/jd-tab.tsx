@@ -1241,7 +1241,7 @@ function QualityPanel({ content }: { content: JdData["content"] }) {
           JD Quality Score
         </p>
         <div className="flex items-center gap-3">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-cyan-500 text-lg font-bold text-white shadow-md">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-cyan-700 text-lg font-bold text-white shadow-md">
             {stats.overall}
           </div>
           <p className="flex-1 text-xs leading-relaxed text-slate-600">
@@ -1291,8 +1291,8 @@ function ScoreBar({ label, score }: { label: string; score: number }) {
     red: "from-red-500 to-red-600",
   }[tone];
   const text = {
-    emerald: "text-emerald-600",
-    amber: "text-amber-600",
+    emerald: "text-emerald-700",
+    amber: "text-amber-700",
     red: "text-red-600",
   }[tone];
 

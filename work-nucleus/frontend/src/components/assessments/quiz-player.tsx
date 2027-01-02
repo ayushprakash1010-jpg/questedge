@@ -243,7 +243,7 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
             ) : (
               <button
                 onClick={() => setShowConfirmModal(true)}
-                className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-colors"
+                className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 shadow-sm transition-colors"
               >
                 <Send className="h-4 w-4" />
                 Finish & Submit
@@ -268,8 +268,8 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
                 const isFlagged = flagged[q.id];
 
                 let bgClass = "bg-slate-100 text-slate-600 border-slate-200";
-                if (isAnswered) bgClass = "bg-emerald-500 text-white border-emerald-600";
-                if (isFlagged) bgClass = "bg-amber-400 text-white border-amber-500";
+                if (isAnswered) bgClass = "bg-emerald-700 text-white border-emerald-700";
+                if (isFlagged) bgClass = "bg-amber-400 text-amber-950 border-amber-500";
                 if (isCurrent) bgClass = "ring-2 ring-emerald-700 ring-offset-2 font-bold " + bgClass;
 
                 return (
@@ -287,7 +287,7 @@ export const QuizPlayer = forwardRef<QuizPlayerHandle, QuizPlayerProps>(
             {/* Legend */}
             <div className="space-y-2 pt-3 border-t border-slate-100 text-xs text-slate-500">
               <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-emerald-500 shrink-0" />
+                <span className="h-3 w-3 rounded-full bg-emerald-700 shrink-0" />
                 <span>Answered ({answeredCount})</span>
               </div>
               <div className="flex items-center gap-2">

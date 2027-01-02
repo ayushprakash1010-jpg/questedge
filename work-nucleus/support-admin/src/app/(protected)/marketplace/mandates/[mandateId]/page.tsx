@@ -35,11 +35,11 @@ interface MandateDetail {
 }
 
 const statusColors: Record<string, string> = {
-  ACTIVE: "bg-green-100 text-green-700 border-green-200",
+  ACTIVE: "bg-green-100 text-green-800 border-green-200",
   DRAFT: "bg-amber-100 text-amber-700 border-amber-200",
   PAUSED: "bg-orange-100 text-orange-700 border-orange-200",
   CLOSED: "bg-slate-100 text-slate-500 border-slate-200",
-  CANCELLED: "bg-red-100 text-red-600 border-red-200",
+  CANCELLED: "bg-red-100 text-red-700 border-red-200",
 };
 
 export default function MandateDetailPage() {
@@ -188,7 +188,7 @@ export default function MandateDetailPage() {
                     </td>
                     <td className="px-4 py-3">
                       {p.recruiter?.isVerified
-                        ? <span className="inline-flex items-center gap-1 text-green-600 text-xs font-medium">✓ Verified</span>
+                        ? <span className="inline-flex items-center gap-1 text-green-700 text-xs font-medium">✓ Verified</span>
                         : <span className="text-xs text-muted-foreground">Unverified</span>}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">

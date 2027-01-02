@@ -122,7 +122,7 @@ export default function PublicAssessmentRegistrationPage() {
   const isVideoType = info.type === "VIDEO" || info.type === "VIDEO_INTERVIEW";
   const typeIcon = info.type === "CODING" ? <Code2 className="h-5 w-5" /> : isVideoType ? <Video className="h-5 w-5" /> : <FileQuestion className="h-5 w-5" />;
   const typeLabel = info.type === "CODING" ? "Coding Challenge" : isVideoType ? "Video Interview" : "MCQ / Quiz";
-  const typeColor = info.type === "CODING" ? "text-emerald-800 bg-emerald-50 border-emerald-200" : isVideoType ? "text-teal-800 bg-teal-50 border-teal-200" : "text-amber-600 bg-amber-50 border-amber-200";
+  const typeColor = info.type === "CODING" ? "text-emerald-800 bg-emerald-50 border-emerald-200" : isVideoType ? "text-teal-800 bg-teal-50 border-teal-200" : "text-amber-800 bg-amber-50 border-amber-200";
 
   const itemCount = info.type === "CODING" ? info._count.codingChallenges : info._count.questions;
   const itemLabel = info.type === "CODING" ? "Coding Problems" : "Questions";

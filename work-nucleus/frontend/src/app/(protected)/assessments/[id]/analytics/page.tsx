@@ -158,7 +158,7 @@ export default function AssessmentAnalyticsPage() {
             <ShieldAlert className="h-4 w-4 text-amber-500" />
           </div>
           <div className="text-2xl font-bold text-slate-900 mt-2">Enforced</div>
-          <div className="text-xs text-amber-600 mt-1">Tab switches tracked</div>
+          <div className="text-xs text-amber-700 mt-1">Tab switches tracked</div>
         </div>
       </div>
 
@@ -297,7 +297,7 @@ export default function AssessmentAnalyticsPage() {
                   </div>
                   <div>
                     <span className="text-slate-500 block font-semibold">Proctoring Flags</span>
-                    <span className="text-lg font-bold text-amber-600">
+                    <span className="text-lg font-bold text-amber-700">
                       {attemptDetails.tabSwitchCount || 0} tabs
                     </span>
                   </div>

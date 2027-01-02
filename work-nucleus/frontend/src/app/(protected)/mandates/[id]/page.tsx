@@ -548,7 +548,7 @@ export default function MandateDetailPage() {
                   size="sm"
                   onClick={handleFill}
                   disabled={actionLoading}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white"
                 >
                   {actionLoading ? "Updating..." : "Yes, Mark as Filled"}
                 </Button>
@@ -670,7 +670,7 @@ export default function MandateDetailPage() {
                     <span
                       className={`rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums ${
                         activeTab === "pipeline"
-                          ? "bg-white/20 text-white"
+                          ? "bg-white/10 text-white"
                           : "bg-slate-100 text-slate-600"
                       }`}
                     >
@@ -791,7 +791,7 @@ export default function MandateDetailPage() {
                       <Inbox className="h-4 w-4" />
                       Open Referral Inbox
                     </span>
-                    <span className="text-emerald-400 group-hover:translate-x-0.5 transition-transform">→</span>
+                    <span className="text-emerald-600 group-hover:translate-x-0.5 transition-transform">→</span>
                   </button>
                 </div>
 

@@ -385,7 +385,7 @@ function FormField({
     <div className="space-y-1.5" id={field && fieldElementId(field)}>
       <label className="block text-sm font-semibold text-slate-700">
         {label}
-        {required && <span className="text-red-400 ml-0.5">*</span>}
+        {required && <span className="text-red-600 ml-0.5">*</span>}
       </label>
       {children}
       <FieldIssues messages={issues} />
@@ -2418,7 +2418,7 @@ function CreateMandateContent() {
                     type="button"
                     size="sm"
                     onClick={() => navigateToStep(3)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 gap-1.5"
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white shrink-0 gap-1.5"
                   >
                     Review &amp; Publish
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -2581,7 +2581,7 @@ function CreateMandateContent() {
                       htmlFor="mandate-job-description"
                       className="block text-sm font-semibold text-slate-700"
                     >
-                      Job Description<span className="text-red-400 ml-0.5">*</span>
+                      Job Description<span className="text-red-600 ml-0.5">*</span>
                     </label>
                     <div className="flex items-center gap-2">
                       {previousDescription !== null && !isDraftingJd && (

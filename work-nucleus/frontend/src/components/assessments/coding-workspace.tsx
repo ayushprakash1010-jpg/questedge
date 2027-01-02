@@ -207,7 +207,7 @@ export function CodingWorkspace({ token, challenges, onComplete }: CodingWorkspa
         <div className="flex items-center gap-2">
           <button
             onClick={onComplete}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm"
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 transition-colors shadow-sm"
           >
             <Send className="h-3.5 w-3.5" />
             Finish Assessment

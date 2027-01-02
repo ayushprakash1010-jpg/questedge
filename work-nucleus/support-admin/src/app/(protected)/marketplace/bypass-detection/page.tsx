@@ -635,9 +635,9 @@ export default function BypassDetectionPage() {
                         <span
                           className={
                             score.hireReportRate >= 90
-                              ? "text-emerald-600"
+                              ? "text-emerald-700"
                               : score.hireReportRate >= 70
-                              ? "text-amber-600"
+                              ? "text-amber-700"
                               : "text-red-600 font-bold"
                           }
                         >
@@ -658,7 +658,7 @@ export default function BypassDetectionPage() {
                         {score.disputeCount > 0 ? (
                           <span className="font-bold text-red-600">{score.disputeCount} active</span>
                         ) : (
-                          <span className="text-emerald-600">0</span>
+                          <span className="text-emerald-700">0</span>
                         )}
                       </td>
                     </tr>

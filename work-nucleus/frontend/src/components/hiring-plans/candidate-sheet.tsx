@@ -1815,7 +1815,7 @@ function PipelineStageList({
                 {s.name}
               </span>
               {isDone ? (
-                <span className="text-xs font-semibold text-emerald-600">
+                <span className="text-xs font-semibold text-emerald-700">
                   ✓
                 </span>
               ) : isCurrent ? (

@@ -73,7 +73,7 @@ const ACCENT_STYLES: Record<
     chipRemove: "text-emerald-600 hover:text-red-500",
     highlightRow: "bg-emerald-50 text-emerald-900",
     addBtn: "border-slate-200 bg-white text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700",
-    customBadge: "text-emerald-600",
+    customBadge: "text-emerald-700",
   },
   // Legacy key kept for Talent Scout callers; renders Deep Teal.
   sky: {

@@ -1088,7 +1088,7 @@ function BgvDetailRail({
                     className={cn(
                       "z-10 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold",
                       isDone &&
-                        "border-emerald-500 bg-emerald-500 text-white",
+                        "border-emerald-700 bg-emerald-700 text-white",
                       isInProgress &&
                         "border-emerald-700 bg-white text-emerald-700",
                       !isDone &&
@@ -1117,7 +1117,7 @@ function BgvDetailRail({
                         c.finding === "DISCREPANCY"
                           ? "text-red-600 font-medium"
                           : isInProgress
-                            ? "text-emerald-600"
+                            ? "text-emerald-700"
                             : "text-slate-500"
                       )}
                     >

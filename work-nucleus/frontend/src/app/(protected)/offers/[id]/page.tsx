@@ -557,7 +557,7 @@ function FormColumn({
             size="sm"
             onClick={onFinalize}
             disabled={busy}
-            className="w-full justify-center bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="w-full justify-center bg-emerald-700 hover:bg-emerald-800 text-white"
           >
             {activeAction === "render" ? (
               <>
@@ -777,8 +777,8 @@ function ApprovalChain({
             <div
               className={cn(
                 "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                isDone && "bg-emerald-100 text-emerald-600",
-                isReject && "bg-red-100 text-red-600",
+                isDone && "bg-emerald-100 text-emerald-700",
+                isReject && "bg-red-100 text-red-700",
                 isPending &&
                   (showActions
                     ? "border-2 border-emerald-700 bg-emerald-50 text-emerald-700"
@@ -1067,7 +1067,7 @@ function LetterPreviewColumn({
                   size="sm"
                   onClick={onFinalize}
                   disabled={isFinalizing || !draftBodyText.trim()}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white"
                 >
                   {isFinalizing ? (
                     <>

@@ -25,12 +25,12 @@ const POLL_INTERVAL = 30_000; // 30 s
 
 function actionColor(action: string) {
   if (action.includes("DEACTIVAT") || action.includes("DELETE") || action.includes("SUSPEND"))
-    return "text-red-500 bg-red-500/10";
+    return "text-red-700 bg-red-500/10";
   if (action.includes("ACTIVAT") || action.includes("CREAT") || action.includes("ADD"))
-    return "text-emerald-500 bg-emerald-500/10";
+    return "text-emerald-700 bg-emerald-500/10";
   if (action.includes("UPDATE") || action.includes("EDIT") || action.includes("CHANGE"))
-    return "text-amber-500 bg-amber-500/10";
-  return "text-blue-500 bg-blue-500/10";
+    return "text-amber-800 bg-amber-500/10";
+  return "text-blue-700 bg-blue-500/10";
 }
 
 function AuditLogsContent() {
@@ -146,7 +146,7 @@ function AuditLogsContent() {
             title={autoRefresh ? "Pause auto-refresh" : "Enable auto-refresh"}
             className={`flex items-center gap-1.5 h-9 rounded-md border px-3 text-xs font-medium transition-colors ${
               autoRefresh
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700"
                 : "border-muted text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -165,7 +165,7 @@ function AuditLogsContent() {
           <button
             id="audit-export-csv"
             onClick={downloadCsv}
-            className="flex items-center gap-1.5 h-9 rounded-md bg-primary text-primary-foreground px-3 text-xs font-medium hover:bg-primary/90 transition-colors"
+            className="flex items-center gap-1.5 h-9 rounded-md bg-primary text-primary-foreground px-3 text-xs font-medium hover:bg-indigo-600 transition-colors"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
@@ -177,7 +177,7 @@ function AuditLogsContent() {
         <p className="text-xs text-muted-foreground flex items-center gap-1">
           <Clock className="h-3 w-3" />
           Last refreshed: {lastRefreshed.toLocaleTimeString()}
-          {autoRefresh && <span className="ml-1 text-emerald-500">(auto-refreshing every 30s)</span>}
+          {autoRefresh && <span className="ml-1 text-emerald-700">(auto-refreshing every 30s)</span>}
         </p>
       )}
 

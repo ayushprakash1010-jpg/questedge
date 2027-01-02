@@ -456,7 +456,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                 placeholder="e.g., Senior Frontend Engineer"
                 className={errors.title ? "border-red-500" : ""}
               />
-              {errors.title && <p className="mt-1 text-xs text-red-500">{errors.title}</p>}
+              {errors.title && <p className="mt-1 text-xs text-red-600">{errors.title}</p>}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -481,7 +481,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                   placeholder="e.g., Engineering"
                   className={errors.department ? "border-red-500" : ""}
                 />
-                {errors.department && <p className="mt-1 text-xs text-red-500">{errors.department}</p>}
+                {errors.department && <p className="mt-1 text-xs text-red-600">{errors.department}</p>}
               </div>
             </div>
             <div>
@@ -493,7 +493,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                 placeholder="e.g., Senior Engineer"
                 className={errors.designation ? "border-red-500" : ""}
               />
-              {errors.designation && <p className="mt-1 text-xs text-red-500">{errors.designation}</p>}
+              {errors.designation && <p className="mt-1 text-xs text-red-600">{errors.designation}</p>}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -540,7 +540,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                 onChange={(e) => updateField("totalRoles", Number(e.target.value))}
                 className={errors.totalRoles ? "border-red-500" : ""}
               />
-              {errors.totalRoles && <p className="mt-1 text-xs text-red-500">{errors.totalRoles}</p>}
+              {errors.totalRoles && <p className="mt-1 text-xs text-red-600">{errors.totalRoles}</p>}
             </div>
             <div>
               <Label htmlFor="hiringManager">Hiring Manager *</Label>
@@ -607,7 +607,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                 )}
               </div>
               {errors.hiringManagerId && (
-                <p className="mt-1 text-xs text-red-500">{errors.hiringManagerId}</p>
+                <p className="mt-1 text-xs text-red-600">{errors.hiringManagerId}</p>
               )}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -620,7 +620,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                   className={errors.reportingManagerName ? "border-red-500" : ""}
                 />
                 {errors.reportingManagerName && (
-                  <p className="mt-1 text-xs text-red-500">{errors.reportingManagerName}</p>
+                  <p className="mt-1 text-xs text-red-600">{errors.reportingManagerName}</p>
                 )}
               </div>
               <div>
@@ -631,7 +631,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                   onChange={(e) => updateField("hodName", e.target.value)}
                   className={errors.hodName ? "border-red-500" : ""}
                 />
-                {errors.hodName && <p className="mt-1 text-xs text-red-500">{errors.hodName}</p>}
+                {errors.hodName && <p className="mt-1 text-xs text-red-600">{errors.hodName}</p>}
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -677,7 +677,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                   onChange={(e) => updateField("budgetMin", Number(e.target.value))}
                   className={errors.budgetMin ? "border-red-500" : ""}
                 />
-                {errors.budgetMin && <p className="mt-1 text-xs text-red-500">{errors.budgetMin}</p>}
+                {errors.budgetMin && <p className="mt-1 text-xs text-red-600">{errors.budgetMin}</p>}
               </div>
               <div>
                 <Label htmlFor="budgetMax">Budget Max *</Label>
@@ -688,7 +688,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
                   onChange={(e) => updateField("budgetMax", Number(e.target.value))}
                   className={errors.budgetMax ? "border-red-500" : ""}
                 />
-                {errors.budgetMax && <p className="mt-1 text-xs text-red-500">{errors.budgetMax}</p>}
+                {errors.budgetMax && <p className="mt-1 text-xs text-red-600">{errors.budgetMax}</p>}
               </div>
               <div>
                 <Label>Currency</Label>
@@ -989,7 +989,7 @@ export function HiringPlanForm({ initialData, planId }: HiringPlanFormProps) {
             )}
 
             {errors.submit && (
-              <p className="text-sm text-red-500">{errors.submit}</p>
+              <p className="text-sm text-red-600">{errors.submit}</p>
             )}
           </CardContent>
         </Card>

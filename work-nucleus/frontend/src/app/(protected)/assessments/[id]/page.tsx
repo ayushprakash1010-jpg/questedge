@@ -281,7 +281,7 @@ export default function AssessmentDetailPage() {
             <div className="w-px h-8 bg-slate-200" />
             <div>
               <div className="text-xs text-slate-500 font-semibold">Pass Cutoff</div>
-              <div className="text-base font-bold text-emerald-600">{assessment.passingPercentage}%</div>
+              <div className="text-base font-bold text-emerald-700">{assessment.passingPercentage}%</div>
             </div>
             <div className="w-px h-8 bg-slate-200" />
             <div>
@@ -312,7 +312,7 @@ export default function AssessmentDetailPage() {
               </button>
               <button
                 onClick={() => setShowQuestionModal(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-amber-500 hover:bg-amber-600 text-amber-950 shadow-sm transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Question
@@ -386,7 +386,7 @@ export default function AssessmentDetailPage() {
                         </span>
                         <span className="truncate">{opt.text}</span>
                         {opt.isCorrect && (
-                          <span className="text-xs text-emerald-600 font-bold ml-auto shrink-0">
+                          <span className="text-xs text-emerald-700 font-bold ml-auto shrink-0">
                             ✓ Correct
                           </span>
                         )}

@@ -470,7 +470,7 @@ export function ShareMandateButton({
                           className={cn(
                             "shrink-0 gap-1.5",
                             copiedUrl
-                              ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                              ? "bg-emerald-700 hover:bg-emerald-800 text-white"
                               : "bg-emerald-700 hover:bg-emerald-800 text-white",
                           )}
                         >
@@ -606,7 +606,7 @@ export function ShareMandateButton({
                           {copiedPost ? (
                             <>
                               <Check className="h-3 w-3 text-emerald-600" />
-                              <span className="text-emerald-600">Copied post!</span>
+                              <span className="text-emerald-700">Copied post!</span>
                             </>
                           ) : (
                             <>

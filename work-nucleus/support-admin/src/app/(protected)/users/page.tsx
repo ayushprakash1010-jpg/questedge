@@ -250,7 +250,7 @@ export default function UsersPage() {
             title={autoRefresh ? "Pause auto-refresh" : "Enable auto-refresh"}
             className={`flex items-center gap-1.5 h-9 rounded-md border px-3 text-xs font-medium transition-colors ${
               autoRefresh
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700"
                 : "border-muted text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -270,7 +270,7 @@ export default function UsersPage() {
             <button
               id="users-bulk-action-btn"
               onClick={() => setShowBulkPanel(true)}
-              className="flex items-center gap-1.5 h-9 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-600 px-3 text-xs font-medium hover:bg-amber-500/20 transition-colors"
+              className="flex items-center gap-1.5 h-9 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-800 px-3 text-xs font-medium hover:bg-amber-500/20 transition-colors"
             >
               <AlertTriangle className="h-3.5 w-3.5" />
               Bulk Action ({selected.size})
@@ -294,7 +294,7 @@ export default function UsersPage() {
                 setAdminSuccess(null);
                 setShowAddAdminModal(true);
               }}
-              className="flex items-center gap-1.5 h-9 rounded-md bg-primary text-primary-foreground px-3 text-xs font-medium hover:bg-primary/90 transition-colors shadow-sm"
+              className="flex items-center gap-1.5 h-9 rounded-md bg-primary text-primary-foreground px-3 text-xs font-medium hover:bg-indigo-600 transition-colors shadow-sm"
             >
               <UserPlus className="h-3.5 w-3.5" />
               Add Support Admin
@@ -308,14 +308,14 @@ export default function UsersPage() {
         <p className="text-xs text-muted-foreground flex items-center gap-1">
           <Clock className="h-3 w-3" />
           Last refreshed: {lastRefreshed.toLocaleTimeString()}
-          {autoRefresh && <span className="ml-1 text-emerald-500">(auto-refreshing every 30s)</span>}
+          {autoRefresh && <span className="ml-1 text-emerald-700">(auto-refreshing every 30s)</span>}
         </p>
       )}
 
       {/* Bulk result */}
       {bulkResult && (
         <div className={`rounded-md border px-4 py-2 text-sm flex items-center justify-between ${
-          bulkResult.startsWith("Error") ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+          bulkResult.startsWith("Error") ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
         }`}>
           <span>{bulkResult}</span>
           <button type="button" aria-label="Dismiss" onClick={() => setBulkResult(null)}><X className="h-4 w-4" /></button>
@@ -337,14 +337,14 @@ export default function UsersPage() {
               <button
                 id="bulk-deactivate-btn"
                 onClick={() => setBulkAction("deactivate")}
-                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${bulkAction === "deactivate" ? "bg-red-500 text-white border-red-500" : "hover:bg-accent"}`}
+                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${bulkAction === "deactivate" ? "bg-red-600 text-white border-red-600" : "hover:bg-accent"}`}
               >
                 Deactivate
               </button>
               <button
                 id="bulk-activate-btn"
                 onClick={() => setBulkAction("activate")}
-                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${bulkAction === "activate" ? "bg-emerald-500 text-white border-emerald-500" : "hover:bg-accent"}`}
+                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${bulkAction === "activate" ? "bg-emerald-700 text-white border-emerald-700" : "hover:bg-accent"}`}
               >
                 Activate
               </button>
@@ -361,7 +361,7 @@ export default function UsersPage() {
               id="bulk-execute-btn"
               onClick={executeBulkAction}
               disabled={bulkLoading || bulkReason.trim().length < 5}
-              className="flex items-center gap-1.5 h-8 rounded-md bg-primary text-primary-foreground px-4 text-xs font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
+              className="flex items-center gap-1.5 h-8 rounded-md bg-primary text-primary-foreground px-4 text-xs font-medium disabled:opacity-50 hover:bg-indigo-600 transition-colors"
             >
               {bulkLoading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : null}
               Confirm
@@ -597,7 +597,7 @@ export default function UsersPage() {
             )}
 
             {adminSuccess && (
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-600">
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700">
                 ✓ {adminSuccess}
               </div>
             )}
@@ -687,7 +687,7 @@ export default function UsersPage() {
                 <button
                   type="submit"
                   disabled={adminSubmitting}
-                  className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                  className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-indigo-600 transition-colors disabled:opacity-50 flex items-center gap-1.5"
                 >
                   {adminSubmitting ? "Granting..." : "Grant Admin Access"}
                 </button>

@@ -366,7 +366,7 @@ export default function BgvDetailPage() {
                           <DataTableCell>
                             <span>{c.status}</span>
                             {c.failureReason && (
-                              <p className="mt-0.5 max-w-xs text-xs text-rose-600">
+                              <p className="mt-0.5 max-w-xs text-xs text-rose-700">
                                 {c.failureReason}
                               </p>
                             )}

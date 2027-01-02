@@ -169,8 +169,8 @@ export default function TicketDetailPage() {
     const hoursLeft = Math.round((dl.getTime() - now.getTime()) / (1000 * 60 * 60));
     if (hoursLeft < 0) return { label: "SLA Breached", color: "text-red-600" };
     if (hoursLeft < 2) return { label: `${hoursLeft}h remaining`, color: "text-red-600" };
-    if (hoursLeft < 8) return { label: `${hoursLeft}h remaining`, color: "text-yellow-600" };
-    return { label: `${hoursLeft}h remaining`, color: "text-green-600" };
+    if (hoursLeft < 8) return { label: `${hoursLeft}h remaining`, color: "text-yellow-700" };
+    return { label: `${hoursLeft}h remaining`, color: "text-green-700" };
   };
 
   const sla = slaStatus();

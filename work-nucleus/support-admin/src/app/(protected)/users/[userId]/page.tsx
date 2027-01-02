@@ -392,7 +392,7 @@ export default function UserDetailPage() {
                         ? user.role
                         : ""))
                 }
-                className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-indigo-600 transition-colors disabled:opacity-50 flex items-center gap-1.5"
               >
                 {supportRoleSubmitting ? "Saving..." : "Update Admin Portal Access"}
               </button>
@@ -454,7 +454,7 @@ export default function UserDetailPage() {
                   <button
                     type="submit"
                     disabled={roleSubmitting || !targetRole || targetRole === user.role}
-                    className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                    className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-indigo-600 transition-colors disabled:opacity-50 flex items-center gap-1.5"
                   >
                     {roleSubmitting ? "Updating..." : "Save Workspace Role"}
                   </button>
@@ -478,7 +478,7 @@ export default function UserDetailPage() {
                 <button
                   id="btn-activate-user"
                   onClick={() => setConfirm({ open: true, action: "activate", reason: "", submitting: false, error: "" })}
-                  className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 transition-colors"
+                  className="inline-flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 transition-colors"
                 >
                   <UserCheck className="h-4 w-4" /> Reactivate Account
                 </button>
@@ -524,7 +524,7 @@ export default function UserDetailPage() {
 
             <div>
               <label htmlFor="confirm-reason" className="block text-sm font-medium mb-1">
-                Reason <span className="text-red-500">*</span>
+                Reason <span className="text-red-600">*</span>
               </label>
               <textarea
                 id="confirm-reason"

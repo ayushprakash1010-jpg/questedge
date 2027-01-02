@@ -70,7 +70,7 @@ function AiLogsContent() {
         </select>
       </div>
 
-      {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>}
+      {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
       <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
         {loading ? <div className="p-8 text-center text-sm animate-pulse text-muted-foreground">Loading logs...</div>
@@ -103,7 +103,7 @@ function AiLogsContent() {
                       <td className="px-4 py-2 text-xs text-right text-muted-foreground">{l.latencyMs != null ? `${l.latencyMs}ms` : "—"}</td>
                       <td className="px-4 py-2">
                         <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                          l.status === "ERROR" ? "bg-red-100 text-red-600" : "bg-green-100 text-green-700"
+                          l.status === "ERROR" ? "bg-red-100 text-red-700" : "bg-green-100 text-green-800"
                         }`}>{l.status}</span>
                       </td>
                     </tr>
