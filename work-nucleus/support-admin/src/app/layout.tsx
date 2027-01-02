@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { Auth0Provider } from "@auth0/nextjs-auth0/client";
 import { Toaster } from "@/components/toaster";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"] });
+// Kept in the project, so that a build does not have to download it from Google. This is the main
+// app's InterVariable.woff2 with only Latin letters and common symbols such as ₹, a third of the size.
+const inter = localFont({
+  src: "./fonts/InterVariable-latin.woff2",
+  weight: "100 900",
+  display: "swap",
+  fallback: ["system-ui", "sans-serif"],
+});
 
 export const metadata: Metadata = {
   title: "QuestEdge — Support Admin",

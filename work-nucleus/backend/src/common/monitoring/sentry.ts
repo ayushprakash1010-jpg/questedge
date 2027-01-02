@@ -80,7 +80,6 @@ export function initSentry(dsn = process.env.SENTRY_DSN?.trim()): void {
 
 /** Reports a request that failed with a 5xx. The ID leads to the request in the API's log. */
 export function reportServerError(error: unknown, requestId?: string): void {
-  if (isClientMistake(error)) return;
   const tags = requestId && /^[\w-]{1,64}$/.test(requestId) ? { requestId } : {};
   sentry?.captureException(toError(error), { tags });
 }
@@ -88,12 +87,6 @@ export function reportServerError(error: unknown, requestId?: string): void {
 /** Reports a background job that will not be tried again. Never pass the job's data. */
 export function reportJobFailure(queue: string, error: unknown): void {
   sentry?.captureException(toError(error), { tags: { queue } });
-}
-
-/** Such as a request body that is too large or not valid JSON, which Express reports itself. */
-function isClientMistake(error: unknown): boolean {
-  const status = Number((error as { status?: unknown } | null | undefined)?.status);
-  return status >= 400 && status < 500;
 }
 
 /** Sentry sends every field of an object that is not an Error, so only its message is used. */

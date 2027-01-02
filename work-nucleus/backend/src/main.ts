@@ -41,6 +41,25 @@ async function bootstrap() {
     next();
   });
 
+  // CORS — allow local dev origins, Vercel deployments, and custom questedge.in domain.
+  // Before the body is read: without these headers a browser hides the answer "too large".
+  app.enableCors({
+    origin: [
+      'http://localhost:3001', // frontend (dev)
+      'http://localhost:3002', // support-admin (dev)
+      'https://questedge.vercel.app', // production frontend (Vercel default)
+      'https://questedge-admin.vercel.app', // production support-admin (Vercel default)
+      'https://questedge.in', // custom production domain
+      'https://www.questedge.in', // custom production domain (www)
+      'https://admin.questedge.in', // custom support-admin domain
+      // Add additional preview/staging URLs as needed:
+      ...(process.env.EXTRA_CORS_ORIGINS
+        ? process.env.EXTRA_CORS_ORIGINS.split(',')
+        : []),
+    ],
+    credentials: true,
+  });
+
   // Capture raw body on every JSON request so webhook HMAC verification has access
   app.use(
     express.json({
@@ -67,24 +86,6 @@ async function bootstrap() {
 
   // Global logging interceptor (with request ID and redaction)
   app.useGlobalInterceptors(new LoggingInterceptor());
-
-  // CORS — allow local dev origins, Vercel deployments, and custom questedge.in domain
-  app.enableCors({
-    origin: [
-      'http://localhost:3001', // frontend (dev)
-      'http://localhost:3002', // support-admin (dev)
-      'https://questedge.vercel.app', // production frontend (Vercel default)
-      'https://questedge-admin.vercel.app', // production support-admin (Vercel default)
-      'https://questedge.in', // custom production domain
-      'https://www.questedge.in', // custom production domain (www)
-      'https://admin.questedge.in', // custom support-admin domain
-      // Add additional preview/staging URLs as needed:
-      ...(process.env.EXTRA_CORS_ORIGINS
-        ? process.env.EXTRA_CORS_ORIGINS.split(',')
-        : []),
-    ],
-    credentials: true,
-  });
 
   // P1-04: Gate Swagger — enabled in dev or when explicitly opted in via ENABLE_SWAGGER=true
   const enableSwagger = !isProduction || process.env.ENABLE_SWAGGER === 'true';

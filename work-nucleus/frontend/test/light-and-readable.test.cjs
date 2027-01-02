@@ -69,6 +69,11 @@ test('visible text says "referral reward", not "bounty"', () => {
   assert.deepEqual(shown.map(({ place, text }) => `${place} ${text.trim()}`), []);
 });
 
+test("fonts come from the project, so that a build never waits for Google", () => {
+  const downloads = texts.filter(({ text }) => text === "next/font/google");
+  assert.deepEqual(downloads.map(({ place }) => place), []);
+});
+
 test("small grey text is readable on the grey page backgrounds", () => {
   for (const app of ["frontend", "support-admin"]) {
     const css = read(`${app}/src/app/globals.css`);
