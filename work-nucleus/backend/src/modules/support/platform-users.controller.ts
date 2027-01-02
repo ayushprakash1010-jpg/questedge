@@ -22,6 +22,7 @@ import { Role, UserType } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { getSupportActorId } from '../../auth/support-role.util';
 import { csvCell } from '../../common/csv.util';
+import { readNumber, readPage } from '../../common/read-number.util';
 import { PlatformUsersService } from './platform-users.service';
 import {
   AddSupportAdminDto,
@@ -60,8 +61,8 @@ export class PlatformUsersController {
     @Query('orgId') orgId?: string,
   ) {
     return this.platformUsersService.listUsers({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 20,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
       search,
       role,
       userType,

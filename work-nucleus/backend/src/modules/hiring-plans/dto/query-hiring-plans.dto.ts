@@ -1,7 +1,8 @@
-import { IsOptional, IsString, IsInt, IsEnum, Min } from 'class-validator';
+import { IsOptional, IsString, IsInt, IsEnum, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { HiringPlanStatus } from '@prisma/client';
+import { MAX_PAGE } from '../../../common/read-number.util';
 
 export class QueryHiringPlansDto {
   @ApiPropertyOptional({ enum: HiringPlanStatus })
@@ -36,6 +37,7 @@ export class QueryHiringPlansDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_PAGE)
   page?: number = 1;
 
   @ApiPropertyOptional({ default: 20 })
@@ -43,6 +45,7 @@ export class QueryHiringPlansDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(1_000)
   limit?: number = 20;
 
   @ApiPropertyOptional({ default: 'createdAt' })

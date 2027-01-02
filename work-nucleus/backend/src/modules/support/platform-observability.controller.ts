@@ -9,7 +9,7 @@ import {
 import { Role } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { csvCell } from '../../common/csv.util';
-import { readNumber } from '../../common/read-number.util';
+import { readNumber, readPage } from '../../common/read-number.util';
 import { PlatformObservabilityService } from './platform-observability.service';
 
 @ApiTags('Platform Observability (Support Admin)')
@@ -33,7 +33,7 @@ export class PlatformObservabilityController {
     @Query('orgId') orgId?: string,
   ) {
     return this.svc.getAiCostDashboard({
-      days: days ? parseInt(days) : 30,
+      days: readNumber(days, 30, 3_650),
       orgId,
     });
   }
@@ -57,8 +57,8 @@ export class PlatformObservabilityController {
     @Query('to') to?: string,
   ) {
     return this.svc.listAiCallLogs({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? Math.min(parseInt(limit), 100) : 50,
+      page: readPage(page),
+      limit: readNumber(limit, 50, 100),
       orgId,
       agentName,
       status,
@@ -94,7 +94,7 @@ export class PlatformObservabilityController {
     @Query('to') to?: string,
   ) {
     return this.svc.listPlatformAuditLog({
-      page: readNumber(page, 1, 1_000_000),
+      page: readPage(page),
       limit: readNumber(limit, 50, 100),
       orgId,
       userId,
@@ -175,8 +175,8 @@ export class PlatformObservabilityController {
     @Query('to') to?: string,
   ) {
     return this.svc.listPlatformSecurityLog({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? Math.min(parseInt(limit), 100) : 50,
+      page: readPage(page),
+      limit: readNumber(limit, 50, 100),
       orgId,
       eventType,
       from,

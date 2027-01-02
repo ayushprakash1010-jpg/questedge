@@ -121,13 +121,18 @@ export default function CompTeamPage() {
         }),
       });
       if (!res.ok) throw new Error(await readResponseError(res, "Override failed"));
+      const saved: Revision = await res.json();
       if (activeCycleId) await loadRevisions(activeCycleId);
       setEdits((prev) => {
         const n = { ...prev };
         delete n[r.id];
         return n;
       });
-      toast.success("Override saved");
+      toast.success(
+        saved.status === r.status
+          ? "Override saved"
+          : "Override saved. The amount changed, so approval starts again from the manager review.",
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Override failed");
     } finally {

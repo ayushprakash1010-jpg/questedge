@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { readNumber } from '../../common/read-number.util';
 import { AiCostService } from './ai-cost.service';
 
 @ApiTags('AI Cost (v2)')
@@ -15,7 +16,7 @@ export class AiCostController {
   @Get('dashboard')
   @ApiOperation({ summary: 'Per-org AI cost dashboard with anomaly flag' })
   dashboard(@CurrentUser('orgId') orgId: string, @Query('days') days?: string) {
-    return this.service.dashboard(orgId, days ? parseInt(days, 10) : 30);
+    return this.service.dashboard(orgId, readNumber(days, 30, 3_650));
   }
 }
 

@@ -35,6 +35,7 @@ import {
   ReviewVerificationDto,
 } from './dto/verification-request.dto';
 import { isPlaceholderEmail } from '../../common/account-email';
+import { readNumber, readOffset } from '../../common/read-number.util';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UserTypes } from '../../auth/decorators/user-types.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -169,7 +170,7 @@ export class RecruiterController {
   @ApiOperation({ summary: 'Recruiter: Get global leaderboard' })
   async getLeaderboard(@Query('limit') limit?: string) {
     return this.recruiterService.getLeaderboard(
-      limit ? parseInt(limit, 10) : 10,
+      readNumber(limit, 10, 50),
     );
   }
 
@@ -208,8 +209,8 @@ export class RecruiterController {
     @Query('offset') offset?: string,
   ) {
     return this.recruiterService.getVerificationQueue(
-      limit ? parseInt(limit, 10) : 20,
-      offset ? parseInt(offset, 10) : 0,
+      readNumber(limit, 20, 50),
+      readOffset(offset),
     );
   }
 

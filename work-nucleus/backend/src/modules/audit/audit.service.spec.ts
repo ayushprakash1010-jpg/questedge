@@ -59,13 +59,22 @@ describe('AuditService', () => {
       await expect(ids({ from: '2027-01-03' })).resolves.toEqual(['2']);
     });
 
-    it('sends both ends of a date range to the database', async () => {
+    it('includes the whole first and last day of a date range, in India', async () => {
       const { prisma, service } = setup();
       await service.findAll(ORG, { from: '2027-01-01', to: '2027-01-31' });
       expect(prisma.auditLog.findMany.mock.calls[0][0].where.createdAt).toEqual({
-        gte: at('2027-01-01'),
-        lte: at('2027-01-31'),
+        gte: at('2027-01-01T00:00:00+05:30'),
+        lte: at('2027-01-31T23:59:59.999+05:30'),
       });
+    });
+
+    it('refuses a date it cannot read, before asking the database', async () => {
+      const { prisma, service } = setup();
+      await expect(service.findAll(ORG, { from: 'abc' })).rejects.toThrow(
+        '"from" is not a valid date',
+      );
+      await expect(service.findAll(ORG, { to: 'abc' })).rejects.toThrow('"to" is not a valid date');
+      expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
     });
   });
 

@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
 const { describe, test } = require("node:test");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
 const load = require("./load-ts.cjs");
 
 const { extractApiErrorMessage, readResponseError } = load("lib/api.ts");
@@ -11,6 +13,7 @@ const { formatWebsiteDisplay, getOrganizationIndustryOptions, getSafeExternalUrl
 const { getSupportPortalRole, isPurePlatformAccount } = load("lib/portal-access.ts");
 const { saveStages } = load("lib/pipeline-stages.ts");
 const { sanitizeJobDescriptionHtml } = load("lib/sanitize-html.ts");
+const { PublicPageBanner } = load("components/hiring-plans/public-page-banner.tsx");
 
 describe("saving a hiring plan's stages", () => {
   const reply = (status, body) => async () =>
@@ -43,6 +46,29 @@ describe("saving a hiring plan's stages", () => {
       ["/api/hiring-plans/plan-1/stages", "POST", '{"name":"Panel"}'],
       ["/api/hiring-plans/plan-1/stages?action=reorder", "POST", '{"stageIds":["a","b"]}'],
     ]);
+  });
+});
+
+describe("the public link of a hiring plan", () => {
+  const url = "https://app.example.com/jobs/abc123";
+  const shown = (planStatus) =>
+    renderToStaticMarkup(React.createElement(PublicPageBanner, { url, planStatus }));
+
+  test("can be opened and copied while the plan is active", () => {
+    assert.match(shown("ACTIVE"), new RegExp(`<a href="${url}"`));
+    assert.match(shown("ACTIVE"), /Copy/);
+  });
+
+  test("is replaced by the reason while the page is closed", () => {
+    const reasons = {
+      COMPLETED: /plan is completed\. Reopen the plan/,
+      CANCELLED: /plan is cancelled\. Reopen the plan/,
+      DRAFT: /plan is a draft\. Activate the plan/,
+    };
+    for (const [status, reason] of Object.entries(reasons)) {
+      assert.match(shown(status), reason);
+      assert.doesNotMatch(shown(status), /<a |<button|abc123/);
+    }
   });
 });
 

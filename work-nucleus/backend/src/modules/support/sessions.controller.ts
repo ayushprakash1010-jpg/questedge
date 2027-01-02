@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Param, Query, Body, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { readNumber, readPage } from '../../common/read-number.util';
 import { SessionsService } from './sessions.service';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { getSupportActorId } from '../../auth/support-role.util';
@@ -51,8 +52,8 @@ export class SessionsController {
     @Query('supportUserId') supportUserId?: string,
   ) {
     return this.sessionsService.listSessions({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 20,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
       orgId,
       supportUserId,
     });

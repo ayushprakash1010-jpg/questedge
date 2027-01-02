@@ -9,6 +9,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { readNumber, readPage } from '../../common/read-number.util';
 import { TicketsService } from './tickets.service';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { getSupportActorId } from '../../auth/support-role.util';
@@ -44,8 +45,8 @@ export class TicketsController {
     @Query('category') category?: string,
   ) {
     return this.ticketsService.listTickets({
-      page: page ? parseInt(page) : 1,
-      limit: limit ? parseInt(limit) : 20,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
       status,
       priority,
       orgId,

@@ -6,11 +6,13 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   Min,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { MandateStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
+import { MAX_PAGE } from '../../../common/read-number.util';
 
 export const MANDATE_SORT_FIELDS = [
   'publishedAt',
@@ -95,6 +97,7 @@ export class FilterMandateDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(MAX_PAGE)
   @Type(() => Number)
   page?: number = 1;
 

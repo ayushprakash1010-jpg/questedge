@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { readNumber, readPage } from '../../common/read-number.util';
 import { AuditService } from '../audit/audit.service';
 import { ApproveOfferDto } from './dto/approve-offer.dto';
 import { CreateOfferDto } from './dto/create-offer.dto';
@@ -65,8 +66,8 @@ export class OffersController {
   ) {
     return this.service.list(orgId, {
       status,
-      page: page ? parseInt(page, 10) : undefined,
-      limit: limit ? parseInt(limit, 10) : undefined,
+      page: readPage(page),
+      limit: readNumber(limit, 20, 100),
     });
   }
 

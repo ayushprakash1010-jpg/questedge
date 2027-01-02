@@ -1,6 +1,6 @@
 import { Controller, Get, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { readNumber } from '../../common/read-number.util';
+import { readNumber, readPage } from '../../common/read-number.util';
 import { AuditService } from './audit.service';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
@@ -25,7 +25,7 @@ export class AuditController {
     @Query('to') to?: string,
   ) {
     return this.auditService.findAll(req.user.orgId, {
-      page: readNumber(page, 1, 1_000_000),
+      page: readPage(page),
       limit: readNumber(limit, 50, 1_000),
       userId,
       action,

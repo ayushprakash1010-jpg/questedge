@@ -35,9 +35,13 @@ export class PublishingService {
     });
 
     if (!plan) throw new NotFoundException('Hiring plan not found');
-    if (plan.status === HiringPlanStatus.CANCELLED) {
+    // The public page is only shown while the plan is active
+    if (
+      plan.status === HiringPlanStatus.CANCELLED ||
+      plan.status === HiringPlanStatus.COMPLETED
+    ) {
       throw new BadRequestException(
-        'This hiring plan is cancelled. Reopen it before publishing.',
+        `This hiring plan is ${plan.status.toLowerCase()}. Reopen it before publishing.`,
       );
     }
     const jd = plan.jobDescriptions[0];

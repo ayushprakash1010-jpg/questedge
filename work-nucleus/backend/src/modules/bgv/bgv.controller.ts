@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { BgvFinding, BgvProfileStatus, Role } from '@prisma/client';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { readDate } from '../../common/read-date.util';
 import { AuditService } from '../audit/audit.service';
 import { BgvService } from './bgv.service';
 import { CancelBgvDto, OverrideFindingDto } from './dto/consent.dto';
@@ -63,8 +64,8 @@ export class BgvController {
     @Query('to') to?: string,
   ) {
     return this.service.costReport(orgId, {
-      from: from ? new Date(from) : undefined,
-      to: to ? new Date(to) : undefined,
+      from: readDate(from, 'from'),
+      to: readDate(to, 'to'),
     });
   }
 

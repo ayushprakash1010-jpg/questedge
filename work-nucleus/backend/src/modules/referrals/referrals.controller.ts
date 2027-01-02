@@ -13,6 +13,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { readNumber, readOffset } from '../../common/read-number.util';
 import { ReferralsService } from './referrals.service';
 import { CreateReferralDto } from './dto/create-referral.dto';
 import {
@@ -85,8 +86,8 @@ export class ReferralsController {
   ) {
     return this.referralsService.getMyReferrals(
       req.user.id || req.user.auth0Sub,
-      limit ? parseInt(limit, 10) : 50,
-      offset ? parseInt(offset, 10) : 0,
+      readNumber(limit, 50, 100),
+      readOffset(offset),
     );
   }
 

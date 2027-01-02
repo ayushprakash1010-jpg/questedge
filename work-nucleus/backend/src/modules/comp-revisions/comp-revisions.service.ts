@@ -29,7 +29,8 @@ const APPROVAL_CHAIN: RevisionStatus[] = [
 
 interface ApprovalChainEntry {
   level: RevisionStatus;
-  action: 'APPROVE' | 'REJECT';
+  /** CHANGE: the amount was changed here, so the approvals before it no longer count. */
+  action: 'APPROVE' | 'REJECT' | 'CHANGE';
   actorUserId: string;
   comment?: string;
   at: string;
@@ -157,6 +158,7 @@ export class CompRevisionsService {
 
   /**
    * Manager override: edit final hike/bonus values with required reason.
+   * Approvals already given were for the old amount, so changing it starts them again.
    * Once approved, a revision can't be overridden. Re-running the allocator (ADMIN/HR only)
    * sends an approved revision back to DRAFT, so a correction is approved again.
    */
@@ -195,6 +197,18 @@ export class CompRevisionsService {
     const finalBonusINR = dto.finalBonusINR ?? Number(r.finalBonusINR);
     const newFixed = round2(currentFixed + finalHikeINR);
 
+    const isAmountChanged =
+      round2(finalHikeINR) !== Number(r.finalHikeINR) ||
+      round2(finalBonusINR) !== Number(r.finalBonusINR);
+    const restartsApproval = isAmountChanged && APPROVAL_CHAIN.indexOf(r.status) > 0;
+    const change: ApprovalChainEntry = {
+      level: r.status,
+      action: 'CHANGE',
+      actorUserId: userId,
+      comment: dto.overrideReason,
+      at: new Date().toISOString(),
+    };
+
     return this.prisma.compensationRevision.update({
       where: { id },
       data: {
@@ -203,6 +217,13 @@ export class CompRevisionsService {
         finalBonusINR,
         newFixed,
         overrideReason: dto.overrideReason,
+        ...(restartsApproval && {
+          status: APPROVAL_CHAIN[0],
+          approvalChain: [
+            ...((r.approvalChain as unknown as ApprovalChainEntry[]) ?? []),
+            change,
+          ] as unknown as Prisma.InputJsonValue,
+        }),
       },
     });
   }
