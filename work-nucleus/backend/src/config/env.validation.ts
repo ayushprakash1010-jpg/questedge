@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { parseProviderOrder } from '../common/ai/llm-transport.util';
+import { isSentryDsn } from '../common/monitoring/sentry';
 
 const logger = new Logger('EnvValidation');
 
@@ -146,6 +147,13 @@ export function validateEnvironment(): void {
   if (!process.env.PROXY_SHARED_SECRET?.trim()) {
     logger.warn(
       'PROXY_SHARED_SECRET is not set, so visitors who are not signed in share one request limit. Set the same value here and on the website.',
+    );
+  }
+
+  const sentryDsn = process.env.SENTRY_DSN?.trim();
+  if (sentryDsn && !isSentryDsn(sentryDsn)) {
+    logger.warn(
+      'SENTRY_DSN is not a valid address, so errors are not reported to Sentry. Copy it again from the Sentry project, under Client Keys (DSN).',
     );
   }
 

@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
+import { reportJobFailure } from '../../common/monitoring/sentry';
 import { JobQueueService } from '../job-queue/job-queue.service';
 import { HireDetectionService } from './hire-detection.service';
 
@@ -53,6 +54,7 @@ export class HireDetectionWorker implements OnModuleInit {
           );
         } catch (error) {
           this.logger.error('Stale referral scan failed:', error);
+          reportJobFailure('hire-detection-scan', error);
         }
       },
       { pollingIntervalSeconds: 60 },
@@ -68,6 +70,7 @@ export class HireDetectionWorker implements OnModuleInit {
           );
         } catch (error) {
           this.logger.error('Hire confirmation check failed:', error);
+          reportJobFailure('hire-confirmation-check', error);
         }
       },
       { pollingIntervalSeconds: 60 },
@@ -81,6 +84,7 @@ export class HireDetectionWorker implements OnModuleInit {
           this.logger.log(`Candidate check-ins: ${result.checksSent} sent`);
         } catch (error) {
           this.logger.error('Candidate check-in dispatch failed:', error);
+          reportJobFailure('candidate-check-in', error);
         }
       },
       { pollingIntervalSeconds: 60 },
@@ -96,6 +100,7 @@ export class HireDetectionWorker implements OnModuleInit {
           );
         } catch (error) {
           this.logger.error('Trust score recalculation failed:', error);
+          reportJobFailure('trust-score-recalc', error);
         }
       },
       { pollingIntervalSeconds: 60 },

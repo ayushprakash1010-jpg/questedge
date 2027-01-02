@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Response } from 'express';
+import { reportServerError } from '../monitoring/sentry';
 import { FieldErrors } from '../validation/validation-errors';
 
 @Catch()
@@ -73,6 +74,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         `[${requestId || 'no-id'}] ${code}: ${message}`,
         exception instanceof Error ? exception.stack : undefined,
       );
+      reportServerError(exception, requestId);
     }
 
     response.status(status).json({

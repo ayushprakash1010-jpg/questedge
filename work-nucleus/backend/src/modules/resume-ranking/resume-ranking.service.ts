@@ -29,6 +29,7 @@ import {
   generateWithFailover,
 } from '../../common/ai/llm-transport.util';
 import { csvCell } from '../../common/csv.util';
+import { reportJobFailure } from '../../common/monitoring/sentry';
 import { isStrictFiniteNumber } from '../ai-matching/ai-matching.helpers';
 import {
   buildGroqRankingRequest,
@@ -416,6 +417,7 @@ export class ResumeRankingService implements OnModuleInit {
       this.logger.error(
         `Async resume ranking job failed for session ${data.sessionId}: ${msg}`,
       );
+      reportJobFailure('resume-rank-batch', err);
       await (this.prisma as any).resumeRankingSession.update({
         where: { id: data.sessionId },
         data: {

@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FileUploadService } from '../file-upload/file-upload.service';
+import { reportJobFailure } from '../../common/monitoring/sentry';
 import { JobQueueService } from './job-queue.service';
 import { AiCostService } from '../ai-cost/ai-cost.service';
 import {
@@ -345,6 +346,7 @@ export class ResumeScoringWorker implements OnModuleInit {
       this.logger.log(`Scored application ${applicationId}: ${matchScore}`);
     } catch (err) {
       this.logger.error(`Resume scoring failed for ${applicationId}: ${err}`);
+      reportJobFailure('resume-score-one', err);
     }
   }
 

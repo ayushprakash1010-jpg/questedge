@@ -9,6 +9,7 @@
 | Email | Resend, with Brevo as the standby |
 | AI | Google Gemini, with Groq as the backup |
 | Sign-in | Auth0 |
+| Error reports (optional) | Sentry, free Developer plan |
 
 Background jobs and caching need no other service: pg-boss keeps its queues in Postgres, and the cache is in the API's memory.
 
@@ -87,6 +88,10 @@ The API does not start in production without the first three.
 
 - `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` and `S3_OFFERS_BUCKET`. The key needs to read, write, delete and list objects in both buckets. Deleting an account removes the person's files. Without delete and list access those jobs keep failing for about two weeks and then stop, and the files stay.
 
+### Error reports
+
+- `SENTRY_DSN`: optional. Sends 5xx answers, crashes and failed background jobs to Sentry, without personal data. Nothing is sent while it is empty. See Step 7.
+
 ### Optional integrations
 
 Everything below can be added later without code changes. Until then the feature is off or says that it is not available. Leave `DIGIO_SANDBOX`, `AUTHBRIDGE_SANDBOX` and `MSG91_SANDBOX` unset in production.
@@ -113,6 +118,7 @@ Create a Vercel project with **Root Directory** `work-nucleus/frontend`, and set
 - `NEXT_PUBLIC_API_URL`: the address of the API on Render.
 - `PROXY_SHARED_SECRET`: the same value as on Render. Never give it a name that starts with `NEXT_PUBLIC_`, because those values are sent to every browser.
 - `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST=/ingest`: optional, for analytics.
+- `NEXT_PUBLIC_SENTRY_DSN`: optional, for error reports. Set it for **Production only**, so that previews do not use up the quota, and then redeploy. See Step 7.
 
 ---
 
@@ -162,6 +168,17 @@ Auth0's built-in email sender is only for testing. Under **Branding > Email Prov
 ### Sync webhook
 
 `POST /api/v1/auth/sync` saves a user from Auth0. It needs the header `x-auth0-webhook-secret` with the value of `AUTH0_SYNC_SECRET`. If you call it from an Action, send `emailVerified: event.user.email_verified`. Without `true` there, the email is not saved.
+
+---
+
+## Step 7: Error reports (Sentry, optional)
+
+1. Create the organization in the **EU** region. Both addresses (DSN) then contain `ingest.de.sentry.io`. The region cannot be changed later.
+2. Create two projects: Node.js for the API and Next.js for the website. Skip Sentry's setup wizard, because the code is already in place. Put each project's DSN in the setting above. On Vercel, keep **Automatically expose System Environment Variables** on, so that a website error shows which commit it came from.
+3. In both projects, under **Settings > Security & Privacy**, turn on **Prevent Storing of IP Addresses** and leave the data scrubber on.
+4. Add an alert that emails you about every new issue, and an uptime monitor for `https://<api address>/api/v1/health/ready`.
+
+`docs/runbooks/incident-response.md` says what is reported, the limits of the free plan, and what to do when an alert arrives.
 
 ---
 

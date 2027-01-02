@@ -81,6 +81,14 @@ describe('validateEnvironment warnings', () => {
     ).toEqual([expect.stringContaining('PROXY_SHARED_SECRET is not set')]);
   });
 
+  it.each([
+    ['is a proper address', 'https://examplepublickey@o0.ingest.de.sentry.io/0', []],
+    ['is empty', ' ', []],
+    ['is malformed', 'ingest.de.sentry.io', [expect.stringMatching(/^SENTRY_DSN is not a valid/)]],
+  ])('starts when SENTRY_DSN %s', (_name, SENTRY_DSN, expected) => {
+    expect(warnFor({ GEMINI_API_KEY: 'g', GROQ_API_KEY: 'q', SENTRY_DSN })).toEqual(expected);
+  });
+
   it('names a misspelled provider', () => {
     expect(
       warnFor({ GEMINI_API_KEY: 'g', AI_PROVIDER_ORDER: 'gemini,grok' }),
